@@ -76,28 +76,61 @@ writeJson('leagues.json', {
   leagues: leaguesRaw.leagues
 });
 
-// 栏目 1B：全五地区 84 章分章开荒数据
+// 栏目 1B：全五地区 84 章 × 御三家 × 化石分支开荒数据（带分支内容去重压缩）
 const chaptersPath = path.join(DATA_ROOT, 'rankings', 'chapters_guide.json');
 if (fs.existsSync(chaptersPath)) {
   const chRaw = JSON.parse(fs.readFileSync(chaptersPath, 'utf8'));
-  for (const ch of chRaw.chapters || []) {
-    if (ch.enemyTeam) {
-      ch.enemyTeam.forEach((f) => {
-        f.nameZh = cleanFormName(f.nameZh);
-      });
+  const slimChapters = (chRaw.chapters || []).map((ch) => {
+    const branchPool = [];
+    const branchRef = {};
+    const hashMap = new Map();
+
+    for (const [bKey, bData] of Object.entries(ch.branches || {})) {
+      const cleaned = {
+        ...bData,
+        enemyTeam: (bData.enemyTeam || []).map((f) => ({
+          ...f,
+          nameZh: cleanFormName(f.nameZh)
+        })),
+        teams: (bData.teams || []).map((t) => ({
+          ...t,
+          namesZh: (t.namesZh || []).map(cleanFormName),
+          sources: (t.sources || []).map(cleanFormName)
+        }))
+      };
+      const sig = JSON.stringify(cleaned);
+      if (hashMap.has(sig)) {
+        branchRef[bKey] = hashMap.get(sig);
+      } else {
+        const idx = branchPool.length;
+        branchPool.push(cleaned);
+        hashMap.set(sig, idx);
+        branchRef[bKey] = idx;
+      }
     }
-    if (ch.soloMvp) {
-      ch.soloMvp.forEach((m) => {
-        m.nameZh = cleanFormName(m.nameZh);
-      });
-    }
-    if (ch.recommendedTeams) {
-      ch.recommendedTeams.forEach((t) => {
-        t.namesZh = (t.namesZh || []).map(cleanFormName);
-      });
-    }
-  }
-  writeJson('chapters.json', chRaw);
+
+    return {
+      chapterNo: ch.chapterNo,
+      region: ch.region,
+      regionZh: ch.regionZh,
+      nameZh: ch.nameZh,
+      routeSummaryZh: ch.routeSummaryZh,
+      isLeague: ch.isLeague,
+      isPostLeague: ch.isPostLeague,
+      badgeZh: ch.badgeZh,
+      branchPool,
+      branchRef
+    };
+  });
+
+  writeJson('chapters.json', {
+    generatedAt: chRaw.generatedAt,
+    gameVersion: chRaw.gameVersion,
+    build: chRaw.build,
+    totalChapters: chRaw.totalChapters,
+    regionMeta: chRaw.regionMeta || {},
+    chapters: slimChapters
+  });
 }
 
 // 栏目 2：刷钱与刷经验
