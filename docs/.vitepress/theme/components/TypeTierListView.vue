@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import typeTiersData from '../../data/type-tiers.json';
 import PokemonSlot from './PokemonSlot.vue';
+import { getTypeTextColor } from '../utils/typeColor';
 
 const activeTypeKey = ref(typeTiersData.types[0].key);
 const categoryFilter = ref<'all' | 'regular' | 'legend'>('all');
@@ -64,6 +65,10 @@ function clearFilters() {
   categoryFilter.value = 'all';
   query.value = '';
 }
+
+function fmtPower(power: number) {
+  return Number.isInteger(power) ? String(power) : String(Number(power.toFixed(1)));
+}
 </script>
 
 <template>
@@ -76,9 +81,10 @@ function clearFilters() {
           :key="t.key"
           type="button"
           role="tab"
+          :aria-selected="!normalizedQuery && activeTypeKey === t.key"
           class="type-btn"
           :class="{ active: !normalizedQuery && activeTypeKey === t.key }"
-          :style="{ '--tb-color': t.color }"
+          :style="{ '--tb-color': t.color, '--tb-text': getTypeTextColor(t.key) }"
           @click="activeTypeKey = t.key; query = ''"
         >
           <span class="type-dot" :style="{ backgroundColor: t.color }" />
@@ -136,7 +142,8 @@ function clearFilters() {
           <span
             v-if="!normalizedQuery"
             class="pc-type-pill pc-type-pill-lg"
-            :style="{ backgroundColor: currentType.color }"
+            :data-type="currentType.key"
+            :style="{ backgroundColor: currentType.color, color: getTypeTextColor(currentType.key) }"
           >
             {{ currentType.zh }}属性强度榜
           </span>
@@ -182,7 +189,7 @@ function clearFilters() {
 
               <div class="moves-row">
                 <span v-for="mv in m.topMoves" :key="mv.nameZh" class="move-chip">
-                  {{ mv.nameZh }} <small>{{ mv.typeZh }}·{{ mv.power }}</small>
+                  {{ mv.nameZh }} <small>{{ mv.typeZh }}·{{ fmtPower(mv.power) }}</small>
                 </span>
               </div>
 
@@ -237,11 +244,12 @@ function clearFilters() {
 .type-btn.active {
   background: var(--tb-color);
   border-color: var(--tb-color);
-  color: #ffffff;
+  color: var(--tb-text, #ffffff);
 }
 
 .type-btn.active .type-cnt {
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--tb-text, #ffffff);
+  opacity: 0.85;
 }
 
 .type-dot {
@@ -252,7 +260,7 @@ function clearFilters() {
 }
 
 .type-btn.active .type-dot {
-  background: #ffffff !important;
+  background: var(--tb-text, #ffffff) !important;
 }
 
 .type-cnt {
@@ -336,7 +344,7 @@ function clearFilters() {
 
 .mon-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 10px;
 }
 
@@ -348,18 +356,28 @@ function clearFilters() {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .mon-head {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  gap: 8px;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mon-head :deep(.ps-compact) {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .score-box {
   text-align: right;
   flex-shrink: 0;
+  min-width: 52px;
+  padding-top: 2px;
 }
 
 .score-val {

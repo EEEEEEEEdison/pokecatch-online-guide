@@ -50,6 +50,31 @@ export default defineConfig({
     search: {
       provider: 'local',
       options: {
+        miniSearch: {
+          options: {
+            tokenize: (text: string) => {
+              const tokens: string[] = [];
+              const rawParts = text
+                .toLowerCase()
+                .split(/[\s\-_.,:;!?()[\]{}"'`/\\|<>~@#$%^&*+=，。、！？：；（）【】《》“”‘’·—…]+/)
+                .filter(Boolean);
+              for (const part of rawParts) {
+                tokens.push(part);
+                const cjkRuns = part.match(/[\u4e00-\u9fff]+/g);
+                if (cjkRuns) {
+                  for (const run of cjkRuns) {
+                    const maxLen = Math.min(run.length, 24);
+                    for (let i = 0; i < maxLen; i++) {
+                      const suffix = run.slice(i);
+                      if (suffix.length >= 1) tokens.push(suffix);
+                    }
+                  }
+                }
+              }
+              return tokens;
+            }
+          }
+        },
         translations: {
           button: {
             buttonText: '搜索攻略',

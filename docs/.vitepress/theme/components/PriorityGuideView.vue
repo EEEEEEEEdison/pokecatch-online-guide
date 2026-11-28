@@ -57,9 +57,11 @@ function clearFilters() {
     </div>
 
     <div class="pc-panel">
-      <div class="pc-tabs" role="tablist">
+      <div class="pc-tabs" role="tablist" aria-label="养成优先级榜单切换">
         <button
           type="button"
+          role="tab"
+          :aria-selected="activeTab === 'regular'"
           class="pc-tab"
           :class="{ active: activeTab === 'regular' }"
           @click="activeTab = 'regular'"
@@ -68,6 +70,8 @@ function clearFilters() {
         </button>
         <button
           type="button"
+          role="tab"
+          :aria-selected="activeTab === 'legend'"
           class="pc-tab"
           :class="{ active: activeTab === 'legend' }"
           @click="activeTab = 'legend'"
@@ -76,6 +80,8 @@ function clearFilters() {
         </button>
         <button
           type="button"
+          role="tab"
+          :aria-selected="activeTab === 'growth'"
           class="pc-tab"
           :class="{ active: activeTab === 'growth' }"
           @click="activeTab = 'growth'"
@@ -302,7 +308,13 @@ function clearFilters() {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex: 0 0 260px;
+  flex: 0 1 280px;
+  min-width: 0;
+}
+
+.prio-left :deep(.ps-compact) {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .tier-badge {
@@ -331,7 +343,8 @@ function clearFilters() {
 }
 
 .prio-mid {
-  flex: 1 1 320px;
+  flex: 1 1 300px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -368,7 +381,7 @@ function clearFilters() {
 
 .ug-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: 12px;
 }
 

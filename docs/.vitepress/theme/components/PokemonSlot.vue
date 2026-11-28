@@ -1,7 +1,27 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import pokemonIndex from '../../data/pokemon-index.json';
 import metaData from '../../data/meta.json';
+import { getTypeTextColor } from '../utils/typeColor';
+
+const FORM_SPRITE_ID: Record<number, number> = {
+  38601: 10001,
+  38602: 10002,
+  38603: 10003,
+  49201: 10006,
+  48701: 10007,
+  47901: 10008,
+  47902: 10009,
+  47903: 10010,
+  47904: 10011,
+  47905: 10012,
+  64801: 10018,
+  64101: 10019,
+  64201: 10020,
+  64501: 10021,
+  64601: 10022,
+  64602: 10023
+};
 
 type PokeInfo = {
   id: number;
@@ -32,25 +52,47 @@ const props = withDefaults(
 
 const pokedex = pokemonIndex as Record<string, PokeInfo>;
 const typeMap = metaData.types as Record<string, { zh: string; color: string }>;
-const imgFailed = ref(false);
+// 0: 优先形态图（如有），1: 基础图鉴号图，2: 回退首字圆圈
+const imgStage = ref(0);
+
+watch(
+  () => props.id,
+  () => {
+    imgStage.value = 0;
+  }
+);
 
 const info = computed(() => pokedex[String(props.id)]);
 const displayName = computed(() => props.name || info.value?.nameZh || `#${props.id}`);
 const dexNum = computed(() => info.value?.num ?? props.id);
+const mappedFormSpriteId = computed(() => FORM_SPRITE_ID[props.id] ?? null);
+const imgFailed = computed(() => imgStage.value >= 2);
+
 const types = computed(() => {
   const p = info.value;
   if (!p) return [];
   return p.types.map((t, i) => ({
     key: t,
     zh: p.typesZh[i] || typeMap[t]?.zh || t,
-    color: typeMap[t]?.color || '#7c8696'
+    color: typeMap[t]?.color || '#7c8696',
+    textColor: getTypeTextColor(t)
   }));
 });
 
 const primaryColor = computed(() => types.value[0]?.color || '#7c8696');
-const spriteUrl = computed(
-  () => `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${dexNum.value}.png`
-);
+const primaryTextColor = computed(() => getTypeTextColor(types.value[0]?.key || ''));
+const spriteUrl = computed(() => {
+  const targetId = imgStage.value === 0 && mappedFormSpriteId.value ? mappedFormSpriteId.value : dexNum.value;
+  return `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${targetId}.png`;
+});
+
+function onImgError() {
+  if (imgStage.value === 0 && mappedFormSpriteId.value) {
+    imgStage.value = 1;
+  } else {
+    imgStage.value = 2;
+  }
+}
 </script>
 
 <template>
@@ -73,11 +115,14 @@ const spriteUrl = computed(
         v-if="!imgFailed"
         :src="spriteUrl"
         :alt="displayName"
+        width="68"
+        height="68"
         class="ps-sprite"
         loading="lazy"
-        @error="imgFailed = true"
+        decoding="async"
+        @error="onImgError"
       />
-      <span v-else class="ps-fallback" :style="{ backgroundColor: primaryColor }">
+      <span v-else class="ps-fallback" :style="{ backgroundColor: primaryColor, color: primaryTextColor }">
         {{ displayName.slice(0, 1) }}
       </span>
     </div>
@@ -89,7 +134,8 @@ const spriteUrl = computed(
         v-for="t in types"
         :key="t.key"
         class="pc-type-pill"
-        :style="{ backgroundColor: t.color }"
+        :data-type="t.key"
+        :style="{ backgroundColor: t.color, color: t.textColor }"
       >
         {{ t.zh }}
       </span>
@@ -110,11 +156,14 @@ const spriteUrl = computed(
       v-if="!imgFailed"
       :src="spriteUrl"
       :alt="displayName"
+      width="40"
+      height="40"
       class="ps-sprite-sm"
       loading="lazy"
-      @error="imgFailed = true"
+      decoding="async"
+      @error="onImgError"
     />
-    <span v-else class="ps-fallback-sm" :style="{ backgroundColor: primaryColor }">
+    <span v-else class="ps-fallback-sm" :style="{ backgroundColor: primaryColor, color: primaryTextColor }">
       {{ displayName.slice(0, 1) }}
     </span>
     <div class="ps-compact-body">
@@ -135,11 +184,14 @@ const spriteUrl = computed(
       v-if="!imgFailed"
       :src="spriteUrl"
       :alt="displayName"
+      width="28"
+      height="28"
       class="ps-sprite-xs"
       loading="lazy"
-      @error="imgFailed = true"
+      decoding="async"
+      @error="onImgError"
     />
-    <span v-else class="ps-fallback-xs" :style="{ backgroundColor: primaryColor }">
+    <span v-else class="ps-fallback-xs" :style="{ backgroundColor: primaryColor, color: primaryTextColor }">
       {{ displayName.slice(0, 1) }}
     </span>
     <span class="ps-mini-name">{{ displayName }}</span>
@@ -200,6 +252,8 @@ const spriteUrl = computed(
   padding: 1px 7px;
   border-radius: 999px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .tone-ok {
@@ -253,14 +307,16 @@ const spriteUrl = computed(
 }
 
 .ps-name {
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--vp-c-text-1);
   line-height: 1.3;
   max-width: 100%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  word-break: break-word;
 }
 
 .ps-types {
@@ -289,11 +345,14 @@ const spriteUrl = computed(
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 7px 10px;
   border-radius: 10px;
   border: 1px solid var(--pc-border);
   border-left: 3px solid var(--ps-accent);
   background: var(--vp-c-bg);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .ps-compact.highlight {
@@ -325,27 +384,41 @@ const spriteUrl = computed(
 .ps-compact-body {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .ps-compact-name {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px 6px;
   font-size: 13.5px;
   font-weight: 700;
+  line-height: 1.35;
   color: var(--vp-c-text-1);
+  min-width: 0;
+}
+
+.ps-compact-name > span:first-child {
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .ps-inline-badge {
   font-size: 11px;
   font-weight: 700;
-  padding: 0 6px;
+  line-height: 1.5;
+  padding: 1px 7px;
   border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .ps-compact-sub {
   font-size: 11.5px;
+  line-height: 1.35;
   color: var(--vp-c-text-2);
 }
 

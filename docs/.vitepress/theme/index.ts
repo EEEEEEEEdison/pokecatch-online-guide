@@ -8,6 +8,7 @@ import FarmingGuideView from './components/FarmingGuideView.vue';
 import PriorityGuideView from './components/PriorityGuideView.vue';
 import TypeTierListView from './components/TypeTierListView.vue';
 import TypeBadgeGrid from './components/TypeBadgeGrid.vue';
+import TableQuickFilter from './components/TableQuickFilter.vue';
 import './custom.css';
 
 export default {
@@ -21,5 +22,6 @@ export default {
     app.component('PriorityGuideView', PriorityGuideView);
     app.component('TypeTierListView', TypeTierListView);
     app.component('TypeBadgeGrid', TypeBadgeGrid);
+    app.component('TableQuickFilter', TableQuickFilter);
   }
 } satisfies Theme;

@@ -13,6 +13,8 @@
   --pc-warn-bg: rgba(180, 83, 9, 0.14);
   --pc-purple: #6d28d9;
   --pc-purple-bg: rgba(109, 40, 217, 0.13);
+  --pc-danger: #dc2626;
+  --pc-danger-bg: rgba(220, 38, 38, 0.12);
   --pc-muted: var(--vp-c-text-2);
 }
 
@@ -28,6 +30,15 @@
   --pc-warn-bg: rgba(251, 191, 36, 0.16);
   --pc-purple: #c4b5fd;
   --pc-purple-bg: rgba(167, 139, 250, 0.18);
+  --pc-danger: #f87171;
+  --pc-danger-bg: rgba(248, 113, 113, 0.18);
+}
+
+/* 修复移动端全屏菜单抽屉透底问题 */
+.VPNavScreen {
+  background-color: var(--vp-c-bg) !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
 }
 
 /* 宽版心，消除拥挤感 */
@@ -100,9 +111,9 @@
 }
 
 .pc-input {
-  min-width: 220px;
-  flex: 1 1 220px;
-  max-width: 340px;
+  min-width: 240px;
+  flex: 1 1 260px;
+  max-width: 380px;
 }
 
 .pc-btn {
@@ -129,8 +140,9 @@
 }
 
 .pc-btn-danger:hover:not(:disabled) {
-  border-color: #dc2626;
-  color: #dc2626;
+  border-color: var(--pc-danger);
+  color: var(--pc-danger);
+  background: var(--pc-danger-bg);
 }
 
 .pc-team-grid-6 {
@@ -167,8 +179,24 @@
   font-size: 11.5px;
   font-weight: 700;
   color: #ffffff;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.28);
   white-space: nowrap;
+}
+
+.pc-type-pill.is-dark-text,
+.pc-type-pill[data-type='normal'],
+.pc-type-pill[data-type='fire'],
+.pc-type-pill[data-type='water'],
+.pc-type-pill[data-type='grass'],
+.pc-type-pill[data-type='electric'],
+.pc-type-pill[data-type='ice'],
+.pc-type-pill[data-type='ground'],
+.pc-type-pill[data-type='flying'],
+.pc-type-pill[data-type='psychic'],
+.pc-type-pill[data-type='bug'],
+.pc-type-pill[data-type='rock'],
+.pc-type-pill[data-type='steel'],
+.pc-type-pill[data-type='fairy'] {
+  color: #111827;
 }
 
 .pc-type-pill-lg {
@@ -313,9 +341,23 @@
 
 .pc-table-wrap {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--pc-border);
   border-radius: 10px;
   background: var(--vp-c-bg);
+}
+
+.pc-scroll-hint {
+  display: none;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--pc-muted);
+}
+
+@media (max-width: 768px) {
+  .pc-scroll-hint {
+    display: block;
+  }
 }
 
 .pc-table {
@@ -349,22 +391,56 @@
   white-space: nowrap;
 }
 
+/* 首页 5 卡片：桌面端采用 3 + 2 对称布局，避免孤立单卡 */
 .pc-roadmap-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 14px;
-  margin: 20px 0;
+  margin: 24px 0;
 }
 
 .pc-roadmap-card {
-  display: block;
-  padding: 18px;
+  grid-column: span 2;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
   border-radius: 14px;
   border: 1px solid var(--pc-border);
   background: var(--pc-card-bg);
   text-decoration: none !important;
   color: inherit !important;
   transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pc-roadmap-card:nth-child(4),
+.pc-roadmap-card:nth-child(5) {
+  grid-column: span 3;
+}
+
+@media (max-width: 960px) {
+  .pc-roadmap-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pc-roadmap-card,
+  .pc-roadmap-card:nth-child(4),
+  .pc-roadmap-card:nth-child(5) {
+    grid-column: span 1;
+  }
+  .pc-roadmap-card:last-child:nth-child(odd) {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 640px) {
+  .pc-roadmap-grid {
+    grid-template-columns: 1fr;
+  }
+  .pc-roadmap-card,
+  .pc-roadmap-card:nth-child(4),
+  .pc-roadmap-card:nth-child(5),
+  .pc-roadmap-card:last-child:nth-child(odd) {
+    grid-column: span 1;
+  }
 }
 
 .pc-roadmap-card:hover {
@@ -375,21 +451,32 @@
 
 .pc-roadmap-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.pc-roadmap-no {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 .pc-roadmap-title {
-  font-size: 16px;
+  font-size: 16.5px;
   font-weight: 700;
+  line-height: 1.35;
 }
 
 .pc-roadmap-desc {
   font-size: 13.5px;
   color: var(--pc-muted);
-  line-height: 1.6;
+  line-height: 1.65;
   margin: 0;
 }
 
@@ -398,6 +485,8 @@
     padding: 14px;
   }
   .pc-input {
+    min-width: 0;
+    width: 100%;
     max-width: none;
   }
 }

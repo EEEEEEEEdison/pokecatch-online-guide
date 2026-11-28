@@ -130,6 +130,12 @@ const filteredSpecialSteps = computed(() => {
   });
 });
 
+const showStage3Block = computed(() => {
+  if (waveFilter.value !== 'all' && waveFilter.value !== 'stage-3') return false;
+  if (statusFilter.value === 'ready') return false;
+  return waveFilter.value === 'stage-3' || filteredSpecialSteps.value.length > 0;
+});
+
 function clearFilters() {
   waveFilter.value = 'all';
   regionFilter.value = 'all';
@@ -237,9 +243,11 @@ function getEliteThreshold(tiers: Record<string, number>) {
       </div>
 
       <!-- 快捷状态切换 + 下拉与搜索 -->
-      <div class="pc-tabs" style="margin-top: 14px; margin-bottom: 10px;">
+      <div class="pc-tabs" role="tablist" aria-label="按捕获状态筛选" style="margin-top: 14px; margin-bottom: 10px;">
         <button
           type="button"
+          role="tab"
+          :aria-selected="statusFilter === 'all'"
           class="pc-tab"
           :class="{ active: statusFilter === 'all' }"
           @click="statusFilter = 'all'"
@@ -248,6 +256,8 @@ function getEliteThreshold(tiers: Record<string, number>) {
         </button>
         <button
           type="button"
+          role="tab"
+          :aria-selected="statusFilter === 'ready'"
           class="pc-tab"
           :class="{ active: statusFilter === 'ready' }"
           @click="statusFilter = 'ready'"
@@ -256,6 +266,8 @@ function getEliteThreshold(tiers: Record<string, number>) {
         </button>
         <button
           type="button"
+          role="tab"
+          :aria-selected="statusFilter === 'uncaught'"
           class="pc-tab"
           :class="{ active: statusFilter === 'uncaught' }"
           @click="statusFilter = 'uncaught'"
@@ -284,8 +296,8 @@ function getEliteThreshold(tiers: Record<string, number>) {
           v-model="query"
           class="pc-input"
           type="search"
-          placeholder="搜索神兽名或队员名"
-          aria-label="搜索神兽名或队员名"
+          placeholder="筛选路线中的神兽或队员名"
+          aria-label="筛选路线中的神兽或队员名"
         />
 
         <button
@@ -339,6 +351,7 @@ function getEliteThreshold(tiers: Record<string, number>) {
 
             <div class="step-right">
               <div class="step-top-meta">
+                <span v-if="isCaught(s.foeId)" class="pc-badge pc-badge-ok">已捕获</span>
                 <span
                   class="pc-badge pc-badge-lg"
                   :class="s.winRate >= 90 ? 'pc-badge-ok' : 'pc-badge-warn'"
@@ -381,13 +394,13 @@ function getEliteThreshold(tiers: Record<string, number>) {
       </div>
 
       <!-- 第三阶段：精英前置 + 7 特殊形态 -->
-      <div v-if="waveFilter === 'all' || waveFilter === 'stage-3'" class="stage-block">
+      <div v-if="showStage3Block" class="stage-block">
         <div class="pc-section-title">
           <span>第三阶段：最后 7 个精英前置特殊形态（#54~#60）</span>
         </div>
 
         <div class="pc-table-wrap" style="margin-bottom: 14px;">
-          <table class="pc-table">
+          <table class="pc-table elite-table">
             <thead>
               <tr>
                 <th>精英前置战（限 1 传说）</th>
@@ -402,7 +415,7 @@ function getEliteThreshold(tiers: Record<string, number>) {
             <tbody>
               <tr v-for="e in snowballData.elitePrereqs" :key="e.key">
                 <td><strong>{{ e.label }}</strong></td>
-                <td>
+                <td class="elite-team-cell">
                   <div class="pc-poke-chain">
                     <PokemonSlot
                       v-for="(tid, idx) in e.team"
@@ -426,7 +439,11 @@ function getEliteThreshold(tiers: Record<string, number>) {
           </table>
         </div>
 
-        <div v-if="filteredSpecialSteps.length" class="step-list">
+        <div v-if="!filteredSpecialSteps.length" class="pc-empty">
+          没有符合条件的第 3 阶段神兽。清空筛选条件后可查看全部 7 个特殊形态。
+        </div>
+
+        <div v-else class="step-list">
           <div
             v-for="s in filteredSpecialSteps"
             :key="s.step"
@@ -453,6 +470,7 @@ function getEliteThreshold(tiers: Record<string, number>) {
             </div>
             <div class="step-right">
               <div class="step-top-meta">
+                <span v-if="isCaught(s.foeId)" class="pc-badge pc-badge-ok">已捕获</span>
                 <span class="pc-badge pc-badge-lg pc-badge-ok">裸面板 {{ s.winRate }}%</span>
                 <span class="pc-badge pc-badge-neutral">平均 {{ s.avgTurns }} 回合</span>
               </div>
@@ -524,7 +542,15 @@ function getEliteThreshold(tiers: Record<string, number>) {
 
 .reset-warn {
   font-size: 12.5px;
-  color: #dc2626;
+  color: var(--pc-danger);
+}
+
+.elite-table {
+  min-width: 760px;
+}
+
+.elite-team-cell {
+  min-width: 280px;
 }
 
 .progress-track {
@@ -568,12 +594,13 @@ function getEliteThreshold(tiers: Record<string, number>) {
 }
 
 .step-card.caught {
-  opacity: 0.52;
+  background: var(--vp-c-bg-soft);
   border-style: dashed;
 }
 
 .step-left {
-  flex: 0 0 250px;
+  flex: 0 1 280px;
+  min-width: 0;
 }
 
 .step-check-wrap {
@@ -581,6 +608,12 @@ function getEliteThreshold(tiers: Record<string, number>) {
   align-items: center;
   gap: 10px;
   cursor: pointer;
+  min-width: 0;
+}
+
+.step-check-wrap :deep(.ps-compact) {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .big-checkbox {
@@ -592,7 +625,8 @@ function getEliteThreshold(tiers: Record<string, number>) {
 }
 
 .step-right {
-  flex: 1 1 380px;
+  flex: 1 1 320px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;

@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import metaData from '../../data/meta.json';
 import pokemonIndex from '../../data/pokemon-index.json';
+import { getTypeTextColor } from '../utils/typeColor';
 
 type PokeInfo = {
   id: number;
@@ -33,7 +34,13 @@ const typeStats = computed(() => {
   <div class="type-grid">
     <div v-for="t in typeStats" :key="t.key" class="type-card">
       <div class="type-card-head">
-        <span class="pc-type-pill" :style="{ backgroundColor: t.color }">{{ t.zh }}</span>
+        <span
+          class="pc-type-pill"
+          :data-type="t.key"
+          :style="{ backgroundColor: t.color, color: getTypeTextColor(t.key) }"
+        >
+          {{ t.zh }}
+        </span>
         <span class="type-total">{{ t.total }} 种</span>
       </div>
       <div class="type-meta">

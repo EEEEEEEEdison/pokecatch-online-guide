@@ -5,13 +5,16 @@ import PokemonSlot from './PokemonSlot.vue';
 
 const WEATHER_ZH: Record<string, string> = {
   clear: '晴朗',
+  'clear(动态)': '晴朗（动态）',
   sun: '大晴天',
   rain: '下雨',
   storm: '雷暴',
   sand: '沙暴',
   snow: '下雪',
   ash: '火山灰',
-  fog: '浓雾'
+  fog: '浓雾',
+  breeze: '微风',
+  gale: '强风'
 };
 
 const mode = ref<'progression' | 'global' | 'universal'>('progression');
@@ -88,6 +91,8 @@ async function copyTeam(key: string, names: string[]) {
     <div class="pc-tabs" role="tablist" aria-label="选择神兽阵容模式">
       <button
         type="button"
+        role="tab"
+        :aria-selected="mode === 'progression'"
         class="pc-tab"
         :class="{ active: mode === 'progression' }"
         @click="mode = 'progression'"
@@ -96,6 +101,8 @@ async function copyTeam(key: string, names: string[]) {
       </button>
       <button
         type="button"
+        role="tab"
+        :aria-selected="mode === 'global'"
         class="pc-tab"
         :class="{ active: mode === 'global' }"
         @click="mode = 'global'"
@@ -104,6 +111,8 @@ async function copyTeam(key: string, names: string[]) {
       </button>
       <button
         type="button"
+        role="tab"
+        :aria-selected="mode === 'universal'"
         class="pc-tab"
         :class="{ active: mode === 'universal' }"
         @click="mode = 'universal'"
@@ -125,8 +134,8 @@ async function copyTeam(key: string, names: string[]) {
           v-model="query"
           class="pc-input"
           type="search"
-          placeholder="搜索神兽名或队员名，例如：超梦"
-          aria-label="搜索神兽名或队员名"
+          placeholder="搜索单 Boss 名或队员名，例如：超梦"
+          aria-label="搜索单 Boss 名或队员名"
         />
 
         <button
@@ -161,6 +170,7 @@ async function copyTeam(key: string, names: string[]) {
           <!-- 醒目 Boss 摘要条 -->
           <div class="pc-hero-banner">
             <PokemonSlot
+              :key="activeBoss.key"
               :id="activeBoss.foeId"
               :name="activeBoss.nameZh"
               :badge-text="activeBoss.regionZh"
