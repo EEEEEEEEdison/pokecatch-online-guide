@@ -100,6 +100,24 @@ if (fs.existsSync(chaptersPath)) {
   writeJson('chapters.json', chRaw);
 }
 
+// 栏目 2：刷钱与刷经验
+const farmingPath = path.join(DATA_ROOT, 'rankings', 'farming_guide.json');
+if (fs.existsSync(farmingPath)) {
+  writeJson('farming.json', JSON.parse(fs.readFileSync(farmingPath, 'utf8')));
+}
+
+// 栏目 4：培育异色与进阶优先级
+const priorityPath = path.join(DATA_ROOT, 'rankings', 'priority_guide.json');
+if (fs.existsSync(priorityPath)) {
+  writeJson('priority.json', JSON.parse(fs.readFileSync(priorityPath, 'utf8')));
+}
+
+// 栏目 5：各属性宝可梦强度一览
+const typeTiersPath = path.join(DATA_ROOT, 'rankings', 'type_tiers.json');
+if (fs.existsSync(typeTiersPath)) {
+  writeJson('type-tiers.json', JSON.parse(fs.readFileSync(typeTiersPath, 'utf8')));
+}
+
 // 栏目 3A：零传说起步全 60 神兽滚雪球路线
 const snowballRaw = readJson('rankings/snowball_plan.json');
 const mainSteps = snowballRaw.mainSnowball53.steps.map((s) => ({

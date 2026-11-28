@@ -4,7 +4,7 @@ layout: home
 hero:
   name: PokeCatch Online
   text: 实测攻略站
-  tagline: 基于 v0.5.182 原版战斗引擎蒙特卡洛验真的开荒阵容、最速全神兽路线与养成参考
+  tagline: 基于 v0.5.182 原版战斗引擎蒙特卡洛验真的全 5 大核心实测栏目
   actions:
     - theme: brand
       text: 查看开荒队伍
@@ -27,10 +27,10 @@ const sections = [
   },
   {
     title: '2. 刷钱刷经验技巧与配队',
-    status: '测算中',
-    ready: false,
+    status: '已上线',
+    ready: true,
     link: '/guide/farming',
-    desc: '金钱与经验结算公式拆解、各进度高效率挂机地图与速刷配队方案。'
+    desc: '源码金钱与经验结算公式拆解、各地区黄金挂机图、速刷配队、糖果工厂实测与商店糖果性价比。'
   },
   {
     title: '3. 最速抓全神兽',
@@ -41,17 +41,17 @@ const sections = [
   },
   {
     title: '4. 培育异色与进阶优先级',
-    status: '测算中',
-    ready: false,
+    status: '已上线',
+    ready: true,
     link: '/guide/shiny-rank-priority',
-    desc: '结合精英前置硬门槛与跨场景复用率，整理异色培养与地下宝石升阶推荐顺序。'
+    desc: '非传说与传说 T0/T1/T2 培养优先级榜、培育屋 1/8 刷闪公式、Rank 1~5 收益表与地下洞窟 6 主题速刷队。'
   },
   {
     title: '5. 各属性宝可梦强度一览',
-    status: '测算中',
-    ready: false,
+    status: '已上线',
+    ready: true,
     link: '/guide/type-tier-list',
-    desc: '按 18 属性结合本作面板、实际招式池与模拟表现汇总常规与传说强度梯度。'
+    desc: '覆盖 377 只终极形态，按 18 属性结合真实招式池与全模式实测战绩划定 S/A/B 梯度。'
   }
 ];
 </script>

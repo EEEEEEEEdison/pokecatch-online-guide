@@ -20,15 +20,10 @@ export default defineConfig({
     nav: [
       { text: '首页', link: '/' },
       { text: '全地区开荒队伍', link: '/guide/progression-teams' },
+      { text: '刷钱刷经验', link: '/guide/farming' },
       { text: '最速抓全神兽', link: '/guide/legendary-route' },
-      {
-        text: '筹备栏目',
-        items: [
-          { text: '刷钱刷经验技巧与配队', link: '/guide/farming' },
-          { text: '培育异色与进阶优先级', link: '/guide/shiny-rank-priority' },
-          { text: '各属性宝可梦强度一览', link: '/guide/type-tier-list' }
-        ]
-      }
+      { text: '异色与进阶优先级', link: '/guide/shiny-rank-priority' },
+      { text: '各属性强度一览', link: '/guide/type-tier-list' }
     ],
 
     sidebar: [
