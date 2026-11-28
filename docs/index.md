@@ -23,7 +23,7 @@ const sections = [
     status: '已上线',
     ready: true,
     link: '/guide/progression-teams',
-    desc: '关都至合众五地区严格当前进度合法池、四天王与冠军全程不切队 Top 10 实测阵容。'
+    desc: '五地区 84 章卡关速查：逐章单宠破关大腿、推荐等级、6 人主队与抓捕地点；四天王至冠军全程不切队。'
   },
   {
     title: '2. 刷钱刷经验技巧与配队',

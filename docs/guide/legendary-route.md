@@ -1,8 +1,12 @@
+---
+aside: false
+---
+
 # 最速抓全神兽
 
 本路线用最少非传说起步，按前置依赖顺序“以神打神”。覆盖 53 只无精英锁神兽与 7 个精英前置特殊形态（共 60/60）。
 
-<details>
+<details class="pc-details">
 <summary>查看实测口径与规则</summary>
 
 - **游戏版本**：PokeCatch Online `v0.5.182`（Build `24d8edf84e`）原版战斗引擎。

@@ -24,7 +24,6 @@ function writeJson(filename, data) {
 
 console.log('同步攻略数据到 VitePress...');
 
-// 1. 元信息与属性字典
 const meta = readJson('meta.json');
 const typesRaw = readJson('raw/types.json');
 const typeMap = {};
@@ -32,14 +31,23 @@ for (const [k, v] of Object.entries(typesRaw.types || {})) {
   typeMap[k] = { key: k, zh: v.zh, color: v.color };
 }
 
-// 2. 精简图鉴索引（用于展示属性徽章、编号、类型等）
+function cleanFormName(name) {
+  if (!name) return '';
+  return name.replace(/（([^（）]+)）（\1）/g, '（$1）');
+}
+
 const pokedexRaw = readJson('raw/pokedex.json');
 const pokemonIndex = {};
 for (const p of pokedexRaw) {
+  const fullName =
+    p.formZh && !p.nameZh.includes(p.formZh)
+      ? `${p.nameZh}（${p.formZh}）`
+      : p.nameZh;
   pokemonIndex[p.id] = {
     id: p.id,
     num: p.num,
-    nameZh: p.nameZh,
+    nameZh: cleanFormName(fullName),
+    baseNameZh: p.nameZh,
     formZh: p.formZh || null,
     types: p.types || [],
     typesZh: p.typesZh || [],
@@ -59,7 +67,7 @@ writeJson('meta.json', {
 
 writeJson('pokemon-index.json', pokemonIndex);
 
-// 3. 栏目 1：五地区开荒与联盟 Top10（不中途切队）
+// 栏目 1A：五地区联盟不切队 Top 10
 const leaguesRaw = readJson('rankings/leagues_top10.json');
 writeJson('leagues.json', {
   gameVersion: leaguesRaw.gameVersion,
@@ -68,7 +76,31 @@ writeJson('leagues.json', {
   leagues: leaguesRaw.leagues
 });
 
-// 4. 栏目 3A：零传说起步全 60 神兽滚雪球路线
+// 栏目 1B：全五地区 84 章分章开荒数据
+const chaptersPath = path.join(DATA_ROOT, 'rankings', 'chapters_guide.json');
+if (fs.existsSync(chaptersPath)) {
+  const chRaw = JSON.parse(fs.readFileSync(chaptersPath, 'utf8'));
+  for (const ch of chRaw.chapters || []) {
+    if (ch.enemyTeam) {
+      ch.enemyTeam.forEach((f) => {
+        f.nameZh = cleanFormName(f.nameZh);
+      });
+    }
+    if (ch.soloMvp) {
+      ch.soloMvp.forEach((m) => {
+        m.nameZh = cleanFormName(m.nameZh);
+      });
+    }
+    if (ch.recommendedTeams) {
+      ch.recommendedTeams.forEach((t) => {
+        t.namesZh = (t.namesZh || []).map(cleanFormName);
+      });
+    }
+  }
+  writeJson('chapters.json', chRaw);
+}
+
+// 栏目 3A：零传说起步全 60 神兽滚雪球路线
 const snowballRaw = readJson('rankings/snowball_plan.json');
 const mainSteps = snowballRaw.mainSnowball53.steps.map((s) => ({
   step: s.step,
@@ -125,7 +157,7 @@ writeJson('snowball.json', {
   specialSteps
 });
 
-// 5. 栏目 3B：全神兽单 Boss Top10 速查（开荒池 + 通池终局）与单队通刷参考
+// 栏目 3B：全神兽单 Boss Top 10 速查与单队通刷参考
 const legendsProg = readJson('rankings/legends_top10.json');
 const legendsGlobal = readJson('rankings/legends_top10_global.json');
 const universalRaw = readJson('rankings/universal_team.json');
@@ -184,7 +216,7 @@ writeJson('legends-lookup.json', {
   }
 });
 
-// 6. 同步基础参考手册（附录）
+// 基础参考手册
 const refCopies = [
   ['guide/03-传说与幻之宝可梦获取指南.md', 'legendary-obtaining.md'],
   ['guide/04-进化条件与特殊形态大全.md', 'evolutions.md']

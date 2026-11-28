@@ -1,20 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import snowballData from '../../data/snowball.json';
-import pokemonIndex from '../../data/pokemon-index.json';
-import metaData from '../../data/meta.json';
-
-type PokeInfo = {
-  id: number;
-  num: number;
-  nameZh: string;
-  types: string[];
-  typesZh: string[];
-};
+import PokemonSlot from './PokemonSlot.vue';
 
 const STORAGE_KEY = 'pc-snowball-caught-v1';
-const pokedex = pokemonIndex as Record<string, PokeInfo>;
-const typeMap = metaData.types as Record<string, { zh: string; color: string }>;
 
 const REGION_ZH: Record<string, string> = {
   kanto: '关都',
@@ -25,17 +14,17 @@ const REGION_ZH: Record<string, string> = {
 };
 
 const STARTER_NOTES: Record<number, string> = {
-  589: '第 1 波破冰核心：钢抗超能，高威力虫系招式速杀湖神与拉帝双神。',
-  625: '第 1 波破冰核心：恶系免疫超能，锁死超能系游走与湖神。',
-  248: '破冰兼后期复用：兼顾代欧奇希斯、凤王以及精英 I 骑拉帝纳/莱希拉姆。',
-  464: '把凤王胜率从 78% 提到 100%，后期复用于精英 I 捷克罗姆/莱希拉姆。'
+  589: '第 1 波破冰核心：钢抗超能，虫系高爆发速杀湖神与拉帝双神',
+  625: '第 1 波破冰核心：恶系免疫超能，稳压超能游走与湖神',
+  248: '前期破冰 + 凤王主力，后期复用精英 I 骑拉帝纳/莱希拉姆',
+  464: '把凤王胜率提到 100%，后期复用精英 I 捷克罗姆/莱希拉姆'
 };
 
 const caughtSet = ref<Set<number>>(new Set());
 const waveFilter = ref('all');
 const regionFilter = ref('all');
+const statusFilter = ref<'all' | 'ready' | 'uncaught'>('all');
 const query = ref('');
-const onlyUncaught = ref(false);
 const confirmReset = ref(false);
 
 onMounted(() => {
@@ -48,7 +37,7 @@ onMounted(() => {
       }
     }
   } catch {
-    // 忽略本地存储读取异常
+    // 忽略本地存储异常
   }
 });
 
@@ -58,7 +47,7 @@ watch(
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify([...val]));
     } catch {
-      // 忽略本地存储写入异常
+      // 忽略本地存储异常
     }
   },
   { deep: true }
@@ -66,16 +55,17 @@ watch(
 
 function toggleCaught(id: number) {
   const next = new Set(caughtSet.value);
-  if (next.has(id)) {
-    next.delete(id);
-  } else {
-    next.add(id);
-  }
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
   caughtSet.value = next;
 }
 
 function isCaught(id: number) {
   return caughtSet.value.has(id);
+}
+
+function getMissingPrereqs(prereqs: { id: number; nameZh: string }[]) {
+  return prereqs.filter((p) => !caughtSet.value.has(p.id));
 }
 
 const allWaveNumbers = computed(() => {
@@ -88,16 +78,18 @@ const totalTargets = snowballData.mainSteps.length + snowballData.specialSteps.l
 
 const caughtCount = computed(() => {
   let count = 0;
-  for (const s of snowballData.mainSteps) {
-    if (caughtSet.value.has(s.foeId)) count++;
-  }
-  for (const s of snowballData.specialSteps) {
-    if (caughtSet.value.has(s.foeId)) count++;
-  }
+  for (const s of snowballData.mainSteps) if (caughtSet.value.has(s.foeId)) count++;
+  for (const s of snowballData.specialSteps) if (caughtSet.value.has(s.foeId)) count++;
   return count;
 });
 
 const progressPct = computed(() => Math.round((caughtCount.value / totalTargets) * 100));
+
+const readyNowCount = computed(() => {
+  return snowballData.mainSteps.filter(
+    (s) => !caughtSet.value.has(s.foeId) && getMissingPrereqs(s.prereqs).length === 0
+  ).length;
+});
 
 const normalizedQuery = computed(() => query.value.trim().toLowerCase());
 
@@ -105,7 +97,13 @@ const filteredMainSteps = computed(() => {
   return snowballData.mainSteps.filter((s) => {
     if (waveFilter.value !== 'all' && waveFilter.value !== `w-${s.wave}`) return false;
     if (regionFilter.value !== 'all' && s.region !== regionFilter.value) return false;
-    if (onlyUncaught.value && caughtSet.value.has(s.foeId)) return false;
+    if (statusFilter.value === 'uncaught' && caughtSet.value.has(s.foeId)) return false;
+    if (
+      statusFilter.value === 'ready' &&
+      (caughtSet.value.has(s.foeId) || getMissingPrereqs(s.prereqs).length > 0)
+    ) {
+      return false;
+    }
     if (normalizedQuery.value) {
       const q = normalizedQuery.value;
       const hitTarget = s.nameZh.toLowerCase().includes(q);
@@ -118,9 +116,10 @@ const filteredMainSteps = computed(() => {
 
 const filteredSpecialSteps = computed(() => {
   if (waveFilter.value !== 'all' && waveFilter.value !== 'stage-3') return [];
+  if (statusFilter.value === 'ready') return [];
   return snowballData.specialSteps.filter((s) => {
     if (regionFilter.value !== 'all' && s.region !== regionFilter.value) return false;
-    if (onlyUncaught.value && caughtSet.value.has(s.foeId)) return false;
+    if (statusFilter.value === 'uncaught' && caughtSet.value.has(s.foeId)) return false;
     if (normalizedQuery.value) {
       const q = normalizedQuery.value;
       const hitTarget = s.nameZh.toLowerCase().includes(q);
@@ -131,25 +130,11 @@ const filteredSpecialSteps = computed(() => {
   });
 });
 
-function getTypes(id: number) {
-  const p = pokedex[String(id)];
-  if (!p) return [];
-  return p.types.map((t, i) => ({
-    key: t,
-    zh: p.typesZh[i] || typeMap[t]?.zh || t,
-    color: typeMap[t]?.color || '#888888'
-  }));
-}
-
-function getMissingPrereqs(prereqs: { id: number; nameZh: string }[]) {
-  return prereqs.filter((p) => !caughtSet.value.has(p.id));
-}
-
 function clearFilters() {
   waveFilter.value = 'all';
   regionFilter.value = 'all';
+  statusFilter.value = 'all';
   query.value = '';
-  onlyUncaught.value = false;
 }
 
 function resetProgress() {
@@ -174,51 +159,56 @@ function getEliteThreshold(tiers: Record<string, number>) {
 
 <template>
   <div class="snowball-wrap">
-    <!-- 起步 4 宠卡片 -->
+    <!-- 第一阶段：4 只核心起步非传说 -->
     <div class="pc-panel">
-      <div class="section-head">
-        <strong>第一阶段：4 只核心起步非传说（Lv.100 裸面板）</strong>
-        <span class="pc-badge pc-badge-ok">53 步最低胜率 {{ snowballData.starters.minStepWinRate }}%</span>
-      </div>
-      <div class="starter-grid">
-        <div
-          v-for="(id, idx) in snowballData.starters.ids"
-          :key="id"
-          class="starter-card"
-        >
-          <div class="starter-head">
-            <span class="starter-name">{{ snowballData.starters.namesZh[idx] }}</span>
-            <span class="pc-poke-num">#{{ id }}</span>
+      <div class="pc-hero-banner" style="margin-bottom: 14px;">
+        <div>
+          <span class="pc-badge pc-badge-ok">第 1 阶段 · 零传说起步</span>
+          <h3 class="banner-title">先练满这 4 只非传说，即可滚通 53 只无精英锁神兽</h3>
+        </div>
+        <div class="pc-kpi-row">
+          <div class="pc-kpi">
+            <div class="pc-kpi-label">起步非传说</div>
+            <div class="pc-kpi-val brand">4 只</div>
           </div>
-          <div class="starter-types">
-            <span
-              v-for="t in getTypes(id)"
-              :key="t.key"
-              class="pc-type-pill"
-              :style="{ backgroundColor: t.color }"
-            >
-              {{ t.zh }}
-            </span>
+          <div class="pc-kpi">
+            <div class="pc-kpi-label">53 步最低胜率</div>
+            <div class="pc-kpi-val ok">{{ snowballData.starters.minStepWinRate }}%</div>
           </div>
-          <p class="starter-note">{{ STARTER_NOTES[id] }}</p>
         </div>
       </div>
-      <details class="mini-details">
+
+      <div class="starter-grid-4">
+        <PokemonSlot
+          v-for="(id, idx) in snowballData.starters.ids"
+          :key="id"
+          :id="id"
+          :name="snowballData.starters.namesZh[idx]"
+          :slot-no="idx + 1"
+          badge-text="起步必练"
+          badge-tone="brand"
+          :sub-text="STARTER_NOTES[id]"
+          variant="card"
+        />
+      </div>
+
+      <details class="pc-details">
         <summary>3 只极限省宠方案（省去超甲狂犀）</summary>
-        <p>
+        <p style="margin: 0; font-size: 13.5px; color: var(--pc-muted);">
           如果接受凤王单关胜率为 78%，可先只练骑士蜗牛、劈斩司令、班基拉斯 3 只非传说，凤王改用
           <code>班基拉斯 → 雷吉洛克 → 代拉基翁 → 捷克罗姆 → 帕路奇亚 → 盖欧卡</code>，过关后时拉比仍为 100%。
         </p>
       </details>
     </div>
 
-    <!-- 进度条与筛选控制 -->
+    <!-- 进度条与筛选面板 -->
     <div class="pc-panel">
       <div class="progress-head">
-        <div>
-          <strong>捕获进度：{{ caughtCount }} / {{ totalTargets }}（{{ progressPct }}%）</strong>
-          <div class="progress-sub">勾选状态自动保存在当前浏览器本地。</div>
+        <div class="progress-kpi">
+          <span class="progress-main">捕获进度：{{ caughtCount }} / {{ totalTargets }}（{{ progressPct }}%）</span>
+          <span class="pc-badge pc-badge-ok">当前可直接挑战：{{ readyNowCount }} 只</span>
         </div>
+
         <div class="reset-box">
           <template v-if="!confirmReset">
             <button
@@ -246,7 +236,35 @@ function getEliteThreshold(tiers: Record<string, number>) {
         <div class="progress-fill" :style="{ width: `${progressPct}%` }" />
       </div>
 
-      <div class="pc-controls" style="margin-top: 14px;">
+      <!-- 快捷状态切换 + 下拉与搜索 -->
+      <div class="pc-tabs" style="margin-top: 14px; margin-bottom: 10px;">
+        <button
+          type="button"
+          class="pc-tab"
+          :class="{ active: statusFilter === 'all' }"
+          @click="statusFilter = 'all'"
+        >
+          全部 60 只
+        </button>
+        <button
+          type="button"
+          class="pc-tab"
+          :class="{ active: statusFilter === 'ready' }"
+          @click="statusFilter = 'ready'"
+        >
+          当前可打（{{ readyNowCount }}）
+        </button>
+        <button
+          type="button"
+          class="pc-tab"
+          :class="{ active: statusFilter === 'uncaught' }"
+          @click="statusFilter = 'uncaught'"
+        >
+          未捕获（{{ totalTargets - caughtCount }}）
+        </button>
+      </div>
+
+      <div class="pc-controls">
         <select v-model="waveFilter" class="pc-select" aria-label="按波次筛选">
           <option value="all">全部波次（#1~#60）</option>
           <option v-for="w in allWaveNumbers" :key="w" :value="`w-${w}`">
@@ -266,17 +284,12 @@ function getEliteThreshold(tiers: Record<string, number>) {
           v-model="query"
           class="pc-input"
           type="search"
-          placeholder="搜索目标神兽或上场队员"
-          aria-label="搜索目标神兽或上场队员"
+          placeholder="搜索神兽名或队员名"
+          aria-label="搜索神兽名或队员名"
         />
 
-        <label class="checkbox-inline">
-          <input v-model="onlyUncaught" type="checkbox" />
-          <span>仅看未捕获</span>
-        </label>
-
         <button
-          v-if="waveFilter !== 'all' || regionFilter !== 'all' || query || onlyUncaught"
+          v-if="waveFilter !== 'all' || regionFilter !== 'all' || statusFilter !== 'all' || query"
           type="button"
           class="pc-btn"
           @click="clearFilters"
@@ -287,9 +300,9 @@ function getEliteThreshold(tiers: Record<string, number>) {
 
       <!-- 第二阶段：53 只无精英锁神兽 -->
       <div v-if="waveFilter !== 'stage-3'" class="stage-block">
-        <h3 class="stage-title">
-          第二阶段：53 只无精英锁神兽分波路线（显示 {{ filteredMainSteps.length }} 项）
-        </h3>
+        <div class="pc-section-title">
+          <span>第二阶段：53 只无精英锁神兽分波路线（显示 {{ filteredMainSteps.length }} 项）</span>
+        </div>
 
         <div v-if="!filteredMainSteps.length" class="pc-empty">
           没有符合条件的神兽步骤。清空筛选条件后可查看全部 53 步路线。
@@ -300,84 +313,78 @@ function getEliteThreshold(tiers: Record<string, number>) {
             v-for="s in filteredMainSteps"
             :key="s.step"
             class="step-card"
-            :class="{ caught: isCaught(s.foeId) }"
+            :class="{
+              caught: isCaught(s.foeId),
+              ready: !isCaught(s.foeId) && getMissingPrereqs(s.prereqs).length === 0
+            }"
           >
-            <div class="step-head">
-              <label class="step-check">
+            <div class="step-left">
+              <label class="step-check-wrap">
                 <input
                   type="checkbox"
+                  class="big-checkbox"
                   :checked="isCaught(s.foeId)"
                   @change="toggleCaught(s.foeId)"
                 />
-                <span class="step-no">#{{ s.step }}</span>
-                <span class="wave-tag">第 {{ s.wave }} 波</span>
-                <span class="step-name">{{ s.nameZh }}</span>
+                <PokemonSlot
+                  :id="s.foeId"
+                  :name="s.nameZh"
+                  :badge-text="`#${s.step}`"
+                  badge-tone="brand"
+                  :sub-text="`第 ${s.wave} 波 · ${REGION_ZH[s.region] || s.region}${s.kind === 'roam' ? ' · 游走' : ''}`"
+                  variant="compact"
+                />
               </label>
+            </div>
 
-              <div class="step-meta">
-                <span class="pc-badge pc-badge-neutral">
-                  {{ REGION_ZH[s.region] || s.region }}{{ s.kind === 'roam' ? ' · 游走' : '' }}
-                </span>
+            <div class="step-right">
+              <div class="step-top-meta">
                 <span
-                  class="pc-badge"
+                  class="pc-badge pc-badge-lg"
                   :class="s.winRate >= 90 ? 'pc-badge-ok' : 'pc-badge-warn'"
                 >
-                  {{ s.winRate }}%
+                  胜率 {{ s.winRate }}%
                 </span>
-                <span class="pc-badge pc-badge-neutral">
-                  {{ s.avgTurns }} 回合
-                </span>
-              </div>
-            </div>
-
-            <div v-if="s.prereqs.length" class="step-prereq">
-              <span class="prereq-label">解锁前置：</span>
-              <template v-if="getMissingPrereqs(s.prereqs).length === 0">
-                <span class="pc-badge pc-badge-ok">前置已齐</span>
-              </template>
-              <template v-else>
-                <span
-                  v-for="p in s.prereqs"
-                  :key="p.id"
-                  class="prereq-chip"
-                  :class="{ done: isCaught(p.id) }"
-                >
-                  {{ p.nameZh }}
-                </span>
-              </template>
-            </div>
-
-            <div class="pc-poke-chain">
-              <template v-for="(tid, idx) in s.teamIds" :key="`${s.step}-${tid}-${idx}`">
-                <span
-                  class="pc-poke-chip"
-                  :class="{
-                    highlight:
-                      normalizedQuery &&
-                      s.teamNamesZh[idx].toLowerCase().includes(normalizedQuery)
-                  }"
-                >
-                  <span class="pc-type-dots">
-                    <span
-                      v-for="t in getTypes(tid)"
-                      :key="t.key"
-                      class="pc-type-dot"
-                      :style="{ backgroundColor: t.color }"
-                      :title="t.zh"
-                    />
+                <span class="pc-badge pc-badge-neutral">平均 {{ s.avgTurns }} 回合</span>
+                <template v-if="s.prereqs.length">
+                  <span v-if="getMissingPrereqs(s.prereqs).length === 0" class="pc-badge pc-badge-ok">
+                    前置已齐
                   </span>
-                  <span>{{ s.teamNamesZh[idx] }}</span>
-                </span>
-                <span v-if="idx < s.teamIds.length - 1" class="pc-arrow">→</span>
-              </template>
+                  <span v-else class="prereq-inline">
+                    需先抓：
+                    <span
+                      v-for="p in s.prereqs"
+                      :key="p.id"
+                      class="prereq-chip"
+                      :class="{ done: isCaught(p.id) }"
+                    >
+                      {{ p.nameZh }}
+                    </span>
+                  </span>
+                </template>
+              </div>
+
+              <div class="pc-poke-chain">
+                <PokemonSlot
+                  v-for="(tid, idx) in s.teamIds"
+                  :key="`${s.step}-${tid}-${idx}`"
+                  :id="tid"
+                  :name="s.teamNamesZh[idx]"
+                  :slot-no="idx + 1"
+                  :highlight="Boolean(normalizedQuery && s.teamNamesZh[idx].toLowerCase().includes(normalizedQuery))"
+                  variant="mini"
+                />
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- 第三阶段：精英前置门槛 + 7 特殊形态本体 -->
+      <!-- 第三阶段：精英前置 + 7 特殊形态 -->
       <div v-if="waveFilter === 'all' || waveFilter === 'stage-3'" class="stage-block">
-        <h3 class="stage-title">第三阶段：最后 7 个精英前置特殊形态（#54~#60）</h3>
+        <div class="pc-section-title">
+          <span>第三阶段：最后 7 个精英前置特殊形态（#54~#60）</span>
+        </div>
 
         <div class="pc-table-wrap" style="margin-bottom: 14px;">
           <table class="pc-table">
@@ -395,7 +402,18 @@ function getEliteThreshold(tiers: Record<string, number>) {
             <tbody>
               <tr v-for="e in snowballData.elitePrereqs" :key="e.key">
                 <td><strong>{{ e.label }}</strong></td>
-                <td>{{ e.teamNamesZh.join(' → ') }}</td>
+                <td>
+                  <div class="pc-poke-chain">
+                    <PokemonSlot
+                      v-for="(tid, idx) in e.team"
+                      :key="`${e.key}-${tid}-${idx}`"
+                      :id="tid"
+                      :name="e.teamNamesZh[idx]"
+                      :slot-no="idx + 1"
+                      variant="mini"
+                    />
+                  </div>
+                </td>
                 <td class="pc-num">{{ e.tiers.raw_R0 }}%</td>
                 <td class="pc-num">{{ e.tiers.shiny_taste_R0 }}%</td>
                 <td class="pc-num">{{ e.tiers.shiny_taste_R1 }}%</td>
@@ -408,52 +426,46 @@ function getEliteThreshold(tiers: Record<string, number>) {
           </table>
         </div>
 
-        <div v-if="!filteredSpecialSteps.length" class="pc-empty">
-          没有符合条件的第 3 阶段形态。清空筛选条件后可查看全部 7 项。
-        </div>
-
-        <div v-else class="step-list">
+        <div v-if="filteredSpecialSteps.length" class="step-list">
           <div
             v-for="s in filteredSpecialSteps"
             :key="s.step"
             class="step-card"
             :class="{ caught: isCaught(s.foeId) }"
           >
-            <div class="step-head">
-              <label class="step-check">
+            <div class="step-left">
+              <label class="step-check-wrap">
                 <input
                   type="checkbox"
+                  class="big-checkbox"
                   :checked="isCaught(s.foeId)"
                   @change="toggleCaught(s.foeId)"
                 />
-                <span class="step-no">#{{ s.step }}</span>
-                <span class="wave-tag">第 3 阶段</span>
-                <span class="step-name">{{ s.nameZh }}</span>
+                <PokemonSlot
+                  :id="s.foeId"
+                  :name="s.nameZh"
+                  :badge-text="`#${s.step}`"
+                  badge-tone="brand"
+                  :sub-text="`第 3 阶段 · ${REGION_ZH[s.region] || s.region}`"
+                  variant="compact"
+                />
               </label>
-
-              <div class="step-meta">
-                <span class="pc-badge pc-badge-neutral">{{ REGION_ZH[s.region] || s.region }}</span>
-                <span class="pc-badge pc-badge-ok">{{ s.winRate }}%（裸面板）</span>
-                <span class="pc-badge pc-badge-neutral">{{ s.avgTurns }} 回合</span>
-              </div>
             </div>
-
-            <div class="pc-poke-chain">
-              <template v-for="(tid, idx) in s.teamIds" :key="`${s.step}-${tid}-${idx}`">
-                <span class="pc-poke-chip">
-                  <span class="pc-type-dots">
-                    <span
-                      v-for="t in getTypes(tid)"
-                      :key="t.key"
-                      class="pc-type-dot"
-                      :style="{ backgroundColor: t.color }"
-                      :title="t.zh"
-                    />
-                  </span>
-                  <span>{{ s.teamNamesZh[idx] }}</span>
-                </span>
-                <span v-if="idx < s.teamIds.length - 1" class="pc-arrow">→</span>
-              </template>
+            <div class="step-right">
+              <div class="step-top-meta">
+                <span class="pc-badge pc-badge-lg pc-badge-ok">裸面板 {{ s.winRate }}%</span>
+                <span class="pc-badge pc-badge-neutral">平均 {{ s.avgTurns }} 回合</span>
+              </div>
+              <div class="pc-poke-chain">
+                <PokemonSlot
+                  v-for="(tid, idx) in s.teamIds"
+                  :key="`${s.step}-${tid}-${idx}`"
+                  :id="tid"
+                  :name="s.teamNamesZh[idx]"
+                  :slot-no="idx + 1"
+                  variant="mini"
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -463,67 +475,23 @@ function getEliteThreshold(tiers: Record<string, number>) {
 </template>
 
 <style scoped>
-.section-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
+.banner-title {
+  margin: 6px 0 0 !important;
+  font-size: 18px !important;
+  border: none !important;
+  padding: 0 !important;
 }
 
-.starter-grid {
+.starter-grid-4 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
 }
 
-.starter-card {
-  border: 1px solid var(--pc-border);
-  border-radius: 10px;
-  background: var(--vp-c-bg);
-  padding: 12px;
-}
-
-.starter-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 6px;
-}
-
-.starter-name {
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.starter-types {
-  display: flex;
-  gap: 5px;
-  margin-bottom: 8px;
-}
-
-.starter-note {
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--pc-muted);
-  margin: 0;
-}
-
-.mini-details {
-  margin-top: 12px;
-  font-size: 13px;
-  color: var(--pc-muted);
-}
-
-.mini-details summary {
-  cursor: pointer;
-  font-weight: 500;
-  color: var(--vp-c-text-1);
-}
-
-.mini-details p {
-  margin: 8px 0 0;
+@media (max-width: 820px) {
+  .starter-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .progress-head {
@@ -535,10 +503,16 @@ function getEliteThreshold(tiers: Record<string, number>) {
   margin-bottom: 10px;
 }
 
-.progress-sub {
-  font-size: 12.5px;
-  color: var(--pc-muted);
-  margin-top: 2px;
+.progress-kpi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.progress-main {
+  font-size: 16px;
+  font-weight: 800;
 }
 
 .reset-box {
@@ -549,12 +523,12 @@ function getEliteThreshold(tiers: Record<string, number>) {
 }
 
 .reset-warn {
-  font-size: 12px;
+  font-size: 12.5px;
   color: #dc2626;
 }
 
 .progress-track {
-  height: 10px;
+  height: 12px;
   border-radius: 999px;
   background: var(--vp-c-bg);
   border: 1px solid var(--pc-border);
@@ -563,26 +537,12 @@ function getEliteThreshold(tiers: Record<string, number>) {
 
 .progress-fill {
   height: 100%;
-  background: var(--vp-c-brand-1);
-  transition: width 0.2s ease;
-}
-
-.checkbox-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13.5px;
-  cursor: pointer;
-  user-select: none;
+  background: linear-gradient(90deg, var(--vp-c-brand-1), #f59e0b);
+  transition: width 0.25s ease;
 }
 
 .stage-block {
-  margin-top: 18px;
-}
-
-.stage-title {
-  margin: 0 0 10px !important;
-  font-size: 16px;
+  margin-top: 20px;
 }
 
 .step-list {
@@ -592,70 +552,65 @@ function getEliteThreshold(tiers: Record<string, number>) {
 }
 
 .step-card {
-  border: 1px solid var(--pc-border);
-  border-radius: 10px;
-  background: var(--vp-c-bg);
-  padding: 12px 14px;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  transition: opacity 0.15s ease;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg);
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+
+.step-card.ready {
+  border-left: 4px solid var(--pc-ok);
 }
 
 .step-card.caught {
-  opacity: 0.62;
+  opacity: 0.52;
   border-style: dashed;
 }
 
-.step-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
+.step-left {
+  flex: 0 0 250px;
 }
 
-.step-check {
-  display: inline-flex;
+.step-check-wrap {
+  display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   cursor: pointer;
 }
 
-.step-no {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--vp-c-brand-1);
+.big-checkbox {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--vp-c-brand-1);
+  flex-shrink: 0;
+  cursor: pointer;
 }
 
-.wave-tag {
-  font-size: 12px;
-  padding: 1px 7px;
-  border-radius: 6px;
-  background: var(--vp-c-default-soft);
-  color: var(--vp-c-text-2);
+.step-right {
+  flex: 1 1 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.step-name {
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.step-meta {
+.step-top-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
 }
 
-.step-prereq {
-  display: flex;
+.prereq-inline {
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 5px;
   font-size: 12.5px;
-}
-
-.prereq-label {
   color: var(--pc-muted);
 }
 

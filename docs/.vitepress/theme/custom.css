@@ -6,11 +6,13 @@
 
   --pc-card-bg: var(--vp-c-bg-soft);
   --pc-border: var(--vp-c-divider);
-  --pc-radius: 12px;
+  --pc-radius: 14px;
   --pc-ok: #15803d;
-  --pc-ok-bg: rgba(21, 128, 61, 0.12);
+  --pc-ok-bg: rgba(21, 128, 61, 0.14);
   --pc-warn: #b45309;
-  --pc-warn-bg: rgba(180, 83, 9, 0.12);
+  --pc-warn-bg: rgba(180, 83, 9, 0.14);
+  --pc-purple: #6d28d9;
+  --pc-purple-bg: rgba(109, 40, 217, 0.13);
   --pc-muted: var(--vp-c-text-2);
 }
 
@@ -18,42 +20,50 @@
   --vp-c-brand-1: #f06a56;
   --vp-c-brand-2: #f48472;
   --vp-c-brand-3: #d94834;
-  --vp-c-brand-soft: rgba(240, 106, 86, 0.16);
+  --vp-c-brand-soft: rgba(240, 106, 86, 0.18);
 
   --pc-ok: #4ade80;
-  --pc-ok-bg: rgba(74, 222, 128, 0.14);
+  --pc-ok-bg: rgba(74, 222, 128, 0.16);
   --pc-warn: #fbbf24;
-  --pc-warn-bg: rgba(251, 191, 36, 0.14);
+  --pc-warn-bg: rgba(251, 191, 36, 0.16);
+  --pc-purple: #c4b5fd;
+  --pc-purple-bg: rgba(167, 139, 250, 0.18);
 }
 
-/* 宽内容布局，给表格与交互卡片更舒适的空间 */
+/* 宽版心，消除拥挤感 */
 .VPDoc.has-aside .content-container {
-  max-width: 960px !important;
+  max-width: 1020px !important;
+}
+
+.VPDoc:not(.has-aside) .container,
+.VPDoc:not(.has-aside) .content,
+.VPDoc:not(.has-aside) .content-container {
+  max-width: 1180px !important;
 }
 
 .pc-panel {
   border: 1px solid var(--pc-border);
   border-radius: var(--pc-radius);
   background: var(--pc-card-bg);
-  padding: 16px;
-  margin: 16px 0;
+  padding: 20px;
+  margin: 18px 0;
 }
 
 .pc-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .pc-tab {
-  padding: 6px 14px;
-  border-radius: 8px;
+  padding: 8px 16px;
+  border-radius: 10px;
   border: 1px solid var(--pc-border);
   background: var(--vp-c-bg);
   color: var(--vp-c-text-1);
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 14.5px;
+  font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -67,6 +77,7 @@
   background: var(--vp-c-brand-1);
   border-color: var(--vp-c-brand-1);
   color: #ffffff;
+  box-shadow: 0 3px 10px rgba(217, 72, 52, 0.25);
 }
 
 .pc-controls {
@@ -79,9 +90,9 @@
 
 .pc-input,
 .pc-select {
-  height: 36px;
+  height: 38px;
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: 9px;
   border: 1px solid var(--pc-border);
   background: var(--vp-c-bg);
   color: var(--vp-c-text-1);
@@ -89,32 +100,55 @@
 }
 
 .pc-input {
-  min-width: 210px;
-  flex: 1 1 210px;
-  max-width: 320px;
+  min-width: 220px;
+  flex: 1 1 220px;
+  max-width: 340px;
 }
 
 .pc-btn {
   height: 36px;
   padding: 0 14px;
-  border-radius: 8px;
+  border-radius: 9px;
   border: 1px solid var(--pc-border);
   background: var(--vp-c-bg);
   color: var(--vp-c-text-1);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 13.5px;
+  font-weight: 600;
   cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease;
+  transition: all 0.15s ease;
 }
 
-.pc-btn:hover {
+.pc-btn:hover:not(:disabled) {
   border-color: var(--vp-c-brand-1);
   color: var(--vp-c-brand-1);
 }
 
-.pc-btn-danger:hover {
+.pc-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pc-btn-danger:hover:not(:disabled) {
   border-color: #dc2626;
   color: #dc2626;
+}
+
+.pc-team-grid-6 {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 960px) {
+  .pc-team-grid-6 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .pc-team-grid-6 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .pc-poke-chain {
@@ -124,66 +158,38 @@
   gap: 6px;
 }
 
-.pc-poke-chip {
+.pc-type-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
-  font-size: 13px;
-  line-height: 1.4;
-}
-
-.pc-poke-chip.highlight {
-  border-color: var(--vp-c-brand-1);
-  background: var(--vp-c-brand-soft);
-  font-weight: 600;
-}
-
-.pc-poke-num {
-  color: var(--pc-muted);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-.pc-type-dots {
-  display: inline-flex;
   gap: 3px;
-}
-
-.pc-type-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  display: inline-block;
-}
-
-.pc-type-pill {
-  display: inline-block;
-  padding: 1px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 700;
   color: #ffffff;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.28);
+  white-space: nowrap;
 }
 
-.pc-arrow {
-  color: var(--pc-muted);
-  font-size: 12px;
-  user-select: none;
+.pc-type-pill-lg {
+  padding: 4px 11px;
+  font-size: 13px;
 }
 
 .pc-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 3px 10px;
   border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pc-badge-lg {
+  padding: 5px 12px;
+  font-size: 14px;
 }
 
 .pc-badge-ok {
@@ -194,6 +200,11 @@
 .pc-badge-warn {
   color: var(--pc-warn);
   background: var(--pc-warn-bg);
+}
+
+.pc-badge-purple {
+  color: var(--pc-purple);
+  background: var(--pc-purple-bg);
 }
 
 .pc-badge-neutral {
@@ -210,30 +221,94 @@
   background: var(--vp-c-bg);
 }
 
-.pc-stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.pc-stat-box {
-  padding: 12px 14px;
-  border-radius: 10px;
+/* 醒目主推区块 */
+.pc-hero-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: 14px;
   border: 1px solid var(--pc-border);
+  border-left: 5px solid var(--vp-c-brand-1);
   background: var(--vp-c-bg);
+  margin-bottom: 16px;
 }
 
-.pc-stat-label {
-  font-size: 12px;
+.pc-kpi-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.pc-kpi {
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--vp-c-bg-soft);
+  border: 1px solid var(--pc-border);
+  min-width: 112px;
+}
+
+.pc-kpi-label {
+  font-size: 11.5px;
   color: var(--pc-muted);
 }
 
-.pc-stat-value {
+.pc-kpi-val {
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 800;
+  line-height: 1.25;
   margin-top: 2px;
   font-variant-numeric: tabular-nums;
+}
+
+.pc-kpi-val.ok {
+  color: var(--pc-ok);
+}
+
+.pc-kpi-val.brand {
+  color: var(--vp-c-brand-1);
+}
+
+.pc-section-box {
+  background: var(--vp-c-bg);
+  border: 1px solid var(--pc-border);
+  border-radius: 12px;
+  padding: 16px;
+  margin-top: 14px;
+}
+
+.pc-section-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+}
+
+.pc-details {
+  margin-top: 14px;
+  border: 1px solid var(--pc-border);
+  border-radius: 10px;
+  background: var(--vp-c-bg);
+  padding: 10px 14px;
+}
+
+.pc-details summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--vp-c-text-1);
+  user-select: none;
+}
+
+.pc-details[open] summary {
+  margin-bottom: 12px;
 }
 
 .pc-table-wrap {
@@ -276,25 +351,26 @@
 
 .pc-roadmap-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
-  margin: 16px 0;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  margin: 20px 0;
 }
 
 .pc-roadmap-card {
   display: block;
-  padding: 16px;
-  border-radius: 12px;
+  padding: 18px;
+  border-radius: 14px;
   border: 1px solid var(--pc-border);
   background: var(--pc-card-bg);
   text-decoration: none !important;
   color: inherit !important;
-  transition: border-color 0.15s ease, transform 0.15s ease;
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .pc-roadmap-card:hover {
   border-color: var(--vp-c-brand-1);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.07);
 }
 
 .pc-roadmap-head {
@@ -306,20 +382,20 @@
 }
 
 .pc-roadmap-title {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
 }
 
 .pc-roadmap-desc {
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--pc-muted);
-  line-height: 1.55;
+  line-height: 1.6;
   margin: 0;
 }
 
 @media (max-width: 640px) {
   .pc-panel {
-    padding: 12px;
+    padding: 14px;
   }
   .pc-input {
     max-width: none;

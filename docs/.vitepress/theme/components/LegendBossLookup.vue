@@ -1,19 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import lookupData from '../../data/legends-lookup.json';
-import pokemonIndex from '../../data/pokemon-index.json';
-import metaData from '../../data/meta.json';
-
-type PokeInfo = {
-  id: number;
-  num: number;
-  nameZh: string;
-  types: string[];
-  typesZh: string[];
-};
-
-const pokedex = pokemonIndex as Record<string, PokeInfo>;
-const typeMap = metaData.types as Record<string, { zh: string; color: string }>;
+import PokemonSlot from './PokemonSlot.vue';
 
 const WEATHER_ZH: Record<string, string> = {
   clear: '晴朗',
@@ -30,6 +18,7 @@ const mode = ref<'progression' | 'global' | 'universal'>('progression');
 const regionFilter = ref('all');
 const query = ref('');
 const selectedKey = ref('');
+const copiedKey = ref('');
 
 const currentList = computed(() => {
   return mode.value === 'progression'
@@ -73,19 +62,24 @@ const activeBoss = computed(() => {
   return filteredBosses.value.find((b) => b.key === selectedKey.value) || null;
 });
 
-function getTypes(id: number) {
-  const p = pokedex[String(id)];
-  if (!p) return [];
-  return p.types.map((t, i) => ({
-    key: t,
-    zh: p.typesZh[i] || typeMap[t]?.zh || t,
-    color: typeMap[t]?.color || '#888888'
-  }));
-}
+const bossTop1 = computed(() => activeBoss.value?.top10?.[0] || null);
+const bossRest = computed(() => activeBoss.value?.top10?.slice(1) || []);
 
 function clearFilter() {
   regionFilter.value = 'all';
   query.value = '';
+}
+
+async function copyTeam(key: string, names: string[]) {
+  try {
+    await navigator.clipboard.writeText(names.join(' → '));
+    copiedKey.value = key;
+    setTimeout(() => {
+      if (copiedKey.value === key) copiedKey.value = '';
+    }, 1800);
+  } catch {
+    // 忽略无剪贴板权限的环境
+  }
 }
 </script>
 
@@ -118,7 +112,6 @@ function clearFilter() {
       </button>
     </div>
 
-    <!-- 模式 A / B：按神兽速查 Top 10 -->
     <template v-if="mode !== 'universal'">
       <div class="pc-controls">
         <select v-model="regionFilter" class="pc-select" aria-label="按地区筛选神兽">
@@ -164,63 +157,84 @@ function clearFilter() {
           </button>
         </div>
 
-        <div v-if="activeBoss" class="boss-detail">
-          <div class="boss-header">
-            <div>
-              <strong>{{ activeBoss.nameZh }}</strong>
-              <span class="boss-sub">
-                {{ activeBoss.regionZh }} · {{ activeBoss.kind === 'roam' ? '游走神兽' : '传说区域' }}
-                · HP {{ activeBoss.bossHp.toLocaleString() }}
-                · 天气：{{ WEATHER_ZH[activeBoss.weather] || activeBoss.weather }}
-              </span>
+        <div v-if="activeBoss && bossTop1" class="boss-panel">
+          <!-- 醒目 Boss 摘要条 -->
+          <div class="pc-hero-banner">
+            <PokemonSlot
+              :id="activeBoss.foeId"
+              :name="activeBoss.nameZh"
+              :badge-text="activeBoss.regionZh"
+              badge-tone="brand"
+              :sub-text="`${activeBoss.kind === 'roam' ? '游走神兽' : '传说区域'} · 天气：${WEATHER_ZH[activeBoss.weather] || activeBoss.weather}`"
+              variant="compact"
+            />
+            <div class="pc-kpi-row">
+              <div class="pc-kpi">
+                <div class="pc-kpi-label">Boss 血量</div>
+                <div class="pc-kpi-val">{{ activeBoss.bossHp.toLocaleString() }}</div>
+              </div>
+              <div class="pc-kpi">
+                <div class="pc-kpi-label">#1 实测胜率</div>
+                <div class="pc-kpi-val ok">{{ bossTop1.winRate }}%</div>
+              </div>
+              <div class="pc-kpi">
+                <div class="pc-kpi-label">平均回合</div>
+                <div class="pc-kpi-val">{{ bossTop1.avgTurns }}</div>
+              </div>
             </div>
-            <span class="pc-badge pc-badge-neutral">合法候选池 {{ activeBoss.legalPoolSize }} 只</span>
           </div>
 
-          <div class="pc-table-wrap">
-            <table class="pc-table">
-              <thead>
-                <tr>
-                  <th>排名</th>
-                  <th>6 人阵容（按出战顺序）</th>
-                  <th>实测胜率</th>
-                  <th>平均回合</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="t in activeBoss.top10" :key="t.rank">
-                  <td class="pc-num"><strong>#{{ t.rank }}</strong></td>
-                  <td>
-                    <div class="pc-poke-chain">
-                      <template v-for="(id, idx) in t.ids" :key="`${t.rank}-${id}-${idx}`">
-                        <span class="pc-poke-chip">
-                          <span class="pc-type-dots">
-                            <span
-                              v-for="tp in getTypes(id)"
-                              :key="tp.key"
-                              class="pc-type-dot"
-                              :style="{ backgroundColor: tp.color }"
-                              :title="tp.zh"
-                            />
-                          </span>
-                          <span>{{ t.namesZh[idx] }}</span>
-                        </span>
-                        <span v-if="idx < t.ids.length - 1" class="pc-arrow">→</span>
-                      </template>
-                    </div>
-                  </td>
-                  <td class="pc-num">
+          <!-- 主推 #1 阵容 6 槽大卡 -->
+          <div class="pc-section-box">
+            <div class="pc-section-title">
+              <span>主推阵容 #1（Lv.100 裸面板，合法候选池 {{ activeBoss.legalPoolSize }} 只）</span>
+              <button
+                type="button"
+                class="pc-btn"
+                @click="copyTeam(activeBoss.key, bossTop1.namesZh)"
+              >
+                {{ copiedKey === activeBoss.key ? '已复制' : '复制阵容' }}
+              </button>
+            </div>
+            <div class="pc-team-grid-6">
+              <PokemonSlot
+                v-for="(id, idx) in bossTop1.ids"
+                :key="`${activeBoss.key}-top1-${id}-${idx}`"
+                :id="id"
+                :name="bossTop1.namesZh[idx]"
+                :slot-no="idx + 1"
+                variant="card"
+              />
+            </div>
+
+            <!-- #2~#10 折叠展示 -->
+            <details v-if="bossRest.length" class="pc-details">
+              <summary>查看其余 {{ bossRest.length }} 套替补阵容（#2~#10）</summary>
+              <div class="alt-list">
+                <div v-for="t in bossRest" :key="t.rank" class="alt-row">
+                  <div class="alt-head">
+                    <span class="pc-badge pc-badge-neutral">#{{ t.rank }}</span>
                     <span
                       class="pc-badge"
                       :class="t.winRate >= 90 ? 'pc-badge-ok' : 'pc-badge-warn'"
                     >
-                      {{ t.winRate }}%
+                      胜率 {{ t.winRate }}%
                     </span>
-                  </td>
-                  <td class="pc-num">{{ t.avgTurns }}</td>
-                </tr>
-              </tbody>
-            </table>
+                    <span class="alt-turns">平均 {{ t.avgTurns }} 回合</span>
+                  </div>
+                  <div class="pc-poke-chain">
+                    <PokemonSlot
+                      v-for="(id, idx) in t.ids"
+                      :key="`${activeBoss.key}-${t.rank}-${id}-${idx}`"
+                      :id="id"
+                      :name="t.namesZh[idx]"
+                      :slot-no="idx + 1"
+                      variant="mini"
+                    />
+                  </div>
+                </div>
+              </div>
+            </details>
           </div>
         </div>
       </template>
@@ -229,76 +243,86 @@ function clearFilter() {
     <!-- 模式 C：单队通刷参考 -->
     <template v-else>
       <div class="universal-section">
-        <h4 class="uni-title">全 8 只游走神兽单队通刷（满级裸面板）</h4>
-        <div class="pc-table-wrap">
-          <table class="pc-table">
-            <thead>
-              <tr>
-                <th>排名</th>
-                <th>阵容</th>
-                <th>最低单只胜率</th>
-                <th>平均胜率</th>
-                <th>平均回合</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="row in lookupData.universal.allRoamTop5" :key="`all-${row.rank}`">
-                <td class="pc-num"><strong>#{{ row.rank }}</strong></td>
-                <td>{{ row.namesZh.join(' → ') }}</td>
-                <td class="pc-num"><span class="pc-badge pc-badge-ok">{{ row.minWinRate }}%</span></td>
-                <td class="pc-num">{{ row.avgWinRate }}%</td>
-                <td class="pc-num">{{ row.avgTurns }}</td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="pc-section-box" style="margin-top: 0;">
+          <div class="pc-section-title">
+            <span>全 8 只游走神兽单队通刷（满级裸面板，最低胜率 100%）</span>
+          </div>
+          <div class="pc-team-grid-6">
+            <PokemonSlot
+              v-for="(id, idx) in lookupData.universal.allRoamTop5[0].ids"
+              :key="`roam-top1-${id}-${idx}`"
+              :id="id"
+              :name="lookupData.universal.allRoamTop5[0].namesZh[idx]"
+              :slot-no="idx + 1"
+              variant="card"
+            />
+          </div>
+          <details class="pc-details">
+            <summary>查看其余游走通刷阵容与 0 传说平民方案</summary>
+            <div class="pc-table-wrap">
+              <table class="pc-table">
+                <thead>
+                  <tr>
+                    <th>类型</th>
+                    <th>阵容</th>
+                    <th>最低单只胜率</th>
+                    <th>平均胜率</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="row in lookupData.universal.allRoamTop5.slice(1)" :key="`r-${row.rank}`">
+                    <td>游走 #{{ row.rank }}</td>
+                    <td>{{ row.namesZh.join(' → ') }}</td>
+                    <td class="pc-num"><span class="pc-badge pc-badge-ok">{{ row.minWinRate }}%</span></td>
+                    <td class="pc-num">{{ row.avgWinRate }}%</td>
+                  </tr>
+                  <tr v-for="row in lookupData.universal.allRoamNonLegendTop3" :key="`nl-${row.rank}`">
+                    <td>0 传说 #{{ row.rank }}</td>
+                    <td>{{ row.namesZh.join(' → ') }}</td>
+                    <td class="pc-num"><span class="pc-badge pc-badge-warn">{{ row.minWinRate }}%</span></td>
+                    <td class="pc-num">{{ row.avgWinRate }}%</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
         </div>
 
-        <h4 class="uni-title">全 8 只游走神兽纯非传说单队（0 传说）</h4>
-        <div class="pc-table-wrap">
-          <table class="pc-table">
-            <thead>
-              <tr>
-                <th>排名</th>
-                <th>阵容</th>
-                <th>最低单只胜率</th>
-                <th>平均胜率</th>
-                <th>平均回合</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="row in lookupData.universal.allRoamNonLegendTop3" :key="`nl-${row.rank}`">
-                <td class="pc-num"><strong>#{{ row.rank }}</strong></td>
-                <td>{{ row.namesZh.join(' → ') }}</td>
-                <td class="pc-num"><span class="pc-badge pc-badge-warn">{{ row.minWinRate }}%</span></td>
-                <td class="pc-num">{{ row.avgWinRate }}%</td>
-                <td class="pc-num">{{ row.avgTurns }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h4 class="uni-title">单队硬刷全 60 神兽上限参考（仅作对比，不建议单队打全图）</h4>
-        <div class="pc-table-wrap">
-          <table class="pc-table">
-            <thead>
-              <tr>
-                <th>排名</th>
-                <th>阵容</th>
-                <th>60 只平均胜率</th>
-                <th>100% 稳过数</th>
-                <th>平均回合</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="row in lookupData.universal.universal60Top5" :key="`u60-${row.rank}`">
-                <td class="pc-num"><strong>#{{ row.rank }}</strong></td>
-                <td>{{ row.namesZh.join(' → ') }}</td>
-                <td class="pc-num">{{ row.avgWinRate }}%</td>
-                <td class="pc-num">{{ row.perfectCount }} / {{ row.bossCount }}</td>
-                <td class="pc-num">{{ row.avgTurns }}</td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="pc-section-box">
+          <div class="pc-section-title">
+            <span>单队硬刷全 60 神兽上限参考（仅作对比，推荐按滚雪球路线分批替换）</span>
+          </div>
+          <div class="pc-table-wrap">
+            <table class="pc-table">
+              <thead>
+                <tr>
+                  <th>排名</th>
+                  <th>阵容</th>
+                  <th>60 只平均胜率</th>
+                  <th>100% 稳过数</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in lookupData.universal.universal60Top5" :key="`u60-${row.rank}`">
+                  <td class="pc-num"><strong>#{{ row.rank }}</strong></td>
+                  <td>
+                    <div class="pc-poke-chain">
+                      <PokemonSlot
+                        v-for="(id, idx) in row.ids"
+                        :key="`u60-${row.rank}-${id}-${idx}`"
+                        :id="id"
+                        :name="row.namesZh[idx]"
+                        :slot-no="idx + 1"
+                        variant="mini"
+                      />
+                    </div>
+                  </td>
+                  <td class="pc-num">{{ row.avgWinRate }}%</td>
+                  <td class="pc-num">{{ row.perfectCount }} / {{ row.bossCount }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </template>
@@ -310,9 +334,9 @@ function clearFilter() {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  max-height: 156px;
+  max-height: 148px;
   overflow-y: auto;
-  padding: 8px;
+  padding: 10px;
   border: 1px solid var(--pc-border);
   border-radius: 10px;
   background: var(--vp-c-bg);
@@ -320,12 +344,13 @@ function clearFilter() {
 }
 
 .boss-pill {
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 999px;
   border: 1px solid var(--pc-border);
   background: var(--vp-c-bg-soft);
   color: var(--vp-c-text-1);
-  font-size: 12.5px;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -335,34 +360,33 @@ function clearFilter() {
   color: #ffffff;
 }
 
-.boss-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.boss-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-
-.boss-sub {
-  margin-left: 8px;
-  font-size: 13px;
-  color: var(--pc-muted);
-}
-
-.universal-section {
+.alt-list {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.uni-title {
-  margin: 4px 0 0 !important;
-  font-size: 14.5px;
+.alt-row {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--pc-border);
+}
+
+.alt-row:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.alt-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.alt-turns {
+  font-size: 12.5px;
+  color: var(--pc-muted);
 }
 </style>
