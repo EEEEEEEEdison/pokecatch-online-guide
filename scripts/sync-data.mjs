@@ -76,10 +76,21 @@ writeJson('leagues.json', {
   leagues: leaguesRaw.leagues
 });
 
-// 栏目 1B：全五地区 84 章 × 御三家 × 化石分支开荒数据（带分支内容去重压缩）
+// 栏目 1B：全五地区 84 章 × 御三家 × 化石 × 高门槛开关开荒数据（字典表 + 分支哈希去重压缩）
 const chaptersPath = path.join(DATA_ROOT, 'rankings', 'chapters_guide.json');
 if (fs.existsSync(chaptersPath)) {
   const chRaw = JSON.parse(fs.readFileSync(chaptersPath, 'utf8'));
+  const sourceDict = [];
+  const sourceIdxMap = new Map();
+  const internSource = (s) => {
+    const clean = cleanFormName(s || '');
+    if (sourceIdxMap.has(clean)) return sourceIdxMap.get(clean);
+    const idx = sourceDict.length;
+    sourceDict.push(clean);
+    sourceIdxMap.set(clean, idx);
+    return idx;
+  };
+
   const slimChapters = (chRaw.chapters || []).map((ch) => {
     const branchPool = [];
     const branchRef = {};
@@ -87,15 +98,47 @@ if (fs.existsSync(chaptersPath)) {
 
     for (const [bKey, bData] of Object.entries(ch.branches || {})) {
       const cleaned = {
-        ...bData,
+        leaderZh: bData.leaderZh,
+        leaderType: bData.leaderType,
+        chapterCap: bData.chapterCap ?? ch.chapterCap,
+        enemyMaxLv: bData.enemyMaxLv,
         enemyTeam: (bData.enemyTeam || []).map((f) => ({
-          ...f,
-          nameZh: cleanFormName(f.nameZh)
+          id: f.id,
+          nameZh: cleanFormName(f.nameZh),
+          level: f.level
         })),
+        weaknesses: bData.weaknesses || [],
+        legalPoolSize: bData.legalPoolSize,
+        recommendedLevel: bData.recommendedLevel,
+        minTotalXp: bData.minTotalXp,
         teams: (bData.teams || []).map((t) => ({
-          ...t,
-          namesZh: (t.namesZh || []).map(cleanFormName),
-          sources: (t.sources || []).map(cleanFormName)
+          rank: t.rank,
+          displayRank: t.displayRank,
+          isTied: Boolean(t.isTied),
+          level: t.level,
+          levels: t.levels,
+          totalXp: t.totalXp,
+          ids: t.ids,
+          srcIdx: (t.sources || []).map(internSource),
+          winRate: t.winRate,
+          ...(t.lv100WinRate != null ? { lv100WinRate: t.lv100WinRate } : {}),
+          avgTurns: t.avgTurns,
+          easePenalty: t.easePenalty ?? 0,
+          hasSeasonOrWeather: Boolean(t.hasSeasonOrWeather),
+          isEasyObtain: Boolean(t.isEasyObtain),
+          ...(t.restrictedTags?.length ? { restrictedTags: t.restrictedTags } : {}),
+          ...(t.diff
+            ? {
+                diff: {
+                  k: t.diff.keptCount,
+                  c: t.diff.changedCount,
+                  f: Boolean(t.diff.isFirstChapter),
+                  s: t.diff.slotStatus,
+                  a: t.diff.addedNames,
+                  r: t.diff.removedNames
+                }
+              }
+            : {})
         }))
       };
       const sig = JSON.stringify(cleaned);
@@ -111,6 +154,7 @@ if (fs.existsSync(chaptersPath)) {
 
     return {
       chapterNo: ch.chapterNo,
+      chapterCap: ch.chapterCap,
       region: ch.region,
       regionZh: ch.regionZh,
       nameZh: ch.nameZh,
@@ -125,10 +169,13 @@ if (fs.existsSync(chaptersPath)) {
 
   writeJson('chapters.json', {
     generatedAt: chRaw.generatedAt,
+    refinedAt: chRaw.refinedAt,
     gameVersion: chRaw.gameVersion,
     build: chRaw.build,
+    rankingRule: chRaw.rankingRule,
     totalChapters: chRaw.totalChapters,
     regionMeta: chRaw.regionMeta || {},
+    sourceDict,
     chapters: slimChapters
   });
 }
@@ -267,7 +314,7 @@ writeJson('legends-lookup.json', {
   }
 });
 
-// 基础参考手册
+// 基础参考手册（如站点已人工润色排版则不覆盖）
 const refCopies = [
   ['guide/03-传说与幻之宝可梦获取指南.md', 'legendary-obtaining.md'],
   ['guide/04-进化条件与特殊形态大全.md', 'evolutions.md']
@@ -275,9 +322,10 @@ const refCopies = [
 
 for (const [srcRel, dstName] of refCopies) {
   const srcPath = path.join(DATA_ROOT, srcRel);
-  if (fs.existsSync(srcPath)) {
+  const dstPath = path.join(OUT_REF_DIR, dstName);
+  if (fs.existsSync(srcPath) && !fs.existsSync(dstPath)) {
     const content = fs.readFileSync(srcPath, 'utf8');
-    fs.writeFileSync(path.join(OUT_REF_DIR, dstName), content, 'utf8');
+    fs.writeFileSync(dstPath, content, 'utf8');
     console.log(`  ✓ reference/${dstName}`);
   }
 }

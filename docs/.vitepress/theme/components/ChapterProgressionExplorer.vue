@@ -2,43 +2,54 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import chaptersData from '../../data/chapters.json';
 import metaData from '../../data/meta.json';
+import pokemonIndex from '../../data/pokemon-index.json';
+import { getTypeTextColor } from '../utils/typeColor';
 import PokemonSlot from './PokemonSlot.vue';
 
-type TeamDiff = {
-  keptCount: number;
-  changedCount: number;
-  isFirstChapter: boolean;
-  slotStatus: string[];
-  addedNames: string[];
-  removedNames: string[];
+type CompactDiff = {
+  k: number;
+  c: number;
+  f: boolean;
+  s: string[];
+  a: string[];
+  r: string[];
 };
 
 type TeamEntry = {
   rank: number;
+  displayRank?: number;
+  isTied?: boolean;
   level: number;
+  levels?: number[];
+  totalXp?: number;
   ids: number[];
-  namesZh: string[];
-  sources: string[];
+  srcIdx?: number[];
   winRate: number;
   lv100WinRate?: number;
   avgTurns: number;
-  avgAlive?: number | null;
-  diff?: TeamDiff;
+  easePenalty?: number;
+  hasSeasonOrWeather?: boolean;
+  isEasyObtain?: boolean;
+  restrictedTags?: string[];
+  diff?: CompactDiff;
 };
 
 type BranchData = {
   leaderZh: string;
   leaderType: string;
+  chapterCap?: number;
   enemyMaxLv: number;
-  enemyTeam: { id: number; nameZh: string; level: number; types: string[] }[];
+  enemyTeam: { id: number; nameZh: string; level: number }[];
   weaknesses: { type: string; weakCount: number; quadCount: number; avgMult: number }[];
   legalPoolSize: number;
   recommendedLevel: number;
+  minTotalXp?: number;
   teams: TeamEntry[];
 };
 
 type ChapterEntry = {
   chapterNo: number;
+  chapterCap?: number;
   region: string;
   regionZh: string;
   nameZh: string;
@@ -60,6 +71,7 @@ type FossilChoice = {
 };
 
 type BranchSummary = {
+  poolMode: 'easy' | 'full';
   starterId: number;
   fossilItem: string | null;
   avgKept: number;
@@ -84,7 +96,7 @@ type RegionMetaEntry = {
   branchSummary: Record<string, BranchSummary>;
 };
 
-const STORAGE_KEY = 'pc-progression-choices-v2';
+const STORAGE_KEY = 'pc-progression-choices-v4';
 
 const REGIONS = [
   { key: 'kanto', zh: '关都' },
@@ -95,11 +107,22 @@ const REGIONS = [
 ];
 
 const chapters = (chaptersData as { chapters: ChapterEntry[] }).chapters || [];
+const sourceDict = (chaptersData as { sourceDict?: string[] }).sourceDict || [];
 const regionMeta = ((chaptersData as { regionMeta?: Record<string, RegionMetaEntry> }).regionMeta || {}) as Record<
   string,
   RegionMetaEntry
 >;
+const pokedex = pokemonIndex as Record<string, { nameZh: string }>;
 const typeMap = metaData.types as Record<string, { zh: string; color: string }>;
+
+function monName(id: number) {
+  return pokedex[String(id)]?.nameZh || `#${id}`;
+}
+
+function monSource(t: TeamEntry, idx: number) {
+  const sIdx = t.srcIdx?.[idx];
+  return (sIdx != null ? sourceDict[sIdx] : '') || '当前阶段合法获得';
+}
 
 const activeRegion = ref('kanto');
 const searchQuery = ref('');
@@ -107,7 +130,12 @@ const selectedChapterNo = ref(1);
 const activeTeamRank = ref(1);
 const copiedKey = ref('');
 
-// 每个地区记住你选择的初始御三家与化石二选一
+// 高门槛宝可梦开关（默认关闭：保留常规游戏币进化石与主线拾取道具；排除联系绳/地下通道/游戏城/NPC交换）
+const allowHardMons = ref(false);
+// 默认优先展示无季节/天气限制的易获取方案
+const preferEasyObtain = ref(true);
+const poolMode = computed<'easy' | 'full'>(() => (allowHardMons.value ? 'full' : 'easy'));
+
 const selectedStarters = ref<Record<string, number>>({});
 const selectedFossils = ref<Record<string, string>>({});
 
@@ -133,6 +161,7 @@ onMounted(() => {
       const parsed = JSON.parse(raw);
       if (parsed?.starters) selectedStarters.value = { ...selectedStarters.value, ...parsed.starters };
       if (parsed?.fossils) selectedFossils.value = { ...selectedFossils.value, ...parsed.fossils };
+      if (typeof parsed?.allowHardMons === 'boolean') allowHardMons.value = parsed.allowHardMons;
     }
   } catch {
     // 忽略无存储权限环境
@@ -140,14 +169,15 @@ onMounted(() => {
 });
 
 watch(
-  [selectedStarters, selectedFossils],
+  [selectedStarters, selectedFossils, allowHardMons],
   () => {
     try {
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
           starters: selectedStarters.value,
-          fossils: selectedFossils.value
+          fossils: selectedFossils.value,
+          allowHardMons: allowHardMons.value
         })
       );
     } catch {
@@ -167,11 +197,11 @@ const currentFossilItem = computed(() => {
   return selectedFossils.value[activeRegion.value] ?? f.choices[0]?.item ?? null;
 });
 
-function makeBranchKey(starterId: number, fossilItem: string | null) {
-  return fossilItem ? `${starterId}:${fossilItem}` : String(starterId);
+function makeBranchKey(starterId: number, fossilItem: string | null, mode: 'easy' | 'full' = poolMode.value) {
+  return `${mode}:${starterId}:${fossilItem || 'none'}`;
 }
 
-const currentBranchKey = computed(() => makeBranchKey(currentStarterId.value, currentFossilItem.value));
+const currentBranchKey = computed(() => makeBranchKey(currentStarterId.value, currentFossilItem.value, poolMode.value));
 
 function getChapterBranch(ch: ChapterEntry, bKey = currentBranchKey.value): BranchData | null {
   const idx = ch.branchRef?.[bKey];
@@ -208,10 +238,6 @@ watch(
   { immediate: true }
 );
 
-watch([selectedChapterNo, currentBranchKey], () => {
-  activeTeamRank.value = 1;
-});
-
 const currentItem = computed(() => {
   const found = chapters.find((c) => c.chapterNo === selectedChapterNo.value && c.region === activeRegion.value);
   const ch = found || regionChapters.value[0]?.ch || null;
@@ -219,7 +245,25 @@ const currentItem = computed(() => {
   return { ch, br: getChapterBranch(ch) };
 });
 
-const allTeams = computed<TeamEntry[]>(() => currentItem.value?.br?.teams || []);
+const allTeams = computed<TeamEntry[]>(() => {
+  const raw = currentItem.value?.br?.teams || [];
+  if (!preferEasyObtain.value) return raw;
+  // 开启「优先易获取」时，在达标组内把无季节/天气限制的方案置顶展示，同组内部仍严格按最低总经验排序
+  return [...raw].sort((a, b) => {
+    const aPass = a.winRate >= 80 ? 1 : 0;
+    const bPass = b.winRate >= 80 ? 1 : 0;
+    if (aPass !== bPass) return bPass - aPass;
+    const aEasy = a.hasSeasonOrWeather ? 1 : 0;
+    const bEasy = b.hasSeasonOrWeather ? 1 : 0;
+    if (aEasy !== bEasy) return aEasy - bEasy;
+    if ((a.easePenalty ?? 0) !== (b.easePenalty ?? 0)) return (a.easePenalty ?? 0) - (b.easePenalty ?? 0);
+    return (a.totalXp ?? 0) - (b.totalXp ?? 0);
+  });
+});
+
+watch([selectedChapterNo, currentBranchKey, preferEasyObtain], () => {
+  activeTeamRank.value = allTeams.value[0]?.rank ?? 1;
+});
 
 const activeTeam = computed<TeamEntry | null>(() => {
   if (!allTeams.value.length) return null;
@@ -230,7 +274,7 @@ const currentBranchSummary = computed<BranchSummary | null>(() => {
   return currentRegionMeta.value?.branchSummary?.[currentBranchKey.value] || null;
 });
 
-// 化石选择对比与预警信息
+// 化石选择提示与另一化石分支一键切换
 const fossilContext = computed(() => {
   const rm = currentRegionMeta.value;
   if (!rm?.fossil) return null;
@@ -242,24 +286,15 @@ const fossilContext = computed(() => {
   const curSum = rm.branchSummary?.[curKey] || null;
   const altSum = altKey ? rm.branchSummary?.[altKey] || null : null;
 
-  // 对比两块化石的联盟综合战绩，标记推荐化石
-  let recommendedItem: string | null = null;
-  if (curSum && altSum) {
-    if (curSum.leagueLv100WinRate !== altSum.leagueLv100WinRate) {
-      recommendedItem = curSum.leagueLv100WinRate > altSum.leagueLv100WinRate ? curChoice.item : altChoice!.item;
-    } else if (curSum.leagueStressWinRate !== altSum.leagueStressWinRate) {
-      recommendedItem = curSum.leagueStressWinRate > altSum.leagueStressWinRate ? curChoice.item : altChoice!.item;
-    }
-  }
-
-  // 检查当前选中队伍及本章全部 10 套方案是否包含化石家族
   const curTeamIds = activeTeam.value?.ids || [];
   const fossilIds = new Set([curChoice.monId, curChoice.finalId]);
   const inActiveTeam = curTeamIds.some((id) => fossilIds.has(id));
   const inAnyChapterTeam = allTeams.value.some((t) => t.ids.some((id) => fossilIds.has(id)));
   const chNo = currentItem.value?.ch.chapterNo ?? 0;
   const isBeforeFossilChapter = chNo < f.chapterNo;
-  const usedLaterInRoute = Boolean(curSum?.firstFossilMainChapter || curSum?.fossilUsedInLeagueTop1);
+  const usedInThisBranch = Boolean(
+    curSum?.firstFossilMainChapter || curSum?.fossilUsedInLeagueTop1 || (curSum?.fossilChaptersCount || 0) > 0
+  );
 
   return {
     fossil: f,
@@ -267,12 +302,11 @@ const fossilContext = computed(() => {
     altChoice,
     curSum,
     altSum,
-    recommendedItem,
     inActiveTeam,
     inAnyChapterTeam,
     isBeforeFossilChapter,
-    usedLaterInRoute,
-    shouldWarn: inActiveTeam || inAnyChapterTeam || (isBeforeFossilChapter && usedLaterInRoute) || chNo === f.chapterNo
+    usedInThisBranch,
+    shouldShowBanner: inActiveTeam || inAnyChapterTeam || chNo === f.chapterNo || (isBeforeFossilChapter && usedInThisBranch)
   };
 });
 
@@ -286,6 +320,29 @@ function getTypeZh(typeKey: string) {
 
 function spriteUrl(dexId: number) {
   return `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${dexId}.png`;
+}
+
+function formatXp(xp?: number) {
+  if (xp == null) return '-';
+  if (xp >= 1_000_000) return `${(xp / 1_000_000).toFixed(2)}M XP`;
+  if (xp >= 10_000) return `${(xp / 1_000).toFixed(1)}k XP`;
+  return `${xp.toLocaleString()} XP`;
+}
+
+function memberLevel(t: TeamEntry, idx: number) {
+  return t.levels?.[idx] ?? t.level;
+}
+
+function levelRangeText(t: TeamEntry) {
+  if (!t.levels?.length) return `Lv.${t.level}`;
+  const lo = Math.min(...t.levels);
+  const hi = Math.max(...t.levels);
+  return lo === hi ? `全员 Lv.${hi}` : `Lv.${lo}~${hi}`;
+}
+
+function rankLabel(t: TeamEntry) {
+  const r = t.displayRank ?? t.rank;
+  return t.isTied ? `并列 #${r}` : `#${r}`;
 }
 
 function selectRegion(key: string) {
@@ -305,20 +362,22 @@ function clearSearch() {
   searchQuery.value = '';
 }
 
-function slotBadgeText(status?: string) {
+function slotBadgeText(t: TeamEntry, idx: number, isPostLeague: boolean) {
+  const lvTag = `Lv.${memberLevel(t, idx)}`;
+  if (isPostLeague) return lvTag;
+  const status = t.diff?.s?.[idx];
   switch (status) {
     case 'starter':
-      return '御三家';
     case 'starter-evolved':
-      return '御三家进化';
+      return `${lvTag} · 御三家`;
     case 'evolved':
-      return '沿用进化';
+      return `${lvTag} · 进化`;
     case 'kept':
-      return '沿用';
+      return `${lvTag} · 沿用`;
     case 'new':
-      return '新入队';
+      return `${lvTag} · 新入队`;
     default:
-      return '';
+      return lvTag;
   }
 }
 
@@ -337,21 +396,22 @@ function slotBadgeTone(status?: string): 'ok' | 'warn' | 'neutral' | 'brand' {
   }
 }
 
-function diffSummaryText(diff?: TeamDiff, isLeague?: boolean) {
-  if (!diff || diff.isFirstChapter) return '本地区起步阵容';
+function diffSummaryText(diff?: CompactDiff, isLeague?: boolean) {
+  if (!diff || diff.f) return '本地区起步阵容';
   const prefix = isLeague ? '相对冠军之路：' : '相对上一章：';
-  if (diff.changedCount === 0) {
-    const evoCnt = diff.slotStatus.filter((s) => s === 'evolved' || s === 'starter-evolved').length;
+  if (diff.c === 0) {
+    const evoCnt = diff.s.filter((s) => s === 'evolved' || s === 'starter-evolved').length;
     return evoCnt > 0 ? `${prefix}0 换人（原班沿用，${evoCnt} 只进化）` : `${prefix}0 换人（原班沿用）`;
   }
-  const added = diff.addedNames.length ? `+${diff.addedNames.join('、')}` : '';
-  const removed = diff.removedNames.length ? `-${diff.removedNames.join('、')}` : '';
-  return `${prefix}沿用 ${diff.keptCount} 只，换 ${diff.changedCount} 只（${[added, removed].filter(Boolean).join(' / ')}）`;
+  const added = diff.a.length ? `+${diff.a.join('、')}` : '';
+  const removed = diff.r.length ? `-${diff.r.join('、')}` : '';
+  return `${prefix}沿用 ${diff.k} 只，换 ${diff.c} 只（${[added, removed].filter(Boolean).join(' / ')}）`;
 }
 
-async function copyTeam(label: string, names: string[]) {
+async function copyTeam(label: string, t: TeamEntry) {
+  const text = t.ids.map((id, i) => `${monName(id)} Lv.${memberLevel(t, i)}`).join(' → ');
   try {
-    await navigator.clipboard.writeText(names.join(' → '));
+    await navigator.clipboard.writeText(text);
     copiedKey.value = label;
     setTimeout(() => {
       if (copiedKey.value === label) copiedKey.value = '';
@@ -364,7 +424,7 @@ async function copyTeam(label: string, names: string[]) {
 
 <template>
   <div class="chap-wrap">
-    <!-- 顶部控制区：地区 + 御三家 + 化石二选一 + 章节导航 -->
+    <!-- 顶部控制区：地区 + 御三家 + 化石二选一 + 高门槛开关 + 章节导航 -->
     <div class="pc-panel">
       <div class="top-bar">
         <div class="pc-tabs" role="tablist" aria-label="选择冒险地区" style="margin-bottom: 0;">
@@ -396,7 +456,7 @@ async function copyTeam(label: string, names: string[]) {
         </div>
       </div>
 
-      <!-- 路线配置栏：御三家交互选择 + 化石二选一 -->
+      <!-- 路线配置栏 -->
       <div v-if="currentRegionMeta" class="route-picker">
         <div class="picker-group">
           <div class="picker-label">初始御三家</div>
@@ -418,7 +478,7 @@ async function copyTeam(label: string, names: string[]) {
                     v-for="t in st.types"
                     :key="t"
                     class="pc-type-pill"
-                    :style="{ backgroundColor: getTypeColor(t) }"
+                    :style="{ backgroundColor: getTypeColor(t), color: getTypeTextColor(t) }"
                   >
                     {{ getTypeZh(t) }}
                   </span>
@@ -430,7 +490,7 @@ async function copyTeam(label: string, names: string[]) {
 
         <div v-if="currentRegionMeta.fossil" class="picker-group">
           <div class="picker-label">
-            本区化石二选一（Ch.{{ currentRegionMeta.fossil.chapterNo }} {{ currentRegionMeta.fossil.locationZh }}）
+            选择本区化石（Ch.{{ currentRegionMeta.fossil.chapterNo }} {{ currentRegionMeta.fossil.locationZh }}二选一）
           </div>
           <div class="picker-cards">
             <button
@@ -443,15 +503,7 @@ async function copyTeam(label: string, names: string[]) {
             >
               <img :src="spriteUrl(fc.finalId)" :alt="fc.finalNameZh" class="choice-sprite" loading="lazy" />
               <div class="choice-info">
-                <div class="choice-name">
-                  {{ fc.itemZh }} → {{ fc.finalNameZh }}
-                  <span
-                    v-if="fossilContext?.recommendedItem === fc.item"
-                    class="pc-badge pc-badge-ok choice-rec"
-                  >
-                    推荐
-                  </span>
-                </div>
+                <div class="choice-name">{{ fc.itemZh }} → {{ fc.finalNameZh }}</div>
                 <div class="choice-sub-text">
                   <template v-if="currentRegionMeta.branchSummary?.[makeBranchKey(currentStarterId, fc.item)]">
                     联盟 Lv.100
@@ -463,6 +515,24 @@ async function copyTeam(label: string, names: string[]) {
               </div>
             </button>
           </div>
+        </div>
+
+        <div class="picker-group picker-toggle-group">
+          <div class="picker-label">高门槛获取开关</div>
+          <label class="hard-toggle" :class="{ on: allowHardMons }">
+            <input v-model="allowHardMons" type="checkbox" class="hard-checkbox" />
+            <span class="toggle-track">
+              <span class="toggle-thumb" />
+            </span>
+            <span class="toggle-body">
+              <span class="toggle-title">
+                {{ allowHardMons ? '已启用：含联系绳 / 地下通道道具 / 游戏城 / 交换' : '已停用：仅野生、赠送与游戏币商店道具' }}
+              </span>
+              <span class="toggle-desc">
+                {{ allowHardMons ? '开放联系绳（胡地/怪力等）、地下通道掉落道具（神奥 Ch.51+）、游戏城与 NPC 交换' : '保留游戏币可买进化石与主线拾取道具；排除联系绳、地下通道道具、游戏城与交换' }}
+              </span>
+            </span>
+          </label>
         </div>
       </div>
 
@@ -487,10 +557,9 @@ async function copyTeam(label: string, names: string[]) {
         >
           <div class="tile-top">
             <span class="tile-no">Ch.{{ ch.chapterNo }}</span>
-            <span v-if="ch.isLeague" class="tile-tag league">联盟不切队</span>
+            <span v-if="ch.isLeague" class="tile-tag league">上限 Lv.{{ br?.chapterCap ?? ch.chapterCap ?? 100 }}</span>
             <span v-else-if="ch.isPostLeague" class="tile-tag post">终局</span>
-            <span v-else-if="br && br.enemyMaxLv > 0" class="tile-lv">Lv.{{ br.enemyMaxLv }}</span>
-            <span v-else class="tile-lv">剧情章</span>
+            <span v-else class="tile-lv">上限 Lv.{{ br?.chapterCap ?? ch.chapterCap ?? br?.enemyMaxLv }}</span>
           </div>
           <div class="tile-name">{{ ch.nameZh }}</div>
           <div class="tile-sub">
@@ -505,19 +574,19 @@ async function copyTeam(label: string, names: string[]) {
 
     <!-- 当前选定章节面板 -->
     <div v-if="currentItem && currentItem.br" class="pc-panel">
-      <!-- 化石提前提醒与另一选择一键切换条 -->
-      <div v-if="fossilContext?.shouldWarn && !currentItem.ch.isPostLeague" class="fossil-banner">
+      <!-- 化石二选一提示与切换条 -->
+      <div v-if="fossilContext?.shouldShowBanner && !currentItem.ch.isPostLeague" class="fossil-banner">
         <div class="fossil-banner-body">
-          <span class="pc-badge pc-badge-warn">化石二选一提示</span>
+          <span class="pc-badge pc-badge-warn">化石分支提示</span>
           <span class="fossil-banner-text">
             <template v-if="fossilContext.isBeforeFossilChapter">
-              {{ currentItem.ch.regionZh }} Ch.{{ fossilContext.fossil.chapterNo }}（{{ fossilContext.fossil.locationZh }}）需二选一化石。当前按「{{ fossilContext.curChoice.itemZh }} → {{ fossilContext.curChoice.finalNameZh }}」规划{{ fossilContext.curSum?.firstFossilMainChapter ? `（将于 Ch.${fossilContext.curSum.firstFossilMainChapter} 加入主推队）` : '' }}{{ fossilContext.curSum?.fossilUsedInLeagueTop1 ? '，且进入联盟 #1 主力' : '' }}。
+              {{ currentItem.ch.regionZh }} Ch.{{ fossilContext.fossil.chapterNo }}（{{ fossilContext.fossil.locationZh }}）需二选一化石。当前按你选择的“{{ fossilContext.curChoice.itemZh }} → {{ fossilContext.curChoice.finalNameZh }}”生成全段攻略；若计划改选“{{ fossilContext.altChoice?.itemZh }}”，可先切换预览对应配队。
             </template>
             <template v-else-if="fossilContext.inActiveTeam">
-              当前方案包含「{{ fossilContext.curChoice.itemZh }} → {{ fossilContext.curChoice.finalNameZh }}」（Ch.{{ fossilContext.fossil.chapterNo }} {{ fossilContext.fossil.locationZh }}二选一）。若你在该节点选择了「{{ fossilContext.altChoice?.itemZh }}」，请切换分支查看对应阵容。
+              当前方案包含你选择的“{{ fossilContext.curChoice.itemZh }} → {{ fossilContext.curChoice.finalNameZh }}”（Ch.{{ fossilContext.fossil.chapterNo }} {{ fossilContext.fossil.locationZh }}二选一）。若你选了“{{ fossilContext.altChoice?.itemZh }}”，请切换查看另一套攻略。
             </template>
             <template v-else>
-              本阶段备选方案涉及「{{ fossilContext.curChoice.itemZh }} → {{ fossilContext.curChoice.finalNameZh }}」（Ch.{{ fossilContext.fossil.chapterNo }} {{ fossilContext.fossil.locationZh }}二选一）。
+              当前攻略基于“{{ fossilContext.curChoice.itemZh }} → {{ fossilContext.curChoice.finalNameZh }}”合法池生成（不含“{{ fossilContext.altChoice?.finalNameZh }}”）。
             </template>
           </span>
         </div>
@@ -539,7 +608,7 @@ async function copyTeam(label: string, names: string[]) {
               {{ currentItem.ch.regionZh }} · 第 {{ currentItem.ch.chapterNo }} 章
             </span>
             <span v-if="currentItem.ch.isLeague" class="pc-badge pc-badge-purple">
-              四天王与冠军全程不切队
+              联盟不切队 · 严守本关等级上限
             </span>
             <span v-else-if="currentItem.ch.isPostLeague" class="pc-badge pc-badge-warn">
               联盟后终局章（已跨区合池）
@@ -548,7 +617,7 @@ async function copyTeam(label: string, names: string[]) {
               当前阶段合法池（{{ currentItem.br.legalPoolSize }} 种可选）
             </span>
             <span v-if="currentBranchSummary && !currentItem.ch.isPostLeague" class="pc-badge pc-badge-neutral">
-              本路线跨章平均沿用 {{ currentBranchSummary.avgKept }}/6 只
+              路线跨章平均沿用 {{ currentBranchSummary.avgKept }}/6 只
             </span>
           </div>
 
@@ -566,7 +635,7 @@ async function copyTeam(label: string, names: string[]) {
               v-for="w in currentItem.br.weaknesses"
               :key="w.type"
               class="pc-type-pill pc-type-pill-lg"
-              :style="{ backgroundColor: getTypeColor(w.type) }"
+              :style="{ backgroundColor: getTypeColor(w.type), color: getTypeTextColor(w.type) }"
             >
               {{ getTypeZh(w.type) }}
               <span class="weak-cnt">{{ w.weakCount }}/{{ currentItem.br.enemyTeam.length }}</span>
@@ -576,26 +645,19 @@ async function copyTeam(label: string, names: string[]) {
 
         <div class="pc-kpi-row">
           <div class="pc-kpi">
-            <div class="pc-kpi-label">推荐最低等级</div>
-            <div class="pc-kpi-val brand">Lv.{{ currentItem.br.recommendedLevel }}</div>
+            <div class="pc-kpi-label">本章等级上限</div>
+            <div class="pc-kpi-val">Lv.{{ currentItem.br.chapterCap ?? currentItem.ch.chapterCap ?? 100 }}</div>
           </div>
           <div class="pc-kpi">
-            <div class="pc-kpi-label">
-              {{ currentItem.ch.isLeague ? '满级 / 压力连胜率' : '完整章节通关率' }}
-            </div>
-            <div class="pc-kpi-val ok">
-              <template v-if="currentItem.ch.isLeague && activeTeam">
-                {{ activeTeam.lv100WinRate }}% / {{ activeTeam.winRate }}%
-              </template>
-              <template v-else-if="activeTeam">
-                {{ activeTeam.winRate }}%
-              </template>
+            <div class="pc-kpi-label">当前方案总经验</div>
+            <div class="pc-kpi-val brand" :title="activeTeam?.totalXp?.toLocaleString()">
+              {{ formatXp(activeTeam?.totalXp) }}
             </div>
           </div>
           <div class="pc-kpi">
-            <div class="pc-kpi-label">敌方最高等级</div>
-            <div class="pc-kpi-val">
-              {{ currentItem.br.enemyMaxLv > 0 ? `Lv.${currentItem.br.enemyMaxLv}` : '定点事件' }}
+            <div class="pc-kpi-label">完整章节通关率</div>
+            <div class="pc-kpi-val" :class="(activeTeam?.winRate ?? 0) >= 80 ? 'ok' : ''">
+              {{ activeTeam ? `${activeTeam.winRate}%` : '-' }}
             </div>
           </div>
         </div>
@@ -606,16 +668,12 @@ async function copyTeam(label: string, names: string[]) {
         <div class="pc-section-title">
           <div class="section-title-left">
             <span>
-              {{
-                currentItem.ch.isLeague
-                  ? `${currentItem.ch.regionZh}联盟不切队方案 #${activeTeam.rank}`
-                  : `本阶段配队方案 #${activeTeam.rank}（Lv.${activeTeam.level} 完整章节实测）`
-              }}
+              {{ rankLabel(activeTeam) }} 配队方案（{{ levelRangeText(activeTeam) }} · 总经验 {{ activeTeam.totalXp?.toLocaleString() ?? '-' }}）
             </span>
             <span
               v-if="activeTeam.diff && !currentItem.ch.isPostLeague"
               class="pc-badge"
-              :class="activeTeam.diff.changedCount <= 1 ? 'pc-badge-ok' : 'pc-badge-neutral'"
+              :class="activeTeam.diff.c <= 1 ? 'pc-badge-ok' : 'pc-badge-neutral'"
             >
               {{ diffSummaryText(activeTeam.diff, currentItem.ch.isLeague) }}
             </span>
@@ -623,7 +681,7 @@ async function copyTeam(label: string, names: string[]) {
           <button
             type="button"
             class="pc-btn"
-            @click="copyTeam(`ch-${currentItem.ch.chapterNo}-${activeTeam.rank}`, activeTeam.namesZh)"
+            @click="copyTeam(`ch-${currentItem.ch.chapterNo}-${activeTeam.rank}`, activeTeam)"
           >
             {{ copiedKey === `ch-${currentItem.ch.chapterNo}-${activeTeam.rank}` ? '已复制' : '复制阵容' }}
           </button>
@@ -634,23 +692,27 @@ async function copyTeam(label: string, names: string[]) {
             v-for="(pid, idx) in activeTeam.ids"
             :key="`${currentItem.ch.chapterNo}-${currentBranchKey}-${activeTeam.rank}-${pid}-${idx}`"
             :id="pid"
-            :name="activeTeam.namesZh[idx]"
+            :name="monName(pid)"
             :slot-no="idx + 1"
-            :badge-text="currentItem.ch.isPostLeague ? '' : slotBadgeText(activeTeam.diff?.slotStatus?.[idx])"
-            :badge-tone="slotBadgeTone(activeTeam.diff?.slotStatus?.[idx])"
-            :sub-text="activeTeam.sources[idx] || '当前阶段合法获得'"
-            :highlight="activeTeam.diff?.slotStatus?.[idx] === 'starter' || activeTeam.diff?.slotStatus?.[idx] === 'starter-evolved'"
+            :badge-text="slotBadgeText(activeTeam, idx, currentItem.ch.isPostLeague)"
+            :badge-tone="slotBadgeTone(activeTeam.diff?.s?.[idx])"
+            :sub-text="monSource(activeTeam, idx)"
+            :highlight="activeTeam.diff?.s?.[idx] === 'starter' || activeTeam.diff?.s?.[idx] === 'starter-evolved'"
             variant="card"
           />
         </div>
       </div>
 
-      <!-- 本阶段全部配队方案（最多 10 套） -->
+      <!-- 本阶段 Top 10 配队方案（按最低经验总量通关率 ≥ 80% 排序，允许并列） -->
       <div v-if="allTeams.length" class="pc-section-box">
         <div class="pc-section-title">
           <span>
-            当前阶段全部配队方案（共 {{ allTeams.length }} 套{{ allTeams.length < 10 ? '，当前合法池组合上限' : '' }}）
+            本阶段配队 Top {{ allTeams.length }}（通关率 ≥ 80% 最低总经验排序，允许并列）
           </span>
+          <label class="ease-filter">
+            <input v-model="preferEasyObtain" type="checkbox" />
+            <span>优先展示无季节/天气限制方案</span>
+          </label>
         </div>
 
         <div class="schemes-list">
@@ -666,30 +728,42 @@ async function copyTeam(label: string, names: string[]) {
           >
             <div class="scheme-head">
               <div class="scheme-meta">
-                <span class="pc-badge" :class="t.rank === 1 ? 'pc-badge-purple' : 'pc-badge-neutral'">
-                  #{{ t.rank }}{{ t.rank === 1 ? ' 主推' : '' }}
+                <span
+                  class="pc-badge"
+                  :class="(t.displayRank ?? t.rank) === 1 ? 'pc-badge-purple' : 'pc-badge-neutral'"
+                >
+                  {{ rankLabel(t) }}
                 </span>
-                <span class="pc-badge pc-badge-ok">
-                  <template v-if="t.lv100WinRate != null">
-                    Lv.100 {{ t.lv100WinRate }}% · Lv.{{ t.level }} {{ t.winRate }}%
-                  </template>
-                  <template v-else>
-                    Lv.{{ t.level }} 通关率 {{ t.winRate }}%
-                  </template>
+                <span class="pc-badge pc-badge-neutral" :title="`${t.totalXp?.toLocaleString()} XP`">
+                  总经验 {{ formatXp(t.totalXp) }}
+                </span>
+                <span class="pc-badge" :class="t.winRate >= 80 ? 'pc-badge-ok' : 'pc-badge-warn'">
+                  通关率 {{ t.winRate }}%
+                </span>
+                <span v-if="t.isEasyObtain" class="pc-badge pc-badge-ok">
+                  随时可抓
                 </span>
                 <span
-                  v-if="t.diff && !t.diff.isFirstChapter && !currentItem.ch.isPostLeague"
+                  v-else-if="t.restrictedTags?.length"
                   class="pc-badge"
-                  :class="t.diff.changedCount === 0 ? 'pc-badge-ok' : 'pc-badge-neutral'"
+                  :class="t.hasSeasonOrWeather ? 'pc-badge-warn' : 'pc-badge-neutral'"
+                  :title="t.restrictedTags.join('、')"
                 >
-                  {{ t.diff.changedCount === 0 ? '0 换人' : `换 ${t.diff.changedCount} 只` }}
+                  {{ t.hasSeasonOrWeather ? `限时捕捉：${t.restrictedTags.join('、')}` : `昼夜/特殊：${t.restrictedTags.join('、')}` }}
+                </span>
+                <span
+                  v-if="t.diff && !t.diff.f && !currentItem.ch.isPostLeague"
+                  class="pc-badge"
+                  :class="t.diff.c === 0 ? 'pc-badge-ok' : 'pc-badge-neutral'"
+                >
+                  {{ t.diff.c === 0 ? '0 换人' : `换 ${t.diff.c} 只` }}
                 </span>
                 <span class="scheme-turns">平均 {{ t.avgTurns }} 回合</span>
               </div>
               <button
                 type="button"
                 class="pc-btn scheme-copy-btn"
-                @click.stop="copyTeam(`row-${currentItem.ch.chapterNo}-${t.rank}`, t.namesZh)"
+                @click.stop="copyTeam(`row-${currentItem.ch.chapterNo}-${t.rank}`, t)"
               >
                 {{ copiedKey === `row-${currentItem.ch.chapterNo}-${t.rank}` ? '已复制' : '复制阵容' }}
               </button>
@@ -700,9 +774,9 @@ async function copyTeam(label: string, names: string[]) {
                 v-for="(pid, idx) in t.ids"
                 :key="`s-${t.rank}-${pid}-${idx}`"
                 :id="pid"
-                :name="t.namesZh[idx]"
+                :name="`${monName(pid)} Lv.${memberLevel(t, idx)}`"
                 :slot-no="idx + 1"
-                :highlight="t.diff?.slotStatus?.[idx] === 'new'"
+                :highlight="t.diff?.s?.[idx] === 'new'"
                 variant="mini"
               />
             </div>
@@ -823,11 +897,6 @@ async function copyTeam(label: string, names: string[]) {
   color: var(--vp-c-text-1);
 }
 
-.choice-rec {
-  padding: 1px 6px;
-  font-size: 11px;
-}
-
 .choice-sub {
   display: flex;
   gap: 4px;
@@ -837,6 +906,87 @@ async function copyTeam(label: string, names: string[]) {
   font-size: 11.5px;
   color: var(--pc-muted);
   font-variant-numeric: tabular-nums;
+}
+
+.picker-toggle-group {
+  flex: 1 1 300px;
+}
+
+.hard-toggle {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1.5px solid var(--pc-border);
+  background: var(--vp-c-bg);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.hard-toggle:hover {
+  border-color: var(--vp-c-brand-1);
+}
+
+.hard-toggle.on {
+  border-color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+}
+
+.hard-checkbox {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.toggle-track {
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--pc-border);
+  position: relative;
+  flex-shrink: 0;
+  transition: background 0.16s ease;
+}
+
+.hard-toggle.on .toggle-track {
+  background: var(--vp-c-brand-1);
+}
+
+.toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.16s ease;
+}
+
+.hard-toggle.on .toggle-thumb {
+  transform: translateX(18px);
+}
+
+.toggle-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.toggle-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+  line-height: 1.3;
+}
+
+.toggle-desc {
+  font-size: 11.5px;
+  color: var(--pc-muted);
+  line-height: 1.35;
 }
 
 .chapter-grid {
@@ -886,7 +1036,7 @@ async function copyTeam(label: string, names: string[]) {
 }
 
 .tile-lv {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--pc-muted);
   font-variant-numeric: tabular-nums;
@@ -1014,6 +1164,24 @@ async function copyTeam(label: string, names: string[]) {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.ease-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vp-c-text-2);
+  cursor: pointer;
+  user-select: none;
+}
+
+.ease-filter input {
+  accent-color: var(--vp-c-brand-1);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
 }
 
 .schemes-list {
