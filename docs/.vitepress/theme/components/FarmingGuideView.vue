@@ -1,17 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import farmingData from '../../data/farming.json';
 import PokemonSlot from './PokemonSlot.vue';
 
-const activeTab = ref<'xby' | 'pureMoney' | 'regions' | 'candy'>('xby');
-const activeRegion = ref(farmingData.regionRecommendations[0].region);
-
-const currentReg = computed(() => {
-  return (
-    farmingData.regionRecommendations.find((r) => r.region === activeRegion.value) ||
-    farmingData.regionRecommendations[0]
-  );
-});
+const activeTab = ref<'xby' | 'pureMoney' | 'candy'>('xby');
 
 function fmtNum(n: number) {
   return Math.round(n).toLocaleString();
@@ -70,14 +62,6 @@ function fmtXp(n: number) {
           @click="activeTab = 'pureMoney'"
         >
           6 人纯刷钱天花板 & 挂机设置
-        </button>
-        <button
-          type="button"
-          class="pc-tab"
-          :class="{ active: activeTab === 'regions' }"
-          @click="activeTab = 'regions'"
-        >
-          开荒期分地区刷图过渡
         </button>
         <button
           type="button"
@@ -234,64 +218,7 @@ function fmtXp(n: number) {
         </div>
       </template>
 
-      <!-- Tab 3：开荒期分地区刷钱与刷级过渡 -->
-      <template v-else-if="activeTab === 'regions'">
-        <div class="sub-tabs">
-          <button
-            v-for="r in farmingData.regionRecommendations"
-            :key="r.region"
-            type="button"
-            class="sub-tab"
-            :class="{ active: activeRegion === r.region }"
-            @click="activeRegion = r.region"
-          >
-            {{ r.regionZh }}（经验 ×{{ r.regionXpMult }}）
-          </button>
-        </div>
-
-        <div v-if="currentReg.preLeagueMoneySpot" class="pc-section-box" style="margin-top: 0;">
-          <div class="pc-section-title">
-            <span>未通关{{ currentReg.regionZh }}联盟前 · 卡联盟刷钱/刷级黄金窗</span>
-            <span class="pc-badge pc-badge-ok">Ch.{{ currentReg.preLeagueMoneySpot.chapterNo }} {{ currentReg.preLeagueMoneySpot.nameZh }}</span>
-          </div>
-          <div class="pc-kpi-row" style="margin-bottom: 12px;">
-            <div class="pc-kpi">
-              <div class="pc-kpi-label">单次预期金币</div>
-              <div class="pc-kpi-val brand">{{ fmtNum(currentReg.preLeagueMoneySpot.money) }}</div>
-            </div>
-            <div class="pc-kpi">
-              <div class="pc-kpi-label">单次预期经验</div>
-              <div class="pc-kpi-val ok">{{ fmtXp(currentReg.preLeagueMoneySpot.xp) }}</div>
-            </div>
-            <div class="pc-kpi">
-              <div class="pc-kpi-label">每回合金币</div>
-              <div class="pc-kpi-val">{{ fmtNum(currentReg.preLeagueMoneySpot.moneyPerTurn) }}</div>
-            </div>
-            <div class="pc-kpi">
-              <div class="pc-kpi-label">平均回合</div>
-              <div class="pc-kpi-val">{{ currentReg.preLeagueMoneySpot.avgTurns }}</div>
-            </div>
-          </div>
-          <div class="sub-label">
-            未通关本区联盟前，联盟前置训练家享 1.8× 金钱、重打首领保留 50% 奖金（通关后降为 0.5× 与 10%）。推荐本土合法速刷队：
-          </div>
-          <div class="pc-team-grid-6">
-            <PokemonSlot
-              v-for="(id, idx) in currentReg.preLeagueMoneySpot.teamIds"
-              :key="`pre-${currentReg.region}-${id}-${idx}`"
-              :id="id"
-              :name="currentReg.preLeagueMoneySpot.teamNamesZh[idx]"
-              :slot-no="idx + 1"
-              variant="card"
-            />
-          </div>
-          <div v-if="currentReg.midTransitionSpot" class="tip-bar" style="margin-top: 12px;">
-            道馆中期练级过渡推荐 <strong>Ch.{{ currentReg.midTransitionSpot.chapterNo }} {{ currentReg.midTransitionSpot.nameZh }}</strong>（Boss Lv.{{ currentReg.midTransitionSpot.gymMaxLv }}）：单次 {{ fmtNum(currentReg.midTransitionSpot.money) }} 金币 / {{ fmtXp(currentReg.midTransitionSpot.xp) }} 经验。
-          </div>
-        </div>
-      </template>
-
-      <!-- Tab 4：糖果工厂与商店糖果性价比 -->
+      <!-- Tab 3：糖果工厂与商店糖果性价比 -->
       <template v-else>
         <div class="pc-section-box" style="margin-top: 0;">
           <div class="pc-section-title">
@@ -447,44 +374,6 @@ function fmtXp(n: number) {
   font-size: 12.5px;
   line-height: 1.6;
   color: var(--pc-muted);
-}
-
-.sub-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 14px;
-}
-
-.sub-tab {
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
-  color: var(--vp-c-text-1);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.sub-tab.active {
-  border-color: var(--vp-c-brand-1);
-  background: var(--vp-c-brand-soft);
-  color: var(--vp-c-brand-1);
-}
-
-.sub-label {
-  font-size: 13px;
-  color: var(--pc-muted);
-  margin-bottom: 10px;
-}
-
-.tip-bar {
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--vp-c-bg-soft);
-  border-left: 3px solid var(--vp-c-brand-1);
-  font-size: 13.5px;
 }
 
 .candy-cards {
