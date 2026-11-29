@@ -41,11 +41,13 @@ const props = withDefaults(
     badgeText?: string;
     badgeTone?: 'ok' | 'warn' | 'neutral' | 'brand' | 'purple';
     variant?: 'card' | 'compact' | 'inline' | 'mini' | 'avatar';
+    size?: 'sm' | 'md' | 'lg';
     highlight?: boolean;
     caption?: string;
   }>(),
   {
     variant: 'card',
+    size: 'md',
     badgeTone: 'neutral',
     highlight: false
   }
@@ -115,8 +117,8 @@ function onImgError() {
         v-if="!imgFailed"
         :src="spriteUrl"
         :alt="displayName"
-        width="64"
-        height="64"
+        width="76"
+        height="76"
         class="ps-sprite"
         loading="lazy"
         decoding="async"
@@ -205,11 +207,11 @@ function onImgError() {
     </div>
   </div>
 
-  <!-- 纯头像格（单行 6 头像队伍串用，名字放 tooltip，可选短注如 Lv.75） -->
+  <!-- 头像格（支持小/中/大三种尺寸，中/大直接显示名称） -->
   <span
     v-else-if="variant === 'avatar'"
     class="ps-avatar-chip"
-    :class="{ highlight }"
+    :class="[`av-${size}`, { highlight }]"
     :title="caption ? `${displayName} · ${caption}` : displayName"
   >
     <span v-if="slotNo" class="ps-avatar-idx">{{ slotNo }}</span>
@@ -217,8 +219,8 @@ function onImgError() {
       v-if="!imgFailed"
       :src="spriteUrl"
       :alt="displayName"
-      width="36"
-      height="36"
+      :width="size === 'lg' ? 68 : size === 'md' ? 52 : 40"
+      :height="size === 'lg' ? 68 : size === 'md' ? 52 : 40"
       class="ps-sprite-av"
       loading="lazy"
       decoding="async"
@@ -227,6 +229,7 @@ function onImgError() {
     <span v-else class="ps-fallback-av" :style="{ backgroundColor: primaryColor, color: primaryTextColor }">
       {{ displayName.slice(0, 1) }}
     </span>
+    <span v-if="size !== 'sm'" class="ps-avatar-name">{{ displayName }}</span>
     <span v-if="caption" class="ps-avatar-cap">{{ caption }}</span>
   </span>
 
@@ -339,8 +342,8 @@ function onImgError() {
 }
 
 .ps-avatar-box {
-  width: 64px;
-  height: 64px;
+  width: 76px;
+  height: 76px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -350,8 +353,8 @@ function onImgError() {
 }
 
 .ps-sprite {
-  width: 64px;
-  height: 64px;
+  width: 76px;
+  height: 76px;
   object-fit: contain;
   image-rendering: pixelated;
 }
@@ -487,24 +490,40 @@ function onImgError() {
   color: var(--pc-muted);
 }
 
-/* Avatar（单行 6 头像串用） */
+/* Avatar（支持小 40px / 中 52px / 大 68px 三档可配置） */
 .ps-avatar-chip {
   position: relative;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 2px 4px;
+  padding: 4px 6px;
   border-radius: var(--pc-r-sm);
-  background: var(--vp-c-bg-soft);
-  border: 1px solid transparent;
-  min-width: 42px;
+  background: var(--vp-c-bg);
+  border: 1px solid var(--pc-border);
+  min-width: 50px;
   transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
+.ps-avatar-chip.av-sm {
+  padding: 2px 5px;
+  min-width: 48px;
+}
+
+.ps-avatar-chip.av-md {
+  padding: 5px 8px;
+  min-width: 82px;
+}
+
+.ps-avatar-chip.av-lg {
+  padding: 8px 10px;
+  min-width: 0;
+  width: 100%;
+  border-radius: var(--pc-r-md);
+}
+
 .ps-avatar-chip:hover {
-  border-color: var(--pc-border);
-  background: var(--vp-c-bg);
+  border-color: var(--vp-c-brand-1);
 }
 
 .ps-avatar-chip.highlight {
@@ -514,38 +533,69 @@ function onImgError() {
 
 .ps-avatar-idx {
   position: absolute;
-  top: 1px;
-  left: 3px;
+  top: 2px;
+  left: 5px;
   font-size: var(--pc-fs-xs);
-  line-height: 1;
+  line-height: 1.2;
   font-weight: 700;
   color: var(--pc-muted);
-  opacity: 0.7;
+  opacity: 0.72;
   pointer-events: none;
 }
 
 .ps-sprite-av {
-  width: 36px;
-  height: 36px;
   object-fit: contain;
   image-rendering: pixelated;
 }
 
+.av-sm .ps-sprite-av {
+  width: 40px;
+  height: 40px;
+}
+
+.av-md .ps-sprite-av {
+  width: 52px;
+  height: 52px;
+}
+
+.av-lg .ps-sprite-av {
+  width: 68px;
+  height: 68px;
+}
+
 .ps-fallback-av {
-  width: 28px;
-  height: 28px;
+  width: 34px;
+  height: 34px;
   margin: 4px;
   border-radius: 50%;
-  font-size: var(--pc-fs-xs);
+  font-size: var(--pc-fs-sm);
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
+.ps-avatar-name {
+  font-size: var(--pc-fs-xs);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--vp-c-text-1);
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.av-lg .ps-avatar-name {
+  font-size: var(--pc-fs-sm);
+  max-width: 100%;
+  margin-top: 2px;
+}
+
 .ps-avatar-cap {
   font-size: var(--pc-fs-xs);
-  line-height: 1.2;
+  line-height: 1.25;
   color: var(--pc-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

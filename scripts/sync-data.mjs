@@ -596,4 +596,215 @@ for (const [srcRel, dstName, transform] of refTransforms) {
   }
 }
 
+// 完整图鉴大全数据（728 只全收录：分类、地区、精确捕获率、进化链、形态、神兽获取、野生分布、高威力招式）
+{
+  const evosRaw = readJson('raw/evolutions.json');
+  const lzRaw = readJson('raw/legend_zones.json');
+  const encRaw = readJson('raw/encounters.json');
+  const storyRaw = readJson('raw/story.json');
+  const movesRaw = readJson('raw/moves.json');
+  const i18nRaw = readJson('raw/i18n_zh_hans.json');
+  const cfgRaw = readJson('raw/config.json');
+
+  const dict = i18nRaw.dict || {};
+  const tZh = (s) => (s && dict[s]) || s || '';
+
+  // 招式字典
+  const moveMap = {};
+  for (const m of Array.isArray(movesRaw) ? movesRaw : Object.values(movesRaw)) {
+    if (m?.key) moveMap[m.key] = m;
+  }
+
+  // 区域 slug -> 中文章节地点
+  const areaToPlace = new Map();
+  (storyRaw.CHAPTERS || []).forEach((ch, idx) => {
+    const chNo = idx + 1;
+    for (const st of ch.steps || []) {
+      const placeZh = tZh(st.name);
+      for (const a of st.areas || []) {
+        if (!areaToPlace.has(a)) areaToPlace.set(a, `Ch.${chNo} ${placeZh}`);
+      }
+    }
+  });
+
+  // 野生出没反查：monId -> 地点数组
+  const wildPlacesByMon = new Map();
+  for (const [areaSlug, rows] of Object.entries(encRaw || {})) {
+    const placeLabel = areaToPlace.get(areaSlug);
+    if (!placeLabel || !Array.isArray(rows)) continue;
+    for (const r of rows) {
+      const mid = r[0];
+      if (!wildPlacesByMon.has(mid)) wildPlacesByMon.set(mid, new Set());
+      wildPlacesByMon.get(mid).add(placeLabel);
+    }
+  }
+
+  // 进化链正反向映射
+  const evoFromMap = new Map();
+  const evoToMap = new Map();
+  const formatEvoCond = (e) => {
+    if (e.itemNameZh) return `道具：${e.itemNameZh}`;
+    if (e.item) return `道具：${tZh(e.item)}`;
+    if (e.party) return `队伍携带${pokeNameById(e.party)}时升级`;
+    if (e.level) return `Lv.${e.level}`;
+    return '特殊条件';
+  };
+  for (const e of evosRaw.list || []) {
+    const cond = formatEvoCond(e);
+    if (!evoToMap.has(e.fromId)) evoToMap.set(e.fromId, []);
+    evoToMap.get(e.fromId).push({ id: e.toId, nameZh: pokeNameById(e.toId), cond });
+    if (!evoFromMap.has(e.toId)) {
+      evoFromMap.set(e.toId, { id: e.fromId, nameZh: pokeNameById(e.fromId), cond });
+    }
+  }
+
+  // 传说区域与游走映射
+  const legendInfoMap = new Map();
+  const eliteP = lzRaw.ELITE_P || {};
+  for (const z of lzRaw.ZONES || []) {
+    const regZh = REGION_ZH_MAP[z.region] || z.region;
+    const envParts = [];
+    if (z.weather) envParts.push(WEATHER_ZH_MAP[z.weather] || z.weather);
+    if (z.when === 'day') envParts.push('白天');
+    if (z.when === 'night') envParts.push('夜晚');
+    if (z.moon === 'full') envParts.push('满月');
+    if (z.moon === 'new') envParts.push('新月');
+    legendInfoMap.set(z.id, {
+      place: `${regZh} · ${tZh(z.zone)}`,
+      env: envParts.length ? envParts.join(' · ') : '无特殊限制',
+      cond: formatZoneCond(z.cond, regZh),
+      elite: z.noElite ? '无精英战' : eliteP[String(z.id)] != null ? String(eliteP[String(z.id)]) : '-'
+    });
+  }
+
+  const roamingSet = new Set();
+  const roamWeather = cfgRaw.ROAMING?.WEATHER || {};
+  for (const g of cfgRaw.ROAMING?.GROUPS || []) {
+    const regKey = g.regions?.[0] || 'johto';
+    const regZh = REGION_ZH_MAP[regKey] || regKey;
+    for (const id of g.ids || []) {
+      roamingSet.add(id);
+      if (!legendInfoMap.has(id)) {
+        const w = roamWeather[String(id)];
+        legendInfoMap.set(id, {
+          place: `${regZh}全区游走（每次停留 15 分钟）`,
+          env: w ? WEATHER_ZH_MAP[w] || w : '无固定天气',
+          cond: `通关${regZh}联盟`,
+          elite: '-'
+        });
+      }
+    }
+  }
+
+  const getRegionByNum = (num) => {
+    if (num <= 151) return 'kanto';
+    if (num <= 251) return 'johto';
+    if (num <= 386) return 'hoenn';
+    if (num <= 493) return 'sinnoh';
+    return 'unova';
+  };
+
+  const formatFormNote = (p) => {
+    if (!p.isForm || !p.formCondition) return null;
+    const o = p.formCondition;
+    const segs = [];
+    if (o.weather) segs.push(`天气为${o.weather.map((w) => WEATHER_ZH_MAP[w] || w).join('或')}时切换`);
+    if (o.season) segs.push(`${SEASON_ZH_MAP[o.season] || o.season}限定形态`);
+    if (o.plate) segs.push(`装备${typeMap[o.plate]?.zh || o.plate}属性石板`);
+    if (o.drive) segs.push(`装备${DRIVE_ZH_MAP[o.drive] || o.drive}（高科技光炮转${typeMap[o.techno]?.zh || o.techno}系）`);
+    if (o.move) segs.push(`专属招式：${MOVES_ZH_MAP[o.move] || moveMap[o.move]?.nameZh || o.move}`);
+    if (o.moves) segs.push(`专属招式：${o.moves.map((mv) => MOVES_ZH_MAP[mv] || moveMap[mv]?.nameZh || mv).join('、')}`);
+    return segs.length ? segs.join('；') : null;
+  };
+
+  const CAP_BONUS = cfgRaw.CAPTURE_BONUS ?? 0.6;
+  const CAP_MAX = cfgRaw.CAPTURE_MAX ?? 0.6;
+  const LEG_RATE = cfgRaw.LEGENDARY_CAPTURE_RATE ?? 3;
+  const ROAM_CATCH = cfgRaw.ROAMING?.CATCH ?? 0.04;
+
+  const fullList = pokedexRaw.map((p) => {
+    let formZh = p.formZh || null;
+    if (p.id === 49307 && formZh === '中毒') formZh = '毒';
+    if (p.id === 49312 && formZh === '灰色') formZh = '岩石';
+    let nameZh = formZh && !p.nameZh.includes(formZh) ? `${p.nameZh}（${formZh}）` : p.nameZh;
+    if (p.id === 49307) nameZh = '阿尔宙斯（毒）';
+    if (p.id === 49312) nameZh = '阿尔宙斯（岩石）';
+    if (p.id === 90025) nameZh = '皮卡丘（特别个体）';
+    nameZh = cleanFormName(nameZh)
+      .replace(/^酋雷姆[（(](暗黑酋雷姆|焰白酋雷姆)[）)]$/, '$1');
+
+    const isRoam = roamingSet.has(p.id);
+    const isLegOrMyth = Boolean(p.legendary || p.mythical);
+    const cat = p.isUnown
+      ? 'unown'
+      : p.isForm || p.unique
+        ? 'form'
+        : p.mythical
+          ? 'mythical'
+          : p.legendary
+            ? 'legendary'
+            : 'regular';
+
+    const rawRate = p.captureRate ?? 45;
+    let catchPct = Math.round(Math.min(CAP_MAX, (rawRate * CAP_BONUS) / 255) * 10000) / 100;
+    let catchKind = 'wild';
+    if (isRoam) {
+      catchPct = Math.round(ROAM_CATCH * 10000) / 100;
+      catchKind = 'roaming';
+    } else if (isLegOrMyth) {
+      catchPct = Math.round((LEG_RATE / 255) * 10000) / 100;
+      catchKind = 'legend';
+    }
+
+    const habitats = [...(wildPlacesByMon.get(p.id) || wildPlacesByMon.get(p.num) || [])].slice(0, 3);
+    if (catchKind === 'wild' && habitats.length === 0 && evoFromMap.has(p.id)) {
+      catchKind = 'evo';
+    }
+
+    // 取最高威力前 4 个招式
+    const topMoves = (p.learn || [])
+      .map(([lv, key]) => {
+        const m = moveMap[key];
+        if (!m || !m.power) return null;
+        return { lv, nameZh: m.nameZh, type: m.type, typeZh: m.typeZh, power: m.power };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.power - a.power)
+      .filter((m, i, arr) => arr.findIndex((x) => x.nameZh === m.nameZh) === i)
+      .slice(0, 4);
+
+    return {
+      id: p.id,
+      num: p.num,
+      nameZh,
+      nameEn: p.nameEn || '',
+      region: getRegionByNum(p.num),
+      cat,
+      types: p.types || [],
+      typesZh: p.typesZh || [],
+      stats: p.stats || { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+      bst: p.bst || 0,
+      baseExp: p.baseExp || 0,
+      captureRate: rawRate,
+      catchPct,
+      catchKind,
+      evoFrom: evoFromMap.get(p.id) || null,
+      evoTo: evoToMap.get(p.id) || [],
+      habitats,
+      legendInfo: legendInfoMap.get(p.id) || (isLegOrMyth ? legendInfoMap.get(p.num) : null) || null,
+      formNote: p.id === 90025 ? '特别个体（无法进化）' : formatFormNote(p),
+      topMoves,
+      genusZh: p.genusZh || '',
+      flavorZh: p.flavorZh || '',
+      height: p.height || 0,
+      weight: p.weight || 0
+    };
+  });
+
+  writeJson('pokedex-full.json', {
+    total: fullList.length,
+    list: fullList
+  });
+}
+
 console.log('同步完成。');

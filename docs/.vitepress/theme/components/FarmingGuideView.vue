@@ -1,10 +1,17 @@
 <script setup lang="ts">
-import { ref } from 'vue';
 import farmingData from '../../data/farming.json';
+import { farmingTab } from '../utils/pageContext';
 import PokemonSlot from './PokemonSlot.vue';
 
-const activeTab = ref<'xby' | 'pureMoney' | 'candy'>('xby');
-const xbyView = ref<'cards' | 'table'>('cards');
+const activeTab = farmingTab;
+
+const SHORT_TIPS = [
+  { title: '关闭自动捕捉', desc: '全图鉴后关闭可省去重复捕获耗时' },
+  { title: '双树果叠加', desc: '兰萨果金钱 ×1.25 + 凰梨果经验 ×1.25（上限 8h）' },
+  { title: '老板设伙伴', desc: '板凳老板仍享 ×1.3 经验并周期送糖' },
+  { title: '防离线溢出', desc: '离线单次最多升 12 级，低级老板宜在线带' },
+  { title: '每日白嫖', desc: '糖果工厂（25 神奇糖上限）+ 地下通道远征' }
+];
 
 function fmtNum(n: number) {
   return Math.round(n).toLocaleString();
@@ -14,460 +21,402 @@ function fmtXp(n: number) {
   if (n >= 10000) return `${(n / 10000).toFixed(1)} 万`;
   return fmtNum(n);
 }
+
+function shortCarryName(name: string) {
+  return name
+    .replace(/^酋雷姆[（(](焰白酋雷姆|暗黑酋雷姆)[）)]$/, '$1')
+    .replace(/^超梦[（(]或阿尔宙斯[）)]$/, '超梦/创世神');
+}
 </script>
 
 <template>
   <div class="farm-wrap">
-    <!-- 顶部核心结论 KPI -->
-    <div class="pc-panel">
-      <div class="pc-hero-banner" style="margin-bottom: 0;">
-        <div class="banner-copy">
-          <div class="pc-meta">v0.5.19 原版引擎实测</div>
-          <h3 class="banner-title">终局刷钱看 #84 巨人洞窟（夜）与 #76 双龙馆；冲级兼刷钱看 #78–83 合众联盟</h3>
-          <div class="banner-sub">
-            全队 6 人均拿 100% 基础经验不平分（上场 1.1×，伙伴 1.3×，板凳 Y 哪怕 Lv.5 或倒下依然 1.0×）；合众通关后跨地区老图金钱触发 75% / 60% / 50% 折扣。
+    <!-- 移动端板块切换（桌面端由顶栏切换） -->
+    <div class="pc-tabs pc-mobile-only" role="tablist" aria-label="挂机资源板块切换" style="margin-bottom: 12px;">
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeTab === 'xby'"
+        class="pc-tab"
+        :class="{ active: activeTab === 'xby' }"
+        @click="activeTab = 'xby'"
+      >
+        X 带 Y 总表
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeTab === 'pureMoney'"
+        class="pc-tab"
+        :class="{ active: activeTab === 'pureMoney' }"
+        @click="activeTab = 'pureMoney'"
+      >
+        6 人纯刷钱
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeTab === 'candy'"
+        class="pc-tab"
+        :class="{ active: activeTab === 'candy' }"
+        @click="activeTab = 'candy'"
+      >
+        糖果工厂
+      </button>
+    </div>
+
+    <!-- Tab 1：X 带 Y 直接罗列 -->
+    <div v-if="activeTab === 'xby'" class="pc-panel">
+      <div class="pc-section-title" style="margin-bottom: 12px;">
+        <span>X 带 Y 刷钱升级推荐</span>
+        <span class="pc-meta">全队 6 人均拿 100% 经验 · Lv.5→100 约 7,482 万 XP</span>
+      </div>
+
+      <div class="xby-list">
+        <div
+          v-for="row in farmingData.endgameXCarryY"
+          :key="row.id"
+          class="xby-row"
+          :class="{ featured: row.featured }"
+        >
+          <div class="xby-map">
+            <span class="pc-meta">{{ row.role }}</span>
+            <strong class="xby-title">{{ row.map }}</strong>
+            <span class="pc-tag">{{ row.modeTag }} · 带 {{ row.traineeCount }} 老板</span>
+          </div>
+
+          <div class="xby-team">
+            <PokemonSlot
+              v-for="(id, idx) in row.carryIds"
+              :key="`${row.id}-${id}`"
+              :id="id"
+              :name="shortCarryName(row.carryNamesZh[idx])"
+              variant="avatar"
+              size="md"
+            />
+          </div>
+
+          <div class="xby-metrics">
+            <div class="xm">
+              <span class="xm-lbl">在线直钱 / 含卖</span>
+              <strong class="xm-val">{{ row.onlineMoney }}</strong>
+            </div>
+            <div class="xm">
+              <span class="xm-lbl">单老板经验 /h</span>
+              <strong class="xm-val ok">{{ row.onlineXpPerY }}</strong>
+            </div>
+            <div class="xm">
+              <span class="xm-lbl">离线直钱 / 经验</span>
+              <strong class="xm-val">{{ row.offlineSummary }}</strong>
+            </div>
+            <div class="xm xm-risk">
+              <span class="xm-lbl">翻车(在/离)</span>
+              <span class="pc-badge" :class="row.wipeRisk === '0 / 0' ? 'pc-badge-ok' : 'pc-badge-warn'">
+                {{ row.wipeRisk === '0 / 0' ? '0 / 0' : '0 / 偶发' }}
+              </span>
+            </div>
           </div>
         </div>
-        <div class="pc-kpi-row">
-          <div class="pc-kpi">
-            <div class="pc-kpi-label">含卖道具天花板</div>
-            <div class="pc-kpi-val">375 万 ₽/h</div>
-          </div>
-          <div class="pc-kpi">
-            <div class="pc-kpi-label">零阶纯现金第一</div>
-            <div class="pc-kpi-val">168 万 ₽/h</div>
-          </div>
-          <div class="pc-kpi">
-            <div class="pc-kpi-label">单只老板极限经验</div>
-            <div class="pc-kpi-val">2,232 万/h</div>
-          </div>
-        </div>
+      </div>
+
+      <div class="quick-notes">
+        <span class="pc-tag">纯冲级替代：关都联盟 #10–14（经验 +12%，钱减半）</span>
+        <span class="pc-tag">双龙馆微调：#77 冠军之路 1带5（经验 +13%，钱 -17%）</span>
+        <span class="pc-tag">巨人洞窟主力升阶后可改 2带4 且离线 0 翻车</span>
       </div>
     </div>
 
-    <!-- 主功能页签 -->
-    <div class="pc-panel">
-      <div class="pc-tabs" role="tablist" aria-label="刷钱刷经验视图切换">
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="activeTab === 'xby'"
-          class="pc-tab"
-          :class="{ active: activeTab === 'xby' }"
-          @click="activeTab = 'xby'"
-        >
-          X 带 Y 刷钱升级总表
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="activeTab === 'pureMoney'"
-          class="pc-tab"
-          :class="{ active: activeTab === 'pureMoney' }"
-          @click="activeTab = 'pureMoney'"
-        >
-          6 人纯刷钱天花板 & 挂机设置
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="activeTab === 'candy'"
-          class="pc-tab"
-          :class="{ active: activeTab === 'candy' }"
-          @click="activeTab = 'candy'"
-        >
-          糖果工厂实测 & 糖果性价比
-        </button>
-      </div>
-
-      <!-- Tab 1：终局 X 带 Y 刷钱兼升级 -->
-      <template v-if="activeTab === 'xby'">
-        <div class="view-bar">
-          <div class="pc-seg" role="group" aria-label="切换展示形式">
-            <button
-              type="button"
-              class="pc-seg-btn"
-              :class="{ active: xbyView === 'cards' }"
-              @click="xbyView = 'cards'"
-            >
-              卡片速览
-            </button>
-            <button
-              type="button"
-              class="pc-seg-btn"
-              :class="{ active: xbyView === 'table' }"
-              @click="xbyView = 'table'"
-            >
-              对照表
-            </button>
-          </div>
-          <span class="pc-meta">Rank 0 满级主力基准 · Lv.5→100 需约 7,482 万 XP</span>
+    <!-- Tab 2：6 人纯刷钱 + 5 项挂机设置 -->
+    <template v-else-if="activeTab === 'pureMoney'">
+      <div class="pc-panel">
+        <div class="pc-section-title" style="margin-bottom: 12px;">
+          <span>6 人纯刷钱小时收益排行</span>
+          <span class="pc-meta">吃兰萨果全部 ×1.25</span>
         </div>
-
-        <div v-if="xbyView === 'cards'" class="quick-pick-grid">
-          <div
-            v-for="row in farmingData.endgameXCarryY"
-            :key="row.id"
-            class="pick-card"
-            :class="{ featured: row.featured }"
-          >
-            <div class="pick-head">
-              <div class="pick-head-left">
-                <span class="pc-meta">{{ row.role }}</span>
-                <h4 class="pick-title">{{ row.map }}</h4>
-              </div>
-              <span class="pc-tag">{{ row.modeTag }} · 带 {{ row.traineeCount }} 老板</span>
-            </div>
-
-            <div class="pick-team-row">
-              <PokemonSlot
-                v-for="(id, idx) in row.carryIds"
-                :key="`${row.id}-${id}`"
-                :id="id"
-                :name="row.carryNamesZh[idx]"
-                variant="mini"
-              />
-            </div>
-
-            <div class="pick-stats">
-              <div class="pick-stat">
-                <span class="ps-lbl">在线直接 / 含卖</span>
-                <strong>{{ row.onlineMoney }}</strong>
-              </div>
-              <div class="pick-stat">
-                <span class="ps-lbl">单只 Y 经验/h</span>
-                <strong class="ok-txt">{{ row.onlineXpPerY }}</strong>
-              </div>
-              <div class="pick-stat">
-                <span class="ps-lbl">离线直接 / 单 Y 经验</span>
-                <strong>{{ row.offlineSummary }}</strong>
-              </div>
-              <div class="pick-stat">
-                <span class="ps-lbl">翻车（在线 / 离线）</span>
-                <span class="pc-badge" :class="row.wipeRisk === '0 / 0' ? 'pc-badge-ok' : 'pc-badge-warn'">
-                  {{ row.wipeRisk }}
-                </span>
-              </div>
-            </div>
-
-            <p class="pick-note">{{ row.note }}</p>
-          </div>
-        </div>
-
-        <div v-else class="pc-table-wrap">
+        <div class="pc-table-wrap">
           <table class="pc-table farm-table">
             <thead>
               <tr>
-                <th>定位</th>
-                <th>推荐副本</th>
-                <th>配置（Rank 0 稳过）</th>
-                <th>在线直接 / 含卖 (₽/h)</th>
-                <th>单只 Y 战斗经验/h</th>
-                <th>离线直接 / 单 Y 经验/h</th>
-                <th>翻车(在/离)</th>
+                <th>副本</th>
+                <th>练度</th>
+                <th>步数</th>
+                <th>在线直钱 /h</th>
+                <th>在线含卖 /h</th>
+                <th>离线直钱 /h</th>
+                <th>离线含卖 /h</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="row in farmingData.endgameXCarryY" :key="`tb-${row.id}`">
-                <td><strong>{{ row.role }}</strong></td>
+              <tr v-for="row in farmingData.pureMoneyBench" :key="`${row.map}-${row.tier}`">
                 <td><strong>{{ row.map }}</strong></td>
-                <td>{{ row.modeTag }}（{{ row.carryNamesZh.join('+') }}）</td>
-                <td class="pc-num">{{ row.onlineMoney }}</td>
-                <td class="pc-num"><strong>{{ row.onlineXpPerY }}</strong></td>
-                <td class="pc-num">{{ row.offlineSummary }}</td>
+                <td>{{ row.tier }}</td>
+                <td class="pc-num">{{ row.steps }}</td>
+                <td class="pc-num">{{ row.onlineDirect }}</td>
+                <td class="pc-num"><strong>{{ row.onlineWithSell }}</strong></td>
+                <td class="pc-num">{{ row.offlineDirect }}</td>
+                <td class="pc-num"><strong>{{ row.offlineWithSell }}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="pc-panel">
+        <div class="pc-section-title" style="margin-bottom: 12px;">
+          <span>挂机必开设置</span>
+        </div>
+        <div class="tips-grid">
+          <div v-for="tip in SHORT_TIPS" :key="tip.title" class="tip-card">
+            <strong class="tip-title">{{ tip.title }}</strong>
+            <span class="tip-desc">{{ tip.desc }}</span>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- Tab 3：糖果工厂 + 商店糖果 -->
+    <template v-else>
+      <div class="pc-panel">
+        <div class="pc-section-title" style="margin-bottom: 12px;">
+          <span>糖果工厂每日参考</span>
+          <span class="pc-meta">丰缘联盟后解锁 · 另附每日上限 25 颗神奇糖果</span>
+        </div>
+        <div class="candy-list">
+          <div v-for="cb in farmingData.candyBenches" :key="cb.label" class="candy-row">
+            <div class="candy-info">
+              <strong>{{ cb.label }}</strong>
+              <div class="candy-stats">
+                <span class="pc-badge pc-badge-ok">均 {{ cb.avgFloor }} 层（{{ cb.minFloor }}~{{ cb.maxFloor }}）</span>
+                <span class="pc-meta">XL×{{ cb.xlCount }} ≈ {{ fmtXp(cb.estCandyXp) }} XP</span>
+              </div>
+            </div>
+            <div class="candy-team">
+              <PokemonSlot
+                v-for="(id, idx) in cb.ids"
+                :key="`${cb.label}-${id}-${idx}`"
+                :id="id"
+                :name="cb.namesZh[idx]"
+                :slot-no="idx + 1"
+                variant="avatar"
+                size="sm"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pc-panel">
+        <div class="pc-section-title" style="margin-bottom: 12px;">
+          <span>商店经验糖果性价比</span>
+        </div>
+        <div class="pc-table-wrap">
+          <table class="pc-table">
+            <thead>
+              <tr>
+                <th>道具</th>
+                <th>单颗经验</th>
+                <th>单价</th>
+                <th>解锁徽章</th>
+                <th>每金币经验</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="c in farmingData.candyShop" :key="c.id">
+                <td><strong>{{ c.nameZh }}</strong></td>
+                <td class="pc-num">{{ fmtNum(c.xp) }}</td>
+                <td class="pc-num">{{ fmtNum(c.price) }}</td>
+                <td class="pc-num">{{ c.badges }} 枚</td>
                 <td class="pc-num">
-                  <span class="pc-badge" :class="row.wipeRisk === '0 / 0' ? 'pc-badge-ok' : 'pc-badge-warn'">
-                    {{ row.wipeRisk }}
+                  <span class="pc-badge" :class="c.xpPerGold >= 5 ? 'pc-badge-ok' : 'pc-badge-neutral'">
+                    {{ c.xpPerGold }} XP/元
                   </span>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
-
-        <div class="footnote">
-          说明：在线区间对应「参考步速（1.12s/步）～ 4× 实机动画」；吃兰萨果金钱 ×1.25、吃凰梨果经验 ×1.25；巨人洞窟 Rank 0 <code>3带3</code> 翻车标注 <code>0 / 3*</code>（在线 0 翻车，离线跳过阿戴克不回血偶发翻车，主力升阶后可改 <code>2带4</code> 且离线 0 翻车）。完全不看重钱时，<strong>关都联盟 #10–14</strong> 经验比合众联盟再多约 +12%（金钱减半）；双龙馆想多拿经验可微调去 <strong>#77 合众冠军之路</strong>（<code>1带5</code> 超梦 0 翻车，单只经验 +13%、直钱 -17%）。
-        </div>
-      </template>
-
-      <!-- Tab 2：6 人纯刷钱天花板 & 关键挂机设置 -->
-      <template v-else-if="activeTab === 'pureMoney'">
-        <div class="pc-section-box" style="margin-top: 0;">
-          <div class="pc-section-title">
-            <span>主力 6 人纯刷钱实机对比（无兰萨果；吃兰萨果直接 ×1.25）</span>
-          </div>
-          <div class="pc-table-wrap">
-            <table class="pc-table farm-table">
-              <thead>
-                <tr>
-                  <th>副本</th>
-                  <th>主力练度</th>
-                  <th>单轮步数</th>
-                  <th>在线直接掉钱/h</th>
-                  <th>在线含卖掉落/h</th>
-                  <th>离线直接掉钱/h</th>
-                  <th>离线含卖/h</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="row in farmingData.pureMoneyBench" :key="`${row.map}-${row.tier}`">
-                  <td><strong>{{ row.map }}</strong></td>
-                  <td>{{ row.tier }}</td>
-                  <td class="pc-num">{{ row.steps }}</td>
-                  <td class="pc-num">{{ row.onlineDirect }}</td>
-                  <td class="pc-num"><strong>{{ row.onlineWithSell }}</strong></td>
-                  <td class="pc-num">{{ row.offlineDirect }}</td>
-                  <td class="pc-num"><strong>{{ row.offlineWithSell }}</strong></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div class="footnote">
-            为什么是这两张图：① <strong>#84 巨人洞窟（夜）</strong>是全游唯一带 3 个城镇（双龙/涟漪/笼目）+ 8 徽章高级糖果池的章节，2 分钟冷却到点 3 城镇同时触发，高概率产特大糖果（卖 24,000 ₽）、XL 糖果（卖 12,000 ₽）与高价树果（10,000 ₽），且夜晚将白森林 2 野怪换成黑色市 2 名 Lv.90–99 高级训练家；② <strong>#76 双龙道馆</strong>仅 7 场野怪却有 13 名 1.0× 满额倍率训练家，敌方仅 Lv.61–63，零阶神兽全程一击秒杀（~73 步/轮），纯现金与离线稳居第一。
-          </div>
-        </div>
-
-        <div class="pc-section-box">
-          <div class="pc-section-title">
-            <span>拉满效率的 5 个关键设置</span>
-          </div>
-          <ul class="tips-list">
-            <li v-for="tip in farmingData.efficiencyTips" :key="tip.title">
-              <strong>{{ tip.title }}</strong>：{{ tip.desc }}
-            </li>
-          </ul>
-        </div>
-      </template>
-
-      <!-- Tab 3：糖果工厂与商店糖果性价比 -->
-      <template v-else>
-        <div class="pc-section-box" style="margin-top: 0;">
-          <div class="pc-section-title">
-            <span>糖果工厂（CANDY_RUN）每日白嫖实测（通关丰缘联盟解锁）</span>
-          </div>
-          <div class="candy-cards">
-            <div v-for="cb in farmingData.candyBenches" :key="cb.label" class="candy-card">
-              <div class="candy-head">
-                <strong>{{ cb.label }}</strong>
-                <span class="pc-badge pc-badge-ok">平均 {{ cb.avgFloor }} 层（{{ cb.minFloor }}~{{ cb.maxFloor }}）</span>
-              </div>
-              <div class="candy-yield">
-                预估单轮掉落：XL 糖果 ×{{ cb.xlCount }} + 特大糖果 ×{{ cb.bigCount }} ≈ <strong>{{ fmtXp(cb.estCandyXp) }} 经验</strong>（另含每日上限 25 颗神奇糖果，可自用或商店变现）
-              </div>
-              <div class="pc-poke-chain">
-                <PokemonSlot
-                  v-for="(id, idx) in cb.ids"
-                  :key="`${cb.label}-${id}-${idx}`"
-                  :id="id"
-                  :name="cb.namesZh[idx]"
-                  :slot-no="idx + 1"
-                  variant="mini"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="pc-section-box">
-          <div class="pc-section-title">
-            <span>商店经验糖果性价比对照</span>
-          </div>
-          <div class="pc-table-wrap">
-            <table class="pc-table">
-              <thead>
-                <tr>
-                  <th>道具</th>
-                  <th>单颗经验</th>
-                  <th>商店单价</th>
-                  <th>解锁徽章数</th>
-                  <th>每 1 金币折算经验</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="c in farmingData.candyShop" :key="c.id">
-                  <td><strong>{{ c.nameZh }}</strong></td>
-                  <td class="pc-num">{{ fmtNum(c.xp) }}</td>
-                  <td class="pc-num">{{ fmtNum(c.price) }}</td>
-                  <td class="pc-num">{{ c.badges }} 枚</td>
-                  <td class="pc-num">
-                    <span class="pc-badge" :class="c.xpPerGold >= 5 ? 'pc-badge-ok' : 'pc-badge-neutral'">
-                      {{ c.xpPerGold }} XP / 元
-                    </span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </template>
-    </div>
+      </div>
+    </template>
   </div>
 </template>
 
 <style scoped>
-.banner-copy {
-  flex: 1 1 360px;
+.xby-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.xby-row {
+  display: grid;
+  grid-template-columns: 230px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px 18px;
+  padding: 14px 16px;
+  border-radius: var(--pc-r-md);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg);
+}
+
+.xby-row.featured {
+  border-left: 3px solid var(--pc-ok);
+}
+
+.xby-map {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   min-width: 0;
 }
 
-.banner-title {
-  margin: 4px 0 !important;
-  font-size: var(--pc-fs-lg) !important;
-  font-weight: 700 !important;
-  border: none !important;
-  padding: 0 !important;
-  line-height: 1.4 !important;
+.xby-title {
+  font-size: var(--pc-fs-md);
+  line-height: 1.35;
+  color: var(--vp-c-text-1);
 }
 
-.banner-sub {
-  font-size: var(--pc-fs-sm);
+.xby-team {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+.xby-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 8px 14px;
+  align-items: center;
+}
+
+.xm {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.xm-lbl {
+  font-size: var(--pc-fs-xs);
   color: var(--pc-muted);
-  line-height: 1.55;
 }
 
-.view-bar {
+.xm-val {
+  font-size: var(--pc-fs-sm);
+  color: var(--vp-c-text-1);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.xm-val.ok {
+  color: var(--pc-ok);
+}
+
+.xm-risk {
+  align-items: flex-end;
+}
+
+.quick-notes {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-top: 12px;
 }
 
-.quick-pick-grid {
+.farm-table {
+  min-width: 700px;
+}
+
+.tips-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
 }
 
-.pick-card {
-  padding: 16px;
+@media (max-width: 1080px) {
+  .tips-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  }
+}
+
+.tip-card {
+  padding: 12px 14px;
   border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
   background: var(--vp-c-bg);
   display: flex;
   flex-direction: column;
+  gap: 4px;
+}
+
+.tip-title {
+  font-size: var(--pc-fs-md);
+  color: var(--vp-c-text-1);
+}
+
+.tip-desc {
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-muted);
+  line-height: 1.5;
+}
+
+.candy-list {
+  display: flex;
+  flex-direction: column;
   gap: 10px;
-  min-width: 0;
 }
 
-.pick-card.featured {
-  border-left: 3px solid var(--pc-ok);
-}
-
-.pick-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.pick-head-left {
-  min-width: 0;
-}
-
-.pick-title {
-  margin: 2px 0 0 !important;
-  font-size: var(--pc-fs-lg) !important;
-  line-height: 1.35 !important;
-}
-
-/* 固定单行高度，避免同排两张卡下方数据框错位 */
-.pick-team-row {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-  min-height: 36px;
-}
-
-.pick-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  padding: 12px;
-  border-radius: var(--pc-r-md);
-  background: var(--vp-c-bg-soft);
-}
-
-.pick-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: var(--pc-fs-sm);
-  align-items: flex-start;
-}
-
-.ps-lbl {
-  font-size: var(--pc-fs-xs);
-  color: var(--pc-muted);
-}
-
-.ok-txt {
-  color: var(--pc-ok);
-}
-
-.pick-note {
-  margin: auto 0 0;
-  font-size: var(--pc-fs-xs);
-  line-height: 1.6;
-  color: var(--pc-muted);
-}
-
-.footnote {
-  margin-top: 12px;
-  font-size: var(--pc-fs-xs);
-  line-height: 1.65;
-  color: var(--pc-muted);
-}
-
-.farm-table {
-  min-width: 760px;
-}
-
-.candy-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.candy-card {
-  padding: 14px;
-  border-radius: var(--pc-r-md);
-  background: var(--vp-c-bg-soft);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.candy-head {
+.candy-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  font-size: var(--pc-fs-md);
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--pc-r-md);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg);
 }
 
-.candy-yield {
-  font-size: var(--pc-fs-sm);
-  color: var(--pc-muted);
-}
-
-.tips-list {
-  margin: 0;
-  padding-left: 18px;
+.candy-info {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  font-size: var(--pc-fs-md);
-  line-height: 1.6;
+  gap: 6px;
 }
 
-@media (max-width: 520px) {
-  .pick-stats {
+.candy-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.candy-team {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+@media (max-width: 1120px) {
+  .xby-row {
     grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .xby-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .xm-risk {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 600px) {
+  .xby-team {
+    flex-wrap: wrap;
+    overflow-x: visible;
   }
 }
 </style>

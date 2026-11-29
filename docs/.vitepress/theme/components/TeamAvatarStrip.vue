@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { computed, onMounted } from 'vue';
 import PokemonSlot from './PokemonSlot.vue';
+import { initTeamIconSize, teamIconSize, type TeamIconSizeKey } from '../utils/pageContext';
 
 const props = withDefaults(
   defineProps<{
@@ -8,15 +10,27 @@ const props = withDefaults(
     captions?: string[];
     highlights?: boolean[];
     showOrder?: boolean;
+    size?: TeamIconSizeKey;
   }>(),
   {
     showOrder: false
   }
 );
+
+onMounted(() => {
+  initTeamIconSize();
+});
+
+const effectiveSize = computed<TeamIconSizeKey>(() => props.size ?? teamIconSize.value);
 </script>
 
 <template>
-  <div class="team-strip" role="list" aria-label="出战阵容顺序">
+  <div
+    class="team-strip"
+    :class="`ts-${effectiveSize}`"
+    role="list"
+    aria-label="出战阵容顺序"
+  >
     <PokemonSlot
       v-for="(id, idx) in props.ids"
       :key="`${id}-${idx}`"
@@ -26,6 +40,7 @@ const props = withDefaults(
       :caption="props.captions?.[idx]"
       :slot-no="props.showOrder ? idx + 1 : undefined"
       :highlight="Boolean(props.highlights?.[idx])"
+      :size="effectiveSize"
       variant="avatar"
     />
   </div>
@@ -35,11 +50,37 @@ const props = withDefaults(
 .team-strip {
   display: flex;
   flex-wrap: nowrap;
-  align-items: center;
+  align-items: stretch;
   gap: 6px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
-  padding-bottom: 1px;
+  box-sizing: border-box;
+  padding-bottom: 2px;
+}
+
+.team-strip.ts-md {
+  gap: 8px;
+}
+
+.team-strip.ts-lg {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  overflow-x: visible;
+}
+
+@media (max-width: 900px) {
+  .team-strip.ts-lg {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .team-strip.ts-lg {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>

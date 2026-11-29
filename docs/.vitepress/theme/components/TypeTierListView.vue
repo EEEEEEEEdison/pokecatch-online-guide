@@ -3,9 +3,10 @@ import { computed, ref } from 'vue';
 import typeTiersData from '../../data/type-tiers.json';
 import PokemonSlot from './PokemonSlot.vue';
 import { getTypeTextColor } from '../utils/typeColor';
+import { typeCategory } from '../utils/pageContext';
 
 const activeTypeKey = ref(typeTiersData.types[0].key);
-const categoryFilter = ref<'all' | 'regular' | 'legend'>('all');
+const categoryFilter = typeCategory;
 const query = ref('');
 
 const currentType = computed(() => {
@@ -92,7 +93,7 @@ function fmtPower(power: number) {
       </div>
 
       <div class="pc-controls" style="margin-top: 14px; margin-bottom: 0;">
-        <div class="pc-seg" role="group" aria-label="筛选常规或传说">
+        <div class="pc-seg pc-mobile-only" role="group" aria-label="筛选常规或传说">
           <button
             type="button"
             class="pc-seg-btn"

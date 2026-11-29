@@ -4,6 +4,13 @@ import chaptersData from '../../data/chapters.json';
 import metaData from '../../data/meta.json';
 import pokemonIndex from '../../data/pokemon-index.json';
 import { getTypeTextColor } from '../utils/typeColor';
+import {
+  initTeamIconSize,
+  progressionRegion,
+  teamIconSize,
+  type RegionKey,
+  type TeamIconSizeKey
+} from '../utils/pageContext';
 import PokemonSlot from './PokemonSlot.vue';
 import TeamAvatarStrip from './TeamAvatarStrip.vue';
 
@@ -102,12 +109,18 @@ type RegionMetaEntry = {
 
 const STORAGE_KEY = 'pc-progression-choices-v4';
 
-const REGIONS = [
+const REGIONS: { key: RegionKey; zh: string }[] = [
   { key: 'kanto', zh: '关都' },
   { key: 'johto', zh: '城都' },
   { key: 'hoenn', zh: '丰缘' },
   { key: 'sinnoh', zh: '神奥' },
   { key: 'unova', zh: '合众' }
+];
+
+const ICON_SIZES: { key: TeamIconSizeKey; label: string }[] = [
+  { key: 'sm', label: '小' },
+  { key: 'md', label: '中' },
+  { key: 'lg', label: '大' }
 ];
 
 const chapters = (chaptersData as { chapters: ChapterEntry[] }).chapters || [];
@@ -128,12 +141,15 @@ function monSource(t: TeamEntry, idx: number) {
   return (sIdx != null ? sourceDict[sIdx] : '') || '当前阶段合法获得';
 }
 
-const activeRegion = ref('kanto');
+const activeRegion = progressionRegion;
 const searchQuery = ref('');
 const selectedChapterNo = ref(1);
 const activeTeamRank = ref(1);
 const copiedKey = ref('');
-const configOpen = ref(false);
+
+// 默认展开开荒配置；地图选项通过列表折叠展开（默认收起）
+const configOpen = ref(true);
+const chapterListOpen = ref(false);
 
 const allowHardMons = ref(false);
 const onlyEasyObtain = ref(false);
@@ -158,6 +174,7 @@ function initDefaultChoices() {
 initDefaultChoices();
 
 onMounted(() => {
+  initTeamIconSize();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -191,6 +208,15 @@ watch(
   },
   { deep: true }
 );
+
+watch(activeRegion, () => {
+  searchQuery.value = '';
+  chapterListOpen.value = false;
+});
+
+watch(searchQuery, (val) => {
+  if (val.trim()) chapterListOpen.value = true;
+});
 
 const currentRegionMeta = computed(() => regionMeta[activeRegion.value] || null);
 const currentStarterId = computed(
@@ -258,7 +284,6 @@ const currentItem = computed(() => {
   return { ch, br: getChapterBranch(ch) };
 });
 
-// 详情页左右翻章支持
 const currentChapterIndex = computed(() => {
   if (!currentItem.value) return -1;
   return regionChapters.value.findIndex((x) => x.ch.chapterNo === currentItem.value!.ch.chapterNo);
@@ -273,7 +298,6 @@ const nextChapter = computed(() =>
     : null
 );
 
-// 修复联盟章标题重复（如“四天王：科拿”已含“科拿”时不再拼接“· 科拿”）
 const showLeaderSuffix = computed(() => {
   const ch = currentItem.value?.ch;
   const br = currentItem.value?.br;
@@ -406,9 +430,13 @@ function rankLabel(t: TeamEntry) {
   return t.isTied ? `并列 #${r}` : `#${r}`;
 }
 
-function selectRegion(key: string) {
+function selectRegion(key: RegionKey) {
   activeRegion.value = key;
-  searchQuery.value = '';
+}
+
+function selectChapter(chapterNo: number) {
+  selectedChapterNo.value = chapterNo;
+  chapterListOpen.value = false;
 }
 
 function selectStarter(starterId: number) {
@@ -488,55 +516,33 @@ async function copyTeam(label: string, t: TeamEntry) {
 
 <template>
   <div class="chap-wrap">
-    <!-- 顶部精简导航区：地区 + 搜索 + 折叠路线配置条 + 紧凑章节条 -->
+    <!-- 移动端地区切换兜底（桌面端由顶栏直接切换地区） -->
+    <div class="pc-tabs pc-mobile-only" role="tablist" aria-label="选择冒险地区" style="margin-bottom: 12px;">
+      <button
+        v-for="r in REGIONS"
+        :key="r.key"
+        type="button"
+        role="tab"
+        class="pc-tab"
+        :class="{ active: activeRegion === r.key }"
+        :aria-selected="activeRegion === r.key"
+        @click="selectRegion(r.key)"
+      >
+        {{ r.zh }}（{{ regionCounts[r.key] || 0 }}）
+      </button>
+    </div>
+
+    <!-- 顶部控制区：默认展开的开荒配置 + 列表展开式章节选择 -->
     <div class="pc-panel">
-      <div class="top-bar">
-        <div class="pc-tabs" role="tablist" aria-label="选择冒险地区" style="margin-bottom: 0;">
-          <button
-            v-for="r in REGIONS"
-            :key="r.key"
-            type="button"
-            role="tab"
-            class="pc-tab"
-            :class="{ active: activeRegion === r.key }"
-            :aria-selected="activeRegion === r.key"
-            @click="selectRegion(r.key)"
-          >
-            {{ r.zh }}（{{ regionCounts[r.key] || 0 }}）
-          </button>
-        </div>
-
-        <div class="search-box">
-          <input
-            v-model="searchQuery"
-            class="pc-input"
-            type="search"
-            placeholder="搜索章号 / 道馆 / 馆主"
-            aria-label="搜索章号、道馆或馆主"
-          />
-          <button v-if="searchQuery" type="button" class="pc-btn pc-btn-sm" @click="clearSearch">
-            清空
-          </button>
-        </div>
-      </div>
-
-      <!-- 折叠式路线配置条（默认一行摘要，点“修改配置”展开） -->
-      <div v-if="currentRegionMeta" class="config-strip">
-        <div class="config-summary">
-          <div class="config-items">
-            <span v-if="currentStarterObj" class="config-item">
-              <img :src="spriteUrl(currentStarterObj.id)" :alt="currentStarterObj.nameZh" width="24" height="24" class="cfg-sprite" />
-              <span class="pc-meta">御三家：</span><strong>{{ currentStarterObj.nameZh }}</strong>
-            </span>
-            <span v-if="currentFossilObj" class="config-item">
-              <span class="cfg-sep">·</span>
-              <img :src="spriteUrl(currentFossilObj.finalId)" :alt="currentFossilObj.finalNameZh" width="24" height="24" class="cfg-sprite" />
-              <span class="pc-meta">化石：</span><strong>{{ currentFossilObj.itemZh }}（{{ currentFossilObj.finalNameZh }}）</strong>
-            </span>
-            <span class="config-item">
-              <span class="cfg-sep">·</span>
-              <span class="pc-meta">高门槛：</span>
-              <strong>{{ allowHardMons ? '已启用' : '已停用' }}</strong>
+      <!-- 1. 开荒配置（默认展开，可随时收起） -->
+      <div v-if="currentRegionMeta" class="config-block">
+        <div class="config-head">
+          <div class="config-summary-line">
+            <span class="config-region-title">{{ currentRegionMeta.regionZh }}开荒配置</span>
+            <span v-if="!configOpen && currentStarterObj" class="pc-meta">
+              御三家：{{ currentStarterObj.nameZh }}
+              <template v-if="currentFossilObj"> · 化石：{{ currentFossilObj.itemZh }}</template>
+              · 高门槛：{{ allowHardMons ? '已启用' : '已停用' }}
             </span>
           </div>
           <button
@@ -545,11 +551,15 @@ async function copyTeam(label: string, t: TeamEntry) {
             :aria-expanded="configOpen"
             @click="configOpen = !configOpen"
           >
-            {{ configOpen ? '收起配置' : '修改配置' }}
+            {{ configOpen ? '收起配置' : '展开配置' }}
           </button>
         </div>
 
-        <div v-if="configOpen" class="route-picker">
+        <div
+          v-if="configOpen"
+          class="route-picker"
+          :class="{ 'no-fossil': !currentRegionMeta.fossil }"
+        >
           <div class="picker-group">
             <div class="picker-label">初始御三家</div>
             <div class="starter-cards-3">
@@ -561,7 +571,7 @@ async function copyTeam(label: string, t: TeamEntry) {
                 :class="{ active: currentStarterId === st.id }"
                 @click="selectStarter(st.id)"
               >
-                <img :src="spriteUrl(st.id)" :alt="st.nameZh" width="38" height="38" class="choice-sprite" loading="lazy" />
+                <img :src="spriteUrl(st.id)" :alt="st.nameZh" width="40" height="40" class="choice-sprite" loading="lazy" />
                 <div class="choice-info">
                   <div class="choice-name">{{ st.nameZh }}</div>
                   <div class="choice-sub">
@@ -582,7 +592,7 @@ async function copyTeam(label: string, t: TeamEntry) {
 
           <div v-if="currentRegionMeta.fossil" class="picker-group">
             <div class="picker-label">
-              本区化石（Ch.{{ currentRegionMeta.fossil.chapterNo }} {{ currentRegionMeta.fossil.locationZh }}二选一）
+              本区化石（Ch.{{ currentRegionMeta.fossil.chapterNo }} {{ currentRegionMeta.fossil.locationZh }}）
             </div>
             <div class="fossil-cards-2">
               <button
@@ -593,13 +603,12 @@ async function copyTeam(label: string, t: TeamEntry) {
                 :class="{ active: currentFossilItem === fc.item }"
                 @click="selectFossil(fc.item)"
               >
-                <img :src="spriteUrl(fc.finalId)" :alt="fc.finalNameZh" width="38" height="38" class="choice-sprite" loading="lazy" />
+                <img :src="spriteUrl(fc.finalId)" :alt="fc.finalNameZh" width="40" height="40" class="choice-sprite" loading="lazy" />
                 <div class="choice-info">
                   <div class="choice-name">{{ fc.itemZh }} → {{ fc.finalNameZh }}</div>
                   <div class="pc-meta">
                     <template v-if="currentRegionMeta.branchSummary?.[makeBranchKey(currentStarterId, fc.item)]">
-                      联盟 Lv.100
-                      {{ currentRegionMeta.branchSummary[makeBranchKey(currentStarterId, fc.item)].leagueLv100WinRate }}%
+                      联盟 Lv.100 {{ currentRegionMeta.branchSummary[makeBranchKey(currentStarterId, fc.item)].leagueLv100WinRate }}%
                       · 压力 Lv.{{ currentRegionMeta.branchSummary[makeBranchKey(currentStarterId, fc.item)].leagueStressLevel }}
                       {{ currentRegionMeta.branchSummary[makeBranchKey(currentStarterId, fc.item)].leagueStressWinRate }}%
                     </template>
@@ -616,10 +625,10 @@ async function copyTeam(label: string, t: TeamEntry) {
               <span class="toggle-track"><span class="toggle-thumb" /></span>
               <span class="toggle-body">
                 <span class="toggle-title">
-                  {{ allowHardMons ? '已启用：含联系绳 / 地下通道道具 / 游戏城 / 交换' : '已停用：仅野生、赠送与游戏币商店道具' }}
+                  {{ allowHardMons ? '已启用（含联系绳 / 地下道具 / 游戏城 / 交换）' : '已停用（仅野生 / 赠送 / 游戏币商店）' }}
                 </span>
                 <span class="pc-meta">
-                  {{ allowHardMons ? '开放联系绳（胡地/怪力等）、地下通道掉落道具、游戏城与 NPC 交换' : '保留游戏币可买进化石与主线拾取道具；排除联系绳、地下通道道具、游戏城与交换' }}
+                  {{ allowHardMons ? '开放联系绳进化（胡地/怪力等）、地下通道道具、游戏城与 NPC 交换' : '保留游戏币可买进化石与主线拾取道具，排除联系绳与游戏城等' }}
                 </span>
               </span>
             </label>
@@ -627,68 +636,107 @@ async function copyTeam(label: string, t: TeamEntry) {
         </div>
       </div>
 
-      <!-- 紧凑章节条：单行高信息密度，首屏即可直达下方详情 -->
-      <div v-if="!regionChapters.length" class="pc-empty" style="margin-top: 12px;">
-        没有匹配的章节。清空筛选条件后，当前地区的全部章节会出现在这里。
-      </div>
+      <!-- 2. 地图/章节选择器（列表展开式，不平铺占屏） -->
+      <div class="chapter-picker">
+        <div class="chapter-picker-bar">
+          <button
+            type="button"
+            class="chapter-trigger"
+            :aria-expanded="chapterListOpen"
+            @click="chapterListOpen = !chapterListOpen"
+          >
+            <span
+              class="cp-dot"
+              :style="{ backgroundColor: getTypeColor(currentItem?.br?.leaderType || '') }"
+            />
+            <span v-if="currentItem" class="trigger-main">
+              <strong>Ch.{{ currentItem.ch.chapterNo }} {{ currentItem.ch.nameZh }}</strong>
+              <span class="pc-meta">
+                <template v-if="showLeaderSuffix">{{ currentItem.br?.leaderZh }} · </template>
+                上限 Lv.{{ currentItem.br?.chapterCap ?? currentItem.ch.chapterCap ?? 100 }}
+              </span>
+            </span>
+            <span class="trigger-caret" :class="{ open: chapterListOpen }">
+              {{ chapterListOpen ? '收起地图列表 ▴' : `展开全部 ${regionCounts[activeRegion] || 0} 章 ▾` }}
+            </span>
+          </button>
 
-      <div v-else class="chapter-strip">
-        <button
-          v-for="{ ch, br } in regionChapters"
-          :key="ch.chapterNo"
-          type="button"
-          class="chapter-pill"
-          :class="{
-            active: currentItem?.ch.chapterNo === ch.chapterNo,
-            league: ch.isLeague,
-            post: ch.isPostLeague
-          }"
-          @click="selectedChapterNo = ch.chapterNo"
-        >
-          <span class="cp-dot" :style="{ backgroundColor: getTypeColor(br?.leaderType || '') }" />
-          <span class="cp-no">Ch.{{ ch.chapterNo }}</span>
-          <span class="cp-name">{{ ch.nameZh }}</span>
-          <span v-if="ch.isLeague" class="cp-mark league">联</span>
-          <span v-else-if="ch.isPostLeague" class="cp-mark post">终</span>
-        </button>
+          <div class="picker-actions">
+            <input
+              v-model="searchQuery"
+              class="pc-input picker-search"
+              type="search"
+              placeholder="搜索章号 / 道馆 / 馆主"
+              aria-label="搜索章号、道馆或馆主"
+            />
+            <button v-if="searchQuery" type="button" class="pc-btn pc-btn-sm" @click="clearSearch">
+              清空
+            </button>
+            <div class="chapter-nav-btns">
+              <button
+                type="button"
+                class="pc-btn"
+                :disabled="!prevChapter"
+                @click="prevChapter && (selectedChapterNo = prevChapter.ch.chapterNo)"
+              >
+                ← 上一章
+              </button>
+              <button
+                type="button"
+                class="pc-btn"
+                :disabled="!nextChapter"
+                @click="nextChapter && (selectedChapterNo = nextChapter.ch.chapterNo)"
+              >
+                下一章 →
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 展开后的结构化章节列表 -->
+        <div v-if="chapterListOpen" class="chapter-dropdown">
+          <div v-if="!regionChapters.length" class="pc-empty">
+            没有匹配的章节。清空搜索词后可查看当前地区全部章节。
+          </div>
+          <div v-else class="chapter-list" role="listbox" aria-label="章节列表">
+            <button
+              v-for="{ ch, br } in regionChapters"
+              :key="ch.chapterNo"
+              type="button"
+              role="option"
+              :aria-selected="currentItem?.ch.chapterNo === ch.chapterNo"
+              class="chapter-list-row"
+              :class="{ active: currentItem?.ch.chapterNo === ch.chapterNo }"
+              @click="selectChapter(ch.chapterNo)"
+            >
+              <span class="cp-dot" :style="{ backgroundColor: getTypeColor(br?.leaderType || '') }" />
+              <span class="clr-no">Ch.{{ ch.chapterNo }}</span>
+              <span class="clr-name">{{ ch.nameZh }}</span>
+              <span class="clr-leader pc-meta">
+                {{ br?.leaderZh || '首领战' }}<template v-if="br?.leaderType"> · {{ getTypeZh(br.leaderType) }}</template>
+              </span>
+              <span v-if="ch.isLeague" class="pc-badge pc-badge-purple">联盟</span>
+              <span v-else-if="ch.isPostLeague" class="pc-badge pc-badge-warn">终局</span>
+              <span class="clr-cap pc-meta">Lv.{{ br?.chapterCap ?? ch.chapterCap ?? 100 }}</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
     <!-- 当前选定章节详情面板 -->
     <div v-if="currentItem && currentItem.br" class="pc-panel">
-      <!-- 顶部章节横幅 + 上一章 / 下一章快捷翻章 -->
-      <div class="detail-top-nav">
-        <div class="pc-meta">
-          {{ currentItem.ch.regionZh }} · 第 {{ currentItem.ch.chapterNo }} 章
-          <template v-if="currentItem.ch.isLeague"> · 联盟不切队</template>
-          <template v-else-if="currentItem.ch.isPostLeague"> · 联盟后终局章（跨区合池）</template>
-          <template v-else> · 合法池 {{ currentItem.br.legalPoolSize }} 种</template>
-          <template v-if="currentBranchSummary && !currentItem.ch.isPostLeague">
-            · 跨章平均沿用 {{ currentBranchSummary.avgKept }}/6 只
-          </template>
-        </div>
-        <div class="chapter-nav-btns">
-          <button
-            type="button"
-            class="pc-btn pc-btn-sm"
-            :disabled="!prevChapter"
-            @click="prevChapter && (selectedChapterNo = prevChapter.ch.chapterNo)"
-          >
-            ← 上一章
-          </button>
-          <button
-            type="button"
-            class="pc-btn pc-btn-sm"
-            :disabled="!nextChapter"
-            @click="nextChapter && (selectedChapterNo = nextChapter.ch.chapterNo)"
-          >
-            下一章 →
-          </button>
-        </div>
-      </div>
-
       <div class="pc-hero-banner">
         <div class="hero-left">
+          <div class="pc-meta">
+            {{ currentItem.ch.regionZh }} · 第 {{ currentItem.ch.chapterNo }} 章
+            <template v-if="currentItem.ch.isLeague"> · 联盟不切队</template>
+            <template v-else-if="currentItem.ch.isPostLeague"> · 联盟后终局章（跨区合池）</template>
+            <template v-else> · 合法池 {{ currentItem.br.legalPoolSize }} 种</template>
+            <template v-if="currentBranchSummary && !currentItem.ch.isPostLeague">
+              · 跨章平均沿用 {{ currentBranchSummary.avgKept }}/6 只
+            </template>
+          </div>
           <h2 class="hero-title">
             {{ currentItem.ch.nameZh }}
             <span v-if="showLeaderSuffix" class="hero-leader">
@@ -731,7 +779,7 @@ async function copyTeam(label: string, t: TeamEntry) {
         </div>
       </div>
 
-      <!-- 轻量化石注释条（替代原整块高饱和琥珀警告框） -->
+      <!-- 轻量化石注释条 -->
       <div v-if="fossilContext?.shouldShowBanner && !currentItem.ch.isPostLeague" class="fossil-note">
         <span class="fossil-note-text">
           <template v-if="fossilContext.isBeforeFossilChapter">
@@ -790,7 +838,7 @@ async function copyTeam(label: string, t: TeamEntry) {
         </div>
       </div>
 
-      <!-- 本阶段 Top 10 配队方案（精简徽章 + 单行 6 头像串） -->
+      <!-- 本阶段配队 Top 10（图标尺寸可配置：小 / 中 / 大） -->
       <div v-if="rawTeams.length || leagueDefaultTeam" class="pc-section-box">
         <div class="pc-section-title">
           <div class="section-title-left">
@@ -803,10 +851,29 @@ async function copyTeam(label: string, t: TeamEntry) {
               }}<template v-if="onlyEasyObtain"> · 已筛出 {{ allTeams.length }} 套</template>
             </span>
           </div>
-          <label class="ease-filter">
-            <input v-model="onlyEasyObtain" type="checkbox" />
-            <span>仅无季节/天气限制</span>
-          </label>
+
+          <div class="schemes-controls">
+            <div class="size-control">
+              <span class="pc-meta">图标</span>
+              <div class="pc-seg" role="group" aria-label="配队图标尺寸">
+                <button
+                  v-for="sz in ICON_SIZES"
+                  :key="sz.key"
+                  type="button"
+                  class="pc-seg-btn size-seg-btn"
+                  :class="{ active: teamIconSize === sz.key }"
+                  @click="teamIconSize = sz.key"
+                >
+                  {{ sz.label }}
+                </button>
+              </div>
+            </div>
+
+            <label class="ease-filter">
+              <input v-model="onlyEasyObtain" type="checkbox" />
+              <span>仅无季节/天气限制</span>
+            </label>
+          </div>
         </div>
 
         <!-- 联盟连打默认置顶行 -->
@@ -942,82 +1009,61 @@ async function copyTeam(label: string, t: TeamEntry) {
 </template>
 
 <style scoped>
-.top-bar {
+/* 1. 开荒配置区（默认展开，宽屏三栏并排利用空间） */
+.config-head {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-
-.search-box {
-  display: flex;
   align-items: center;
   gap: 8px;
 }
 
-/* 折叠式路线配置条 */
-.config-strip {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--pc-border);
-}
-
-.config-summary {
+.config-summary-line {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px 12px;
+  align-items: baseline;
+  gap: 8px;
 }
 
-.config-items {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  font-size: var(--pc-fs-sm);
-}
-
-.config-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.cfg-sprite {
-  width: 24px;
-  height: 24px;
-  object-fit: contain;
-  image-rendering: pixelated;
-}
-
-.cfg-sep {
-  color: var(--pc-border);
-  margin-right: 2px;
+.config-region-title {
+  font-size: var(--pc-fs-md);
+  font-weight: 700;
+  color: var(--vp-c-text-1);
 }
 
 .route-picker {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-top: 12px;
-  padding: 14px;
-  border-radius: var(--pc-r-md);
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.route-picker.no-fossil {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+}
+
+@media (max-width: 1100px) {
+  .route-picker,
+  .route-picker.no-fossil {
+    grid-template-columns: 1fr;
+  }
 }
 
 .picker-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--pc-r-md);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg);
+  min-width: 0;
 }
 
 .picker-label {
-  font-size: var(--pc-fs-sm);
+  font-size: var(--pc-fs-xs);
   font-weight: 700;
-  color: var(--vp-c-text-1);
+  color: var(--pc-muted);
 }
 
 .starter-cards-3 {
@@ -1026,15 +1072,30 @@ async function copyTeam(label: string, t: TeamEntry) {
   gap: 8px;
 }
 
-.fossil-cards-2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+.starter-cards-3 .choice-card {
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  gap: 4px;
+  padding: 8px 6px;
 }
 
-@media (max-width: 720px) {
-  .starter-cards-3,
-  .fossil-cards-2 {
+.starter-cards-3 .choice-info {
+  align-items: center;
+}
+
+.starter-cards-3 .choice-sub {
+  justify-content: center;
+}
+
+.fossil-cards-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+@media (max-width: 560px) {
+  .starter-cards-3 {
     grid-template-columns: 1fr;
   }
 }
@@ -1042,8 +1103,8 @@ async function copyTeam(label: string, t: TeamEntry) {
 .choice-card {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
+  gap: 8px;
+  padding: 6px 8px;
   border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
   background: var(--vp-c-bg-soft);
@@ -1063,8 +1124,8 @@ async function copyTeam(label: string, t: TeamEntry) {
 }
 
 .choice-sprite {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   object-fit: contain;
   image-rendering: pixelated;
   flex-shrink: 0;
@@ -1073,7 +1134,7 @@ async function copyTeam(label: string, t: TeamEntry) {
 .choice-info {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
 }
 
@@ -1081,6 +1142,7 @@ async function copyTeam(label: string, t: TeamEntry) {
   font-size: var(--pc-fs-sm);
   font-weight: 700;
   color: var(--vp-c-text-1);
+  line-height: 1.25;
 }
 
 .choice-sub {
@@ -1092,12 +1154,13 @@ async function copyTeam(label: string, t: TeamEntry) {
 .hard-toggle {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
+  gap: 10px;
+  padding: 8px 10px;
   border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
   background: var(--vp-c-bg-soft);
   cursor: pointer;
+  flex: 1;
 }
 
 .hard-toggle.on {
@@ -1145,106 +1208,79 @@ async function copyTeam(label: string, t: TeamEntry) {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 
 .toggle-title {
   font-size: var(--pc-fs-sm);
   font-weight: 700;
   color: var(--vp-c-text-1);
+  line-height: 1.3;
 }
 
-/* 紧凑章节条 */
-.chapter-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+/* 2. 列表展开式章节选择器 */
+.chapter-picker {
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px solid var(--pc-border);
 }
 
-.chapter-pill {
-  display: inline-flex;
+.chapter-picker-bar {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 10px;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.chapter-trigger {
+  flex: 1 1 320px;
+  min-height: 40px;
+  padding: 6px 12px;
   border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
   background: var(--vp-c-bg);
   color: var(--vp-c-text-1);
-  font-size: var(--pc-fs-sm);
+  display: flex;
+  align-items: center;
+  gap: 10px;
   cursor: pointer;
-  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+  text-align: left;
+  transition: border-color 0.14s ease;
 }
 
-.chapter-pill:hover {
+.chapter-trigger:hover {
   border-color: var(--vp-c-brand-1);
 }
 
-.chapter-pill.active {
-  background: var(--vp-c-brand-1);
-  border-color: var(--vp-c-brand-1);
-  color: #ffffff;
+.trigger-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  font-size: var(--pc-fs-md);
+  min-width: 0;
 }
 
-.cp-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.chapter-pill.active .cp-dot {
-  background: #ffffff !important;
-}
-
-.cp-no {
+.trigger-caret {
+  margin-left: auto;
   font-size: var(--pc-fs-xs);
-  font-weight: 700;
-  color: var(--pc-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.chapter-pill.active .cp-no {
-  color: rgba(255, 255, 255, 0.85);
-}
-
-.cp-name {
   font-weight: 600;
+  color: var(--vp-c-brand-1);
   white-space: nowrap;
 }
 
-.cp-mark {
-  font-size: var(--pc-fs-xs);
-  font-weight: 700;
-  padding: 0 5px;
-  border-radius: var(--pc-r-sm);
-}
-
-.cp-mark.league {
-  color: var(--pc-purple);
-  background: var(--pc-purple-bg);
-}
-
-.cp-mark.post {
-  color: var(--pc-warn);
-  background: var(--pc-warn-bg);
-}
-
-.chapter-pill.active .cp-mark {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.22);
-}
-
-/* 详情面板顶部翻章条 */
-.detail-top-nav {
+.picker-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+}
+
+.picker-search {
+  min-width: 190px;
+  max-width: 240px;
+  flex: 1 1 190px;
 }
 
 .chapter-nav-btns {
@@ -1252,6 +1288,87 @@ async function copyTeam(label: string, t: TeamEntry) {
   gap: 6px;
 }
 
+.chapter-dropdown {
+  margin-top: 10px;
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-r-md);
+  background: var(--vp-c-bg);
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.chapter-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 780px) {
+  .chapter-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+.chapter-list-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border: none;
+  border-bottom: 1px solid var(--pc-border);
+  border-right: 1px solid var(--pc-border);
+  background: transparent;
+  color: var(--vp-c-text-1);
+  font-size: var(--pc-fs-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.chapter-list-row:hover {
+  background: var(--vp-c-bg-soft);
+}
+
+.chapter-list-row.active {
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+}
+
+.cp-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.clr-no {
+  font-size: var(--pc-fs-xs);
+  font-weight: 700;
+  color: var(--pc-muted);
+  min-width: 42px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chapter-list-row.active .clr-no {
+  color: var(--vp-c-brand-1);
+}
+
+.clr-name {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.clr-leader {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clr-cap {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* 3. 详情面板 */
 .hero-left {
   display: flex;
   flex-direction: column;
@@ -1288,7 +1405,6 @@ async function copyTeam(label: string, t: TeamEntry) {
   margin-top: 6px;
 }
 
-/* 轻量化石注释条 */
 .fossil-note {
   display: flex;
   flex-wrap: wrap;
@@ -1296,7 +1412,7 @@ async function copyTeam(label: string, t: TeamEntry) {
   align-items: center;
   gap: 8px 12px;
   padding: 10px 14px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
   border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
   border-left: 3px solid var(--pc-warn);
@@ -1322,6 +1438,25 @@ async function copyTeam(label: string, t: TeamEntry) {
   word-break: break-word;
 }
 
+.schemes-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.size-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.size-seg-btn {
+  height: 26px;
+  padding: 0 9px;
+  font-size: var(--pc-fs-xs);
+}
+
 .ease-filter {
   display: inline-flex;
   align-items: center;
@@ -1343,7 +1478,7 @@ async function copyTeam(label: string, t: TeamEntry) {
 .schemes-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .league-default-row {
@@ -1370,11 +1505,14 @@ async function copyTeam(label: string, t: TeamEntry) {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 14px;
+  padding: 12px 14px;
   border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
   background: var(--vp-c-bg-soft);
   cursor: pointer;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 

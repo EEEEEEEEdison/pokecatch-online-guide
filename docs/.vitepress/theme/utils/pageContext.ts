@@ -1,0 +1,43 @@
+import { ref, watch } from 'vue';
+
+export type RegionKey = 'kanto' | 'johto' | 'hoenn' | 'sinnoh' | 'unova';
+export type PokedexRegionKey = 'all' | RegionKey;
+export type FarmingTabKey = 'xby' | 'pureMoney' | 'candy';
+export type LegendaryViewKey = 'snowball' | 'lookup';
+export type TierFilterKey = 'all' | 'T0' | 'T1' | 'T2';
+export type TypeCategoryKey = 'all' | 'regular' | 'legend';
+export type TeamIconSizeKey = 'sm' | 'md' | 'lg';
+
+const ICON_SIZE_STORAGE = 'pc-team-icon-size-v1';
+
+export const progressionRegion = ref<RegionKey>('kanto');
+export const pokedexRegion = ref<PokedexRegionKey>('all');
+export const farmingTab = ref<FarmingTabKey>('xby');
+export const legendaryView = ref<LegendaryViewKey>('snowball');
+export const priorityTier = ref<TierFilterKey>('all');
+export const typeCategory = ref<TypeCategoryKey>('all');
+export const teamIconSize = ref<TeamIconSizeKey>('md');
+
+let iconSizeLoaded = false;
+
+export function initTeamIconSize() {
+  if (iconSizeLoaded || typeof window === 'undefined') return;
+  iconSizeLoaded = true;
+  try {
+    const saved = localStorage.getItem(ICON_SIZE_STORAGE);
+    if (saved === 'sm' || saved === 'md' || saved === 'lg') {
+      teamIconSize.value = saved;
+    }
+  } catch {
+    // 忽略无本地存储环境
+  }
+}
+
+watch(teamIconSize, (val) => {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(ICON_SIZE_STORAGE, val);
+  } catch {
+    // 忽略无本地存储环境
+  }
+});

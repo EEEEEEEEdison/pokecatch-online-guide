@@ -1,8 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import snowballData from '../../data/snowball.json';
+import { initTeamIconSize, teamIconSize, type TeamIconSizeKey } from '../utils/pageContext';
 import PokemonSlot from './PokemonSlot.vue';
 import TeamAvatarStrip from './TeamAvatarStrip.vue';
+
+const ICON_SIZES: { key: TeamIconSizeKey; label: string }[] = [
+  { key: 'sm', label: '小' },
+  { key: 'md', label: '中' },
+  { key: 'lg', label: '大' }
+];
 
 const STORAGE_KEY = 'pc-snowball-caught-v1';
 
@@ -31,6 +38,7 @@ const expandedWaves = ref<Set<string>>(new Set());
 const expandAllOverride = ref(false);
 
 onMounted(() => {
+  initTeamIconSize();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -405,8 +413,25 @@ function getEliteThreshold(tiers: Record<string, number>) {
       <!-- 第二阶段：按波次折叠的 53 步表格式清单 -->
       <div v-if="waveFilter !== 'stage-3'" class="stage-block">
         <div class="stage-head">
-          <span class="stage-title">第二阶段：53 只无精英锁神兽分波路线</span>
-          <span class="pc-meta">显示 {{ filteredMainSteps.length }} 步 · 头像悬停看队员全名</span>
+          <div class="stage-head-left">
+            <span class="stage-title">第二阶段：53 只无精英锁神兽分波路线</span>
+            <span class="pc-meta">显示 {{ filteredMainSteps.length }} 步</span>
+          </div>
+          <div class="size-control">
+            <span class="pc-meta">图标</span>
+            <div class="pc-seg" role="group" aria-label="配队图标尺寸">
+              <button
+                v-for="sz in ICON_SIZES"
+                :key="sz.key"
+                type="button"
+                class="pc-seg-btn size-seg-btn"
+                :class="{ active: teamIconSize === sz.key }"
+                @click="teamIconSize = sz.key"
+              >
+                {{ sz.label }}
+              </button>
+            </div>
+          </div>
         </div>
 
         <div v-if="!waveGroups.length" class="pc-empty">
@@ -435,7 +460,8 @@ function getEliteThreshold(tiers: Record<string, number>) {
                 class="step-row"
                 :class="{
                   caught: isCaught(s.foeId),
-                  ready: !isCaught(s.foeId) && getMissingPrereqs(s.prereqs).length === 0
+                  ready: !isCaught(s.foeId) && getMissingPrereqs(s.prereqs).length === 0,
+                  'size-lg': teamIconSize === 'lg'
                 }"
               >
                 <!-- 已捕获行：自动收起为精简一行 -->
@@ -706,9 +732,28 @@ function getEliteThreshold(tiers: Record<string, number>) {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   margin-bottom: 10px;
+}
+
+.stage-head-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.size-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.size-seg-btn {
+  height: 26px;
+  padding: 0 9px;
+  font-size: var(--pc-fs-xs);
 }
 
 .stage-title {
@@ -851,6 +896,12 @@ function getEliteThreshold(tiers: Record<string, number>) {
 .col-team {
   min-width: 0;
   justify-self: end;
+}
+
+.step-row.size-lg .col-team {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  width: 100%;
 }
 
 .stage3-body {
