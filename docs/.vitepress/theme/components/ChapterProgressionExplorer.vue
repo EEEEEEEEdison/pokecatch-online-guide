@@ -41,6 +41,7 @@ type TeamEntry = {
   hasSeasonOrWeather?: boolean;
   isEasyObtain?: boolean;
   restrictedTags?: string[];
+  bIdx?: number;
   diff?: CompactDiff;
 };
 
@@ -416,6 +417,75 @@ function formatXp(xp?: number) {
 function memberLevel(t: TeamEntry, idx: number) {
   return t.levels?.[idx] ?? t.level;
 }
+
+// 统计当前地区后续章节默认首选队伍中各宝可梦（按图鉴 ID）出现次数，用于辅助伙伴顺位排序
+const futureReuseMap = computed(() => {
+  const counts = new Map<number, number>();
+  const curNo = currentItem.value?.ch.chapterNo ?? 0;
+  for (const ch of chapters) {
+    if (ch.region !== activeRegion.value || ch.chapterNo <= curNo) continue;
+    const br = getChapterBranch(ch);
+    const refTeam = (ch.isLeague && br?.leagueDefaultTeam) || br?.teams?.[0];
+    if (!refTeam) continue;
+    const uniq = new Set(refTeam.ids);
+    for (const id of uniq) counts.set(id, (counts.get(id) || 0) + 1);
+  }
+  return counts;
+});
+
+function buddyPlanForTeam(t: TeamEntry) {
+  // 优先使用原版战斗引擎多核实测的「推得更远」伙伴效率顺位
+  const pool = (chaptersData as unknown as { buddyPool?: { r: (number | null)[]; t: string[] }[] }).buddyPool;
+  const entry = t.bIdx != null ? pool?.[t.bIdx] : null;
+  if (entry?.r?.length === t.ids.length) {
+    return { ranks: entry.r, tips: entry.t || t.ids.map(() => '') };
+  }
+
+  const chNo = currentItem.value?.ch.chapterNo ?? 1;
+  const reuse = futureReuseMap.value;
+  const ranks: (number | null)[] = t.ids.map(() => null);
+  const tips: string[] = t.ids.map(() => '');
+
+  const scored: { idx: number; score: number; reasonParts: string[] }[] = [];
+  t.ids.forEach((pid, idx) => {
+    const lv = memberLevel(t, idx);
+    if (lv <= 5) {
+      tips[idx] = 'Lv.5 挂件位，无需设为伙伴';
+      return;
+    }
+    const status = t.diff?.s?.[idx];
+    const future = reuse.get(pid) || 0;
+    let score = lv * 2 + future * 14 + (6 - idx) * 0.5;
+    const reasonParts: string[] = [];
+
+    if (status === 'new' && chNo > 1) {
+      score += 35;
+      reasonParts.push(`新入队急需补级至 Lv.${lv}`);
+    } else if (status === 'evolved' || status === 'starter-evolved') {
+      score += 20;
+      reasonParts.push(`需升至 Lv.${lv} 完成进化`);
+    } else if (status === 'starter') {
+      score += 15;
+      reasonParts.push(`御三家核心需升至 Lv.${lv}`);
+    } else {
+      reasonParts.push(`目标 Lv.${lv}`);
+    }
+    if (future > 0) reasonParts.push(`后续同区沿用 ${future} 章`);
+
+    scored.push({ idx, score, reasonParts });
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  scored.forEach((item, orderIdx) => {
+    const rank = orderIdx + 1;
+    ranks[item.idx] = rank;
+    tips[item.idx] = `第 ${rank} 顺位设伙伴（${item.reasonParts.join(' · ')}；伙伴享 +30% 经验与定期送糖）`;
+  });
+
+  return { ranks, tips };
+}
+
+const activeBuddyPlan = computed(() => (activeTeam.value ? buddyPlanForTeam(activeTeam.value) : { ranks: [], tips: [] }));
 
 function levelRangeText(t: TeamEntry) {
   if (!t.levels?.length) return `Lv.${t.level}`;
@@ -812,6 +882,12 @@ async function copyTeam(label: string, t: TeamEntry) {
             <span v-if="activeTeam.diff && !currentItem.ch.isPostLeague" class="pc-meta">
               {{ diffSummaryText(activeTeam.diff, currentItem.ch.isLeague, activeTeam.isLeagueDefault) }}
             </span>
+            <span
+              class="buddy-legend-chip"
+              title="按原版伙伴公式（+30% 经验 + 稀有度送糖）逐位实测推图深度排序：优先将 ♥伙伴① 设为伙伴，能让队伍以最高效率推进更远关卡"
+            >
+              ♥ 伙伴①→⑥ 推图伙伴顺位
+            </span>
           </div>
           <button
             type="button"
@@ -833,6 +909,9 @@ async function copyTeam(label: string, t: TeamEntry) {
             :badge-tone="slotBadgeTone(activeTeam.diff?.s?.[idx])"
             :sub-text="monSource(activeTeam, idx)"
             :highlight="activeTeam.diff?.s?.[idx] === 'starter' || activeTeam.diff?.s?.[idx] === 'starter-evolved'"
+            :buddy-rank="activeBuddyPlan.ranks[idx]"
+            :buddy-tip="activeBuddyPlan.tips[idx]"
+            :show-buddy-skip="true"
             variant="card"
           />
         </div>
@@ -922,6 +1001,8 @@ async function copyTeam(label: string, t: TeamEntry) {
             :names="leagueDefaultTeam.ids.map((id) => monName(id))"
             :captions="leagueDefaultTeam.ids.map((_, i) => `Lv.${memberLevel(leagueDefaultTeam!, i)}`)"
             :highlights="leagueDefaultTeam.ids.map((_, i) => leagueDefaultTeam!.diff?.s?.[i] === 'new')"
+            :buddy-ranks="buddyPlanForTeam(leagueDefaultTeam).ranks"
+            :buddy-tips="buddyPlanForTeam(leagueDefaultTeam).tips"
             show-order
           />
         </div>
@@ -980,6 +1061,8 @@ async function copyTeam(label: string, t: TeamEntry) {
               :names="t.ids.map((id) => monName(id))"
               :captions="t.ids.map((_, i) => `Lv.${memberLevel(t, i)}`)"
               :highlights="t.ids.map((_, i) => t.diff?.s?.[i] === 'new')"
+              :buddy-ranks="buddyPlanForTeam(t).ranks"
+              :buddy-tips="buddyPlanForTeam(t).tips"
               show-order
             />
           </div>
@@ -1295,6 +1378,23 @@ async function copyTeam(label: string, t: TeamEntry) {
   background: var(--vp-c-bg);
   max-height: 320px;
   overflow-y: auto;
+}
+
+.buddy-legend-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--pc-r-pill);
+  font-size: var(--pc-fs-xs);
+  font-weight: 600;
+  color: #be185d;
+  background: rgba(219, 39, 119, 0.1);
+  cursor: help;
+}
+
+:global(.dark) .buddy-legend-chip {
+  color: #f9a8d4;
+  background: rgba(244, 114, 182, 0.16);
 }
 
 .chapter-list {

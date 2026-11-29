@@ -9,6 +9,8 @@ const props = withDefaults(
     names?: string[];
     captions?: string[];
     highlights?: boolean[];
+    buddyRanks?: (number | null)[];
+    buddyTips?: string[];
     showOrder?: boolean;
     size?: TeamIconSizeKey;
   }>(),
@@ -40,6 +42,8 @@ const effectiveSize = computed<TeamIconSizeKey>(() => props.size ?? teamIconSize
       :caption="props.captions?.[idx]"
       :slot-no="props.showOrder ? idx + 1 : undefined"
       :highlight="Boolean(props.highlights?.[idx])"
+      :buddy-rank="props.buddyRanks?.[idx] ?? null"
+      :buddy-tip="props.buddyTips?.[idx]"
       :size="effectiveSize"
       variant="avatar"
     />

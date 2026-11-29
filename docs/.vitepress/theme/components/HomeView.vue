@@ -25,13 +25,13 @@ const teamCards: HomeCard[] = [
     spriteId: 150,
     title: '挂机资源',
     link: '/guide/farming',
-    desc: 'X 带 Y 刷钱升级推荐、6 人纯刷钱榜、挂机设置与糖果工厂收益。'
+    desc: '高效率带练升级地图、糖果工厂、纯刷金币排行与挂机必开设置。'
   },
   {
     spriteId: 384,
     title: '从零神兽',
     link: '/guide/legendary-route',
-    desc: '4 只非传说起步 14 波滚雪球 60/60 捕获追踪，附单 Boss Top 10 速查。'
+    desc: '4 只非传说起步滚雪球 60/60 捕获追踪，附单 Boss Top 10 速查。'
   },
   {
     spriteId: 445,
@@ -170,9 +170,9 @@ const dataCards: HomeCard[] = [
 
 <style scoped>
 .home-shell {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 36px 24px 48px;
+  max-width: 1320px;
+  margin: 0;
+  padding: 24px var(--pc-page-gutter, 32px) 48px;
 }
 
 .home-hero {

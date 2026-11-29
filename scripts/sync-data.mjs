@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createEngine } from '../../sim/core/engine.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_ROOT = path.resolve(__dirname, '..');
@@ -78,6 +79,10 @@ writeJson('leagues.json', {
 
 // 栏目 1B：全五地区 84 章 × 御三家 × 化石 × 高门槛开关开荒数据（字典表 + 分支哈希去重压缩）
 const chaptersPath = path.join(DATA_ROOT, 'rankings', 'chapters_guide.json');
+const buddyOrdersPath = path.join(OUT_DATA_DIR, 'buddy-orders.json');
+const buddyOrdersMap = fs.existsSync(buddyOrdersPath)
+  ? JSON.parse(fs.readFileSync(buddyOrdersPath, 'utf8'))
+  : {};
 if (fs.existsSync(chaptersPath)) {
   const chRaw = JSON.parse(fs.readFileSync(chaptersPath, 'utf8'));
   const sourceDict = [];
@@ -91,7 +96,23 @@ if (fs.existsSync(chaptersPath)) {
     return idx;
   };
 
-  const serializeTeam = (t) => ({
+  const buddyPool = [];
+  const buddyIdxMap = new Map();
+  const internBuddy = (bKey) => {
+    const val = buddyOrdersMap[bKey];
+    if (!val) return undefined;
+    if (buddyIdxMap.has(bKey)) return buddyIdxMap.get(bKey);
+    const idx = buddyPool.length;
+    buddyPool.push(val);
+    buddyIdxMap.set(bKey, idx);
+    return idx;
+  };
+
+  const serializeTeam = (t, chapterNo) => {
+    const lvArr = t.levels?.length ? t.levels : t.ids.map(() => t.level);
+    const bKey = `${chapterNo}|${t.ids.join(',')}|${lvArr.join(',')}`;
+    const bIdx = internBuddy(bKey);
+    return {
     rank: t.rank,
     displayRank: t.displayRank,
     isTied: Boolean(t.isTied),
@@ -108,6 +129,7 @@ if (fs.existsSync(chaptersPath)) {
     hasSeasonOrWeather: Boolean(t.hasSeasonOrWeather),
     isEasyObtain: Boolean(t.isEasyObtain),
     ...(t.restrictedTags?.length ? { restrictedTags: t.restrictedTags } : {}),
+    ...(bIdx != null ? { bIdx } : {}),
     ...(t.diff
       ? {
           diff: {
@@ -120,7 +142,8 @@ if (fs.existsSync(chaptersPath)) {
           }
         }
       : {})
-  });
+    };
+  };
 
   const slimChapters = (chRaw.chapters || []).map((ch) => {
     const branchPool = [];
@@ -142,8 +165,8 @@ if (fs.existsSync(chaptersPath)) {
         legalPoolSize: bData.legalPoolSize,
         recommendedLevel: bData.recommendedLevel,
         minTotalXp: bData.minTotalXp,
-        ...(bData.leagueDefaultTeam ? { leagueDefaultTeam: serializeTeam(bData.leagueDefaultTeam) } : {}),
-        teams: (bData.teams || []).map(serializeTeam)
+        ...(bData.leagueDefaultTeam ? { leagueDefaultTeam: serializeTeam(bData.leagueDefaultTeam, ch.chapterNo) } : {}),
+        teams: (bData.teams || []).map((t) => serializeTeam(t, ch.chapterNo))
       };
       const sig = JSON.stringify(cleaned);
       if (hashMap.has(sig)) {
@@ -180,6 +203,7 @@ if (fs.existsSync(chaptersPath)) {
     totalChapters: chRaw.totalChapters,
     regionMeta: chRaw.regionMeta || {},
     sourceDict,
+    buddyPool,
     chapters: slimChapters
   });
 }
@@ -245,18 +269,39 @@ const specialSteps = snowballRaw.eliteGatedStage.specialNormalSteps.map((s, idx)
   avgTurns: s.avgTurns
 }));
 
-writeJson('snowball.json', {
-  gameVersion: snowballRaw.gameVersion,
-  build: snowballRaw.build,
-  rules: snowballRaw.rules,
+const altSnowballPath = path.join(OUT_DATA_DIR, 'snowball-alt.json');
+const altSnowball = fs.existsSync(altSnowballPath)
+  ? {
+      ...JSON.parse(fs.readFileSync(altSnowballPath, 'utf8')),
+      label: '无骑士蜗牛（全季节 · 8 波）',
+      note: '全程不含季节限定骑士蜗牛（花岩怪在 Ch.52 灵魂之塔夜晚定点，需先捕获 108 只幽灵系激活，无季节限制）。'
+    }
+  : null;
+
+const defaultPlan = {
+  id: 'with-escavalier',
+  label: '含骑士蜗牛（原版 14 波）',
+  note: '原版起步方案，骑士蜗牛为季节限定；若当前季节抓不到请切到全季节方案。',
   starters: {
     ids: snowballRaw.mainSnowball53.starterNonLegendIds,
     namesZh: snowballRaw.mainSnowball53.starterNonLegendNamesZh,
     minStepWinRate: snowballRaw.mainSnowball53.minStepWinRate
   },
   mainSteps,
-  elitePrereqs,
   specialSteps
+};
+
+const plans = altSnowball ? [altSnowball, defaultPlan] : [defaultPlan];
+
+writeJson('snowball.json', {
+  gameVersion: snowballRaw.gameVersion,
+  build: snowballRaw.build,
+  rules: snowballRaw.rules,
+  starters: defaultPlan.starters,
+  mainSteps,
+  elitePrereqs,
+  specialSteps,
+  plans
 });
 
 // 栏目 3B：全神兽单 Boss Top 10 速查与单队通刷参考
@@ -596,11 +641,10 @@ for (const [srcRel, dstName, transform] of refTransforms) {
   }
 }
 
-// 完整图鉴大全数据（728 只全收录：分类、地区、精确捕获率、进化链、形态、神兽获取、野生分布、高威力招式）
+// 完整图鉴大全数据（728 只全收录：分类、地区、精确捕获率、进化链、形态、神兽获取、原版引擎真实出没、高威力招式）
 {
   const evosRaw = readJson('raw/evolutions.json');
   const lzRaw = readJson('raw/legend_zones.json');
-  const encRaw = readJson('raw/encounters.json');
   const storyRaw = readJson('raw/story.json');
   const movesRaw = readJson('raw/moves.json');
   const i18nRaw = readJson('raw/i18n_zh_hans.json');
@@ -615,28 +659,119 @@ for (const [srcRel, dstName, transform] of refTransforms) {
     if (m?.key) moveMap[m.key] = m;
   }
 
-  // 区域 slug -> 中文章节地点
-  const areaToPlace = new Map();
-  (storyRaw.CHAPTERS || []).forEach((ch, idx) => {
-    const chNo = idx + 1;
+  // 直接调用原版游戏引擎 g.Adventure.zonePool + 主线定点/赠送/城镇交换，确保与游戏内「此处出没」100% 一致
+  const WHEN_ZH = {
+    spring: '仅春',
+    summer: '仅夏',
+    autumn: '仅秋',
+    winter: '仅冬',
+    rain: '雨天',
+    storm: '暴风雨',
+    sun: '大晴天',
+    snow: '雪天',
+    sand: '沙暴',
+    fog: '浓雾',
+    ash: '火山灰',
+    morning: '清晨',
+    day: '白天',
+    night: '夜晚',
+    lowTide: '低潮',
+    highTide: '高潮',
+    low: '低潮',
+    high: '高潮'
+  };
+  const FOSSIL_MON = {
+    'helix-fossil': 138,
+    'dome-fossil': 140,
+    'old-amber': 142,
+    'root-fossil': 345,
+    'claw-fossil': 347,
+    'skull-fossil': 408,
+    'armor-fossil': 410,
+    'cover-fossil': 564,
+    'plume-fossil': 566
+  };
+  const eng = await createEngine({ autoUpdate: false });
+  const g = eng.g;
+  g.Game.load();
+  const ST = g.STORY;
+
+  // monId -> [{ label, priority }]（priority 越小越靠前：定点/赠送/无条件野生优先于限时野生）
+  const habitatsByMon = new Map();
+  const addHabitat = (monId, label, priority = 2) => {
+    if (!monId || !label) return;
+    if (!habitatsByMon.has(monId)) habitatsByMon.set(monId, new Map());
+    const m = habitatsByMon.get(monId);
+    if (!m.has(label) || priority < m.get(label)) m.set(label, priority);
+  };
+
+  for (let ci = 0; ci < (ST.CHAPTERS || []).length; ci++) {
+    const ch = ST.CHAPTERS[ci];
+    const chNo = ci + 1;
+    const routeSteps = (ch.steps || []).filter((s) => s.kind === 'route');
+    let routeIdx = 0;
     for (const st of ch.steps || []) {
       const placeZh = tZh(st.name);
-      for (const a of st.areas || []) {
-        if (!areaToPlace.has(a)) areaToPlace.set(a, `Ch.${chNo} ${placeZh}`);
+      if (st.kind === 'route') {
+        if (st.wild) {
+          const Aa = {
+            name: st.name,
+            bg: st.bg,
+            areas: st.areas,
+            species: st.species,
+            habitat: st.habitat,
+            indoor: st.indoor,
+            climate: st.climate,
+            ch: ci,
+            lv: st.lv || ST.routeBand(ci, routeIdx, routeSteps.length)
+          };
+          const zp = g.Adventure.zonePool(Aa, ci, true) || [];
+          for (const row of zp) {
+            if (!row?.id) continue;
+            const when = Array.isArray(row.when) ? row.when : [];
+            const condText = when.length ? `（${when.map((w) => WHEN_ZH[w] || w).join('/')}）` : '';
+            addHabitat(row.id, `Ch.${chNo} ${placeZh}${condText}`, when.length ? 3 : 2);
+          }
+        }
+        routeIdx++;
+      } else if (st.kind === 'static' && st.id) {
+        const conds = [];
+        if (st.night) conds.push('夜晚');
+        if (st.needs === 'soul' && st.needN) conds.push(`需先捕获 ${st.needN} 只幽灵系激活`);
+        else if (st.needs === 'axew-fang' && st.needN) conds.push(`需集齐 ${st.needN} 个牙牙之牙`);
+        const suffix = conds.length ? `·${conds.join('，')}` : '';
+        addHabitat(st.id, `Ch.${chNo} ${placeZh}（定点${suffix}）`, 0);
+        if (st.id === 442) {
+          addHabitat(442, 'Ch.52 209号道路（完成花岩怪任务后夜晚 1%）', 1);
+        }
+      }
+
+      if (st.gift) {
+        const ids = [
+          ...(st.gift.choices || []),
+          ...(st.gift.id ? [st.gift.id] : []),
+          ...(st.gift.items || []).map((it) => FOSSIL_MON[it]).filter(Boolean)
+        ];
+        const tag = st.gift.items?.length ? '化石复活' : '剧情赠送';
+        for (const id of ids) addHabitat(id, `Ch.${chNo} ${placeZh}（${tag}）`, 1);
       }
     }
-  });
+  }
 
-  // 野生出没反查：monId -> 地点数组
-  const wildPlacesByMon = new Map();
-  for (const [areaSlug, rows] of Object.entries(encRaw || {})) {
-    const placeLabel = areaToPlace.get(areaSlug);
-    if (!placeLabel || !Array.isArray(rows)) continue;
-    for (const r of rows) {
-      const mid = r[0];
-      if (!wildPlacesByMon.has(mid)) wildPlacesByMon.set(mid, new Set());
-      wildPlacesByMon.get(mid).add(placeLabel);
+  for (const trades of Object.values(storyRaw.TOWN_TRADES || {})) {
+    for (const trItem of Array.isArray(trades) ? trades : []) {
+      if (trItem?.get) {
+        addHabitat(trItem.get, `城镇 NPC 交换（用 ${pokeNameById(trItem.give)}）`, 1);
+      }
     }
+  }
+
+  const wildPlacesByMon = new Map();
+  for (const [mid, entries] of habitatsByMon.entries()) {
+    const sorted = [...entries.entries()]
+      .sort((a, b) => a[1] - b[1])
+      .map(([lbl]) => lbl);
+    wildPlacesByMon.set(mid, sorted);
   }
 
   // 进化链正反向映射

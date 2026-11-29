@@ -2,7 +2,7 @@ import { ref, watch } from 'vue';
 
 export type RegionKey = 'kanto' | 'johto' | 'hoenn' | 'sinnoh' | 'unova';
 export type PokedexRegionKey = 'all' | RegionKey;
-export type FarmingTabKey = 'xby' | 'pureMoney' | 'candy';
+export type FarmingTabKey = 'exp' | 'gold';
 export type LegendaryViewKey = 'snowball' | 'lookup';
 export type TierFilterKey = 'all' | 'T0' | 'T1' | 'T2';
 export type TypeCategoryKey = 'all' | 'regular' | 'legend';
@@ -12,7 +12,7 @@ const ICON_SIZE_STORAGE = 'pc-team-icon-size-v1';
 
 export const progressionRegion = ref<RegionKey>('kanto');
 export const pokedexRegion = ref<PokedexRegionKey>('all');
-export const farmingTab = ref<FarmingTabKey>('xby');
+export const farmingTab = ref<FarmingTabKey>('exp');
 export const legendaryView = ref<LegendaryViewKey>('snowball');
 export const priorityTier = ref<TierFilterKey>('all');
 export const typeCategory = ref<TypeCategoryKey>('all');

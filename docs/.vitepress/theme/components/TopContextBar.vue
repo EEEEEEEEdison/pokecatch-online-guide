@@ -60,11 +60,13 @@ const pageKind = computed(() => {
 
 <template>
   <div v-if="pageKind !== 'other'" class="top-ctx-bar" aria-label="当前页面快捷切换">
-    <!-- 首页：展示 3 个一级分类直达 -->
+    <!-- 首页：展示 3 个一级分类直达（与下方卡片左缘齐平） -->
     <template v-if="pageKind === 'home'">
-      <a class="ctx-link" :href="withBase('/guide/progression-teams')">阵容配队</a>
-      <a class="ctx-link" :href="withBase('/guide/shiny-priority')">优先养成</a>
-      <a class="ctx-link" :href="withBase('/guide/type-tier-list')">数据资料</a>
+      <div class="ctx-group" role="navigation" aria-label="快捷入口">
+        <a class="ctx-link" :href="withBase('/guide/progression-teams')">阵容配队</a>
+        <a class="ctx-link" :href="withBase('/guide/shiny-priority')">优先养成</a>
+        <a class="ctx-link" :href="withBase('/guide/type-tier-list')">数据资料</a>
+      </div>
     </template>
 
     <!-- 地区开荒：顶栏切换 5 大地区 -->
@@ -86,38 +88,28 @@ const pageKind = computed(() => {
       </div>
     </template>
 
-    <!-- 挂机资源：顶栏切换 3 大模块 -->
+    <!-- 挂机资源：顶栏切换 刷经验 / 刷金币 -->
     <template v-else-if="pageKind === 'farming'">
-      <div class="ctx-group" role="tablist" aria-label="切换挂机资源板块">
+      <div class="ctx-group" role="tablist" aria-label="切换挂机目标">
         <button
           type="button"
           role="tab"
-          :aria-selected="farmingTab === 'xby'"
+          :aria-selected="farmingTab === 'exp'"
           class="ctx-btn"
-          :class="{ active: farmingTab === 'xby' }"
-          @click="farmingTab = 'xby'"
+          :class="{ active: farmingTab === 'exp' }"
+          @click="farmingTab = 'exp'"
         >
-          X 带 Y 总表
+          刷经验
         </button>
         <button
           type="button"
           role="tab"
-          :aria-selected="farmingTab === 'pureMoney'"
+          :aria-selected="farmingTab === 'gold'"
           class="ctx-btn"
-          :class="{ active: farmingTab === 'pureMoney' }"
-          @click="farmingTab = 'pureMoney'"
+          :class="{ active: farmingTab === 'gold' }"
+          @click="farmingTab = 'gold'"
         >
-          6 人纯刷钱
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="farmingTab === 'candy'"
-          class="ctx-btn"
-          :class="{ active: farmingTab === 'candy' }"
-          @click="farmingTab = 'candy'"
-        >
-          糖果工厂
+          刷金币
         </button>
       </div>
     </template>
@@ -133,7 +125,7 @@ const pageKind = computed(() => {
           :class="{ active: legendaryView === 'snowball' }"
           @click="legendaryView = 'snowball'"
         >
-          14 波滚雪球路线
+          滚雪球全收集路线
         </button>
         <button
           type="button"
@@ -223,18 +215,21 @@ const pageKind = computed(() => {
 }
 
 .ctx-link {
-  padding: 5px 12px;
-  border-radius: var(--pc-r-md);
-  font-size: var(--pc-fs-md);
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 7px;
+  font-size: var(--pc-fs-sm);
   font-weight: 600;
   color: var(--vp-c-text-1);
   text-decoration: none;
+  display: inline-flex;
+  align-items: center;
   transition: color 0.14s ease, background-color 0.14s ease;
 }
 
 .ctx-link:hover {
   color: var(--vp-c-brand-1);
-  background: var(--vp-c-bg-soft);
+  background: var(--vp-c-bg);
 }
 
 .ctx-group {

@@ -22,11 +22,46 @@ const REGION_ZH: Record<string, string> = {
 };
 
 const STARTER_NOTES: Record<number, string> = {
-  589: '第 1 波破冰核心：钢抗超能，虫系高爆发速杀湖神与拉帝双神',
+  589: '季节限定虫/钢高爆发；若当前季节抓不到请直接选全季节方案',
   625: '第 1 波破冰核心：恶系免疫超能，稳压超能游走与湖神',
   248: '前期破冰 + 凤王主力，后期复用精英 I 骑拉帝纳 / 莱希拉姆',
-  464: '把凤王胜率提到 100%，后期复用精英 I 捷克罗姆 / 莱希拉姆'
+  442: 'Ch.52 灵魂之塔夜晚定点（需先捕获 108 只幽灵系激活）；全季节可用，鬼/恶平替骑士蜗牛',
+  464: '把凤王与雷电系胜率拉满，后期复用精英 I 捷克罗姆 / 莱希拉姆'
 };
+
+type PlanEntry = {
+  id: string;
+  label: string;
+  note: string;
+  starters: { ids: number[]; namesZh: string[]; minStepWinRate: number };
+  mainSteps: typeof snowballData.mainSteps;
+  specialSteps: typeof snowballData.specialSteps;
+};
+
+const plans = computed<PlanEntry[]>(() => {
+  const rawPlans = (snowballData as unknown as { plans?: PlanEntry[] }).plans;
+  if (rawPlans?.length) return rawPlans;
+  return [
+    {
+      id: 'with-escavalier',
+      label: '含骑士蜗牛（原版 14 波）',
+      note: '',
+      starters: snowballData.starters,
+      mainSteps: snowballData.mainSteps,
+      specialSteps: snowballData.specialSteps
+    }
+  ];
+});
+
+const selectedPlanId = ref(plans.value[0]?.id || 'no-escavalier');
+const currentPlan = computed<PlanEntry>(
+  () => plans.value.find((p) => p.id === selectedPlanId.value) || plans.value[0]
+);
+
+watch(selectedPlanId, () => {
+  waveFilter.value = 'all';
+  expandedWaves.value = new Set();
+});
 
 const caughtSet = ref<Set<number>>(new Set());
 const waveFilter = ref('all');
@@ -81,23 +116,27 @@ function getMissingPrereqs(prereqs: { id: number; nameZh: string }[]) {
 
 const allWaveNumbers = computed(() => {
   const waves = new Set<number>();
-  snowballData.mainSteps.forEach((s) => waves.add(s.wave));
+  currentPlan.value.mainSteps.forEach((s) => waves.add(s.wave));
   return [...waves].sort((a, b) => a - b);
 });
 
-const totalTargets = snowballData.mainSteps.length + snowballData.specialSteps.length;
+const totalTargets = computed(
+  () => currentPlan.value.mainSteps.length + currentPlan.value.specialSteps.length
+);
 
 const caughtCount = computed(() => {
   let count = 0;
-  for (const s of snowballData.mainSteps) if (caughtSet.value.has(s.foeId)) count++;
-  for (const s of snowballData.specialSteps) if (caughtSet.value.has(s.foeId)) count++;
+  for (const s of currentPlan.value.mainSteps) if (caughtSet.value.has(s.foeId)) count++;
+  for (const s of currentPlan.value.specialSteps) if (caughtSet.value.has(s.foeId)) count++;
   return count;
 });
 
-const progressPct = computed(() => Math.round((caughtCount.value / totalTargets) * 100));
+const progressPct = computed(() =>
+  totalTargets.value ? Math.round((caughtCount.value / totalTargets.value) * 100) : 0
+);
 
 const readyNowCount = computed(() => {
-  return snowballData.mainSteps.filter(
+  return currentPlan.value.mainSteps.filter(
     (s) => !caughtSet.value.has(s.foeId) && getMissingPrereqs(s.prereqs).length === 0
   ).length;
 });
@@ -114,7 +153,7 @@ const isFiltering = computed(() => {
 });
 
 const filteredMainSteps = computed(() => {
-  return snowballData.mainSteps.filter((s) => {
+  return currentPlan.value.mainSteps.filter((s) => {
     if (waveFilter.value !== 'all' && waveFilter.value !== `w-${s.wave}`) return false;
     if (regionFilter.value !== 'all' && s.region !== regionFilter.value) return false;
     if (statusFilter.value === 'uncaught' && caughtSet.value.has(s.foeId)) return false;
@@ -212,7 +251,7 @@ function toggleExpandAll() {
 const filteredSpecialSteps = computed(() => {
   if (waveFilter.value !== 'all' && waveFilter.value !== 'stage-3') return [];
   if (statusFilter.value === 'ready') return [];
-  return snowballData.specialSteps.filter((s) => {
+  return currentPlan.value.specialSteps.filter((s) => {
     if (regionFilter.value !== 'all' && s.region !== regionFilter.value) return false;
     if (statusFilter.value === 'uncaught' && caughtSet.value.has(s.foeId)) return false;
     if (normalizedQuery.value) {
@@ -262,31 +301,53 @@ function getEliteThreshold(tiers: Record<string, number>) {
 
 <template>
   <div class="snowball-wrap">
-    <!-- 第一阶段：4 只核心起步非传说 -->
+    <!-- 第一阶段：方案切换 + 4 只核心起步非传说 -->
     <div class="pc-panel">
+      <div v-if="plans.length > 1" class="plan-switcher">
+        <div class="pc-seg" role="tablist" aria-label="选择起步方案">
+          <button
+            v-for="p in plans"
+            :key="p.id"
+            type="button"
+            role="tab"
+            :aria-selected="selectedPlanId === p.id"
+            class="pc-seg-btn"
+            :class="{ active: selectedPlanId === p.id }"
+            @click="selectedPlanId = p.id"
+          >
+            {{ p.label }}
+          </button>
+        </div>
+        <span v-if="currentPlan.note" class="pc-meta">{{ currentPlan.note }}</span>
+      </div>
+
       <div class="pc-hero-banner" style="margin-bottom: 14px;">
         <div>
-          <div class="pc-meta">第 1 阶段 · 零传说起步</div>
-          <h3 class="banner-title">先练满这 4 只非传说，即可滚通 53 只无精英锁神兽</h3>
+          <div class="pc-meta">第 1 阶段 · 零传说起步（共 {{ allWaveNumbers.length }} 波推平 53 只）</div>
+          <h3 class="banner-title">先练满这 {{ currentPlan.starters.ids.length }} 只非传说，即可滚通 53 只无精英锁神兽</h3>
         </div>
         <div class="pc-kpi-row">
           <div class="pc-kpi">
             <div class="pc-kpi-label">起步非传说</div>
-            <div class="pc-kpi-val">4 只</div>
+            <div class="pc-kpi-val">{{ currentPlan.starters.ids.length }} 只</div>
+          </div>
+          <div class="pc-kpi">
+            <div class="pc-kpi-label">总波次</div>
+            <div class="pc-kpi-val">{{ allWaveNumbers.length }} 波</div>
           </div>
           <div class="pc-kpi">
             <div class="pc-kpi-label">53 步最低胜率</div>
-            <div class="pc-kpi-val ok">{{ snowballData.starters.minStepWinRate }}%</div>
+            <div class="pc-kpi-val ok">{{ currentPlan.starters.minStepWinRate }}%</div>
           </div>
         </div>
       </div>
 
       <div class="starter-grid-4">
         <PokemonSlot
-          v-for="(id, idx) in snowballData.starters.ids"
-          :key="id"
+          v-for="(id, idx) in currentPlan.starters.ids"
+          :key="`${currentPlan.id}-${id}`"
           :id="id"
-          :name="snowballData.starters.namesZh[idx]"
+          :name="currentPlan.starters.namesZh[idx]"
           :slot-no="idx + 1"
           badge-text="起步必练"
           badge-tone="ok"
@@ -295,7 +356,7 @@ function getEliteThreshold(tiers: Record<string, number>) {
         />
       </div>
 
-      <details class="pc-details">
+      <details v-if="currentPlan.id === 'with-escavalier'" class="pc-details">
         <summary>3 只极限省宠方案（省去超甲狂犀）</summary>
         <p style="margin: 0; font-size: 13px; color: var(--pc-muted); line-height: 1.6;">
           如果接受凤王单关胜率为 78%，可先只练骑士蜗牛、劈斩司令、班基拉斯 3 只非传说，凤王改用
@@ -648,6 +709,16 @@ function getEliteThreshold(tiers: Record<string, number>) {
 </template>
 
 <style scoped>
+.plan-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--pc-border);
+}
+
 .banner-title {
   margin: 4px 0 0 !important;
   font-size: var(--pc-fs-lg) !important;

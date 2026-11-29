@@ -44,13 +44,27 @@ const props = withDefaults(
     size?: 'sm' | 'md' | 'lg';
     highlight?: boolean;
     caption?: string;
+    buddyRank?: number | null;
+    buddyTip?: string;
+    showBuddySkip?: boolean;
   }>(),
   {
     variant: 'card',
     size: 'md',
     badgeTone: 'neutral',
-    highlight: false
+    highlight: false,
+    buddyRank: null,
+    showBuddySkip: false
   }
+);
+
+const CIRCLED_NUMS = ['①', '②', '③', '④', '⑤', '⑥'];
+const buddyCircled = computed(() =>
+  props.buddyRank && props.buddyRank >= 1 && props.buddyRank <= 6
+    ? CIRCLED_NUMS[props.buddyRank - 1]
+    : props.buddyRank
+      ? String(props.buddyRank)
+      : ''
 );
 
 const pokedex = pokemonIndex as Record<string, PokeInfo>;
@@ -143,6 +157,22 @@ function onImgError() {
       </span>
     </div>
 
+    <div
+      v-if="buddyRank"
+      class="ps-buddy-pill"
+      :class="buddyRank === 1 ? 'b-first' : buddyRank <= 3 ? 'b-high' : 'b-normal'"
+      :title="buddyTip || `第 ${buddyRank} 顺位设为伙伴`"
+    >
+      ♥ 伙伴{{ buddyCircled }}
+    </div>
+    <div
+      v-else-if="showBuddySkip"
+      class="ps-buddy-pill b-skip"
+      :title="buddyTip || 'Lv.5 挂件位无需设伙伴'"
+    >
+      免设伙伴
+    </div>
+
     <div v-if="subText" class="ps-sub" :title="subText">{{ subText }}</div>
   </div>
 
@@ -212,9 +242,17 @@ function onImgError() {
     v-else-if="variant === 'avatar'"
     class="ps-avatar-chip"
     :class="[`av-${size}`, { highlight }]"
-    :title="caption ? `${displayName} · ${caption}` : displayName"
+    :title="buddyTip ? `${displayName} · ${buddyTip}` : caption ? `${displayName} · ${caption}` : displayName"
   >
     <span v-if="slotNo" class="ps-avatar-idx">{{ slotNo }}</span>
+    <span
+      v-if="buddyRank"
+      class="ps-avatar-buddy"
+      :class="buddyRank === 1 ? 'b-first' : buddyRank <= 3 ? 'b-high' : 'b-normal'"
+      :title="buddyTip || `第 ${buddyRank} 顺位设为伙伴`"
+    >
+      ♥{{ buddyRank }}
+    </span>
     <img
       v-if="!imgFailed"
       :src="spriteUrl"
@@ -653,5 +691,78 @@ function onImgError() {
 
 .ps-mini-name {
   white-space: nowrap;
+}
+
+/* 设为伙伴顺序徽标（大卡 + 头像条） */
+.ps-buddy-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 2px 9px;
+  border-radius: var(--pc-r-pill);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  cursor: help;
+}
+
+.ps-buddy-pill.b-first {
+  background: #db2777;
+  color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(219, 39, 119, 0.18);
+}
+
+.ps-buddy-pill.b-high {
+  background: rgba(219, 39, 119, 0.12);
+  color: #be185d;
+}
+
+.ps-buddy-pill.b-normal {
+  background: var(--vp-c-bg-soft);
+  color: var(--pc-muted);
+  border: 1px solid var(--pc-border);
+}
+
+.ps-buddy-pill.b-skip {
+  background: transparent;
+  color: var(--pc-muted);
+  font-weight: 500;
+  opacity: 0.72;
+}
+
+.ps-avatar-buddy {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  padding: 0 4px;
+  border-radius: var(--pc-r-pill);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.ps-avatar-buddy.b-first {
+  background: #db2777;
+  color: #ffffff;
+}
+
+.ps-avatar-buddy.b-high {
+  background: rgba(219, 39, 119, 0.14);
+  color: #be185d;
+}
+
+.ps-avatar-buddy.b-normal {
+  background: var(--vp-c-bg-soft);
+  color: var(--pc-muted);
+}
+
+:global(.dark) .ps-buddy-pill.b-high,
+:global(.dark) .ps-avatar-buddy.b-high {
+  background: rgba(244, 114, 182, 0.2);
+  color: #f9a8d4;
 }
 </style>

@@ -74,14 +74,24 @@
   backdrop-filter: none !important;
 }
 
-/* 收窄侧栏并拉宽主内容版心，提高屏幕空间利用率（保持 --vp-layout-max-width 默认 1440px 避免侧栏负偏移） */
+/* 收窄侧栏并拉宽主内容版心，统一顶栏与正文卡片 32px 左侧基线对齐（保持 --vp-layout-max-width 默认 1440px 避免侧栏负偏移） */
 @media (min-width: 960px) {
   :root {
     --vp-sidebar-width: 224px;
+    --pc-page-gutter: 32px;
+  }
+
+  .VPNavBar.has-sidebar .content-body {
+    padding-left: var(--pc-page-gutter) !important;
   }
 
   .VPDoc {
-    padding: 20px 28px 64px !important;
+    padding: 20px var(--pc-page-gutter) 64px !important;
+  }
+
+  .VPDoc .content {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
   }
 
   .VPDoc.has-aside .content-container {
