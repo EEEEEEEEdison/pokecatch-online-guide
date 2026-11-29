@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useRoute, withBase } from 'vitepress';
 import chaptersData from '../../data/chapters.json';
 import {
+  casinoTab,
   farmingTab,
   legendaryView,
   pokedexRegion,
@@ -51,6 +52,7 @@ const pageKind = computed(() => {
   }
   if (p.endsWith('/guide/type-tier-list')) return 'type-tier';
   if (p.endsWith('/reference/pokedex')) return 'pokedex';
+  if (p.endsWith('/reference/casino')) return 'casino';
   if (p === '/' || p.endsWith('/pokecatch-online-guide') || p.endsWith('/pokecatch-online-guide/')) {
     return 'home';
   }
@@ -200,6 +202,42 @@ const pageKind = computed(() => {
           @click="pokedexRegion = r.key"
         >
           {{ r.zh }}
+        </button>
+      </div>
+    </template>
+
+    <!-- 游戏城：顶栏切换 老虎机省钱 / 5 区奖品避坑 / 弹珠机保底 -->
+    <template v-else-if="pageKind === 'casino'">
+      <div class="ctx-group" role="tablist" aria-label="切换游戏城板块">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="casinoTab === 'slots'"
+          class="ctx-btn"
+          :class="{ active: casinoTab === 'slots' }"
+          @click="casinoTab = 'slots'"
+        >
+          老虎机省钱
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="casinoTab === 'prizes'"
+          class="ctx-btn"
+          :class="{ active: casinoTab === 'prizes' }"
+          @click="casinoTab = 'prizes'"
+        >
+          5 区奖品避坑
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="casinoTab === 'pachi'"
+          class="ctx-btn"
+          :class="{ active: casinoTab === 'pachi' }"
+          @click="casinoTab = 'pachi'"
+        >
+          弹珠机保底
         </button>
       </div>
     </template>

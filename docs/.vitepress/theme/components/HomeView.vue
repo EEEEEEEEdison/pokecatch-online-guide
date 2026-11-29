@@ -25,7 +25,7 @@ const teamCards: HomeCard[] = [
     spriteId: 150,
     title: '挂机资源',
     link: '/guide/farming',
-    desc: '高效率带练升级地图、糖果工厂、纯刷金币排行与挂机必开设置。'
+    desc: '高效率带练升级地图、纯刷金币排行与挂机必开设置。'
   },
   {
     spriteId: 384,
@@ -37,7 +37,13 @@ const teamCards: HomeCard[] = [
     spriteId: 445,
     title: '地下通道',
     link: '/guide/underground',
-    desc: '6 大主题刷宝石 3 人远征队（传说主力与非传说替代），含 500 层深层机制。'
+    desc: '6 大主题刷宝石 3 人远征队（传说主力与非传说替代），含层数对照。'
+  },
+  {
+    spriteId: 382,
+    title: '糖果工厂',
+    link: '/guide/candy-factory',
+    desc: '3 档 6 人爬塔队稳拿每日 25 颗神奇糖果，附商店经验糖果性价比。'
   }
 ];
 
@@ -68,6 +74,12 @@ const dataCards: HomeCard[] = [
     title: '图鉴大全',
     link: '/reference/pokedex',
     desc: '全 728 只宝可梦分类检索，含单球捕获率、进化链、多形态与神兽获取。'
+  },
+  {
+    spriteId: 137,
+    title: '游戏城',
+    link: '/reference/casino',
+    desc: '老虎机倍率省钱速算、5 区奖品独占避坑表与弹珠机闪光保底。'
   }
 ];
 </script>
@@ -92,7 +104,7 @@ const dataCards: HomeCard[] = [
         <span class="home-group-bar" />
         <h2 class="home-group-title">阵容配队</h2>
       </div>
-      <div class="home-grid-4">
+      <div class="home-grid-5">
         <a v-for="c in teamCards" :key="c.link" class="home-card" :href="withBase(c.link)">
           <div class="hc-top">
             <div class="hc-sprite">
@@ -129,7 +141,7 @@ const dataCards: HomeCard[] = [
           <span class="home-group-bar" />
           <h2 class="home-group-title">数据资料</h2>
         </div>
-        <div class="home-grid-2">
+        <div class="home-grid-3">
           <a v-for="c in dataCards" :key="c.link" class="home-card" :href="withBase(c.link)">
             <div class="hc-top">
               <div class="hc-sprite">
@@ -264,15 +276,15 @@ const dataCards: HomeCard[] = [
   color: var(--vp-c-text-1);
 }
 
-.home-grid-4 {
+.home-grid-5 {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 14px;
 }
 
 .home-split-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 2fr 3fr;
   gap: 20px;
 }
 
@@ -282,8 +294,14 @@ const dataCards: HomeCard[] = [
   gap: 14px;
 }
 
-@media (max-width: 1024px) {
-  .home-grid-4 {
+.home-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 1120px) {
+  .home-grid-5 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .home-split-row {
@@ -302,7 +320,8 @@ const dataCards: HomeCard[] = [
   .home-title {
     font-size: 24px;
   }
-  .home-grid-4,
+  .home-grid-5,
+  .home-grid-3,
   .home-grid-2 {
     grid-template-columns: 1fr;
   }

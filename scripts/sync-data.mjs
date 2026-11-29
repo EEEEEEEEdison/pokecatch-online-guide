@@ -740,6 +740,8 @@ for (const [srcRel, dstName, transform] of refTransforms) {
         if (st.id === 442) {
           addHabitat(442, 'Ch.52 209号道路（完成花岩怪任务后夜晚 1%）', 1);
         }
+      } else if (st.kind === 'egg' && st.id) {
+        addHabitat(st.id, `Ch.${chNo} ${placeZh}（剧情赠蛋）`, 1);
       }
 
       if (st.gift) {
@@ -935,6 +937,231 @@ for (const [srcRel, dstName, transform] of refTransforms) {
   writeJson('pokedex-full.json', {
     total: fullList.length,
     list: fullList
+  });
+
+  // 游戏城攻略精确数据（全 8,000 组合老虎机数学期望 + 5 区奖品避坑表 + 弹珠机保底与掉落）
+  const SLOT_REELS = [
+    'seven berry psy koki pika bar magneti berry psy koki seven pika magneti berry koki psy bar pika magneti berry',
+    'bar psy seven koki berry magneti pika koki psy bar berry magneti seven pika koki psy berry magneti pika koki',
+    'koki seven psy berry magneti pika bar koki psy berry magneti psy pika koki bar berry magneti psy pika koki'
+  ].map((s) => s.split(' '));
+  const SLOT_PAY = { seven: 220, bar: 66, pika: 15, magneti: 12, psy: 10, koki: 8, berry: 6 };
+  const SLOT_LINES = [
+    [1, 1, 1],
+    [0, 0, 0],
+    [2, 2, 2],
+    [0, 1, 2],
+    [2, 1, 0]
+  ];
+  const SLOT_LABELS = {
+    '3x_seven': { label: '7-7-7（头奖）', pay: 220 },
+    '3x_bar': { label: 'BAR-BAR-BAR（大奖）', pay: 66 },
+    '3x_pika': { label: '皮卡丘 ×3', pay: 15 },
+    '3x_magneti': { label: '小磁怪 ×3', pay: 12 },
+    '3x_psy': { label: '可达鸭 ×3', pay: 10 },
+    '3x_koki': { label: '大舌贝 ×3', pay: 8 },
+    '3x_berry': { label: '蔓莓果 ×3', pay: 6 },
+    '2x_berry': { label: '前两列 蔓莓果 ×2', pay: 2 },
+    '2x_koki': { label: '前两列 大舌贝 ×2', pay: 1 }
+  };
+  const mod = (a, b) => ((a % b) + b) % b;
+  const spinTable = new Uint16Array(8000);
+  let sumPay = 0;
+  let sumSq = 0;
+  let hitSpins = 0;
+  const lineHits = {};
+  let ti = 0;
+  for (let a = 0; a < 20; a++) {
+    for (let b = 0; b < 20; b++) {
+      for (let c = 0; c < 20; c++) {
+        const grid = [0, 1, 2].map((col) => [0, 1, 2].map((r) => SLOT_REELS[col][mod([a, b, c][col] + r, 20)]));
+        let tot = 0;
+        for (const rows of SLOT_LINES) {
+          const s0 = grid[0][rows[0]];
+          const s1 = grid[1][rows[1]];
+          const s2 = grid[2][rows[2]];
+          if (s0 === s1 && s1 === s2) {
+            tot += SLOT_PAY[s0];
+            const k = `3x_${s0}`;
+            lineHits[k] = (lineHits[k] || 0) + 1;
+          } else if (s0 === 'berry' && s1 === 'berry') {
+            tot += 2;
+            lineHits['2x_berry'] = (lineHits['2x_berry'] || 0) + 1;
+          } else if (s0 === 'koki' && s1 === 'koki') {
+            tot += 1;
+            lineHits['2x_koki'] = (lineHits['2x_koki'] || 0) + 1;
+          }
+        }
+        if (tot > 0) hitSpins++;
+        sumPay += tot;
+        sumSq += tot * tot;
+        spinTable[ti++] = tot;
+      }
+    }
+  }
+  const evPerSpin = sumPay / 8000;
+  const sdPerSpin = Math.sqrt(sumSq / 8000 - evPerSpin * evPerSpin);
+  const goldPerCoin = 2500 / evPerSpin;
+
+  const symbolBreakdown = Object.entries(SLOT_LABELS)
+    .map(([key, meta]) => {
+      const cnt = lineHits[key] || 0;
+      const evContrib = (cnt * meta.pay) / 8000;
+      return {
+        key,
+        label: meta.label,
+        pay: meta.pay,
+        probPct: +(cnt / 80).toFixed(2),
+        evContrib: +evContrib.toFixed(4),
+        sharePct: +((evContrib / evPerSpin) * 100).toFixed(1)
+      };
+    })
+    .sort((a, b) => b.evContrib - a.evContrib);
+
+  // 确定性伪随机蒙特卡洛（20,000 次）对比 100 万金币预算在 6 个倍率下的真实分布
+  let seed = 20261129;
+  const rng = () => {
+    seed = (Math.imul(seed ^ (seed >>> 15), 1 | seed) + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 7), 61 | seed) ^ seed;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const SPEED_MAP = { 1: 1, 5: 1.5, 10: 2, 50: 3, 100: 4, 250: 5 };
+  const budgetComparison = [1, 5, 10, 50, 100, 250].map((mult) => {
+    const spins = Math.floor(1_000_000 / (2500 * mult));
+    const trials = 20000;
+    const out = new Uint32Array(trials);
+    let zeros = 0;
+    let total = 0;
+    for (let tr = 0; tr < trials; tr++) {
+      let coins = 0;
+      for (let s = 0; s < spins; s++) coins += spinTable[(rng() * 8000) | 0] * mult;
+      out[tr] = coins;
+      total += coins;
+      if (coins === 0) zeros++;
+    }
+    out.sort();
+    return {
+      mult,
+      betGold: 2500 * mult,
+      speedMult: SPEED_MAP[mult],
+      skipIntro: mult >= 10,
+      spinsPer1M: spins,
+      avgCoins: Math.round(total / trials),
+      p10Coins: out[Math.floor(trials * 0.1)],
+      p50Coins: out[Math.floor(trials * 0.5)],
+      p90Coins: out[Math.floor(trials * 0.9)],
+      zeroPct: +((zeros / trials) * 100).toFixed(1),
+      safeBudgetWan: Math.round((2500 * mult * 200) / 10000)
+    };
+  });
+
+  const CASINO_BADGE_ZH = {
+    Foudre: '雷电徽章',
+    Plaine: '标准徽章',
+    Dynamo: '电力徽章',
+    'Pavé': '铺石徽章',
+    Volt: '伏特徽章'
+  };
+  const ACHIEVE_REGIONS = new Set(['kanto', 'unova']);
+  const casinos = (g.CONFIG.CASINOS || []).map((c) => {
+    const regKey = c.regions?.[0] || 'kanto';
+    const hasAchieve = ACHIEVE_REGIONS.has(regKey);
+    let sumCoins = 0;
+    let exclusiveCoins = 0;
+    const prizes = (c.prizes || []).map((pr) => {
+      const habs = wildPlacesByMon.get(pr.id) || [];
+      const hasSeasonOnly = habs.length > 0 && habs.every((h) => /仅[春夏秋冬]/.test(h));
+      let tag = 'wild';
+      let tagLabel = '野外可抓（可省）';
+      if (habs.length === 0) {
+        tag = 'exclusive';
+        tagLabel = '游戏城独占（必换）';
+        exclusiveCoins += pr.price;
+      } else if (hasSeasonOnly) {
+        tag = 'seasonal';
+        tagLabel = '野外仅限定季（建议换）';
+      } else if (hasAchieve) {
+        tag = 'achieve';
+        tagLabel = '仅冲全兑成就换';
+      }
+      sumCoins += pr.price;
+      return {
+        id: pr.id,
+        nameZh: pokeNameById(pr.id),
+        level: pr.level,
+        price: pr.price,
+        estGold: Math.round(pr.price * goldPerCoin),
+        tag,
+        tagLabel,
+        altSources: habs.slice(0, 2)
+      };
+    });
+    return {
+      region: regKey,
+      regionZh: REGION_ZH_MAP[regKey] || regKey,
+      nameZh: tZh(c.name),
+      badgeZh: CASINO_BADGE_ZH[c.after] || tZh(c.after),
+      hasAchievement: hasAchieve,
+      totalCoins: sumCoins,
+      totalEstGold: Math.round(sumCoins * goldPerCoin),
+      exclusiveCoins,
+      prizes
+    };
+  });
+
+  const allPrizes = casinos.flatMap((c) => c.prizes);
+  const totalAllCoins = allPrizes.reduce((a, b) => a + b.price, 0);
+  const totalExclusiveCoins = allPrizes.filter((p) => p.tag === 'exclusive').reduce((a, b) => a + b.price, 0);
+
+  writeJson('casino.json', {
+    slots: {
+      baseBet: 2500,
+      lines: 5,
+      totalCombos: 8000,
+      evCoinsPerSpin1x: +evPerSpin.toFixed(4),
+      sdPerSpin1x: +sdPerSpin.toFixed(2),
+      hitRatePct: +((hitSpins / 8000) * 100).toFixed(2),
+      goldPerCoin: Math.round(goldPerCoin),
+      coinsPer1MGold: Math.round((1_000_000 / 2500) * evPerSpin),
+      symbolBreakdown,
+      budgetComparison
+    },
+    prizesSummary: {
+      totalCount: allPrizes.length,
+      exclusiveCount: allPrizes.filter((p) => p.tag === 'exclusive').length,
+      totalAllCoins,
+      totalAllEstGold: Math.round(totalAllCoins * goldPerCoin),
+      totalExclusiveCoins,
+      totalExclusiveEstGold: Math.round(totalExclusiveCoins * goldPerCoin),
+      kantoAchieveCoins: casinos.find((c) => c.region === 'kanto')?.totalCoins || 0,
+      unovaAchieveCoins: casinos.find((c) => c.region === 'unova')?.totalCoins || 0
+    },
+    casinos,
+    pachinko: {
+      unlockNote: '通关关都联盟后解锁',
+      coinsPerBall: 5,
+      multipliers: [
+        { qty: 1, cost: 5, intervalMs: 260 },
+        { qty: 5, cost: 25, intervalMs: 220 },
+        { qty: 10, cost: 50, intervalMs: 150 },
+        { qty: 50, cost: 250, intervalMs: 55 },
+        { qty: 100, cost: 500, intervalMs: 20 }
+      ],
+      sidePocketGold: 750,
+      centerPocketReward: '神奇糖果 ×1',
+      shinyPity: [
+        { at: 25000, id: 137, nameZh: '多边兽', unlock: '关都联盟后即解锁', estGold: Math.round(25000 * goldPerCoin) },
+        { at: 50000, id: 233, nameZh: '多边兽２型', unlock: '关都联盟后即解锁', estGold: Math.round(50000 * goldPerCoin) },
+        { at: 100000, id: 474, nameZh: '多边兽乙型', unlock: '解锁神奥地区后开启', estGold: Math.round(100000 * goldPerCoin) },
+        { at: 150000, id: 556, nameZh: '沙铃仙人掌', unlock: '解锁合众地区后开启', estGold: Math.round(150000 * goldPerCoin) }
+      ],
+      holeDrops: [
+        { tier: '常见 (53.5%)', items: '经验糖果 S (19%)、橙橙果 (17%)、桃桃果 (9%)、蔓莓果 (8.5%)' },
+        { tier: '进阶 (25.0%)', items: '经验糖果 M (10%)、凰梨果 (5%)、兰萨果 (5%)、文柚果 (5%)' },
+        { tier: '稀有 (16.0%)', items: '随机进化石 (4%)、金色蔓莓果 (3%)、蕉香果 (3%)、谜芝果 (3%)、嘉珍果 (3%)' },
+        { tier: '极稀有 (5.5%)', items: '靛莓果 (2.5%)、星桃果 (1.5%)、神奇糖果 (1%)、经验糖果 XL (0.5%)' }
+      ]
+    }
   });
 }
 

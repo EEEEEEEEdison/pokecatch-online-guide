@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { withBase } from 'vitepress';
 import farmingData from '../../data/farming.json';
 import { farmingTab } from '../utils/pageContext';
 import PokemonSlot from './PokemonSlot.vue';
@@ -185,68 +186,10 @@ function fmtXp(n: number) {
           <span class="pc-tag">纯冲级备选：关都联盟 #10–14（经验 +12%，金币减半）</span>
           <span class="pc-tag">单主力微调：#77 冠军之路带 5 只（经验 +13%，金币 -17%）</span>
           <span class="pc-tag">巨人洞窟主力升阶后可减至 2 主力带 4 只且离线 0 翻车</span>
+          <a class="pc-tag quick-link-tag" :href="withBase('/guide/candy-factory')">
+            每日糖果工厂 6 人爬塔配队 →
+          </a>
         </div>
-      </div>
-
-      <!-- 糖果工厂与经验糖果 -->
-      <div class="pc-panel">
-        <div class="pc-section-title" style="margin-bottom: 12px;">
-          <span>糖果工厂与经验糖果</span>
-          <span class="pc-meta">丰缘联盟后解锁 · 每日上限 25 颗神奇糖果</span>
-        </div>
-
-        <div class="candy-list">
-          <div v-for="cb in farmingData.candyBenches" :key="cb.label" class="candy-row">
-            <div class="candy-info">
-              <strong>{{ cb.label }}</strong>
-              <div class="candy-stats">
-                <span class="pc-badge pc-badge-ok">均 {{ cb.avgFloor }} 层（{{ cb.minFloor }}~{{ cb.maxFloor }}）</span>
-                <span class="pc-meta">XL×{{ cb.xlCount }} ≈ {{ fmtXp(cb.estCandyXp) }} XP</span>
-              </div>
-            </div>
-            <div class="candy-team">
-              <PokemonSlot
-                v-for="(id, idx) in cb.ids"
-                :key="`${cb.label}-${id}-${idx}`"
-                :id="id"
-                :name="shortCarryName(cb.namesZh[idx])"
-                :slot-no="idx + 1"
-                variant="avatar"
-                size="sm"
-              />
-            </div>
-          </div>
-        </div>
-
-        <details class="pc-details" style="margin-top: 12px;">
-          <summary>商店经验糖果性价比对照</summary>
-          <div class="pc-table-wrap">
-            <table class="pc-table">
-              <thead>
-                <tr>
-                  <th>道具</th>
-                  <th>单颗经验</th>
-                  <th>单价</th>
-                  <th>解锁徽章</th>
-                  <th>每金币经验</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="c in farmingData.candyShop" :key="c.id">
-                  <td><strong>{{ c.nameZh }}</strong></td>
-                  <td class="pc-num">{{ fmtNum(c.xp) }}</td>
-                  <td class="pc-num">{{ fmtNum(c.price) }}</td>
-                  <td class="pc-num">{{ c.badges }} 枚</td>
-                  <td class="pc-num">
-                    <span class="pc-badge" :class="c.xpPerGold >= 5 ? 'pc-badge-ok' : 'pc-badge-neutral'">
-                      {{ c.xpPerGold }} XP/元
-                    </span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </details>
       </div>
     </template>
 
@@ -461,6 +404,13 @@ function fmtXp(n: number) {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 14px;
+}
+
+.quick-link-tag {
+  text-decoration: none;
+  color: var(--vp-c-brand-1);
+  border-color: var(--vp-c-brand-1);
+  font-weight: 600;
 }
 
 .farm-table {
