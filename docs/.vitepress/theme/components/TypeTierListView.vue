@@ -37,15 +37,13 @@ const filteredEntries = computed(() => {
     return results.sort((a, b) => b.totalScore - a.totalScore);
   }
 
-  const list =
-    categoryFilter.value === 'legend'
-      ? currentType.value.legends
-      : categoryFilter.value === 'regular'
-        ? currentType.value.regulars
-        : [...currentType.value.legends, ...currentType.value.regulars].sort(
-            (a, b) => b.totalScore - a.totalScore
-          );
-  return list;
+  return categoryFilter.value === 'legend'
+    ? currentType.value.legends
+    : categoryFilter.value === 'regular'
+      ? currentType.value.regulars
+      : [...currentType.value.legends, ...currentType.value.regulars].sort(
+          (a, b) => b.totalScore - a.totalScore
+        );
 });
 
 const groupedByTier = computed(() => {
@@ -73,7 +71,7 @@ function fmtPower(power: number) {
 
 <template>
   <div class="types-wrap">
-    <!-- 18 属性选择墙 -->
+    <!-- 18 属性选择墙：默认中性圆点按钮，仅激活态上属性色 -->
     <div class="pc-panel">
       <div class="type-btn-grid" role="tablist" aria-label="选择宝可梦属性">
         <button
@@ -94,10 +92,10 @@ function fmtPower(power: number) {
       </div>
 
       <div class="pc-controls" style="margin-top: 14px; margin-bottom: 0;">
-        <div class="cat-pills">
+        <div class="pc-seg" role="group" aria-label="筛选常规或传说">
           <button
             type="button"
-            class="cat-pill"
+            class="pc-seg-btn"
             :class="{ active: categoryFilter === 'all' }"
             @click="categoryFilter = 'all'"
           >
@@ -105,7 +103,7 @@ function fmtPower(power: number) {
           </button>
           <button
             type="button"
-            class="cat-pill"
+            class="pc-seg-btn"
             :class="{ active: categoryFilter === 'regular' }"
             @click="categoryFilter = 'regular'"
           >
@@ -113,7 +111,7 @@ function fmtPower(power: number) {
           </button>
           <button
             type="button"
-            class="cat-pill"
+            class="pc-seg-btn"
             :class="{ active: categoryFilter === 'legend' }"
             @click="categoryFilter = 'legend'"
           >
@@ -137,26 +135,25 @@ function fmtPower(power: number) {
 
     <!-- 当前属性强度梯度列表 -->
     <div class="pc-panel">
-      <div class="pc-hero-banner" :style="{ borderLeftColor: currentType.color }">
-        <div>
-          <span
-            v-if="!normalizedQuery"
-            class="pc-type-pill pc-type-pill-lg"
-            :data-type="currentType.key"
-            :style="{ backgroundColor: currentType.color, color: getTypeTextColor(currentType.key) }"
-          >
-            {{ currentType.zh }}属性强度榜
-          </span>
-          <span v-else class="pc-badge pc-badge-ok">全图鉴搜索结果</span>
-          <h3 class="banner-title">
-            <template v-if="!normalizedQuery">
-              {{ currentType.zh }}系终极形态共 {{ currentType.totalFinalCount }} 只（传说 {{ currentType.legendCount }} · 常规 {{ currentType.regularCount }}）
-            </template>
-            <template v-else>
-              匹配“{{ query }}”共 {{ filteredEntries.length }} 只终极形态
-            </template>
-          </h3>
-        </div>
+      <div class="summary-bar">
+        <span
+          v-if="!normalizedQuery"
+          class="pc-type-pill pc-type-pill-lg"
+          :data-type="currentType.key"
+          :style="{ backgroundColor: currentType.color, color: getTypeTextColor(currentType.key) }"
+        >
+          {{ currentType.zh }}系
+        </span>
+        <span v-else class="pc-tag">全图鉴搜索</span>
+        <h3 class="summary-title">
+          <template v-if="!normalizedQuery">
+            终极形态共 {{ currentType.totalFinalCount }} 只
+            <span class="pc-meta">（传说 {{ currentType.legendCount }} · 常规 {{ currentType.regularCount }}）</span>
+          </template>
+          <template v-else>
+            匹配“{{ query }}”共 {{ filteredEntries.length }} 只终极形态
+          </template>
+        </h3>
       </div>
 
       <div v-if="!groupedByTier.length" class="pc-empty">
@@ -167,19 +164,23 @@ function fmtPower(power: number) {
         <div v-for="grp in groupedByTier" :key="grp.tier" class="tier-section">
           <div class="tier-header">
             <span class="tier-mark" :class="`tm-${grp.tier.toLowerCase()}`">{{ grp.tier }}</span>
-            <span class="tier-title">{{ grp.label }}（{{ grp.items.length }} 只）</span>
+            <span class="tier-title">{{ grp.label }}</span>
+            <span class="pc-meta">{{ grp.items.length }} 只</span>
           </div>
 
           <div class="mon-grid">
-            <div v-for="m in grp.items" :key="m.id" class="mon-card">
+            <div
+              v-for="m in grp.items"
+              :key="m.id"
+              class="mon-card"
+              :class="`mc-${grp.tier.toLowerCase()}`"
+            >
               <div class="mon-head">
                 <PokemonSlot
                   :id="m.id"
                   :name="m.nameZh"
-                  :badge-text="m.isLegend ? '传说' : '常规'"
-                  :badge-tone="m.isLegend ? 'brand' : 'neutral'"
-                  :sub-text="m.typesZh.join(' / ')"
-                  variant="compact"
+                  :sub-text="`${m.typesZh.join(' / ')} · ${m.isLegend ? '传说' : '常规'}`"
+                  variant="inline"
                 />
                 <div class="score-box">
                   <div class="score-val">{{ m.totalScore }}</div>
@@ -187,10 +188,14 @@ function fmtPower(power: number) {
                 </div>
               </div>
 
-              <div class="moves-row">
-                <span v-for="mv in m.topMoves" :key="mv.nameZh" class="move-chip">
-                  {{ mv.nameZh }} <small>{{ mv.typeZh }}·{{ fmtPower(mv.power) }}</small>
-                </span>
+              <div v-if="m.topMoves.length" class="moves-line">
+                <template v-for="(mv, i) in m.topMoves" :key="mv.nameZh">
+                  <span v-if="i > 0" class="move-sep">·</span>
+                  <span class="move-item">
+                    <strong>{{ mv.nameZh }}</strong>
+                    <span class="move-meta">{{ mv.typeZh }} {{ fmtPower(mv.power) }}</span>
+                  </span>
+                </template>
               </div>
 
               <div class="stats-row">
@@ -201,7 +206,7 @@ function fmtPower(power: number) {
               </div>
 
               <div v-if="m.tags.length" class="tags-row">
-                <span v-for="tg in m.tags" :key="tg" class="pc-badge pc-badge-ok">
+                <span v-for="tg in m.tags" :key="tg" class="pc-tag">
                   {{ tg }}
                 </span>
               </div>
@@ -224,27 +229,31 @@ function fmtPower(power: number) {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 10px;
-  border-radius: 9px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
-  border-bottom: 3px solid var(--tb-color);
   background: var(--vp-c-bg);
   color: var(--vp-c-text-1);
-  font-size: 13.5px;
-  font-weight: 700;
+  font-size: var(--pc-fs-sm);
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
 
-.type-btn:hover {
-  transform: translateY(-1px);
-  border-color: var(--tb-color);
+.type-btn:hover:not(.active) {
+  border-color: var(--vp-c-brand-1);
 }
 
 .type-btn.active {
   background: var(--tb-color);
   border-color: var(--tb-color);
   color: var(--tb-text, #ffffff);
+}
+
+.dark .type-btn.active {
+  background: color-mix(in srgb, var(--tb-color) 82%, var(--vp-c-bg));
+  border-color: color-mix(in srgb, var(--tb-color) 82%, var(--vp-c-bg));
 }
 
 .type-btn.active .type-cnt {
@@ -259,98 +268,93 @@ function fmtPower(power: number) {
   flex-shrink: 0;
 }
 
+.dark .type-dot {
+  filter: saturate(0.84) brightness(0.95);
+}
+
 .type-btn.active .type-dot {
   background: var(--tb-text, #ffffff) !important;
+  filter: none;
 }
 
 .type-cnt {
   margin-left: auto;
-  font-size: 11.5px;
+  font-size: var(--pc-fs-xs);
   color: var(--pc-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.cat-pills {
+.summary-bar {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--pc-border);
 }
 
-.cat-pill {
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 8px;
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
-  color: var(--vp-c-text-1);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.cat-pill.active {
-  background: var(--vp-c-brand-1);
-  border-color: var(--vp-c-brand-1);
-  color: #ffffff;
-}
-
-.banner-title {
-  margin: 6px 0 0 !important;
-  font-size: 18px !important;
-  border: none !important;
+.summary-title {
+  margin: 0 !important;
   padding: 0 !important;
+  border: none !important;
+  font-size: var(--pc-fs-lg) !important;
+  font-weight: 700 !important;
+  line-height: 1.35 !important;
 }
 
 .tier-sections {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 24px;
 }
 
 .tier-header {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 12px;
 }
 
 .tier-mark {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--pc-r-sm);
   color: #ffffff;
-  font-size: 16px;
-  font-weight: 900;
+  font-size: var(--pc-fs-md);
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 .tm-s {
-  background: #dc2626;
+  background: var(--pc-tier-s);
 }
 
 .tm-a {
-  background: #d97706;
+  background: var(--pc-tier-a);
 }
 
 .tm-b {
-  background: #2563eb;
+  background: var(--pc-tier-b);
 }
 
 .tier-title {
-  font-size: 16px;
+  font-size: var(--pc-fs-lg);
   font-weight: 700;
+  color: var(--vp-c-text-1);
 }
 
 .mon-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 
 .mon-card {
-  padding: 12px;
-  border-radius: 12px;
+  padding: 14px;
+  border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
   background: var(--vp-c-bg);
   display: flex;
@@ -360,15 +364,27 @@ function fmtPower(power: number) {
   overflow: hidden;
 }
 
+.mon-card.mc-s {
+  border-left: 3px solid var(--pc-tier-s);
+}
+
+.mon-card.mc-a {
+  border-left: 3px solid var(--pc-tier-a);
+}
+
+.mon-card.mc-b {
+  border-left: 3px solid var(--pc-tier-b);
+}
+
 .mon-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 
-.mon-head :deep(.ps-compact) {
+.mon-head :deep(.ps-inline) {
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -376,48 +392,53 @@ function fmtPower(power: number) {
 .score-box {
   text-align: right;
   flex-shrink: 0;
-  min-width: 52px;
-  padding-top: 2px;
+  min-width: 56px;
 }
 
 .score-val {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--vp-c-brand-1);
-  line-height: 1.1;
+  font-size: var(--pc-fs-xl);
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
 }
 
 .score-lbl {
-  font-size: 11px;
+  font-size: var(--pc-fs-xs);
   color: var(--pc-muted);
 }
 
-.moves-row {
+.moves-line {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: var(--pc-fs-sm);
+  color: var(--vp-c-text-1);
+  line-height: 1.45;
 }
 
-.move-chip {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: var(--vp-c-bg-soft);
-  border: 1px solid var(--pc-border);
+.move-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
 }
 
-.move-chip small {
+.move-meta {
+  font-size: var(--pc-fs-xs);
   color: var(--pc-muted);
-  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.move-sep {
+  color: var(--pc-border);
 }
 
 .stats-row {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  font-size: 12px;
+  font-size: var(--pc-fs-xs);
   color: var(--pc-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -425,6 +446,8 @@ function fmtPower(power: number) {
 .tags-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 2px;
 }
 </style>

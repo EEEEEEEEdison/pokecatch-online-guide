@@ -9,6 +9,7 @@ import PriorityGuideView from './components/PriorityGuideView.vue';
 import TypeTierListView from './components/TypeTierListView.vue';
 import TypeBadgeGrid from './components/TypeBadgeGrid.vue';
 import TableQuickFilter from './components/TableQuickFilter.vue';
+import TeamAvatarStrip from './components/TeamAvatarStrip.vue';
 import './custom.css';
 
 export default {
@@ -23,5 +24,6 @@ export default {
     app.component('TypeTierListView', TypeTierListView);
     app.component('TypeBadgeGrid', TypeBadgeGrid);
     app.component('TableQuickFilter', TableQuickFilter);
+    app.component('TeamAvatarStrip', TeamAvatarStrip);
   }
 } satisfies Theme;

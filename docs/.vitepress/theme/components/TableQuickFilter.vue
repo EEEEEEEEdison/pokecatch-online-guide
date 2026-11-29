@@ -49,7 +49,13 @@ function applyFilter() {
         tableVisible++;
       }
     }
-    table.dataset.emptyFilter = tableVisible === 0 && terms.length > 0 ? 'true' : 'false';
+    const hideTable = tableVisible === 0 && terms.length > 0;
+    table.style.display = hideTable ? 'none' : '';
+    // 若紧邻上方为 h3 分组小标题，同步隐藏空分组标题
+    const prev = table.previousElementSibling as HTMLElement | null;
+    if (prev && prev.tagName === 'H3') {
+      prev.style.display = hideTable ? 'none' : '';
+    }
   }
 
   totalCount.value = total;
@@ -77,10 +83,12 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   const tables = getDocTables();
   for (const table of tables) {
+    table.style.display = '';
+    const prev = table.previousElementSibling as HTMLElement | null;
+    if (prev && prev.tagName === 'H3') prev.style.display = '';
     for (const row of Array.from(table.querySelectorAll('tbody tr'))) {
       (row as HTMLElement).style.display = '';
     }
-    delete table.dataset.emptyFilter;
   }
 });
 </script>
@@ -95,13 +103,13 @@ onBeforeUnmount(() => {
         :placeholder="placeholder"
         :aria-label="placeholder"
       />
-      <span v-if="totalCount > 0" class="pc-badge pc-badge-neutral tqf-count">
+      <span v-if="totalCount > 0" class="pc-meta tqf-count">
         显示 {{ visibleCount }} / {{ totalCount }} 条
       </span>
       <button
         v-if="query || activePreset"
         type="button"
-        class="pc-btn"
+        class="pc-btn pc-btn-sm"
         @click="clearFilter"
       >
         清空筛选
@@ -113,7 +121,7 @@ onBeforeUnmount(() => {
         v-for="p in presets"
         :key="p"
         type="button"
-        class="tqf-chip"
+        class="pc-chip"
         :class="{ active: activePreset === p }"
         @click="togglePreset(p)"
       >
@@ -130,17 +138,17 @@ onBeforeUnmount(() => {
 <style scoped>
 .tqf-panel {
   border: 1px solid var(--pc-border);
-  border-radius: 12px;
+  border-radius: var(--pc-r-lg);
   background: var(--pc-card-bg);
-  padding: 14px 16px;
-  margin: 14px 0 18px;
+  padding: 16px;
+  margin: 16px 0 20px;
 }
 
 .tqf-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .tqf-input {
@@ -156,35 +164,12 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 10px;
-}
-
-.tqf-chip {
-  padding: 4px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
-  color: var(--vp-c-text-1);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-
-.tqf-chip:hover {
-  border-color: var(--vp-c-brand-1);
-  color: var(--vp-c-brand-1);
-}
-
-.tqf-chip.active {
-  background: var(--vp-c-brand-1);
-  border-color: var(--vp-c-brand-1);
-  color: #ffffff;
+  margin-top: 12px;
 }
 
 .tqf-empty {
   margin-top: 12px;
-  padding: 18px 12px;
+  padding: 16px 12px;
 }
 
 @media (max-width: 640px) {

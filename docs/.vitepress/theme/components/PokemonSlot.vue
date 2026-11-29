@@ -39,9 +39,10 @@ const props = withDefaults(
     slotNo?: number;
     subText?: string;
     badgeText?: string;
-    badgeTone?: 'ok' | 'warn' | 'neutral' | 'brand';
-    variant?: 'card' | 'compact' | 'mini';
+    badgeTone?: 'ok' | 'warn' | 'neutral' | 'brand' | 'purple';
+    variant?: 'card' | 'compact' | 'inline' | 'mini' | 'avatar';
     highlight?: boolean;
+    caption?: string;
   }>(),
   {
     variant: 'card',
@@ -52,7 +53,6 @@ const props = withDefaults(
 
 const pokedex = pokemonIndex as Record<string, PokeInfo>;
 const typeMap = metaData.types as Record<string, { zh: string; color: string }>;
-// 0: 优先形态图（如有），1: 基础图鉴号图，2: 回退首字圆圈
 const imgStage = ref(0);
 
 watch(
@@ -96,7 +96,7 @@ function onImgError() {
 </script>
 
 <template>
-  <!-- 完整队槽卡片（6 格主力 / MVP / Boss 成员） -->
+  <!-- 完整队槽卡片（6 格主推队 / 起步队） -->
   <div
     v-if="variant === 'card'"
     class="ps-card"
@@ -115,8 +115,8 @@ function onImgError() {
         v-if="!imgFailed"
         :src="spriteUrl"
         :alt="displayName"
-        width="68"
-        height="68"
+        width="64"
+        height="64"
         class="ps-sprite"
         loading="lazy"
         decoding="async"
@@ -144,7 +144,35 @@ function onImgError() {
     <div v-if="subText" class="ps-sub" :title="subText">{{ subText }}</div>
   </div>
 
-  <!-- 紧凑横向卡（敌方小格 / 替补行） -->
+  <!-- 无边框内联模式（用于已在卡片/行容器内的场景，避免框中套框） -->
+  <div v-else-if="variant === 'inline'" class="ps-inline">
+    <span v-if="slotNo" class="ps-mini-order">{{ slotNo }}</span>
+    <img
+      v-if="!imgFailed"
+      :src="spriteUrl"
+      :alt="displayName"
+      width="40"
+      height="40"
+      class="ps-sprite-sm"
+      loading="lazy"
+      decoding="async"
+      @error="onImgError"
+    />
+    <span v-else class="ps-fallback-sm" :style="{ backgroundColor: primaryColor, color: primaryTextColor }">
+      {{ displayName.slice(0, 1) }}
+    </span>
+    <div class="ps-compact-body">
+      <div class="ps-compact-name">
+        <span class="ps-compact-title">{{ displayName }}</span>
+        <span v-if="badgeText" class="ps-inline-badge" :class="`tone-${badgeTone}`">
+          {{ badgeText }}
+        </span>
+      </div>
+      <div v-if="subText" class="ps-compact-sub">{{ subText }}</div>
+    </div>
+  </div>
+
+  <!-- 紧凑横向卡（独立展示的敌方成员等） -->
   <div
     v-else-if="variant === 'compact'"
     class="ps-compact"
@@ -168,7 +196,7 @@ function onImgError() {
     </span>
     <div class="ps-compact-body">
       <div class="ps-compact-name">
-        <span>{{ displayName }}</span>
+        <span class="ps-compact-title">{{ displayName }}</span>
         <span v-if="badgeText" class="ps-inline-badge" :class="`tone-${badgeTone}`">
           {{ badgeText }}
         </span>
@@ -177,7 +205,32 @@ function onImgError() {
     </div>
   </div>
 
-  <!-- 迷你头像标签（用于紧凑队伍顺序条） -->
+  <!-- 纯头像格（单行 6 头像队伍串用，名字放 tooltip，可选短注如 Lv.75） -->
+  <span
+    v-else-if="variant === 'avatar'"
+    class="ps-avatar-chip"
+    :class="{ highlight }"
+    :title="caption ? `${displayName} · ${caption}` : displayName"
+  >
+    <span v-if="slotNo" class="ps-avatar-idx">{{ slotNo }}</span>
+    <img
+      v-if="!imgFailed"
+      :src="spriteUrl"
+      :alt="displayName"
+      width="36"
+      height="36"
+      class="ps-sprite-av"
+      loading="lazy"
+      decoding="async"
+      @error="onImgError"
+    />
+    <span v-else class="ps-fallback-av" :style="{ backgroundColor: primaryColor, color: primaryTextColor }">
+      {{ displayName.slice(0, 1) }}
+    </span>
+    <span v-if="caption" class="ps-avatar-cap">{{ caption }}</span>
+  </span>
+
+  <!-- 迷你头像标签（用于 1~3 人简短配置行） -->
   <span v-else class="ps-mini" :class="{ highlight }">
     <span v-if="slotNo" class="ps-mini-order">{{ slotNo }}</span>
     <img
@@ -206,21 +259,20 @@ function onImgError() {
   align-items: center;
   text-align: center;
   padding: 12px 10px 10px;
-  border-radius: 12px;
+  border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
-  border-top: 3px solid var(--ps-accent);
-  background: var(--vp-c-bg);
-  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  background: var(--vp-c-bg-soft);
+  transition: border-color 0.14s ease;
+  min-width: 0;
 }
 
 .ps-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+  border-color: var(--vp-c-brand-1);
 }
 
 .ps-card.highlight {
   border-color: var(--vp-c-brand-1);
-  box-shadow: 0 0 0 2px var(--vp-c-brand-soft);
+  background: var(--vp-c-bg);
 }
 
 .ps-card-top {
@@ -228,32 +280,37 @@ function onImgError() {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  min-height: 20px;
-  margin-bottom: 2px;
+  gap: 4px;
+  min-height: 22px;
+  margin-bottom: 4px;
 }
 
 .ps-slot-no {
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  background: var(--vp-c-bg-soft);
+  width: 22px;
+  height: 22px;
+  border-radius: var(--pc-r-sm);
+  background: var(--vp-c-bg);
   border: 1px solid var(--pc-border);
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--vp-c-text-2);
+  font-size: var(--pc-fs-xs);
+  font-weight: 700;
+  color: var(--pc-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .ps-corner-badge {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--pc-fs-xs);
+  font-weight: 600;
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: var(--pc-r-pill);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   flex-shrink: 0;
+  max-width: calc(100% - 26px);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tone-ok {
@@ -267,39 +324,43 @@ function onImgError() {
 }
 
 .tone-brand {
-  color: #ffffff;
-  background: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+}
+
+.tone-purple {
+  color: var(--pc-purple);
+  background: var(--pc-purple-bg);
 }
 
 .tone-neutral {
-  color: var(--vp-c-text-2);
+  color: var(--pc-muted);
   background: var(--vp-c-default-soft);
 }
 
 .ps-avatar-box {
-  width: 68px;
-  height: 68px;
+  width: 64px;
+  height: 64px;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: radial-gradient(circle, var(--vp-c-bg-soft) 55%, transparent 72%);
-  margin: 2px 0 4px;
+  background: var(--vp-c-bg);
+  margin: 2px 0 6px;
 }
 
 .ps-sprite {
-  width: 68px;
-  height: 68px;
+  width: 64px;
+  height: 64px;
   object-fit: contain;
   image-rendering: pixelated;
 }
 
 .ps-fallback {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  color: #ffffff;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -307,10 +368,10 @@ function onImgError() {
 }
 
 .ps-name {
-  font-size: 14px;
+  font-size: var(--pc-fs-md);
   font-weight: 700;
   color: var(--vp-c-text-1);
-  line-height: 1.3;
+  line-height: 1.35;
   max-width: 100%;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -321,35 +382,41 @@ function onImgError() {
 
 .ps-types {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 4px;
-  margin-top: 5px;
+  margin-top: 6px;
 }
 
 .ps-sub {
-  margin-top: 6px;
-  font-size: 11.5px;
-  line-height: 1.4;
-  color: var(--vp-c-text-2);
-  background: var(--vp-c-bg-soft);
-  padding: 4px 7px;
-  border-radius: 6px;
+  margin-top: 8px;
+  font-size: var(--pc-fs-xs);
+  line-height: 1.45;
+  color: var(--pc-muted);
+  padding-top: 6px;
+  border-top: 1px solid var(--pc-border);
   width: 100%;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  word-break: break-word;
 }
 
-/* Compact 样式 */
+/* Inline（无框，消除多层嵌套） */
+.ps-inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Compact（独立展示的小卡） */
 .ps-compact {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 10px;
-  border-radius: 10px;
+  padding: 6px 10px;
+  border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
-  border-left: 3px solid var(--ps-accent);
-  background: var(--vp-c-bg);
+  background: var(--vp-c-bg-soft);
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
@@ -372,8 +439,7 @@ function onImgError() {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  color: #fff;
-  font-size: 14px;
+  font-size: var(--pc-fs-md);
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -394,59 +460,122 @@ function onImgError() {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 6px;
-  font-size: 13.5px;
+  font-size: var(--pc-fs-md);
   font-weight: 700;
   line-height: 1.35;
   color: var(--vp-c-text-1);
   min-width: 0;
 }
 
-.ps-compact-name > span:first-child {
+.ps-compact-title {
   word-break: break-word;
-  overflow-wrap: anywhere;
 }
 
 .ps-inline-badge {
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.5;
+  font-size: var(--pc-fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: var(--pc-r-sm);
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .ps-compact-sub {
-  font-size: 11.5px;
-  line-height: 1.35;
-  color: var(--vp-c-text-2);
+  font-size: var(--pc-fs-xs);
+  line-height: 1.4;
+  color: var(--pc-muted);
 }
 
-/* Mini 样式 */
+/* Avatar（单行 6 头像串用） */
+.ps-avatar-chip {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 4px;
+  border-radius: var(--pc-r-sm);
+  background: var(--vp-c-bg-soft);
+  border: 1px solid transparent;
+  min-width: 42px;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.ps-avatar-chip:hover {
+  border-color: var(--pc-border);
+  background: var(--vp-c-bg);
+}
+
+.ps-avatar-chip.highlight {
+  border-color: var(--pc-warn);
+  background: var(--pc-warn-bg);
+}
+
+.ps-avatar-idx {
+  position: absolute;
+  top: 1px;
+  left: 3px;
+  font-size: var(--pc-fs-xs);
+  line-height: 1;
+  font-weight: 700;
+  color: var(--pc-muted);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.ps-sprite-av {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.ps-fallback-av {
+  width: 28px;
+  height: 28px;
+  margin: 4px;
+  border-radius: 50%;
+  font-size: var(--pc-fs-xs);
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ps-avatar-cap {
+  font-size: var(--pc-fs-xs);
+  line-height: 1.2;
+  color: var(--pc-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Mini（简短配置行） */
 .ps-mini {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 9px 3px 5px;
-  border-radius: 999px;
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
-  font-size: 13px;
+  padding: 2px 9px 2px 5px;
+  border-radius: var(--pc-r-sm);
+  background: var(--vp-c-bg-soft);
+  font-size: var(--pc-fs-sm);
   font-weight: 600;
+  color: var(--vp-c-text-1);
 }
 
 .ps-mini.highlight {
-  border-color: var(--vp-c-brand-1);
   background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
 }
 
 .ps-mini-order {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   background: var(--vp-c-default-soft);
-  color: var(--vp-c-text-2);
-  font-size: 11px;
+  color: var(--pc-muted);
+  font-size: var(--pc-fs-xs);
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -465,8 +594,7 @@ function onImgError() {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  color: #fff;
-  font-size: 11px;
+  font-size: var(--pc-fs-xs);
   font-weight: 700;
   display: inline-flex;
   align-items: center;

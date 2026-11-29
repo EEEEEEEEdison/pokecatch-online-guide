@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import lookupData from '../../data/legends-lookup.json';
 import PokemonSlot from './PokemonSlot.vue';
+import TeamAvatarStrip from './TeamAvatarStrip.vue';
 
 const WEATHER_ZH: Record<string, string> = {
   clear: '晴朗',
@@ -97,7 +98,7 @@ async function copyTeam(key: string, names: string[]) {
         :class="{ active: mode === 'progression' }"
         @click="mode = 'progression'"
       >
-        地区递进开荒版（{{ lookupData.progressionBosses.length }} 只）
+        地区递进开荒版（{{ lookupData.progressionBosses.length }}）
       </button>
       <button
         type="button"
@@ -107,7 +108,7 @@ async function copyTeam(key: string, names: string[]) {
         :class="{ active: mode === 'global' }"
         @click="mode = 'global'"
       >
-        全五区通池终局版（{{ lookupData.globalBosses.length }} 只）
+        全五区通池终局版（{{ lookupData.globalBosses.length }}）
       </button>
       <button
         type="button"
@@ -158,7 +159,7 @@ async function copyTeam(key: string, names: string[]) {
             v-for="b in filteredBosses"
             :key="b.key"
             type="button"
-            class="boss-pill"
+            class="pc-chip"
             :class="{ active: b.key === selectedKey }"
             @click="selectedKey = b.key"
           >
@@ -167,16 +168,14 @@ async function copyTeam(key: string, names: string[]) {
         </div>
 
         <div v-if="activeBoss && bossTop1" class="boss-panel">
-          <!-- 醒目 Boss 摘要条 -->
+          <!-- Boss 摘要条（内联去嵌套） -->
           <div class="pc-hero-banner">
             <PokemonSlot
               :key="activeBoss.key"
               :id="activeBoss.foeId"
               :name="activeBoss.nameZh"
-              :badge-text="activeBoss.regionZh"
-              badge-tone="brand"
-              :sub-text="`${activeBoss.kind === 'roam' ? '游走神兽' : '传说区域'} · 天气：${WEATHER_ZH[activeBoss.weather] || activeBoss.weather}`"
-              variant="compact"
+              :sub-text="`${activeBoss.regionZh} · ${activeBoss.kind === 'roam' ? '游走神兽' : '传说区域'} · 天气：${WEATHER_ZH[activeBoss.weather] || activeBoss.weather}`"
+              variant="inline"
             />
             <div class="pc-kpi-row">
               <div class="pc-kpi">
@@ -197,10 +196,13 @@ async function copyTeam(key: string, names: string[]) {
           <!-- 主推 #1 阵容 6 槽大卡 -->
           <div class="pc-section-box">
             <div class="pc-section-title">
-              <span>主推阵容 #1（Lv.100 裸面板，合法候选池 {{ activeBoss.legalPoolSize }} 只）</span>
+              <div>
+                <span>主推阵容 #1</span>
+                <span class="pc-meta" style="margin-left: 8px;">Lv.100 裸面板 · 合法候选池 {{ activeBoss.legalPoolSize }} 只</span>
+              </div>
               <button
                 type="button"
-                class="pc-btn"
+                class="pc-btn pc-btn-sm"
                 @click="copyTeam(activeBoss.key, bossTop1.namesZh)"
               >
                 {{ copiedKey === activeBoss.key ? '已复制' : '复制阵容' }}
@@ -217,31 +219,22 @@ async function copyTeam(key: string, names: string[]) {
               />
             </div>
 
-            <!-- #2~#10 折叠展示 -->
+            <!-- #2~#10 折叠展示（单行头像串） -->
             <details v-if="bossRest.length" class="pc-details">
               <summary>查看其余 {{ bossRest.length }} 套替补阵容（#2~#10）</summary>
               <div class="alt-list">
                 <div v-for="t in bossRest" :key="t.rank" class="alt-row">
                   <div class="alt-head">
-                    <span class="pc-badge pc-badge-neutral">#{{ t.rank }}</span>
+                    <span class="alt-rank">#{{ t.rank }}</span>
                     <span
                       class="pc-badge"
                       :class="t.winRate >= 90 ? 'pc-badge-ok' : 'pc-badge-warn'"
                     >
                       胜率 {{ t.winRate }}%
                     </span>
-                    <span class="alt-turns">平均 {{ t.avgTurns }} 回合</span>
+                    <span class="pc-meta">平均 {{ t.avgTurns }} 回合</span>
                   </div>
-                  <div class="pc-poke-chain">
-                    <PokemonSlot
-                      v-for="(id, idx) in t.ids"
-                      :key="`${activeBoss.key}-${t.rank}-${id}-${idx}`"
-                      :id="id"
-                      :name="t.namesZh[idx]"
-                      :slot-no="idx + 1"
-                      variant="mini"
-                    />
-                  </div>
+                  <TeamAvatarStrip :ids="t.ids" :names="t.namesZh" show-order />
                 </div>
               </div>
             </details>
@@ -255,7 +248,8 @@ async function copyTeam(key: string, names: string[]) {
       <div class="universal-section">
         <div class="pc-section-box" style="margin-top: 0;">
           <div class="pc-section-title">
-            <span>全 8 只游走神兽单队通刷（满级裸面板，最低胜率 100%）</span>
+            <span>全 8 只游走神兽单队通刷</span>
+            <span class="pc-meta">满级裸面板 · 最低胜率 100%</span>
           </div>
           <div class="pc-team-grid-6">
             <PokemonSlot
@@ -300,14 +294,15 @@ async function copyTeam(key: string, names: string[]) {
 
         <div class="pc-section-box">
           <div class="pc-section-title">
-            <span>单队硬刷全 60 神兽上限参考（仅作对比，推荐按滚雪球路线分批替换）</span>
+            <span>单队硬刷全 60 神兽上限参考</span>
+            <span class="pc-meta">仅作对比，推荐按滚雪球路线分批替换</span>
           </div>
           <div class="pc-table-wrap">
             <table class="pc-table">
               <thead>
                 <tr>
                   <th>排名</th>
-                  <th>阵容</th>
+                  <th>阵容（悬停看全名）</th>
                   <th>60 只平均胜率</th>
                   <th>100% 稳过数</th>
                 </tr>
@@ -316,16 +311,7 @@ async function copyTeam(key: string, names: string[]) {
                 <tr v-for="row in lookupData.universal.universal60Top5" :key="`u60-${row.rank}`">
                   <td class="pc-num"><strong>#{{ row.rank }}</strong></td>
                   <td>
-                    <div class="pc-poke-chain">
-                      <PokemonSlot
-                        v-for="(id, idx) in row.ids"
-                        :key="`u60-${row.rank}-${id}-${idx}`"
-                        :id="id"
-                        :name="row.namesZh[idx]"
-                        :slot-no="idx + 1"
-                        variant="mini"
-                      />
-                    </div>
+                    <TeamAvatarStrip :ids="row.ids" :names="row.namesZh" show-order />
                   </td>
                   <td class="pc-num">{{ row.avgWinRate }}%</td>
                   <td class="pc-num">{{ row.perfectCount }} / {{ row.bossCount }}</td>
@@ -344,44 +330,28 @@ async function copyTeam(key: string, names: string[]) {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  max-height: 148px;
+  max-height: 152px;
   overflow-y: auto;
   padding: 10px;
   border: 1px solid var(--pc-border);
-  border-radius: 10px;
+  border-radius: var(--pc-r-md);
   background: var(--vp-c-bg);
   margin-bottom: 14px;
-}
-
-.boss-pill {
-  padding: 5px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg-soft);
-  color: var(--vp-c-text-1);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.boss-pill.active {
-  background: var(--vp-c-brand-1);
-  border-color: var(--vp-c-brand-1);
-  color: #ffffff;
 }
 
 .alt-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
 }
 
 .alt-row {
   display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding-bottom: 12px;
-  border-bottom: 1px dashed var(--pc-border);
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--pc-border);
 }
 
 .alt-row:last-child {
@@ -395,8 +365,11 @@ async function copyTeam(key: string, names: string[]) {
   gap: 8px;
 }
 
-.alt-turns {
-  font-size: 12.5px;
-  color: var(--pc-muted);
+.alt-rank {
+  font-size: var(--pc-fs-sm);
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+  min-width: 26px;
+  font-variant-numeric: tabular-nums;
 }
 </style>

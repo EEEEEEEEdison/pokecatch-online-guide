@@ -318,19 +318,281 @@ writeJson('legends-lookup.json', {
   }
 });
 
-// 基础参考手册（如站点已人工润色排版则不覆盖）
-const refCopies = [
-  ['guide/03-传说与幻之宝可梦获取指南.md', 'legendary-obtaining.md'],
-  ['guide/04-进化条件与特殊形态大全.md', 'evolutions.md']
+// 基础参考手册：内置原始 JSON/法文转译为结构化中文表格（支持地区分组与快捷筛选）
+const REGION_ORDER = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova'];
+const REGION_ZH_MAP = { kanto: '关都', johto: '城都', hoenn: '丰缘', sinnoh: '神奥', unova: '合众' };
+const WEATHER_ZH_MAP = {
+  clear: '晴朗',
+  sun: '大晴天',
+  rain: '下雨',
+  storm: '雷暴',
+  sand: '沙暴',
+  snow: '下雪',
+  ash: '火山灰',
+  fog: '浓雾',
+  breeze: '微风',
+  gale: '强风'
+};
+const ITEM_COND_ZH_MAP = {
+  auroraticket: '获取诞生之岛船票',
+  'adamant-orb': '在天冠山获取金刚宝珠',
+  'lustrous-orb': '在天冠山获取白玉宝珠',
+  'griseous-orb': '击败精英 I 阶骑拉帝纳获取白金宝珠',
+  'light-stone': '在古代城堡获取光明石',
+  'dark-stone': '在古代城堡获取黑暗石',
+  'douse-drive': '击败精英 II 阶盖诺赛克特获取水流卡带',
+  'shock-drive': '击败精英 III 阶盖诺赛克特获取闪电卡带',
+  'burn-drive': '击败精英 I 阶盖诺赛克特获取火焰卡带',
+  'chill-drive': '击败精英 IV 阶盖诺赛克特获取冰冻卡带',
+  'reveal-glass': '在 14 号道路获取现形镜',
+  gracidea: '白天携带谢米前往花苑镇花田获取葛拉西蒂亚花'
+};
+const MOVES_ZH_MAP = {
+  overheat: '过热',
+  'hydro-pump': '水炮',
+  blizzard: '暴风雪',
+  'air-slash': '空气斩',
+  'leaf-storm': '飞叶风暴',
+  'freeze-shock': '冰冻伏特',
+  'fusion-bolt': '交错闪电',
+  'ice-burn': '极寒冷焰',
+  'fusion-flare': '交错火焰'
+};
+const SEASON_ZH_MAP = { summer: '夏季', autumn: '秋季', winter: '冬季' };
+const DRIVE_ZH_MAP = {
+  'douse-drive': '水流卡带',
+  'shock-drive': '闪电卡带',
+  'burn-drive': '火焰卡带',
+  'chill-drive': '冰冻卡带'
+};
+const ROMAN_MAP = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV' };
+const pokeNameById = (id) => pokemonIndex[id]?.nameZh || `#${id}`;
+
+function formatZoneCond(c, regionZh) {
+  if (!c) return '-';
+  switch (c.kind) {
+    case 'type':
+      return `收集${regionZh}图鉴全部${typeMap[c.type]?.zh || c.type}系宝可梦`;
+    case 'types': {
+      const ts = (c.types || []).map((t) => typeMap[t]?.zh || t).join(' / ');
+      const range = c.dex ? `#${c.dex[0]}~#${c.dex[1]} ` : '';
+      return `收集 ${range}全部${ts}系宝可梦`;
+    }
+    case 'league':
+      return `通关${REGION_ZH_MAP[c.region] || regionZh}联盟`;
+    case 'dex':
+      return `完成${regionZh}地区图鉴（全图鉴）`;
+    case 'owns':
+      return `已拥有 ${(c.ids || []).map(pokeNameById).join('、')}`;
+    case 'door':
+      return '解开对应传说谜题（见第 4 节）';
+    case 'item':
+      return ITEM_COND_ZH_MAP[c.item] || c.item;
+    case 'count':
+      return `${regionZh}图鉴收集达到 ${c.need} 种`;
+    case 'tally':
+      return `在${regionZh}击败 ${c.need.toLocaleString()} 名训练家`;
+    case 'elite':
+      return `击败精英 ${ROMAN_MAP[c.tier] || c.tier} 阶${pokeNameById(c.zone)}`;
+    case 'all':
+      return (c.list || []).map((x) => formatZoneCond(x, regionZh)).join('；');
+    default:
+      return JSON.stringify(c);
+  }
+}
+
+function buildLegendaryObtainingMd(rawText) {
+  const lines = rawText.split(/\r?\n/);
+  const byRegion = new Map(REGION_ORDER.map((r) => [r, []]));
+  let totalZones = 0;
+
+  for (const line of lines) {
+    const m = line.match(
+      /^\|\s*(\d+)\s*\|\s*(\w+)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*`(\{.*\})`\s*\|$/
+    );
+    if (!m) continue;
+    const [, num, reg, place, poke, eliteMult, jsonStr] = m;
+    const obj = JSON.parse(jsonStr.replace(/\\\|/g, '|'));
+    const regZh = REGION_ZH_MAP[reg] || reg;
+    const envParts = [];
+    if (obj.weather) envParts.push(WEATHER_ZH_MAP[obj.weather] || obj.weather);
+    if (obj.when === 'day') envParts.push('白天');
+    if (obj.when === 'night') envParts.push('夜晚');
+    if (obj.moon === 'full') envParts.push('满月');
+    if (obj.moon === 'new') envParts.push('新月');
+    const envStr = envParts.length ? envParts.join(' · ') : '无限制';
+    const condStr = formatZoneCond(obj.cond, regZh);
+    const eliteStr = obj.noElite ? '无精英战' : eliteMult;
+    if (!byRegion.has(reg)) byRegion.set(reg, []);
+    byRegion.get(reg).push(`| ${num} | ${regZh} | ${place} | ${poke} | ${envStr} | ${condStr} | ${eliteStr} |`);
+    totalZones++;
+  }
+
+  const eventRows = [];
+  let inEvent = false;
+  for (const line of lines) {
+    if (line.startsWith('## 3. 活动传说 Boss')) {
+      inEvent = true;
+      continue;
+    }
+    if (line.startsWith('## 4.')) {
+      inEvent = false;
+      continue;
+    }
+    if (!inEvent) continue;
+    const m = line.match(/^\|\s*([^|]+?)\s*\|\s*([\d.]+)\s*\|\s*([^|]*?)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|$/);
+    if (!m) continue;
+    const [, poke, coeff, area, types, aura] = m;
+    let weatherStr = '无固定天气';
+    if (aura && aura.startsWith('{')) {
+      const aObj = JSON.parse(aura);
+      if (aObj.weather) weatherStr = WEATHER_ZH_MAP[aObj.weather] || aObj.weather;
+    }
+    eventRows.push(`| ${poke} | ${coeff} | ${area.trim() || '随机野生 / 遥远的孤岛'} | ${types} | ${weatherStr} |`);
+  }
+
+  const regionBlocks = [];
+  for (const [regKey, rows] of byRegion.entries()) {
+    if (!rows.length) continue;
+    regionBlocks.push(
+      `### ${REGION_ZH_MAP[regKey] || regKey}（${rows.length} 处）`,
+      '',
+      '| # | 地区 | 地点 | 宝可梦 | 天气 / 时段 | 解锁条件 | 精英强度 |',
+      '| --- | --- | --- | --- | --- | --- | --- |',
+      ...rows,
+      ''
+    );
+  }
+
+  return [
+    '---',
+    'aside: false',
+    '---',
+    '',
+    '# 传说与幻之宝可梦获取指南',
+    '',
+    '- **梦幻野生出现概率**：`0.0003`（约 1 / 3,333）',
+    '- **稀有野生占比**：`3%`',
+    '- **传说基础捕获率参数**：`3`',
+    '',
+    '<TableQuickFilter placeholder="搜索神兽名、地区、地点、天气或解锁条件" :presets="[\'关都\', \'城都\', \'丰缘\', \'神奥\', \'合众\', \'全图鉴\', \'精英\']" />',
+    '',
+    `## 1. 传说区域（共 ${totalZones} 处）`,
+    '',
+    ...regionBlocks,
+    '## 2. 游走传说宝可梦（共 8 只）',
+    '',
+    '- **刷新机制**：每次停留 `15 分钟`，基础捕获率 `4%`，出现等级固定 `Lv.100`。',
+    '',
+    '| 地区 | 解锁前提 | 游走宝可梦 | 伴随天气 |',
+    '| --- | --- | --- | --- |',
+    '| 城都 | 通关城都联盟 | 雷公 (#243) | 雷暴 |',
+    '| 城都 | 通关城都联盟 | 炎帝 (#244) | 大晴天 |',
+    '| 城都 | 通关城都联盟 | 水君 (#245) | 下雨 |',
+    '| 丰缘 | 通关丰缘联盟 | 拉帝亚斯 (#380) / 拉帝欧斯 (#381) | 微风 |',
+    '| 神奥 | 通关神奥联盟 | 艾姆利多 (#481) | 无固定天气 |',
+    '| 合众 | 通关合众联盟 | 龙卷云 (#641) | 强风 |',
+    '| 合众 | 通关合众联盟 | 雷电云 (#642) | 雷暴 |',
+    '',
+    `## 3. 活动传说 Boss（共 ${eventRows.length} 只）`,
+    '',
+    '| 宝可梦 | 战力系数 | 出现区域 | 弱点 / 关联属性 | 场地天气 |',
+    '| --- | --- | --- | --- | --- |',
+    ...eventRows,
+    '',
+    '## 4. 传说谜题解法（共 6 处）',
+    '',
+    '| 目标神兽 | 地区 | 谜题地点 | 解法要求 |',
+    '| --- | --- | --- | --- |',
+    '| 雷吉洛克 (#377) | 丰缘 | 沙漠遗迹 | 队伍中携带任意格斗系宝可梦 |',
+    '| 雷吉斯奇鲁 (#379) | 丰缘 | 古代墓穴 | 队伍中携带任意飞行系宝可梦 |',
+    '| 雷吉艾斯 (#378) | 丰缘 | 小岛横穴 | 进入房间后原地等待即可开启 |',
+    '| 雷吉奇卡斯 (#486) | 神奥 | 雪峰神殿 | 队伍同时携带雷吉洛克、雷吉艾斯、雷吉斯奇鲁 |',
+    '| 凯路迪欧 (#647) | 合众 | 雪花湿地 | 队伍同时携带勾帕路翁、代拉基翁、毕力吉翁 |',
+    '| 土地云 (#645) | 合众 | 丰饶之祠 | 队伍同时携带龙卷云、雷电云 |',
+    ''
+  ].join('\n');
+}
+
+function buildEvolutionsMd(rawText) {
+  const lines = rawText.split(/\r?\n/);
+  const out = ['---', 'aside: false', '---', ''];
+  let inForms = false;
+  for (let line of lines) {
+    if (line === '# 进化条件与特殊形态大全') {
+      out.push(
+        line,
+        '',
+        '<TableQuickFilter placeholder="搜索宝可梦、进化道具、条件或特殊形态" :presets="[\'连接线\', \'安抚之铃\', \'之石\', \'携带\', \'形态\', \'卡带\']" />'
+      );
+      continue;
+    }
+    if (line.startsWith('## 2. 多形态宝可梦')) {
+      inForms = true;
+      out.push('## 2. 多形态宝可梦（共 51 种）');
+      continue;
+    }
+    if (line.startsWith('## 3.')) inForms = false;
+
+    line = line
+      .replace('等级 1；{"party":223}', '队伍携带铁炮鱼时升级')
+      .replace('等级 1；{"party":616}', '队伍携带小嘴蜗时升级')
+      .replace('等级 1；{"party":588}', '队伍携带盖盖虫时升级');
+
+    if (inForms && line.startsWith('| ') && !line.startsWith('| 形态ID') && !line.startsWith('| ---')) {
+      const parts = line
+        .split('|')
+        .slice(1, -1)
+        .map((s) => s.trim());
+      if (parts.length === 5) {
+        let [fid, base, formZh, types, condRaw] = parts;
+        if (fid === '49307' && formZh === '中毒') formZh = '毒';
+        if (fid === '49312' && formZh === '灰色') formZh = '岩石';
+        let condZh = '无特殊附加条件';
+        const jm = condRaw.match(/^`(\{.*\})`$/);
+        if (jm) {
+          const o = JSON.parse(jm[1]);
+          const segs = [];
+          if (o.weather) segs.push(`天气为${o.weather.map((w) => WEATHER_ZH_MAP[w] || w).join('或')}时切换`);
+          if (o.season) segs.push(`${SEASON_ZH_MAP[o.season] || o.season}限定形态`);
+          if (o.plate) segs.push(`装备${typeMap[o.plate]?.zh || o.plate}属性石板（制裁光砾同步转属性）`);
+          if (o.drive)
+            segs.push(`装备${DRIVE_ZH_MAP[o.drive] || o.drive}（高科技光炮转为${typeMap[o.techno]?.zh || o.techno}系）`);
+          if (o.move) segs.push(`专属招式：${MOVES_ZH_MAP[o.move] || o.move}`);
+          if (o.moves) segs.push(`专属招式：${o.moves.map((mv) => MOVES_ZH_MAP[mv] || mv).join('、')}`);
+          if (o.evo) segs.push(`升级进化：${o.evo.map((e) => `${pokeNameById(e.to)} (Lv.${e.level})`).join(' / ')}`);
+          if (o.egg && !o.evo) segs.push('孵蛋继承形态');
+          if (o.stats) {
+            const st = o.stats;
+            segs.push(
+              `种族值 HP ${st.hp} / 攻 ${st.atk} / 防 ${st.def} / 特攻 ${st.spa} / 特防 ${st.spd} / 速 ${st.spe}`
+            );
+          }
+          condZh = segs.length ? segs.join('；') : '独立特殊形态';
+        } else if (condRaw === '-') {
+          condZh = '东海区域形态（由东海无壳海兔 Lv.30 进化）';
+        }
+        out.push(`| ${fid} | ${base} | ${formZh} | ${types} | ${condZh} |`);
+        continue;
+      }
+    }
+    out.push(line);
+  }
+  return out.join('\n');
+}
+
+const refTransforms = [
+  ['guide/03-传说与幻之宝可梦获取指南.md', 'legendary-obtaining.md', buildLegendaryObtainingMd],
+  ['guide/04-进化条件与特殊形态大全.md', 'evolutions.md', buildEvolutionsMd]
 ];
 
-for (const [srcRel, dstName] of refCopies) {
+for (const [srcRel, dstName, transform] of refTransforms) {
   const srcPath = path.join(DATA_ROOT, srcRel);
   const dstPath = path.join(OUT_REF_DIR, dstName);
-  if (fs.existsSync(srcPath) && !fs.existsSync(dstPath)) {
-    const content = fs.readFileSync(srcPath, 'utf8');
-    fs.writeFileSync(dstPath, content, 'utf8');
-    console.log(`  ✓ reference/${dstName}`);
+  if (fs.existsSync(srcPath)) {
+    const rawContent = fs.readFileSync(srcPath, 'utf8');
+    fs.writeFileSync(dstPath, transform(rawContent), 'utf8');
+    console.log(`  ✓ reference/${dstName} (已转译中文结构化表格)`);
   }
 }
 

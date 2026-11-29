@@ -7,6 +7,25 @@ const activeTab = ref<'regular' | 'legend' | 'growth'>('regular');
 const tierFilter = ref<'all' | 'T0' | 'T1' | 'T2'>('all');
 const query = ref('');
 
+// 识别当前榜单中出现频率最高的通用孵蛋说明，提至列表顶部展示一次，消除 24 次重复
+const sharedBreedNote = computed(() => {
+  const src = activeTab.value === 'regular' ? priorityData.regularPriority : priorityData.legendPriority;
+  const counts = new Map<string, number>();
+  for (const item of src) {
+    if (!item.breedNote) continue;
+    counts.set(item.breedNote, (counts.get(item.breedNote) || 0) + 1);
+  }
+  let topNote = '';
+  let topCnt = 0;
+  for (const [note, cnt] of counts.entries()) {
+    if (cnt > topCnt) {
+      topNote = note;
+      topCnt = cnt;
+    }
+  }
+  return topCnt >= Math.ceil(src.length * 0.5) ? topNote : '';
+});
+
 const currentList = computed(() => {
   const src = activeTab.value === 'regular' ? priorityData.regularPriority : priorityData.legendPriority;
   const q = query.value.trim().toLowerCase();
@@ -32,8 +51,8 @@ function clearFilters() {
     <!-- 顶部养成收益核心结论 -->
     <div class="pc-panel">
       <div class="pc-hero-banner" style="margin-bottom: 0;">
-        <div>
-          <span class="pc-badge pc-badge-ok">养成收益排序</span>
+        <div class="banner-copy">
+          <div class="pc-meta">养成收益排序</div>
           <h3 class="banner-title">满口味（+20% 单项）与宝石 Rank 1~2（×1.15~1.32）见效最快，核心非传说同步孵蛋刷闪</h3>
           <div class="banner-sub">
             培育屋异色亲代出闪率 1/16（6.25%），给百变怪喂靛莓果翻倍至 1/8（12.5%）；传说无法孵蛋，优先投入地下宝石升阶。
@@ -42,15 +61,15 @@ function clearFilters() {
         <div class="pc-kpi-row">
           <div class="pc-kpi">
             <div class="pc-kpi-label">异色全属性</div>
-            <div class="pc-kpi-val ok">+10%</div>
+            <div class="pc-kpi-val">+10%</div>
           </div>
           <div class="pc-kpi">
             <div class="pc-kpi-label">满口味单项</div>
-            <div class="pc-kpi-val ok">+20%</div>
+            <div class="pc-kpi-val">+20%</div>
           </div>
           <div class="pc-kpi">
             <div class="pc-kpi-label">宝石满阶 R5</div>
-            <div class="pc-kpi-val brand">×2.01（翻倍）</div>
+            <div class="pc-kpi-val">×2.01</div>
           </div>
         </div>
       </div>
@@ -66,7 +85,7 @@ function clearFilters() {
           :class="{ active: activeTab === 'regular' }"
           @click="activeTab = 'regular'"
         >
-          非传说培育与升阶榜（{{ priorityData.regularPriority.length }} 只）
+          非传说培育与升阶榜（{{ priorityData.regularPriority.length }}）
         </button>
         <button
           type="button"
@@ -76,7 +95,7 @@ function clearFilters() {
           :class="{ active: activeTab === 'legend' }"
           @click="activeTab = 'legend'"
         >
-          传说 / 幻兽升阶榜（{{ priorityData.legendPriority.length }} 只）
+          传说 / 幻兽升阶榜（{{ priorityData.legendPriority.length }}）
         </button>
         <button
           type="button"
@@ -93,12 +112,12 @@ function clearFilters() {
       <!-- Tab 1 / 2：优先级榜单 -->
       <template v-if="activeTab !== 'growth'">
         <div class="pc-controls">
-          <div class="tier-pills">
+          <div class="pc-seg" role="group" aria-label="按梯度筛选">
             <button
               v-for="t in (['all', 'T0', 'T1', 'T2'] as const)"
               :key="t"
               type="button"
-              class="tier-pill"
+              class="pc-seg-btn"
               :class="{ active: tierFilter === t }"
               @click="tierFilter = t"
             >
@@ -119,6 +138,10 @@ function clearFilters() {
           </button>
         </div>
 
+        <div v-if="sharedBreedNote" class="shared-note">
+          通用说明：本榜条目默认{{ sharedBreedNote }}；特殊例外将在对应条目下方单独注明。
+        </div>
+
         <div v-if="!currentList.length" class="pc-empty">
           没有匹配的推荐对象。清空筛选条件后可查看全部优先级榜单。
         </div>
@@ -136,7 +159,7 @@ function clearFilters() {
                 :id="item.id"
                 :name="item.nameZh"
                 :sub-text="item.typesZh.join(' / ')"
-                variant="compact"
+                variant="inline"
               />
             </div>
 
@@ -146,11 +169,13 @@ function clearFilters() {
                 <strong>{{ item.targetBuild }}</strong>
               </div>
               <div class="reason-tags">
-                <span v-for="r in item.reasons" :key="r" class="pc-badge pc-badge-neutral">
+                <span v-for="r in item.reasons" :key="r" class="pc-tag">
                   {{ r }}
                 </span>
               </div>
-              <div class="breed-note">{{ item.breedNote }}</div>
+              <div v-if="item.breedNote && item.breedNote !== sharedBreedNote" class="breed-note">
+                {{ item.breedNote }}
+              </div>
             </div>
           </div>
         </div>
@@ -163,7 +188,7 @@ function clearFilters() {
             <span>全养成系统数值收益对照（基于 v{{ priorityData.gameVersion }} 源码）</span>
           </div>
           <div class="pc-table-wrap">
-            <table class="pc-table">
+            <table class="pc-table growth-table">
               <thead>
                 <tr>
                   <th>养成项目</th>
@@ -212,7 +237,7 @@ function clearFilters() {
                   R0 {{ u.legendTeam.r0Avg }} 层 → R2 {{ u.legendTeam.r2Avg }} 层
                 </span>
               </div>
-              <div class="ug-sub">传说 3 人主力：</div>
+              <div class="ug-sub">传说 3 人主力</div>
               <div class="pc-poke-chain">
                 <PokemonSlot
                   v-for="(id, idx) in u.legendTeam.ids"
@@ -223,7 +248,7 @@ function clearFilters() {
                 />
               </div>
               <div class="ug-sub" style="margin-top: 6px;">
-                纯非传说 3 人替代（闪+R2 平均 {{ u.nonLegendTeam.r2Avg }} 层）：
+                纯非传说替代（闪+R2 平均 {{ u.nonLegendTeam.r2Avg }} 层）
               </div>
               <div class="pc-poke-chain">
                 <PokemonSlot
@@ -243,90 +268,80 @@ function clearFilters() {
 </template>
 
 <style scoped>
+.banner-copy {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
 .banner-title {
-  margin: 6px 0 4px !important;
-  font-size: 18px !important;
+  margin: 4px 0 !important;
+  font-size: var(--pc-fs-lg) !important;
+  font-weight: 700 !important;
   border: none !important;
   padding: 0 !important;
+  line-height: 1.4 !important;
 }
 
 .banner-sub {
-  font-size: 13.5px;
+  font-size: var(--pc-fs-sm);
+  color: var(--pc-muted);
+  line-height: 1.55;
+}
+
+.shared-note {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: var(--pc-r-md);
+  background: var(--vp-c-bg);
+  font-size: var(--pc-fs-xs);
   color: var(--pc-muted);
   line-height: 1.5;
-}
-
-.tier-pills {
-  display: flex;
-  gap: 6px;
-}
-
-.tier-pill {
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 8px;
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
-  color: var(--vp-c-text-1);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.tier-pill.active {
-  background: var(--vp-c-brand-1);
-  border-color: var(--vp-c-brand-1);
-  color: #ffffff;
 }
 
 .prio-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .prio-card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
-  border-radius: 12px;
+  gap: 16px;
+  padding: 12px 16px;
+  border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
   background: var(--vp-c-bg);
 }
 
 .prio-card.tier-t0 {
-  border-left: 5px solid #dc2626;
+  border-left: 4px solid var(--pc-tier-s);
 }
 
 .prio-card.tier-t1 {
-  border-left: 5px solid #d97706;
+  border-left: 4px solid var(--pc-tier-a);
 }
 
 .prio-card.tier-t2 {
-  border-left: 5px solid #2563eb;
+  border-left: 4px solid var(--pc-tier-b);
 }
 
+/* 固定左栏宽度，保证右侧目标练度整列垂直对齐 */
 .prio-left {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex: 0 1 280px;
-  min-width: 0;
-}
-
-.prio-left :deep(.ps-compact) {
-  flex: 1 1 auto;
+  gap: 12px;
+  flex: 0 0 248px;
   min-width: 0;
 }
 
 .tier-badge {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  font-size: 15px;
-  font-weight: 800;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--pc-r-sm);
+  font-size: var(--pc-fs-md);
+  font-weight: 700;
   color: #ffffff;
   display: inline-flex;
   align-items: center;
@@ -335,15 +350,15 @@ function clearFilters() {
 }
 
 .tb-t0 {
-  background: #dc2626;
+  background: var(--pc-tier-s);
 }
 
 .tb-t1 {
-  background: #d97706;
+  background: var(--pc-tier-a);
 }
 
 .tb-t2 {
-  background: #2563eb;
+  background: var(--pc-tier-b);
 }
 
 .prio-mid {
@@ -355,7 +370,7 @@ function clearFilters() {
 }
 
 .build-line {
-  font-size: 14px;
+  font-size: var(--pc-fs-md);
 }
 
 .build-label {
@@ -369,8 +384,12 @@ function clearFilters() {
 }
 
 .breed-note {
-  font-size: 12px;
-  color: var(--pc-muted);
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-warn);
+}
+
+.growth-table {
+  min-width: 560px;
 }
 
 .mech-list {
@@ -379,12 +398,12 @@ function clearFilters() {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  font-size: 14px;
+  font-size: var(--pc-fs-md);
   line-height: 1.6;
 }
 
 .ug-mech-note {
-  font-size: 13.5px;
+  font-size: var(--pc-fs-sm);
   color: var(--pc-muted);
   line-height: 1.6;
   margin-bottom: 12px;
@@ -397,9 +416,8 @@ function clearFilters() {
 }
 
 .ug-card {
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--pc-border);
+  padding: 14px;
+  border-radius: var(--pc-r-md);
   background: var(--vp-c-bg-soft);
   display: flex;
   flex-direction: column;
@@ -412,10 +430,17 @@ function clearFilters() {
   justify-content: space-between;
   align-items: center;
   gap: 6px;
+  font-size: var(--pc-fs-md);
 }
 
 .ug-sub {
-  font-size: 12.5px;
+  font-size: var(--pc-fs-xs);
   color: var(--pc-muted);
+}
+
+@media (max-width: 640px) {
+  .prio-left {
+    flex: 1 1 100%;
+  }
 }
 </style>
