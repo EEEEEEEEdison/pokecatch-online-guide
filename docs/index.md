@@ -4,7 +4,7 @@ layout: home
 hero:
   name: PokeCatch Online
   text: 实测攻略站
-  tagline: 基于 v0.5.182 原版战斗引擎蒙特卡洛验真的全 5 大核心实测栏目
+  tagline: 基于 v0.5.19 原版战斗引擎蒙特卡洛验真的全 5 大核心实测栏目
   actions:
     - theme: brand
       text: 查看开荒队伍

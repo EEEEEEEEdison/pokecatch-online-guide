@@ -22,7 +22,7 @@ function fmtXp(n: number) {
     <div class="pc-panel">
       <div class="pc-hero-banner" style="margin-bottom: 0;">
         <div>
-          <span class="pc-badge pc-badge-ok">v0.5.182 原版引擎实测</span>
+          <span class="pc-badge pc-badge-ok">v0.5.19 引擎基线（收益公式未变）</span>
           <h3 class="banner-title">终局刷钱看 #84 巨人洞窟（夜）与 #76 双龙馆；冲级兼刷钱看 #78–83 合众联盟</h3>
           <div class="banner-sub">
             全队 6 人均拿 100% 基础经验不平分（上场 1.1×，伙伴 1.3×，板凳 Y 哪怕 Lv.5 或倒下依然 1.0×）；合众通关后跨地区老图金钱触发 75% / 60% / 50% 折扣。

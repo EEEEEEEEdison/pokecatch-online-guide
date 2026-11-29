@@ -160,7 +160,7 @@ function clearFilters() {
       <template v-else>
         <div class="pc-section-box" style="margin-top: 0;">
           <div class="pc-section-title">
-            <span>全养成系统数值收益对照（基于 v0.5.182 源码）</span>
+            <span>全养成系统数值收益对照（基于 v{{ priorityData.gameVersion }} 源码）</span>
           </div>
           <div class="pc-table-wrap">
             <table class="pc-table">
@@ -191,6 +191,7 @@ function clearFilters() {
             <li><strong>闪光概率跃升</strong>：野生 {{ priorityData.pensionMechanics.wildShinyRate }} → 培育屋基础孵蛋 {{ priorityData.pensionMechanics.eggBaseShinyRate }} → <strong>异色亲代 {{ priorityData.pensionMechanics.eggShinyParentRate }}</strong> → <strong>异色亲代 + 靛莓果 {{ priorityData.pensionMechanics.eggShinyParentWithBerry }}</strong>。</li>
             <li><strong>靛莓果来源</strong>：{{ priorityData.pensionMechanics.belueBerrySource }}。</li>
             <li><strong>孵蛋周期</strong>：产蛋 {{ priorityData.pensionMechanics.eggTimeHours }} 小时 + 孵化 {{ priorityData.pensionMechanics.hatchTimeHours }} 小时（配合异色亲代产糖果效率 ×10）。</li>
+            <li><strong>糖果与经验产出</strong>：产出周期 <code>CANDY_MIN</code> 已由 10 分钟缩短至 {{ priorityData.pensionMechanics.candyIntervalMin }} 分钟，家族经验与糖果产出速度翻倍。</li>
             <li><strong>禁止产蛋名单</strong>：{{ priorityData.pensionMechanics.noEggNames.join('、') }}（以及常规传说/幻兽；玛纳霏可产霏欧纳蛋）。</li>
             <li><strong>宝石碎片升阶单价</strong>：普通 {{ priorityData.pensionMechanics.gemShardCostByRarity.common }} / 罕见 {{ priorityData.pensionMechanics.gemShardCostByRarity.uncommon }} / 稀有 {{ priorityData.pensionMechanics.gemShardCostByRarity.rare }} / 传说 {{ priorityData.pensionMechanics.gemShardCostByRarity.legendary }}。</li>
           </ul>
@@ -199,6 +200,9 @@ function clearFilters() {
         <div class="pc-section-box">
           <div class="pc-section-title">
             <span>地下大洞窟 6 大主题刷宝石 3 人队实测（R0 vs 闪+满口味+R2）</span>
+          </div>
+          <div class="ug-mech-note">
+            最高层数已由 300 层扩至 <strong>{{ priorityData.undergroundMechanics.maxFloors }} 层</strong>，{{ priorityData.undergroundMechanics.deepFromFloor }} 层之后敌方属性每层增幅由 +{{ priorityData.undergroundMechanics.baseOverPct }}% 降至 <strong>+{{ priorityData.undergroundMechanics.deepOverPct }}%</strong>（<code>DEEP_FROM: {{ priorityData.undergroundMechanics.deepFromFloor }}</code>、<code>DEEP_OVER: {{ priorityData.undergroundMechanics.deepOver }}</code>）。
           </div>
           <div class="ug-grid">
             <div v-for="u in priorityData.undergroundThemes" :key="u.key" class="ug-card">
@@ -377,6 +381,13 @@ function clearFilters() {
   gap: 8px;
   font-size: 14px;
   line-height: 1.6;
+}
+
+.ug-mech-note {
+  font-size: 13.5px;
+  color: var(--pc-muted);
+  line-height: 1.6;
+  margin-bottom: 12px;
 }
 
 .ug-grid {

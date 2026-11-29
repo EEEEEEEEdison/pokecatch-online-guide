@@ -112,7 +112,7 @@ export default defineConfig({
     darkModeSwitchLabel: '主题切换',
 
     footer: {
-      message: '基于 PokeCatch Online v0.5.182 原版战斗引擎模拟验证',
+      message: '基于 PokeCatch Online v0.5.19 原版战斗引擎模拟验证',
       copyright: 'PokeCatch Online 玩家攻略整理'
     }
   }
