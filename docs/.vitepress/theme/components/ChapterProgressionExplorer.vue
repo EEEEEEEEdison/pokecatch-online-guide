@@ -132,8 +132,8 @@ const copiedKey = ref('');
 
 // 高门槛宝可梦开关（默认关闭：保留常规游戏币进化石与主线拾取道具；排除联系绳/地下通道/游戏城/NPC交换）
 const allowHardMons = ref(false);
-// 默认优先展示无季节/天气限制的易获取方案
-const preferEasyObtain = ref(true);
+// 勾选后仅展示无季节/天气限制的易获取方案（默认关闭，保留完整 Top 10 并在同经验并列时优先排无限制方案）
+const onlyEasyObtain = ref(false);
 const poolMode = computed<'easy' | 'full'>(() => (allowHardMons.value ? 'full' : 'easy'));
 
 const selectedStarters = ref<Record<string, number>>({});
@@ -162,6 +162,7 @@ onMounted(() => {
       if (parsed?.starters) selectedStarters.value = { ...selectedStarters.value, ...parsed.starters };
       if (parsed?.fossils) selectedFossils.value = { ...selectedFossils.value, ...parsed.fossils };
       if (typeof parsed?.allowHardMons === 'boolean') allowHardMons.value = parsed.allowHardMons;
+      if (typeof parsed?.onlyEasyObtain === 'boolean') onlyEasyObtain.value = parsed.onlyEasyObtain;
     }
   } catch {
     // 忽略无存储权限环境
@@ -169,7 +170,7 @@ onMounted(() => {
 });
 
 watch(
-  [selectedStarters, selectedFossils, allowHardMons],
+  [selectedStarters, selectedFossils, allowHardMons, onlyEasyObtain],
   () => {
     try {
       localStorage.setItem(
@@ -177,7 +178,8 @@ watch(
         JSON.stringify({
           starters: selectedStarters.value,
           fossils: selectedFossils.value,
-          allowHardMons: allowHardMons.value
+          allowHardMons: allowHardMons.value,
+          onlyEasyObtain: onlyEasyObtain.value
         })
       );
     } catch {
@@ -245,23 +247,40 @@ const currentItem = computed(() => {
   return { ch, br: getChapterBranch(ch) };
 });
 
+const rawTeams = computed<TeamEntry[]>(() => currentItem.value?.br?.teams || []);
+
 const allTeams = computed<TeamEntry[]>(() => {
-  const raw = currentItem.value?.br?.teams || [];
-  if (!preferEasyObtain.value) return raw;
-  // 开启「优先易获取」时，在达标组内把无季节/天气限制的方案置顶展示，同组内部仍严格按最低总经验排序
-  return [...raw].sort((a, b) => {
-    const aPass = a.winRate >= 80 ? 1 : 0;
-    const bPass = b.winRate >= 80 ? 1 : 0;
-    if (aPass !== bPass) return bPass - aPass;
-    const aEasy = a.hasSeasonOrWeather ? 1 : 0;
-    const bEasy = b.hasSeasonOrWeather ? 1 : 0;
-    if (aEasy !== bEasy) return aEasy - bEasy;
-    if ((a.easePenalty ?? 0) !== (b.easePenalty ?? 0)) return (a.easePenalty ?? 0) - (b.easePenalty ?? 0);
-    return (a.totalXp ?? 0) - (b.totalXp ?? 0);
-  });
+  const raw = rawTeams.value;
+  if (!onlyEasyObtain.value) return raw;
+  const filtered = raw.filter((t) => !t.hasSeasonOrWeather).map((t) => ({ ...t }));
+  let curRank = 1;
+  for (let i = 0; i < filtered.length; i++) {
+    if (i > 0) {
+      const prev = filtered[i - 1];
+      const cur = filtered[i];
+      const sameTier = (prev.winRate >= 80) === (cur.winRate >= 80);
+      const isTied =
+        sameTier &&
+        (prev.winRate >= 80
+          ? prev.totalXp === cur.totalXp
+          : prev.winRate === cur.winRate && prev.totalXp === cur.totalXp);
+      if (!isTied) curRank = i + 1;
+    }
+    filtered[i].displayRank = curRank;
+    filtered[i].isTied = false;
+  }
+  const rankCounts = new Map<number, number>();
+  for (const t of filtered) {
+    const r = t.displayRank ?? t.rank;
+    rankCounts.set(r, (rankCounts.get(r) || 0) + 1);
+  }
+  for (const t of filtered) {
+    t.isTied = (rankCounts.get(t.displayRank ?? t.rank) || 0) > 1;
+  }
+  return filtered;
 });
 
-watch([selectedChapterNo, currentBranchKey, preferEasyObtain], () => {
+watch([selectedChapterNo, currentBranchKey, onlyEasyObtain], () => {
   activeTeamRank.value = allTeams.value[0]?.rank ?? 1;
 });
 
@@ -704,18 +723,25 @@ async function copyTeam(label: string, t: TeamEntry) {
       </div>
 
       <!-- 本阶段 Top 10 配队方案（按最低经验总量通关率 ≥ 80% 排序，允许并列） -->
-      <div v-if="allTeams.length" class="pc-section-box">
+      <div v-if="rawTeams.length" class="pc-section-box">
         <div class="pc-section-title">
           <span>
-            本阶段配队 Top {{ allTeams.length }}（通关率 ≥ 80% 最低总经验排序，允许并列）
+            本阶段配队 Top {{ rawTeams.length }}（通关率 ≥ 80% 最低总经验排序，允许并列<template v-if="onlyEasyObtain">，已筛出 {{ allTeams.length }} 套</template>）
           </span>
           <label class="ease-filter">
-            <input v-model="preferEasyObtain" type="checkbox" />
-            <span>优先展示无季节/天气限制方案</span>
+            <input v-model="onlyEasyObtain" type="checkbox" />
+            <span>仅展示无季节/天气限制方案</span>
           </label>
         </div>
 
-        <div class="schemes-list">
+        <div v-if="!allTeams.length" class="empty-schemes">
+          <span>当前 {{ rawTeams.length }} 套方案均含季节或天气限定宝可梦。</span>
+          <button type="button" class="pc-btn" @click="onlyEasyObtain = false">
+            显示全部方案
+          </button>
+        </div>
+
+        <div v-else class="schemes-list">
           <div
             v-for="t in allTeams"
             :key="t.rank"
@@ -1188,6 +1214,20 @@ async function copyTeam(label: string, t: TeamEntry) {
   display: flex;
   flex-direction: column;
   gap: 9px;
+}
+
+.empty-schemes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px dashed var(--pc-border);
+  background: var(--vp-c-bg-soft);
+  font-size: 13.5px;
+  color: var(--vp-c-text-2);
 }
 
 .scheme-row {
