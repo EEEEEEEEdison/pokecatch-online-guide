@@ -271,11 +271,7 @@ const specialSteps = snowballRaw.eliteGatedStage.specialNormalSteps.map((s, idx)
 
 const altSnowballPath = path.join(OUT_DATA_DIR, 'snowball-alt.json');
 const altSnowball = fs.existsSync(altSnowballPath)
-  ? {
-      ...JSON.parse(fs.readFileSync(altSnowballPath, 'utf8')),
-      label: '无骑士蜗牛（全季节 · 8 波）',
-      note: '全程不含季节限定骑士蜗牛（花岩怪在 Ch.52 灵魂之塔夜晚定点，需先捕获 108 只幽灵系激活，无季节限制）。'
-    }
+  ? JSON.parse(fs.readFileSync(altSnowballPath, 'utf8'))
   : null;
 
 const defaultPlan = {

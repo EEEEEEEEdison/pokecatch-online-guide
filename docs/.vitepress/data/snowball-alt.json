@@ -1,0 +1,2019 @@
+{
+  "id": "no-escavalier",
+  "label": "无骑士蜗牛（全季节常驻 · 9 波）",
+  "note": "全程不含季节限定骑士蜗牛与任务限定宝可梦，起步阵容全季节随时可抓。",
+  "starters": {
+    "ids": [
+      248,
+      625,
+      464,
+      212
+    ],
+    "namesZh": [
+      "班基拉斯",
+      "劈斩司令",
+      "超甲狂犀",
+      "巨钳螳螂"
+    ],
+    "minStepWinRate": 81
+  },
+  "mainSteps": [
+    {
+      "step": 1,
+      "wave": 1,
+      "foeId": 481,
+      "kind": "roam",
+      "region": "sinnoh",
+      "nameZh": "艾姆利多",
+      "prereqs": [],
+      "teamIds": [
+        248,
+        625,
+        212,
+        464
+      ],
+      "teamNamesZh": [
+        "班基拉斯",
+        "劈斩司令",
+        "巨钳螳螂",
+        "超甲狂犀"
+      ],
+      "winRate": 100,
+      "avgKo": 0.98,
+      "avgTurns": 15.6,
+      "bossHp": 13365
+    },
+    {
+      "step": 2,
+      "wave": 1,
+      "foeId": 380,
+      "kind": "roam",
+      "region": "hoenn",
+      "nameZh": "拉帝亚斯",
+      "prereqs": [],
+      "teamIds": [
+        212,
+        248,
+        625,
+        464
+      ],
+      "teamNamesZh": [
+        "巨钳螳螂",
+        "班基拉斯",
+        "劈斩司令",
+        "超甲狂犀"
+      ],
+      "winRate": 99,
+      "avgKo": 1.64,
+      "avgTurns": 14.1,
+      "bossHp": 13365
+    },
+    {
+      "step": 3,
+      "wave": 1,
+      "foeId": 243,
+      "kind": "roam",
+      "region": "johto",
+      "nameZh": "雷公",
+      "prereqs": [],
+      "teamIds": [
+        464,
+        248,
+        212,
+        625
+      ],
+      "teamNamesZh": [
+        "超甲狂犀",
+        "班基拉斯",
+        "巨钳螳螂",
+        "劈斩司令"
+      ],
+      "winRate": 89,
+      "avgKo": 2.95,
+      "avgTurns": 20.7,
+      "bossHp": 14355
+    },
+    {
+      "step": 4,
+      "wave": 1,
+      "foeId": 381,
+      "kind": "roam",
+      "region": "hoenn",
+      "nameZh": "拉帝欧斯",
+      "prereqs": [],
+      "teamIds": [
+        212,
+        248,
+        625,
+        464
+      ],
+      "teamNamesZh": [
+        "巨钳螳螂",
+        "班基拉斯",
+        "劈斩司令",
+        "超甲狂犀"
+      ],
+      "winRate": 97,
+      "avgKo": 1.62,
+      "avgTurns": 13,
+      "bossHp": 13365
+    },
+    {
+      "step": 5,
+      "wave": 2,
+      "foeId": 641,
+      "kind": "roam",
+      "region": "unova",
+      "nameZh": "龙卷云",
+      "prereqs": [],
+      "teamIds": [
+        464,
+        243,
+        248,
+        381,
+        380,
+        481
+      ],
+      "teamNamesZh": [
+        "超甲狂犀",
+        "雷公",
+        "班基拉斯",
+        "拉帝欧斯",
+        "拉帝亚斯",
+        "艾姆利多"
+      ],
+      "winRate": 100,
+      "avgKo": 0.07,
+      "avgTurns": 8,
+      "bossHp": 13266
+    },
+    {
+      "step": 6,
+      "wave": 2,
+      "foeId": 642,
+      "kind": "roam",
+      "region": "unova",
+      "nameZh": "雷电云",
+      "prereqs": [],
+      "teamIds": [
+        464,
+        248,
+        243,
+        381,
+        380,
+        481
+      ],
+      "teamNamesZh": [
+        "超甲狂犀",
+        "班基拉斯",
+        "雷公",
+        "拉帝欧斯",
+        "拉帝亚斯",
+        "艾姆利多"
+      ],
+      "winRate": 100,
+      "avgKo": 0.72,
+      "avgTurns": 9.1,
+      "bossHp": 13266
+    },
+    {
+      "step": 7,
+      "wave": 2,
+      "foeId": 145,
+      "kind": "zone",
+      "region": "kanto",
+      "nameZh": "闪电鸟",
+      "prereqs": [],
+      "teamIds": [
+        464,
+        248,
+        243,
+        381,
+        380,
+        481
+      ],
+      "teamNamesZh": [
+        "超甲狂犀",
+        "班基拉斯",
+        "雷公",
+        "拉帝欧斯",
+        "拉帝亚斯",
+        "艾姆利多"
+      ],
+      "winRate": 100,
+      "avgKo": 0.52,
+      "avgTurns": 20.7,
+      "bossHp": 20619
+    },
+    {
+      "step": 8,
+      "wave": 2,
+      "foeId": 150,
+      "kind": "zone",
+      "region": "kanto",
+      "nameZh": "超梦",
+      "prereqs": [],
+      "teamIds": [
+        212,
+        381,
+        380,
+        248,
+        464,
+        243
+      ],
+      "teamNamesZh": [
+        "巨钳螳螂",
+        "拉帝欧斯",
+        "拉帝亚斯",
+        "班基拉斯",
+        "超甲狂犀",
+        "雷公"
+      ],
+      "winRate": 100,
+      "avgKo": 2.42,
+      "avgTurns": 21.3,
+      "bossHp": 17641
+    },
+    {
+      "step": 9,
+      "wave": 2,
+      "foeId": 482,
+      "kind": "zone",
+      "region": "sinnoh",
+      "nameZh": "亚克诺姆",
+      "prereqs": [],
+      "teamIds": [
+        248,
+        625,
+        212,
+        381,
+        380,
+        464
+      ],
+      "teamNamesZh": [
+        "班基拉斯",
+        "劈斩司令",
+        "巨钳螳螂",
+        "拉帝欧斯",
+        "拉帝亚斯",
+        "超甲狂犀"
+      ],
+      "winRate": 100,
+      "avgKo": 3.39,
+      "avgTurns": 21.7,
+      "bossHp": 23019
+    },
+    {
+      "step": 10,
+      "wave": 2,
+      "foeId": 144,
+      "kind": "zone",
+      "region": "kanto",
+      "nameZh": "急冻鸟",
+      "prereqs": [],
+      "teamIds": [
+        248,
+        625,
+        464,
+        243,
+        212,
+        481
+      ],
+      "teamNamesZh": [
+        "班基拉斯",
+        "劈斩司令",
+        "超甲狂犀",
+        "雷公",
+        "巨钳螳螂",
+        "艾姆利多"
+      ],
+      "winRate": 100,
+      "avgKo": 2.14,
+      "avgTurns": 23.8,
+      "bossHp": 29721
+    },
+    {
+      "step": 11,
+      "wave": 2,
+      "foeId": 480,
+      "kind": "zone",
+      "region": "sinnoh",
+      "nameZh": "由克希",
+      "prereqs": [],
+      "teamIds": [
+        248,
+        625,
+        381,
+        380,
+        212,
+        464
+      ],
+      "teamNamesZh": [
+        "班基拉斯",
+        "劈斩司令",
+        "拉帝欧斯",
+        "拉帝亚斯",
+        "巨钳螳螂",
+        "超甲狂犀"
+      ],
+      "winRate": 96,
+      "avgKo": 4.52,
+      "avgTurns": 26.8,
+      "bossHp": 13045
+    },
+    {
+      "step": 12,
+      "wave": 2,
+      "foeId": 244,
+      "kind": "roam",
+      "region": "johto",
+      "nameZh": "炎帝",
+      "prereqs": [],
+      "teamIds": [
+        464,
+        248,
+        381,
+        380,
+        150,
+        145
+      ],
+      "teamNamesZh": [
+        "超甲狂犀",
+        "班基拉斯",
+        "拉帝欧斯",
+        "拉帝亚斯",
+        "超梦",
+        "闪电鸟"
+      ],
+      "winRate": 94,
+      "avgKo": 3.67,
+      "avgTurns": 13.8,
+      "bossHp": 16830
+    },
+    {
+      "step": 13,
+      "wave": 3,
+      "foeId": 638,
+      "kind": "zone",
+      "region": "unova",
+      "nameZh": "勾帕路翁",
+      "prereqs": [],
+      "teamIds": [
+        150,
+        381,
+        380,
+        145,
+        244,
+        481
+      ],
+      "teamNamesZh": [
+        "超梦",
+        "拉帝欧斯",
+        "拉帝亚斯",
+        "闪电鸟",
+        "炎帝",
+        "艾姆利多"
+      ],
+      "winRate": 100,
+      "avgKo": 0.59,
+      "avgTurns": 16.6,
+      "bossHp": 22075
+    },
+    {
+      "step": 14,
+      "wave": 3,
+      "foeId": 64101,
+      "kind": "zone",
+      "region": "unova",
+      "nameZh": "龙卷云（灵兽形态）",
+      "prereqs": [
+        {
+          "id": 641,
+          "nameZh": "龙卷云"
+        }
+      ],
+      "teamIds": [
+        464,
+        145,
+        243,
+        642,
+        144,
+        150
+      ],
+      "teamNamesZh": [
+        "超甲狂犀",
+        "闪电鸟",
+        "雷公",
+        "雷电云",
+        "急冻鸟",
+        "超梦"
+      ],
+      "winRate": 100,
+      "avgKo": 0.81,
+      "avgTurns": 13.7,
+      "bossHp": 23215
+    },
+    {
+      "step": 15,
+      "wave": 3,
+      "foeId": 64201,
+      "kind": "zone",
+      "region": "unova",
+      "nameZh": "雷电云（灵兽形态）",
+      "prereqs": [
+        {
+          "id": 642,
+          "nameZh": "雷电云"
+        }
+      ],
+      "teamIds": [
+        464,
+        248,
+        243,
+        150,
+        381,
+        244
+      ],
+      "teamNamesZh": [
+        "超甲狂犀",
+        "班基拉斯",
+        "雷公",
+        "超梦",
+        "拉帝欧斯",
+        "炎帝"
+      ],
+      "winRate": 100,
+      "avgKo": 0.86,
+      "avgTurns": 15.1,
+      "bossHp": 27798
+    },
+    {
+      "step": 16,
+      "wave": 3,
+      "foeId": 146,
+      "kind": "zone",
+      "region": "kanto",
+      "nameZh": "火焰鸟",
+      "prereqs": [],
+      "teamIds": [
+        248,
+        145,
+        150,
+        243,
+        642,
+        464
+      ],
+      "teamNamesZh": [
+        "班基拉斯",
+        "闪电鸟",
+        "超梦",
+        "雷公",
+        "雷电云",
+        "超甲狂犀"
+      ],
+      "winRate": 99,
+      "avgKo": 1.68,
+      "avgTurns": 22.9,
+      "bossHp": 38628
+    },
+    {
+      "step": 17,
+      "wave": 3,
+      "foeId": 488,
+      "kind": "zone",
+      "region": "sinnoh",
+      "nameZh": "克雷色利亚",
+      "prereqs": [],
+      "teamIds": [
+        212,
+        248,
+        625,
+        244,
+        464,
+        381
+      ],
+      "teamNamesZh": [
+        "巨钳螳螂",
+        "班基拉斯",
+        "劈斩司令",
+        "炎帝",
+        "超甲狂犀",
+        "拉帝欧斯"
+      ],
+      "winRate": 100,
+      "avgKo": 1.57,
+      "avgTurns": 12.6,
+      "bossHp": 17364
+    },
+    {
+      "step": 18,
+      "wave": 3,
+      "foeId": 245,
+      "kind": "roam",
+      "region": "johto",
+      "nameZh": "水君",
+      "prereqs": [],
+      "teamIds": [
+        145,
+        243,
+        642,
+        150,
+        381,
+        380
+      ],
+      "teamNamesZh": [
+        "闪电鸟",
+        "雷公",
+        "雷电云",
+        "超梦",
+        "拉帝欧斯",
+        "拉帝亚斯"
+      ],
+      "winRate": 100,
+      "avgKo": 1.77,
+      "avgTurns": 14.6,
+      "bossHp": 15345
+    },
+    {
+      "step": 19,
+      "wave": 3,
+      "foeId": 378,
+      "kind": "zone",
+      "region": "hoenn",
+      "nameZh": "雷吉艾斯",
+      "prereqs": [],
+      "teamIds": [
+        244,
+        248,
+        212,
+        625,
+        464,
+        150
+      ],
+      "teamNamesZh": [
+        "炎帝",
+        "班基拉斯",
+        "巨钳螳螂",
+        "劈斩司令",
+        "超甲狂犀",
+        "超梦"
+      ],
+      "winRate": 90,
+      "avgKo": 3.9,
+      "avgTurns": 21.6,
+      "bossHp": 23662
+    },
+    {
+      "step": 20,
+      "wave": 3,
+      "foeId": 379,
+      "kind": "zone",
+      "region": "hoenn",
+      "nameZh": "雷吉斯奇鲁",
+      "prereqs": [],
+      "teamIds": [
+        244,
+        150,
+        145,
+        642,
+        464,
+        243
+      ],
+      "teamNamesZh": [
+        "炎帝",
+        "超梦",
+        "闪电鸟",
+        "雷电云",
+        "超甲狂犀",
+        "雷公"
+      ],
+      "winRate": 100,
+      "avgKo": 1.89,
+      "avgTurns": 23.7,
+      "bossHp": 16979
+    },
+    {
+      "step": 21,
+      "wave": 3,
+      "foeId": 644,
+      "kind": "zone",
+      "region": "unova",
+      "nameZh": "捷克罗姆",
+      "prereqs": [],
+      "teamIds": [
+        464,
+        150,
+        381,
+        248,
+        380,
+        144
+      ],
+      "teamNamesZh": [
+        "超甲狂犀",
+        "超梦",
+        "拉帝欧斯",
+        "班基拉斯",
+        "拉帝亚斯",
+        "急冻鸟"
+      ],
+      "winRate": 93,
+      "avgKo": 3.56,
+      "avgTurns": 18.3,
+      "bossHp": 18065
+    },
+    {
+      "step": 22,
+      "wave": 3,
+      "foeId": 640,
+      "kind": "zone",
+      "region": "unova",
+      "nameZh": "毕力吉翁",
+      "prereqs": [],
+      "teamIds": [
+        642,
+        145,
+        144,
+        641,
+        244,
+        381
+      ],
+      "teamNamesZh": [
+        "雷电云",
+        "闪电鸟",
+        "急冻鸟",
+        "龙卷云",
+        "炎帝",
+        "拉帝欧斯"
+      ],
+      "winRate": 81,
+      "avgKo": 3.24,
+      "avgTurns": 14,
+      "bossHp": 42080
+    },
+    {
+      "step": 23,
+      "wave": 4,
+      "foeId": 151,
+      "kind": "zone",
+      "region": "kanto",
+      "nameZh": "梦幻",
+      "prereqs": [
+        {
+          "id": 144,
+          "nameZh": "急冻鸟"
+        },
+        {
+          "id": 145,
+          "nameZh": "闪电鸟"
+        },
+        {
+          "id": 146,
+          "nameZh": "火焰鸟"
+        },
+        {
+          "id": 150,
+          "nameZh": "超梦"
+        }
+      ],
+      "teamIds": [
+        381,
+        380,
+        212,
+        644,
+        150,
+        378
+      ],
+      "teamNamesZh": [
+        "拉帝欧斯",
+        "拉帝亚斯",
+        "巨钳螳螂",
+        "捷克罗姆",
+        "超梦",
+        "雷吉艾斯"
+      ],
+      "winRate": 100,
+      "avgKo": 0.91,
+      "avgTurns": 17.5,
+      "bossHp": 16007
+    },
+    {
+      "step": 24,
+      "wave": 4,
+      "foeId": 249,
+      "kind": "zone",
+      "region": "johto",
+      "nameZh": "洛奇亚",
+      "prereqs": [
+        {
+          "id": 144,
+          "nameZh": "急冻鸟"
+        },
+        {
+          "id": 145,
+          "nameZh": "闪电鸟"
+        },
+        {
+          "id": 146,
+          "nameZh": "火焰鸟"
+        }
+      ],
+      "teamIds": [
+        644,
+        378,
+        243,
+        248,
+        625,
+        145
+      ],
+      "teamNamesZh": [
+        "捷克罗姆",
+        "雷吉艾斯",
+        "雷公",
+        "班基拉斯",
+        "劈斩司令",
+        "闪电鸟"
+      ],
+      "winRate": 98,
+      "avgKo": 1.33,
+      "avgTurns": 17.5,
+      "bossHp": 15395
+    },
+    {
+      "step": 25,
+      "wave": 4,
+      "foeId": 483,
+      "kind": "zone",
+      "region": "sinnoh",
+      "nameZh": "帝牙卢卡",
+      "prereqs": [
+        {
+          "id": 480,
+          "nameZh": "由克希"
+        },
+        {
+          "id": 481,
+          "nameZh": "艾姆利多"
+        },
+        {
+          "id": 482,
+          "nameZh": "亚克诺姆"
+        }
+      ],
+      "teamIds": [
+        640,
+        150,
+        638,
+        464,
+        244,
+        378
+      ],
+      "teamNamesZh": [
+        "毕力吉翁",
+        "超梦",
+        "勾帕路翁",
+        "超甲狂犀",
+        "炎帝",
+        "雷吉艾斯"
+      ],
+      "winRate": 99,
+      "avgKo": 2.47,
+      "avgTurns": 19.8,
+      "bossHp": 17053
+    },
+    {
+      "step": 26,
+      "wave": 4,
+      "foeId": 645,
+      "kind": "zone",
+      "region": "unova",
+      "nameZh": "土地云",
+      "prereqs": [
+        {
+          "id": 641,
+          "nameZh": "龙卷云"
+        },
+        {
+          "id": 642,
+          "nameZh": "雷电云"
+        }
+      ],
+      "teamIds": [
+        378,
+        245,
+        150,
+        144,
+        488,
+        481
+      ],
+      "teamNamesZh": [
+        "雷吉艾斯",
+        "水君",
+        "超梦",
+        "急冻鸟",
+        "克雷色利亚",
+        "艾姆利多"
+      ],
+      "winRate": 96,
+      "avgKo": 2.17,
+      "avgTurns": 18.9,
+      "bossHp": 31978
+    },
+    {
+      "step": 27,
+      "wave": 4,
+      "foeId": 383,
+      "kind": "zone",
+      "region": "hoenn",
+      "nameZh": "固拉多",
+      "prereqs": [],
+      "teamIds": [
+        640,
+        150,
+        146,
+        378,
+        144,
+        145
+      ],
+      "teamNamesZh": [
+        "毕力吉翁",
+        "超梦",
+        "火焰鸟",
+        "雷吉艾斯",
+        "急冻鸟",
+        "闪电鸟"
+      ],
+      "winRate": 98,
+      "avgKo": 2.45,
+      "avgTurns": 18.3,
+      "bossHp": 22354
+    },
+    {
+      "step": 28,
+      "wave": 4,
+      "foeId": 484,
+      "kind": "zone",
+      "region": "sinnoh",
+      "nameZh": "帕路奇亚",
+      "prereqs": [
+        {
+          "id": 480,
+          "nameZh": "由克希"
+        },
+        {
+          "id": 481,
+          "nameZh": "艾姆利多"
+        },
+        {
+          "id": 482,
+          "nameZh": "亚克诺姆"
+        }
+      ],
+      "teamIds": [
+        644,
+        381,
+        150,
+        380,
+        640,
+        378
+      ],
+      "teamNamesZh": [
+        "捷克罗姆",
+        "拉帝欧斯",
+        "超梦",
+        "拉帝亚斯",
+        "毕力吉翁",
+        "雷吉艾斯"
+      ],
+      "winRate": 88,
+      "avgKo": 3.26,
+      "avgTurns": 24.9,
+      "bossHp": 16312
+    },
+    {
+      "step": 29,
+      "wave": 5,
+      "foeId": 64501,
+      "kind": "zone",
+      "region": "unova",
+      "nameZh": "土地云（灵兽形态）",
+      "prereqs": [
+        {
+          "id": 645,
+          "nameZh": "土地云"
+        }
+      ],
+      "teamIds": [
+        378,
+        245,
+        484,
+        150,
+        144,
+        488
+      ],
+      "teamNamesZh": [
+        "雷吉艾斯",
+        "水君",
+        "帕路奇亚",
+        "超梦",
+        "急冻鸟",
+        "克雷色利亚"
+      ],
+      "winRate": 100,
+      "avgKo": 1.24,
+      "avgTurns": 16.2,
+      "bossHp": 34765
+    },
+    {
+      "step": 30,
+      "wave": 5,
+      "foeId": 639,
+      "kind": "zone",
+      "region": "unova",
+      "nameZh": "代拉基翁",
+      "prereqs": [],
+      "teamIds": [
+        150,
+        383,
+        381,
+        484,
+        380,
+        151
+      ],
+      "teamNamesZh": [
+        "超梦",
+        "固拉多",
+        "拉帝欧斯",
+        "帕路奇亚",
+        "拉帝亚斯",
+        "梦幻"
+      ],
+      "winRate": 100,
+      "avgKo": 2.04,
+      "avgTurns": 13.7,
+      "bossHp": 26904
+    },
+    {
+      "step": 31,
+      "wave": 5,
+      "foeId": 487,
+      "kind": "zone",
+      "region": "sinnoh",
+      "nameZh": "骑拉帝纳",
+      "prereqs": [
+        {
+          "id": 483,
+          "nameZh": "帝牙卢卡"
+        },
+        {
+          "id": 484,
+          "nameZh": "帕路奇亚"
+        }
+      ],
+      "teamIds": [
+        483,
+        378,
+        484,
+        644,
+        381,
+        380
+      ],
+      "teamNamesZh": [
+        "帝牙卢卡",
+        "雷吉艾斯",
+        "帕路奇亚",
+        "捷克罗姆",
+        "拉帝欧斯",
+        "拉帝亚斯"
+      ],
+      "winRate": 100,
+      "avgKo": 2.01,
+      "avgTurns": 8.8,
+      "bossHp": 13975
+    },
+    {
+      "step": 32,
+      "wave": 5,
+      "foeId": 382,
+      "kind": "zone",
+      "region": "hoenn",
+      "nameZh": "盖欧卡",
+      "prereqs": [],
+      "teamIds": [
+        644,
+        484,
+        640,
+        483,
+        145,
+        243
+      ],
+      "teamNamesZh": [
+        "捷克罗姆",
+        "帕路奇亚",
+        "毕力吉翁",
+        "帝牙卢卡",
+        "闪电鸟",
+        "雷公"
+      ],
+      "winRate": 100,
+      "avgKo": 2.27,
+      "avgTurns": 15.4,
+      "bossHp": 19878
+    },
+    {
+      "step": 33,
+      "wave": 5,
+      "foeId": 377,
+      "kind": "zone",
+      "region": "hoenn",
+      "nameZh": "雷吉洛克",
+      "prereqs": [],
+      "teamIds": [
+        484,
+        383,
+        245,
+        483,
+        150,
+        381
+      ],
+      "teamNamesZh": [
+        "帕路奇亚",
+        "固拉多",
+        "水君",
+        "帝牙卢卡",
+        "超梦",
+        "拉帝欧斯"
+      ],
+      "winRate": 100,
+      "avgKo": 2.77,
+      "avgTurns": 16.6,
+      "bossHp": 15400
+    },
+    {
+      "step": 34,
+      "wave": 5,
+      "foeId": 485,
+      "kind": "zone",
+      "region": "sinnoh",
+      "nameZh": "席多蓝恩",
+      "prereqs": [],
+      "teamIds": [
+        484,
+        383,
+        645,
+        483,
+        245,
+        464
+      ],
+      "teamNamesZh": [
+        "帕路奇亚",
+        "固拉多",
+        "土地云",
+        "帝牙卢卡",
+        "水君",
+        "超甲狂犀"
+      ],
+      "winRate": 100,
+      "avgKo": 3.78,
+      "avgTurns": 18.6,
+      "bossHp": 23717
+    },
+    {
+      "step": 35,
+      "wave": 5,
+      "foeId": 643,
+      "kind": "zone",
+      "region": "unova",
+      "nameZh": "莱希拉姆",
+      "prereqs": [],
+      "teamIds": [
+        483,
+        383,
+        248,
+        484,
+        644,
+        645
+      ],
+      "teamNamesZh": [
+        "帝牙卢卡",
+        "固拉多",
+        "班基拉斯",
+        "帕路奇亚",
+        "捷克罗姆",
+        "土地云"
+      ],
+      "winRate": 100,
+      "avgKo": 1.85,
+      "avgTurns": 11.7,
+      "bossHp": 20541
+    },
+    {
+      "step": 36,
+      "wave": 5,
+      "foeId": 649,
+      "kind": "zone",
+      "region": "unova",
+      "nameZh": "盖诺赛克特",
+      "prereqs": [],
+      "teamIds": [
+        244,
+        146,
+        383,
+        484,
+        644,
+        145
+      ],
+      "teamNamesZh": [
+        "炎帝",
+        "火焰鸟",
+        "固拉多",
+        "帕路奇亚",
+        "捷克罗姆",
+        "闪电鸟"
+      ],
+      "winRate": 95,
+      "avgKo": 2.27,
+      "avgTurns": 18.8,
+      "bossHp": 47032
+    },
+    {
+      "step": 37,
+      "wave": 6,
+      "foeId": 384,
+      "kind": "zone",
+      "region": "hoenn",
+      "nameZh": "烈空坐",
+      "prereqs": [
+        {
+          "id": 382,
+          "nameZh": "盖欧卡"
+        },
+        {
+          "id": 383,
+          "nameZh": "固拉多"
+        }
+      ],
+      "teamIds": [
+        378,
+        382,
+        483,
+        144,
+        245,
+        484
+      ],
+      "teamNamesZh": [
+        "雷吉艾斯",
+        "盖欧卡",
+        "帝牙卢卡",
+        "急冻鸟",
+        "水君",
+        "帕路奇亚"
+      ],
+      "winRate": 100,
+      "avgKo": 0.27,
+      "avgTurns": 17.9,
+      "bossHp": 36468
+    },
+    {
+      "step": 38,
+      "wave": 6,
+      "foeId": 647,
+      "kind": "zone",
+      "region": "unova",
+      "nameZh": "凯路迪欧",
+      "prereqs": [
+        {
+          "id": 638,
+          "nameZh": "勾帕路翁"
+        },
+        {
+          "id": 639,
+          "nameZh": "代拉基翁"
+        },
+        {
+          "id": 640,
+          "nameZh": "毕力吉翁"
+        }
+      ],
+      "teamIds": [
+        381,
+        380,
+        150,
+        249,
+        644,
+        487
+      ],
+      "teamNamesZh": [
+        "拉帝欧斯",
+        "拉帝亚斯",
+        "超梦",
+        "洛奇亚",
+        "捷克罗姆",
+        "骑拉帝纳"
+      ],
+      "winRate": 100,
+      "avgKo": 1.39,
+      "avgTurns": 12.3,
+      "bossHp": 22272
+    },
+    {
+      "step": 39,
+      "wave": 6,
+      "foeId": 486,
+      "kind": "zone",
+      "region": "sinnoh",
+      "nameZh": "雷吉奇卡斯",
+      "prereqs": [
+        {
+          "id": 377,
+          "nameZh": "雷吉洛克"
+        },
+        {
+          "id": 378,
+          "nameZh": "雷吉艾斯"
+        },
+        {
+          "id": 379,
+          "nameZh": "雷吉斯奇鲁"
+        }
+      ],
+      "teamIds": [
+        383,
+        639,
+        638,
+        484,
+        644,
+        150
+      ],
+      "teamNamesZh": [
+        "固拉多",
+        "代拉基翁",
+        "勾帕路翁",
+        "帕路奇亚",
+        "捷克罗姆",
+        "超梦"
+      ],
+      "winRate": 100,
+      "avgKo": 1.43,
+      "avgTurns": 21.3,
+      "bossHp": 25282
+    },
+    {
+      "step": 40,
+      "wave": 6,
+      "foeId": 646,
+      "kind": "zone",
+      "region": "unova",
+      "nameZh": "酋雷姆",
+      "prereqs": [
+        {
+          "id": 643,
+          "nameZh": "莱希拉姆"
+        },
+        {
+          "id": 644,
+          "nameZh": "捷克罗姆"
+        }
+      ],
+      "teamIds": [
+        483,
+        485,
+        639,
+        638,
+        649,
+        484
+      ],
+      "teamNamesZh": [
+        "帝牙卢卡",
+        "席多蓝恩",
+        "代拉基翁",
+        "勾帕路翁",
+        "盖诺赛克特",
+        "帕路奇亚"
+      ],
+      "winRate": 100,
+      "avgKo": 2.19,
+      "avgTurns": 11.7,
+      "bossHp": 20047
+    },
+    {
+      "step": 41,
+      "wave": 6,
+      "foeId": 250,
+      "kind": "zone",
+      "region": "johto",
+      "nameZh": "凤王",
+      "prereqs": [
+        {
+          "id": 243,
+          "nameZh": "雷公"
+        },
+        {
+          "id": 244,
+          "nameZh": "炎帝"
+        },
+        {
+          "id": 245,
+          "nameZh": "水君"
+        }
+      ],
+      "teamIds": [
+        464,
+        377,
+        248,
+        644,
+        639,
+        64501
+      ],
+      "teamNamesZh": [
+        "超甲狂犀",
+        "雷吉洛克",
+        "班基拉斯",
+        "捷克罗姆",
+        "代拉基翁",
+        "土地云（灵兽形态）"
+      ],
+      "winRate": 100,
+      "avgKo": 2.74,
+      "avgTurns": 20.1,
+      "bossHp": 40572
+    },
+    {
+      "step": 42,
+      "wave": 6,
+      "foeId": 38603,
+      "kind": "zone",
+      "region": "hoenn",
+      "nameZh": "代欧奇希斯（速度形态）",
+      "prereqs": [],
+      "teamIds": [
+        248,
+        625,
+        487,
+        483,
+        649,
+        485
+      ],
+      "teamNamesZh": [
+        "班基拉斯",
+        "劈斩司令",
+        "骑拉帝纳",
+        "帝牙卢卡",
+        "盖诺赛克特",
+        "席多蓝恩"
+      ],
+      "winRate": 90,
+      "avgKo": 4.51,
+      "avgTurns": 16.2,
+      "bossHp": 14553
+    },
+    {
+      "step": 43,
+      "wave": 6,
+      "foeId": 38601,
+      "kind": "zone",
+      "region": "hoenn",
+      "nameZh": "代欧奇希斯（攻击形态）",
+      "prereqs": [],
+      "teamIds": [
+        248,
+        625,
+        487,
+        483,
+        649,
+        485
+      ],
+      "teamNamesZh": [
+        "班基拉斯",
+        "劈斩司令",
+        "骑拉帝纳",
+        "帝牙卢卡",
+        "盖诺赛克特",
+        "席多蓝恩"
+      ],
+      "winRate": 93,
+      "avgKo": 4.44,
+      "avgTurns": 11.2,
+      "bossHp": 41603
+    },
+    {
+      "step": 44,
+      "wave": 7,
+      "foeId": 251,
+      "kind": "zone",
+      "region": "johto",
+      "nameZh": "时拉比",
+      "prereqs": [
+        {
+          "id": 243,
+          "nameZh": "雷公"
+        },
+        {
+          "id": 244,
+          "nameZh": "炎帝"
+        },
+        {
+          "id": 245,
+          "nameZh": "水君"
+        },
+        {
+          "id": 249,
+          "nameZh": "洛奇亚"
+        },
+        {
+          "id": 250,
+          "nameZh": "凤王"
+        }
+      ],
+      "teamIds": [
+        649,
+        485,
+        212,
+        249,
+        643,
+        250
+      ],
+      "teamNamesZh": [
+        "盖诺赛克特",
+        "席多蓝恩",
+        "巨钳螳螂",
+        "洛奇亚",
+        "莱希拉姆",
+        "凤王"
+      ],
+      "winRate": 100,
+      "avgKo": 0,
+      "avgTurns": 13.2,
+      "bossHp": 23575
+    },
+    {
+      "step": 45,
+      "wave": 7,
+      "foeId": 385,
+      "kind": "zone",
+      "region": "hoenn",
+      "nameZh": "基拉祈",
+      "prereqs": [
+        {
+          "id": 377,
+          "nameZh": "雷吉洛克"
+        },
+        {
+          "id": 378,
+          "nameZh": "雷吉艾斯"
+        },
+        {
+          "id": 379,
+          "nameZh": "雷吉斯奇鲁"
+        },
+        {
+          "id": 380,
+          "nameZh": "拉帝亚斯"
+        },
+        {
+          "id": 381,
+          "nameZh": "拉帝欧斯"
+        },
+        {
+          "id": 382,
+          "nameZh": "盖欧卡"
+        },
+        {
+          "id": 383,
+          "nameZh": "固拉多"
+        },
+        {
+          "id": 384,
+          "nameZh": "烈空坐"
+        }
+      ],
+      "teamIds": [
+        485,
+        250,
+        643,
+        244,
+        487,
+        383
+      ],
+      "teamNamesZh": [
+        "席多蓝恩",
+        "凤王",
+        "莱希拉姆",
+        "炎帝",
+        "骑拉帝纳",
+        "固拉多"
+      ],
+      "winRate": 100,
+      "avgKo": 0.15,
+      "avgTurns": 17.6,
+      "bossHp": 23924
+    },
+    {
+      "step": 46,
+      "wave": 7,
+      "foeId": 492,
+      "kind": "zone",
+      "region": "sinnoh",
+      "nameZh": "谢米",
+      "prereqs": [
+        {
+          "id": 480,
+          "nameZh": "由克希"
+        },
+        {
+          "id": 481,
+          "nameZh": "艾姆利多"
+        },
+        {
+          "id": 482,
+          "nameZh": "亚克诺姆"
+        },
+        {
+          "id": 483,
+          "nameZh": "帝牙卢卡"
+        },
+        {
+          "id": 484,
+          "nameZh": "帕路奇亚"
+        },
+        {
+          "id": 485,
+          "nameZh": "席多蓝恩"
+        },
+        {
+          "id": 486,
+          "nameZh": "雷吉奇卡斯"
+        },
+        {
+          "id": 487,
+          "nameZh": "骑拉帝纳"
+        },
+        {
+          "id": 488,
+          "nameZh": "克雷色利亚"
+        }
+      ],
+      "teamIds": [
+        250,
+        485,
+        146,
+        643,
+        249,
+        244
+      ],
+      "teamNamesZh": [
+        "凤王",
+        "席多蓝恩",
+        "火焰鸟",
+        "莱希拉姆",
+        "洛奇亚",
+        "炎帝"
+      ],
+      "winRate": 100,
+      "avgKo": 0.36,
+      "avgTurns": 13.3,
+      "bossHp": 21378
+    },
+    {
+      "step": 47,
+      "wave": 7,
+      "foeId": 494,
+      "kind": "zone",
+      "region": "unova",
+      "nameZh": "比克提尼",
+      "prereqs": [
+        {
+          "id": 638,
+          "nameZh": "勾帕路翁"
+        },
+        {
+          "id": 639,
+          "nameZh": "代拉基翁"
+        },
+        {
+          "id": 640,
+          "nameZh": "毕力吉翁"
+        },
+        {
+          "id": 641,
+          "nameZh": "龙卷云"
+        },
+        {
+          "id": 642,
+          "nameZh": "雷电云"
+        },
+        {
+          "id": 643,
+          "nameZh": "莱希拉姆"
+        },
+        {
+          "id": 644,
+          "nameZh": "捷克罗姆"
+        },
+        {
+          "id": 645,
+          "nameZh": "土地云"
+        },
+        {
+          "id": 646,
+          "nameZh": "酋雷姆"
+        }
+      ],
+      "teamIds": [
+        382,
+        484,
+        383,
+        487,
+        248,
+        250
+      ],
+      "teamNamesZh": [
+        "盖欧卡",
+        "帕路奇亚",
+        "固拉多",
+        "骑拉帝纳",
+        "班基拉斯",
+        "凤王"
+      ],
+      "winRate": 100,
+      "avgKo": 0.59,
+      "avgTurns": 8.8,
+      "bossHp": 15693
+    },
+    {
+      "step": 48,
+      "wave": 7,
+      "foeId": 491,
+      "kind": "zone",
+      "region": "sinnoh",
+      "nameZh": "达克莱伊",
+      "prereqs": [
+        {
+          "id": 488,
+          "nameZh": "克雷色利亚"
+        }
+      ],
+      "teamIds": [
+        639,
+        647,
+        640,
+        486,
+        382,
+        638
+      ],
+      "teamNamesZh": [
+        "代拉基翁",
+        "凯路迪欧",
+        "毕力吉翁",
+        "雷吉奇卡斯",
+        "盖欧卡",
+        "勾帕路翁"
+      ],
+      "winRate": 86,
+      "avgKo": 4.1,
+      "avgTurns": 17.5,
+      "bossHp": 24412
+    },
+    {
+      "step": 49,
+      "wave": 8,
+      "foeId": 49201,
+      "kind": "zone",
+      "region": "sinnoh",
+      "nameZh": "谢米（天空形态）",
+      "prereqs": [
+        {
+          "id": 492,
+          "nameZh": "谢米"
+        }
+      ],
+      "teamIds": [
+        485,
+        250,
+        646,
+        378,
+        144,
+        249
+      ],
+      "teamNamesZh": [
+        "席多蓝恩",
+        "凤王",
+        "酋雷姆",
+        "雷吉艾斯",
+        "急冻鸟",
+        "洛奇亚"
+      ],
+      "winRate": 100,
+      "avgKo": 0.02,
+      "avgTurns": 12.8,
+      "bossHp": 30585
+    },
+    {
+      "step": 50,
+      "wave": 8,
+      "foeId": 648,
+      "kind": "zone",
+      "region": "unova",
+      "nameZh": "美洛耶塔",
+      "prereqs": [
+        {
+          "id": 494,
+          "nameZh": "比克提尼"
+        },
+        {
+          "id": 647,
+          "nameZh": "凯路迪欧"
+        }
+      ],
+      "teamIds": [
+        212,
+        250,
+        464,
+        644,
+        649,
+        486
+      ],
+      "teamNamesZh": [
+        "巨钳螳螂",
+        "凤王",
+        "超甲狂犀",
+        "捷克罗姆",
+        "盖诺赛克特",
+        "雷吉奇卡斯"
+      ],
+      "winRate": 100,
+      "avgKo": 0.56,
+      "avgTurns": 10.9,
+      "bossHp": 17960
+    },
+    {
+      "step": 51,
+      "wave": 8,
+      "foeId": 38602,
+      "kind": "zone",
+      "region": "hoenn",
+      "nameZh": "代欧奇希斯（防御形态）",
+      "prereqs": [],
+      "teamIds": [
+        248,
+        625,
+        487,
+        483,
+        491,
+        649
+      ],
+      "teamNamesZh": [
+        "班基拉斯",
+        "劈斩司令",
+        "骑拉帝纳",
+        "帝牙卢卡",
+        "达克莱伊",
+        "盖诺赛克特"
+      ],
+      "winRate": 100,
+      "avgKo": 3.21,
+      "avgTurns": 16.7,
+      "bossHp": 11718
+    },
+    {
+      "step": 52,
+      "wave": 8,
+      "foeId": 386,
+      "kind": "zone",
+      "region": "hoenn",
+      "nameZh": "代欧奇希斯",
+      "prereqs": [],
+      "teamIds": [
+        248,
+        625,
+        487,
+        483,
+        491,
+        649
+      ],
+      "teamNamesZh": [
+        "班基拉斯",
+        "劈斩司令",
+        "骑拉帝纳",
+        "帝牙卢卡",
+        "达克莱伊",
+        "盖诺赛克特"
+      ],
+      "winRate": 85,
+      "avgKo": 4.1,
+      "avgTurns": 18.3,
+      "bossHp": 34090
+    },
+    {
+      "step": 53,
+      "wave": 9,
+      "foeId": 64801,
+      "kind": "zone",
+      "region": "unova",
+      "nameZh": "美洛耶塔（舞步形态）",
+      "prereqs": [
+        {
+          "id": 648,
+          "nameZh": "美洛耶塔"
+        }
+      ],
+      "teamIds": [
+        249,
+        384,
+        250,
+        150,
+        146,
+        494
+      ],
+      "teamNamesZh": [
+        "洛奇亚",
+        "烈空坐",
+        "凤王",
+        "超梦",
+        "火焰鸟",
+        "比克提尼"
+      ],
+      "winRate": 100,
+      "avgKo": 0.1,
+      "avgTurns": 10.3,
+      "bossHp": 23331
+    }
+  ],
+  "specialSteps": [
+    {
+      "step": 54,
+      "foeId": 48701,
+      "region": "sinnoh",
+      "nameZh": "骑拉帝纳（起源形态）",
+      "teamIds": [
+        483,
+        378,
+        484,
+        643,
+        382,
+        384
+      ],
+      "teamNamesZh": [
+        "帝牙卢卡",
+        "雷吉艾斯",
+        "帕路奇亚",
+        "莱希拉姆",
+        "盖欧卡",
+        "烈空坐"
+      ],
+      "winRate": 100,
+      "avgKo": 0.29,
+      "avgTurns": 8.9
+    },
+    {
+      "step": 55,
+      "foeId": 64601,
+      "region": "unova",
+      "nameZh": "酋雷姆（暗黑酋雷姆）",
+      "teamIds": [
+        385,
+        483,
+        638,
+        485,
+        647,
+        649
+      ],
+      "teamNamesZh": [
+        "基拉祈",
+        "帝牙卢卡",
+        "勾帕路翁",
+        "席多蓝恩",
+        "凯路迪欧",
+        "盖诺赛克特"
+      ],
+      "winRate": 100,
+      "avgKo": 0.87,
+      "avgTurns": 9.9
+    },
+    {
+      "step": 56,
+      "foeId": 64602,
+      "region": "unova",
+      "nameZh": "酋雷姆（焰白酋雷姆）",
+      "teamIds": [
+        483,
+        485,
+        639,
+        486,
+        647,
+        64801
+      ],
+      "teamNamesZh": [
+        "帝牙卢卡",
+        "席多蓝恩",
+        "代拉基翁",
+        "雷吉奇卡斯",
+        "凯路迪欧",
+        "美洛耶塔（舞步形态）"
+      ],
+      "winRate": 100,
+      "avgKo": 1.22,
+      "avgTurns": 13.9
+    },
+    {
+      "step": 57,
+      "foeId": 64901,
+      "region": "unova",
+      "nameZh": "盖诺赛克特（水流卡带）",
+      "teamIds": [
+        643,
+        250,
+        494,
+        485,
+        244,
+        486
+      ],
+      "teamNamesZh": [
+        "莱希拉姆",
+        "凤王",
+        "比克提尼",
+        "席多蓝恩",
+        "炎帝",
+        "雷吉奇卡斯"
+      ],
+      "winRate": 100,
+      "avgKo": 0,
+      "avgTurns": 10.2
+    },
+    {
+      "step": 58,
+      "foeId": 64902,
+      "region": "unova",
+      "nameZh": "盖诺赛克特（闪电卡带）",
+      "teamIds": [
+        643,
+        485,
+        244,
+        250,
+        494,
+        486
+      ],
+      "teamNamesZh": [
+        "莱希拉姆",
+        "席多蓝恩",
+        "炎帝",
+        "凤王",
+        "比克提尼",
+        "雷吉奇卡斯"
+      ],
+      "winRate": 100,
+      "avgKo": 0,
+      "avgTurns": 9.9
+    },
+    {
+      "step": 59,
+      "foeId": 64903,
+      "region": "unova",
+      "nameZh": "盖诺赛克特（火焰卡带）",
+      "teamIds": [
+        643,
+        485,
+        244,
+        250,
+        494,
+        486
+      ],
+      "teamNamesZh": [
+        "莱希拉姆",
+        "席多蓝恩",
+        "炎帝",
+        "凤王",
+        "比克提尼",
+        "雷吉奇卡斯"
+      ],
+      "winRate": 100,
+      "avgKo": 0.01,
+      "avgTurns": 9.7
+    },
+    {
+      "step": 60,
+      "foeId": 64904,
+      "region": "unova",
+      "nameZh": "盖诺赛克特（冰冻卡带）",
+      "teamIds": [
+        643,
+        485,
+        244,
+        250,
+        494,
+        486
+      ],
+      "teamNamesZh": [
+        "莱希拉姆",
+        "席多蓝恩",
+        "炎帝",
+        "凤王",
+        "比克提尼",
+        "雷吉奇卡斯"
+      ],
+      "winRate": 100,
+      "avgKo": 0,
+      "avgTurns": 10
+    }
+  ],
+  "generatedAt": "2026-11-29T11:01:56.035Z"
+}

@@ -31,7 +31,7 @@ const teamCards: HomeCard[] = [
     spriteId: 384,
     title: '从零神兽',
     link: '/guide/legendary-route',
-    desc: '4 只非传说起步滚雪球 60/60 捕获追踪，附单 Boss Top 10 速查。'
+    desc: '4 只非传说起步滚雪球 60/60 捕获追踪（含无骑士蜗牛全季节方案），附单 Boss 速查。'
   },
   {
     spriteId: 445,
