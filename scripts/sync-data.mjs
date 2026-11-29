@@ -91,6 +91,37 @@ if (fs.existsSync(chaptersPath)) {
     return idx;
   };
 
+  const serializeTeam = (t) => ({
+    rank: t.rank,
+    displayRank: t.displayRank,
+    isTied: Boolean(t.isTied),
+    ...(t.isLeagueDefault ? { isLeagueDefault: true, leagueChapterCount: t.leagueChapterCount } : {}),
+    level: t.level,
+    levels: t.levels,
+    totalXp: t.totalXp,
+    ids: t.ids,
+    srcIdx: (t.sources || []).map(internSource),
+    winRate: t.winRate,
+    ...(t.lv100WinRate != null ? { lv100WinRate: t.lv100WinRate } : {}),
+    avgTurns: t.avgTurns,
+    easePenalty: t.easePenalty ?? 0,
+    hasSeasonOrWeather: Boolean(t.hasSeasonOrWeather),
+    isEasyObtain: Boolean(t.isEasyObtain),
+    ...(t.restrictedTags?.length ? { restrictedTags: t.restrictedTags } : {}),
+    ...(t.diff
+      ? {
+          diff: {
+            k: t.diff.keptCount,
+            c: t.diff.changedCount,
+            f: Boolean(t.diff.isFirstChapter),
+            s: t.diff.slotStatus,
+            a: t.diff.addedNames,
+            r: t.diff.removedNames
+          }
+        }
+      : {})
+  });
+
   const slimChapters = (chRaw.chapters || []).map((ch) => {
     const branchPool = [];
     const branchRef = {};
@@ -111,35 +142,8 @@ if (fs.existsSync(chaptersPath)) {
         legalPoolSize: bData.legalPoolSize,
         recommendedLevel: bData.recommendedLevel,
         minTotalXp: bData.minTotalXp,
-        teams: (bData.teams || []).map((t) => ({
-          rank: t.rank,
-          displayRank: t.displayRank,
-          isTied: Boolean(t.isTied),
-          level: t.level,
-          levels: t.levels,
-          totalXp: t.totalXp,
-          ids: t.ids,
-          srcIdx: (t.sources || []).map(internSource),
-          winRate: t.winRate,
-          ...(t.lv100WinRate != null ? { lv100WinRate: t.lv100WinRate } : {}),
-          avgTurns: t.avgTurns,
-          easePenalty: t.easePenalty ?? 0,
-          hasSeasonOrWeather: Boolean(t.hasSeasonOrWeather),
-          isEasyObtain: Boolean(t.isEasyObtain),
-          ...(t.restrictedTags?.length ? { restrictedTags: t.restrictedTags } : {}),
-          ...(t.diff
-            ? {
-                diff: {
-                  k: t.diff.keptCount,
-                  c: t.diff.changedCount,
-                  f: Boolean(t.diff.isFirstChapter),
-                  s: t.diff.slotStatus,
-                  a: t.diff.addedNames,
-                  r: t.diff.removedNames
-                }
-              }
-            : {})
-        }))
+        ...(bData.leagueDefaultTeam ? { leagueDefaultTeam: serializeTeam(bData.leagueDefaultTeam) } : {}),
+        teams: (bData.teams || []).map(serializeTeam)
       };
       const sig = JSON.stringify(cleaned);
       if (hashMap.has(sig)) {

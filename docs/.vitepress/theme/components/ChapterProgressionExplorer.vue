@@ -19,6 +19,8 @@ type TeamEntry = {
   rank: number;
   displayRank?: number;
   isTied?: boolean;
+  isLeagueDefault?: boolean;
+  leagueChapterCount?: number;
   level: number;
   levels?: number[];
   totalXp?: number;
@@ -44,6 +46,7 @@ type BranchData = {
   legalPoolSize: number;
   recommendedLevel: number;
   minTotalXp?: number;
+  leagueDefaultTeam?: TeamEntry | null;
   teams: TeamEntry[];
 };
 
@@ -248,6 +251,9 @@ const currentItem = computed(() => {
 });
 
 const rawTeams = computed<TeamEntry[]>(() => currentItem.value?.br?.teams || []);
+const leagueDefaultTeam = computed<TeamEntry | null>(() =>
+  currentItem.value?.ch.isLeague ? currentItem.value?.br?.leagueDefaultTeam || null : null
+);
 
 const allTeams = computed<TeamEntry[]>(() => {
   const raw = rawTeams.value;
@@ -280,12 +286,21 @@ const allTeams = computed<TeamEntry[]>(() => {
   return filtered;
 });
 
-watch([selectedChapterNo, currentBranchKey, onlyEasyObtain], () => {
-  activeTeamRank.value = allTeams.value[0]?.rank ?? 1;
-});
+watch(
+  [selectedChapterNo, currentBranchKey, onlyEasyObtain],
+  () => {
+    if (leagueDefaultTeam.value) {
+      activeTeamRank.value = 0;
+    } else {
+      activeTeamRank.value = allTeams.value[0]?.rank ?? 1;
+    }
+  },
+  { immediate: true }
+);
 
 const activeTeam = computed<TeamEntry | null>(() => {
-  if (!allTeams.value.length) return null;
+  if (activeTeamRank.value === 0 && leagueDefaultTeam.value) return leagueDefaultTeam.value;
+  if (!allTeams.value.length) return leagueDefaultTeam.value || null;
   return allTeams.value.find((t) => t.rank === activeTeamRank.value) || allTeams.value[0];
 });
 
@@ -308,7 +323,9 @@ const fossilContext = computed(() => {
   const curTeamIds = activeTeam.value?.ids || [];
   const fossilIds = new Set([curChoice.monId, curChoice.finalId]);
   const inActiveTeam = curTeamIds.some((id) => fossilIds.has(id));
-  const inAnyChapterTeam = allTeams.value.some((t) => t.ids.some((id) => fossilIds.has(id)));
+  const inAnyChapterTeam =
+    Boolean(leagueDefaultTeam.value?.ids.some((id) => fossilIds.has(id))) ||
+    allTeams.value.some((t) => t.ids.some((id) => fossilIds.has(id)));
   const chNo = currentItem.value?.ch.chapterNo ?? 0;
   const isBeforeFossilChapter = chNo < f.chapterNo;
   const usedInThisBranch = Boolean(
@@ -360,6 +377,7 @@ function levelRangeText(t: TeamEntry) {
 }
 
 function rankLabel(t: TeamEntry) {
+  if (t.isLeagueDefault) return `联盟连打默认（全 ${t.leagueChapterCount || 5} 章同队）`;
   const r = t.displayRank ?? t.rank;
   return t.isTied ? `并列 #${r}` : `#${r}`;
 }
@@ -415,8 +433,11 @@ function slotBadgeTone(status?: string): 'ok' | 'warn' | 'neutral' | 'brand' {
   }
 }
 
-function diffSummaryText(diff?: CompactDiff, isLeague?: boolean) {
+function diffSummaryText(diff?: CompactDiff, isLeague?: boolean, isLeagueDefault?: boolean) {
   if (!diff || diff.f) return '本地区起步阵容';
+  if (isLeagueDefault && diff.c === 0) {
+    return '联盟连打 0 换人（全队沿用）';
+  }
   const prefix = isLeague ? '相对冠军之路：' : '相对上一章：';
   if (diff.c === 0) {
     const evoCnt = diff.s.filter((s) => s === 'evolved' || s === 'starter-evolved').length;
@@ -694,7 +715,7 @@ async function copyTeam(label: string, t: TeamEntry) {
               class="pc-badge"
               :class="activeTeam.diff.c <= 1 ? 'pc-badge-ok' : 'pc-badge-neutral'"
             >
-              {{ diffSummaryText(activeTeam.diff, currentItem.ch.isLeague) }}
+              {{ diffSummaryText(activeTeam.diff, currentItem.ch.isLeague, activeTeam.isLeagueDefault) }}
             </span>
           </div>
           <button
@@ -723,9 +744,12 @@ async function copyTeam(label: string, t: TeamEntry) {
       </div>
 
       <!-- 本阶段 Top 10 配队方案（按最低经验总量通关率 ≥ 80% 排序，允许并列） -->
-      <div v-if="rawTeams.length" class="pc-section-box">
+      <div v-if="rawTeams.length || leagueDefaultTeam" class="pc-section-box">
         <div class="pc-section-title">
-          <span>
+          <span v-if="leagueDefaultTeam">
+            本阶段配队 Top {{ rawTeams.length }}（默认联盟连打全 {{ leagueDefaultTeam.leagueChapterCount || 5 }} 章同队，单章方案可任选<template v-if="onlyEasyObtain">，已筛出 {{ allTeams.length }} 套</template>）
+          </span>
+          <span v-else>
             本阶段配队 Top {{ rawTeams.length }}（通关率 ≥ 80% 最低总经验排序，允许并列<template v-if="onlyEasyObtain">，已筛出 {{ allTeams.length }} 套</template>）
           </span>
           <label class="ease-filter">
@@ -734,8 +758,71 @@ async function copyTeam(label: string, t: TeamEntry) {
           </label>
         </div>
 
+        <!-- 联盟连打默认方案置顶入口（四天王到冠军全章不换人） -->
+        <div
+          v-if="leagueDefaultTeam"
+          class="scheme-row league-default-row"
+          :class="{ active: activeTeamRank === 0 }"
+          role="button"
+          tabindex="0"
+          @click="activeTeamRank = 0"
+          @keydown.enter="activeTeamRank = 0"
+        >
+          <div class="scheme-head">
+            <div class="scheme-meta">
+              <span class="pc-badge pc-badge-purple">
+                {{ rankLabel(leagueDefaultTeam) }}
+              </span>
+              <span class="pc-badge pc-badge-neutral" :title="`${leagueDefaultTeam.totalXp?.toLocaleString()} XP`">
+                总经验 {{ formatXp(leagueDefaultTeam.totalXp) }}
+              </span>
+              <span class="pc-badge" :class="leagueDefaultTeam.winRate >= 80 ? 'pc-badge-ok' : 'pc-badge-warn'">
+                通关率 {{ leagueDefaultTeam.winRate }}%
+              </span>
+              <span v-if="leagueDefaultTeam.isEasyObtain" class="pc-badge pc-badge-ok">
+                随时可抓
+              </span>
+              <span
+                v-else-if="leagueDefaultTeam.restrictedTags?.length"
+                class="pc-badge"
+                :class="leagueDefaultTeam.hasSeasonOrWeather ? 'pc-badge-warn' : 'pc-badge-neutral'"
+                :title="leagueDefaultTeam.restrictedTags.join('、')"
+              >
+                {{ leagueDefaultTeam.hasSeasonOrWeather ? `限时捕捉：${leagueDefaultTeam.restrictedTags.join('、')}` : `昼夜/特殊：${leagueDefaultTeam.restrictedTags.join('、')}` }}
+              </span>
+              <span
+                v-if="leagueDefaultTeam.diff && !leagueDefaultTeam.diff.f"
+                class="pc-badge"
+                :class="leagueDefaultTeam.diff.c === 0 ? 'pc-badge-ok' : 'pc-badge-neutral'"
+              >
+                {{ leagueDefaultTeam.diff.c === 0 ? '联盟连打 0 换人' : `相对冠军之路换 ${leagueDefaultTeam.diff.c} 只` }}
+              </span>
+              <span class="scheme-turns">平均 {{ leagueDefaultTeam.avgTurns }} 回合</span>
+            </div>
+            <button
+              type="button"
+              class="pc-btn scheme-copy-btn"
+              @click.stop="copyTeam(`league-default-${currentItem.ch.chapterNo}`, leagueDefaultTeam)"
+            >
+              {{ copiedKey === `league-default-${currentItem.ch.chapterNo}` ? '已复制' : '复制阵容' }}
+            </button>
+          </div>
+
+          <div class="pc-poke-chain">
+            <PokemonSlot
+              v-for="(pid, idx) in leagueDefaultTeam.ids"
+              :key="`ld-${pid}-${idx}`"
+              :id="pid"
+              :name="`${monName(pid)} Lv.${memberLevel(leagueDefaultTeam, idx)}`"
+              :slot-no="idx + 1"
+              :highlight="leagueDefaultTeam.diff?.s?.[idx] === 'new'"
+              variant="mini"
+            />
+          </div>
+        </div>
+
         <div v-if="!allTeams.length" class="empty-schemes">
-          <span>当前 {{ rawTeams.length }} 套方案均含季节或天气限定宝可梦。</span>
+          <span>当前 {{ rawTeams.length }} 套单章方案均含季节或天气限定宝可梦。</span>
           <button type="button" class="pc-btn" @click="onlyEasyObtain = false">
             显示全部方案
           </button>
@@ -746,7 +833,7 @@ async function copyTeam(label: string, t: TeamEntry) {
             v-for="t in allTeams"
             :key="t.rank"
             class="scheme-row"
-            :class="{ active: activeTeam?.rank === t.rank }"
+            :class="{ active: activeTeamRank === t.rank }"
             role="button"
             tabindex="0"
             @click="activeTeamRank = t.rank"
@@ -1214,6 +1301,12 @@ async function copyTeam(label: string, t: TeamEntry) {
   display: flex;
   flex-direction: column;
   gap: 9px;
+}
+
+.league-default-row {
+  margin-bottom: 10px;
+  border-style: dashed;
+  border-color: var(--vp-c-brand-2);
 }
 
 .empty-schemes {
