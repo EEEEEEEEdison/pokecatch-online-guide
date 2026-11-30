@@ -71,12 +71,21 @@ const TIERS = {
   r5: { shiny: true, taste: true, rank: ugCfg.RANK_MAX || 5 }
 };
 
+function getFlavorOff(id) {
+  const cached = pokedexTasteMap.get(id);
+  if (cached) return cached;
+  const st = g.Game.DEX[id]?.stats || { atk: 100, spa: 100 };
+  return st.atk >= st.spa ? 'atk' : 'spa';
+}
+
+function getFlavorZh(id) {
+  return getFlavorOff(id) === 'spa' ? '涩' : '辣';
+}
+
 function makeMonObj(id, tierKey, uidSuffix) {
   const tier = TIERS[tierKey];
   const isLeg = LEGEND_SET.has(id);
-  const dex = g.Game.DEX[id] || {};
-  const st = dex.stats || { atk: 100, spa: 100 };
-  const mainOff = pokedexTasteMap.get(id) ?? (st.atk >= st.spa ? 'atk' : 'spa');
+  const mainOff = getFlavorOff(id);
   const dump = mainOff === 'atk' ? 'spa' : 'atk';
   const mon = g.Game.makeMon(id, 100, { shiny: isLeg ? false : tier.shiny });
   mon.uid = `ug_${uidSuffix}_${id}`;
@@ -110,6 +119,11 @@ function analyticScoreAgainstTypes(id, foeTypesList, rank = 0) {
   if (!dex) return 0;
   const isLeg = LEGEND_SET.has(id);
   const mon = G.makeMon(id, 100, { shiny: rank > 0 && !isLeg, rank });
+  if (rank > 0) {
+    const mainOff = getFlavorOff(id);
+    const dump = mainOff === 'atk' ? 'spa' : 'atk';
+    mon.taste = { h: dump, up: { [mainOff]: TASTE_MAX }, sw: {}, n: TASTE_MAX };
+  }
   const st = G.statsOf(mon);
   let sum = 0;
   for (const fType of foeTypesList) {
@@ -264,7 +278,7 @@ function buildMonEntry(id, soloR0, soloR5) {
     nameZh: eng.getMonName(id),
     types: dex.types || [],
     typesZh: (dex.types || []).map((t) => typeZhMap[t] || t),
-    flavorZh: pokedexTasteMap.get(id) === 'spa' ? '涩' : '辣',
+    flavorZh: getFlavorZh(id),
     isLegend: LEGEND_SET.has(id),
     soloR0,
     soloR5
@@ -438,7 +452,7 @@ async function handleEvalPushTeams(themeKey, withLegendIds6, nonLegendIds6) {
         tierNo: 1,
         ids,
         namesZh: ids.map((id) => eng.getMonName(id)),
-        flavors: ids.map((id) => (pokedexTasteMap.get(id) === 'spa' ? '涩' : '辣')),
+        flavors: ids.map((id) => getFlavorZh(id)),
         isLegends,
         legendCount: isLegends.filter(Boolean).length,
         r0,
