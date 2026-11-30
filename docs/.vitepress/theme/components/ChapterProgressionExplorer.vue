@@ -148,9 +148,9 @@ const selectedChapterNo = ref(1);
 const activeTeamRank = ref(1);
 const copiedKey = ref('');
 
-// 默认展开开荒配置；地图选项通过列表折叠展开（默认收起）
+// 默认展开开荒配置与章节地图面板，均可按需收起
 const configOpen = ref(true);
-const chapterListOpen = ref(false);
+const chapterListOpen = ref(true);
 
 const allowHardMons = ref(false);
 const onlyEasyObtain = ref(false);
@@ -212,7 +212,6 @@ watch(
 
 watch(activeRegion, () => {
   searchQuery.value = '';
-  chapterListOpen.value = false;
 });
 
 watch(searchQuery, (val) => {
@@ -506,7 +505,6 @@ function selectRegion(key: RegionKey) {
 
 function selectChapter(chapterNo: number) {
   selectedChapterNo.value = chapterNo;
-  chapterListOpen.value = false;
 }
 
 function selectStarter(starterId: number) {
@@ -602,10 +600,9 @@ async function copyTeam(label: string, t: TeamEntry) {
       </button>
     </div>
 
-    <!-- 顶部控制区：默认展开的开荒配置 + 列表展开式章节选择 -->
-    <div class="pc-panel">
-      <!-- 1. 开荒配置（默认展开，可随时收起） -->
-      <div v-if="currentRegionMeta" class="config-block">
+    <!-- 1. 开荒配置（独立面板，默认展开，可随时收起） -->
+    <div v-if="currentRegionMeta" class="pc-panel">
+      <div class="config-block">
         <div class="config-head">
           <div class="config-summary-line">
             <span class="config-region-title">{{ currentRegionMeta.regionZh }}开荒配置</span>
@@ -705,91 +702,102 @@ async function copyTeam(label: string, t: TeamEntry) {
           </div>
         </div>
       </div>
+    </div>
 
-      <!-- 2. 地图/章节选择器（列表展开式，不平铺占屏） -->
-      <div class="chapter-picker">
-        <div class="chapter-picker-bar">
+    <!-- 2. 地图/章节选择面板（独立边框，位于开荒配置下方） -->
+    <div class="pc-panel chapter-picker-panel">
+      <div class="chapter-panel-head">
+        <div class="chapter-panel-title-wrap">
+          <span class="chapter-panel-title">{{ currentRegionMeta?.regionZh || '' }}章节地图</span>
+          <span class="pc-meta">共 {{ regionCounts[activeRegion] || 0 }} 章</span>
+          <span v-if="currentItem" class="chapter-current-chip">
+            <span
+              class="cp-dot"
+              :style="{ backgroundColor: getTypeColor(currentItem.br?.leaderType || '') }"
+            />
+            <strong>Ch.{{ currentItem.ch.chapterNo }} {{ currentItem.ch.nameZh }}</strong>
+            <span class="pc-meta">
+              <template v-if="showLeaderSuffix">{{ currentItem.br?.leaderZh }} · </template>
+              上限 Lv.{{ currentItem.br?.chapterCap ?? currentItem.ch.chapterCap ?? 100 }}
+            </span>
+          </span>
+        </div>
+
+        <div class="picker-actions">
+          <input
+            v-model="searchQuery"
+            class="pc-input picker-search"
+            type="search"
+            placeholder="搜索章号 / 道馆 / 馆主"
+            aria-label="搜索章号、道馆或馆主"
+          />
+          <button v-if="searchQuery" type="button" class="pc-btn pc-btn-sm" @click="clearSearch">
+            清空
+          </button>
+          <div class="chapter-nav-btns">
+            <button
+              type="button"
+              class="pc-btn"
+              :disabled="!prevChapter"
+              @click="prevChapter && (selectedChapterNo = prevChapter.ch.chapterNo)"
+            >
+              ← 上一章
+            </button>
+            <button
+              type="button"
+              class="pc-btn"
+              :disabled="!nextChapter"
+              @click="nextChapter && (selectedChapterNo = nextChapter.ch.chapterNo)"
+            >
+              下一章 →
+            </button>
+          </div>
           <button
             type="button"
-            class="chapter-trigger"
+            class="pc-btn"
             :aria-expanded="chapterListOpen"
             @click="chapterListOpen = !chapterListOpen"
           >
-            <span
-              class="cp-dot"
-              :style="{ backgroundColor: getTypeColor(currentItem?.br?.leaderType || '') }"
-            />
-            <span v-if="currentItem" class="trigger-main">
-              <strong>Ch.{{ currentItem.ch.chapterNo }} {{ currentItem.ch.nameZh }}</strong>
-              <span class="pc-meta">
-                <template v-if="showLeaderSuffix">{{ currentItem.br?.leaderZh }} · </template>
-                上限 Lv.{{ currentItem.br?.chapterCap ?? currentItem.ch.chapterCap ?? 100 }}
-              </span>
-            </span>
-            <span class="trigger-caret" :class="{ open: chapterListOpen }">
-              {{ chapterListOpen ? '收起地图列表 ▴' : `展开全部 ${regionCounts[activeRegion] || 0} 章 ▾` }}
-            </span>
+            {{ chapterListOpen ? '收起地图' : '展开地图' }}
           </button>
-
-          <div class="picker-actions">
-            <input
-              v-model="searchQuery"
-              class="pc-input picker-search"
-              type="search"
-              placeholder="搜索章号 / 道馆 / 馆主"
-              aria-label="搜索章号、道馆或馆主"
-            />
-            <button v-if="searchQuery" type="button" class="pc-btn pc-btn-sm" @click="clearSearch">
-              清空
-            </button>
-            <div class="chapter-nav-btns">
-              <button
-                type="button"
-                class="pc-btn"
-                :disabled="!prevChapter"
-                @click="prevChapter && (selectedChapterNo = prevChapter.ch.chapterNo)"
-              >
-                ← 上一章
-              </button>
-              <button
-                type="button"
-                class="pc-btn"
-                :disabled="!nextChapter"
-                @click="nextChapter && (selectedChapterNo = nextChapter.ch.chapterNo)"
-              >
-                下一章 →
-              </button>
-            </div>
-          </div>
         </div>
+      </div>
 
-        <!-- 展开后的结构化章节列表 -->
-        <div v-if="chapterListOpen" class="chapter-dropdown">
-          <div v-if="!regionChapters.length" class="pc-empty">
-            没有匹配的章节。清空搜索词后可查看当前地区全部章节。
-          </div>
-          <div v-else class="chapter-list" role="listbox" aria-label="章节列表">
-            <button
-              v-for="{ ch, br } in regionChapters"
-              :key="ch.chapterNo"
-              type="button"
-              role="option"
-              :aria-selected="currentItem?.ch.chapterNo === ch.chapterNo"
-              class="chapter-list-row"
-              :class="{ active: currentItem?.ch.chapterNo === ch.chapterNo }"
-              @click="selectChapter(ch.chapterNo)"
-            >
-              <span class="cp-dot" :style="{ backgroundColor: getTypeColor(br?.leaderType || '') }" />
-              <span class="clr-no">Ch.{{ ch.chapterNo }}</span>
-              <span class="clr-name">{{ ch.nameZh }}</span>
-              <span class="clr-leader pc-meta">
-                {{ br?.leaderZh || '首领战' }}<template v-if="br?.leaderType"> · {{ getTypeZh(br.leaderType) }}</template>
+      <!-- 展开后的大卡片章节网格 -->
+      <div v-if="chapterListOpen" class="chapter-grid-wrap">
+        <div v-if="!regionChapters.length" class="pc-empty">
+          没有匹配的章节。清空搜索词后可查看当前地区全部章节。
+        </div>
+        <div v-else class="chapter-grid" role="listbox" aria-label="章节地图列表">
+          <button
+            v-for="{ ch, br } in regionChapters"
+            :key="ch.chapterNo"
+            type="button"
+            role="option"
+            :aria-selected="currentItem?.ch.chapterNo === ch.chapterNo"
+            :title="ch.routeSummaryZh || ch.nameZh"
+            class="chapter-card"
+            :class="{
+              active: currentItem?.ch.chapterNo === ch.chapterNo,
+              league: ch.isLeague,
+              'post-league': ch.isPostLeague
+            }"
+            @click="selectChapter(ch.chapterNo)"
+          >
+            <div class="cc-top">
+              <span class="cc-top-left">
+                <span class="cp-dot" :style="{ backgroundColor: getTypeColor(br?.leaderType || '') }" />
+                <span class="cc-no">Ch.{{ ch.chapterNo }}</span>
+                <span v-if="ch.isLeague" class="pc-badge pc-badge-purple cc-tag">联盟</span>
+                <span v-else-if="ch.isPostLeague" class="pc-badge pc-badge-warn cc-tag">终局</span>
               </span>
-              <span v-if="ch.isLeague" class="pc-badge pc-badge-purple">联盟</span>
-              <span v-else-if="ch.isPostLeague" class="pc-badge pc-badge-warn">终局</span>
-              <span class="clr-cap pc-meta">Lv.{{ br?.chapterCap ?? ch.chapterCap ?? 100 }}</span>
-            </button>
-          </div>
+              <span class="cc-cap">Lv.{{ br?.chapterCap ?? ch.chapterCap ?? 100 }}</span>
+            </div>
+            <div class="cc-name">{{ ch.nameZh }}</div>
+            <div class="cc-sub">
+              {{ br?.leaderZh || '首领战' }}<template v-if="br?.leaderType"> · {{ getTypeZh(br.leaderType) }}</template>
+            </div>
+          </button>
         </div>
       </div>
     </div>
@@ -1301,56 +1309,44 @@ async function copyTeam(label: string, t: TeamEntry) {
   line-height: 1.3;
 }
 
-/* 2. 列表展开式章节选择器 */
-.chapter-picker {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--pc-border);
+/* 2. 独立章节地图选择面板 */
+.chapter-picker-panel {
+  padding: 18px 20px;
 }
 
-.chapter-picker-bar {
+.chapter-panel-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 10px 14px;
 }
 
-.chapter-trigger {
-  flex: 1 1 320px;
-  min-height: 40px;
-  padding: 6px 12px;
-  border-radius: var(--pc-r-md);
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
-  color: var(--vp-c-text-1);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  text-align: left;
-  transition: border-color 0.14s ease;
-}
-
-.chapter-trigger:hover {
-  border-color: var(--vp-c-brand-1);
-}
-
-.trigger-main {
+.chapter-panel-title-wrap {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 10px;
-  font-size: var(--pc-fs-md);
+  align-items: center;
+  gap: 8px 10px;
   min-width: 0;
 }
 
-.trigger-caret {
-  margin-left: auto;
-  font-size: var(--pc-fs-xs);
-  font-weight: 600;
-  color: var(--vp-c-brand-1);
-  white-space: nowrap;
+.chapter-panel-title {
+  font-size: var(--pc-fs-lg);
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+}
+
+.chapter-current-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 4px 11px;
+  border-radius: var(--pc-r-md);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg);
+  font-size: var(--pc-fs-sm);
+  color: var(--vp-c-text-1);
 }
 
 .picker-actions {
@@ -1361,9 +1357,9 @@ async function copyTeam(label: string, t: TeamEntry) {
 }
 
 .picker-search {
-  min-width: 190px;
-  max-width: 240px;
-  flex: 1 1 190px;
+  min-width: 200px;
+  max-width: 260px;
+  flex: 1 1 200px;
 }
 
 .chapter-nav-btns {
@@ -1371,13 +1367,8 @@ async function copyTeam(label: string, t: TeamEntry) {
   gap: 6px;
 }
 
-.chapter-dropdown {
-  margin-top: 10px;
-  border: 1px solid var(--pc-border);
-  border-radius: var(--pc-r-md);
-  background: var(--vp-c-bg);
-  max-height: 320px;
-  overflow-y: auto;
+.chapter-grid-wrap {
+  margin-top: 14px;
 }
 
 .buddy-legend-chip {
@@ -1397,74 +1388,136 @@ async function copyTeam(label: string, t: TeamEntry) {
   background: rgba(244, 114, 182, 0.16);
 }
 
-.chapter-list {
+.chapter-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
 }
 
-@media (max-width: 780px) {
-  .chapter-list {
+@media (max-width: 1180px) {
+  .chapter-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .chapter-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .chapter-picker-panel {
+    padding: 14px;
+  }
+  .chapter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+@media (max-width: 420px) {
+  .chapter-grid {
     grid-template-columns: 1fr;
   }
 }
 
-.chapter-list-row {
+.chapter-card {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 12px;
-  border: none;
-  border-bottom: 1px solid var(--pc-border);
-  border-right: 1px solid var(--pc-border);
-  background: transparent;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 88px;
+  padding: 12px 14px;
+  border-radius: var(--pc-r-md);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg);
   color: var(--vp-c-text-1);
-  font-size: var(--pc-fs-sm);
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.12s ease;
+  min-width: 0;
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
 }
 
-.chapter-list-row:hover {
-  background: var(--vp-c-bg-soft);
+.chapter-card:hover {
+  border-color: var(--vp-c-brand-1);
+  transform: translateY(-1px);
 }
 
-.chapter-list-row.active {
+.chapter-card.active {
+  border-color: var(--vp-c-brand-1);
   background: var(--vp-c-brand-soft);
-  color: var(--vp-c-brand-1);
+  box-shadow: inset 3px 0 0 var(--vp-c-brand-1);
+}
+
+.cc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cc-top-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 
 .cp-dot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   flex-shrink: 0;
 }
 
-.clr-no {
+.cc-no {
   font-size: var(--pc-fs-xs);
   font-weight: 700;
   color: var(--pc-muted);
-  min-width: 42px;
   font-variant-numeric: tabular-nums;
-}
-
-.chapter-list-row.active .clr-no {
-  color: var(--vp-c-brand-1);
-}
-
-.clr-name {
-  font-weight: 700;
   white-space: nowrap;
 }
 
-.clr-leader {
+.chapter-card.active .cc-no {
+  color: var(--vp-c-brand-1);
+}
+
+.cc-tag {
+  padding: 0 7px;
+  line-height: 1.45;
+}
+
+.cc-cap {
+  font-size: var(--pc-fs-xs);
+  font-weight: 600;
+  color: var(--pc-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cc-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+  line-height: 1.3;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.clr-cap {
-  margin-left: auto;
+.chapter-card.active .cc-name {
+  color: var(--vp-c-brand-1);
+}
+
+.cc-sub {
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-muted);
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
