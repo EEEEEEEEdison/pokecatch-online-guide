@@ -3,9 +3,25 @@
  * 仅只读加载 ../../sim/core/engine.mjs 与 ../../sim/core/pools.mjs，不修改 site/ 之外任何文件。
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parentPort } from 'node:worker_threads';
 import { createEngine } from '../../sim/core/engine.mjs';
 import { isTeamLegal } from '../../sim/core/pools.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const POKEDEX_PATH = path.resolve(__dirname, '../docs/.vitepress/data/pokedex-full.json');
+
+const pokedexTasteMap = new Map();
+{
+  const pd = JSON.parse(fs.readFileSync(POKEDEX_PATH, 'utf8'));
+  for (const p of pd.list || []) {
+    if (p.tasteRec?.main) {
+      pokedexTasteMap.set(p.id, p.tasteRec.main.startsWith('辣') ? 'atk' : 'spa');
+    }
+  }
+}
 
 const eng = await createEngine({ autoUpdate: false });
 const g = eng.g;
@@ -78,7 +94,7 @@ const LEGEND_POOL = [];
 function buildTeamSpecs(ids, tierObj, region) {
   return ids.map((id) => {
     const st = g.Game.DEX[id]?.stats || { atk: 100, spa: 100 };
-    const mainOff = st.atk >= st.spa ? 'atk' : 'spa';
+    const mainOff = pokedexTasteMap.get(id) ?? (st.atk >= st.spa ? 'atk' : 'spa');
     const dump = mainOff === 'atk' ? 'spa' : 'atk';
     const isLegend = LEGEND_SET.has(id);
     return {
@@ -158,6 +174,8 @@ function scoreCandidatesForBoss(spec) {
     const dex = G.DEX[id];
     if (!dex) return -1;
     const mon = G.makeMon(id, 100, { shiny: true, rank: 2 });
+    const mainOff = pokedexTasteMap.get(id) ?? (dex.stats?.atk >= dex.stats?.spa ? 'atk' : 'spa');
+    mon.taste = { h: mainOff === 'atk' ? 'spa' : 'atk', up: { [mainOff]: 25 }, sw: {}, n: 25 };
     const st = G.statsOf(mon);
     const myMove = G.bestMoveAgainst(mon, foeDex.types);
     const foeMove = G.bestMoveAgainst(foeMon, dex.types);

@@ -14,9 +14,25 @@
  *    - Stage B：对 Top 10 逐只剥离（板凳清空 → 宝石二分降阶 → 非传说去闪 → 口味细分 20%→0%/10%/15%）+ 20 局完整实测。
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parentPort } from 'node:worker_threads';
 import { createEngine } from '../../sim/core/engine.mjs';
 import { isTeamLegal } from '../../sim/core/pools.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const POKEDEX_PATH = path.resolve(__dirname, '../docs/.vitepress/data/pokedex-full.json');
+
+const pokedexTasteMap = new Map();
+{
+  const pd = JSON.parse(fs.readFileSync(POKEDEX_PATH, 'utf8'));
+  for (const p of pd.list || []) {
+    if (p.tasteRec?.main) {
+      pokedexTasteMap.set(p.id, p.tasteRec.main.startsWith('辣') ? 'atk' : 'spa');
+    }
+  }
+}
 
 const eng = await createEngine({ autoUpdate: false });
 const g = eng.g;
@@ -90,12 +106,15 @@ function getMonMetaForBoss(id, foeTypes) {
   const dex = g.Game.DEX[id] || {};
   const st = dex.stats || { atk: 100, spa: 100 };
   const isLegend = Boolean(dex.legendary || dex.mythical);
-  let mainOff = st.atk >= st.spa ? 'atk' : 'spa';
-  if (foeTypes?.length) {
-    const tmpMon = g.Game.makeMon(id, g.CONFIG.MAX_LEVEL, { shiny: false });
-    const mv = g.Game.bestMoveAgainst(tmpMon, foeTypes);
-    if (mv?.cat === 'phys') mainOff = 'atk';
-    else if (mv?.cat === 'spec') mainOff = 'spa';
+  let mainOff = pokedexTasteMap.get(id) ?? null;
+  if (!mainOff) {
+    mainOff = st.atk >= st.spa ? 'atk' : 'spa';
+    if (foeTypes?.length) {
+      const tmpMon = g.Game.makeMon(id, g.CONFIG.MAX_LEVEL, { shiny: false });
+      const mv = g.Game.bestMoveAgainst(tmpMon, foeTypes);
+      if (mv?.cat === 'phys') mainOff = 'atk';
+      else if (mv?.cat === 'spec') mainOff = 'spa';
+    }
   }
   const dump = mainOff === 'atk' ? 'spa' : 'atk';
   const flavorZh = mainOff === 'atk' ? '辣' : '涩';
@@ -277,15 +296,17 @@ function runFastSingleBattle(zone, foeId, elite, teamLen) {
 
   let ko = 0;
   let bossHp = 0;
+  let totalDmg = 0;
   if (lastMeter?.rows?.length) {
     bossHp = lastMeter.bossHp || 0;
     ko = lastMeter.rows.filter((x) => x.ko).length;
+    for (const r of lastMeter.rows) totalDmg += (r.dealt || 0) + (r.dot || 0);
   } else {
     const alive = G.S.mons.filter((m) => m.hp > 0).length;
     ko = Math.max(0, teamLen - alive);
   }
 
-  return { cleared, totalTurns, ko, bossHp };
+  return { cleared, totalTurns, ko, bossHp, totalDmg };
 }
 
 function evalPassFast(zone, spec, elite, ids, metas, builds, runs = 5, minWins = 4) {
@@ -353,6 +374,8 @@ function scoreCandidatesForBoss(spec) {
     if (!dex) return -1;
     const isLeg = LEGEND_SET.has(id);
     const mon = G.makeMon(id, 100, { shiny: !isLeg, rank: 2 });
+    const mainOff = pokedexTasteMap.get(id) ?? (dex.stats?.atk >= dex.stats?.spa ? 'atk' : 'spa');
+    mon.taste = { h: mainOff === 'atk' ? 'spa' : 'atk', up: { [mainOff]: TASTE_MAX }, sw: {}, n: TASTE_MAX };
     const st = G.statsOf(mon);
     const myMove = G.bestMoveAgainst(mon, foeDex.types);
     const foeMove = G.bestMoveAgainst(foeMon, dex.types);
@@ -389,8 +412,8 @@ function scoreCandidatesForBoss(spec) {
   return { legRanked, nonLegRanked };
 }
 
-function buildDiverseEliteTeams(spec) {
-  const { legRanked, nonLegRanked } = scoreCandidatesForBoss(spec);
+function buildDiverseEliteTeams(spec, rankings = null) {
+  const { legRanked, nonLegRanked } = rankings || scoreCandidatesForBoss(spec);
   const selfBase = g.FORMS?.baseOf?.(spec.foeId) ?? spec.foeId;
   const legalPoolSet = new Set(
     GLOBAL_POOL.filter((id) => id !== spec.foeId && (g.FORMS?.baseOf?.(id) ?? id) !== selfBase)
@@ -656,14 +679,42 @@ function finalizeEntry(ids, metas, ladderObj, builds, vr) {
   };
 }
 
+function scoreCandidatesEmpirical(zone, spec, elite, foeTypes) {
+  const selfBase = g.FORMS?.baseOf?.(spec.foeId) ?? spec.foeId;
+  const evalSolo = (id) => {
+    if (id === spec.foeId || (g.FORMS?.baseOf?.(id) ?? id) === selfBase) return -1;
+    const meta = getMonMetaForBoss(id, foeTypes);
+    const build = { s: meta.isLegend ? false : true, t: 3, r: 5 };
+    let dmg = 0;
+    const runs = 3;
+    for (let i = 0; i < runs; i++) {
+      applyTeamToState([id], [meta], [build], spec.region, zone.id);
+      const r = runFastSingleBattle(zone, spec.foeId, elite, 1);
+      dmg += r.cleared ? Math.max(r.bossHp || 50000, r.totalDmg) : r.totalDmg;
+    }
+    return dmg / runs;
+  };
+  const legRanked = LEGEND_POOL
+    .map((id) => ({ id, s: evalSolo(id) }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s)
+    .map((x) => x.id);
+  const nonLegRanked = NON_LEGEND_POOL
+    .map((id) => ({ id, s: evalSolo(id) }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s)
+    .map((x) => x.id);
+  return { legRanked, nonLegRanked };
+}
+
 async function handleSolveAndPruneBucket(task) {
   const { spec, elite } = task;
   const zone = g.LegendZones.ZONES.find((z) => z.id === spec.zoneId);
   if (!zone) throw new Error(`未找到精英区域 zoneId=${spec.zoneId}`);
   const foeTypes = g.Game.DEX[spec.foeId]?.types || [];
 
-  const candidates = buildDiverseEliteTeams(spec);
-  const candMetas = candidates.map((ids) => ids.map((id) => getMonMetaForBoss(id, foeTypes)));
+  let candidates = buildDiverseEliteTeams(spec);
+  let candMetas = candidates.map((ids) => ids.map((id) => getMonMetaForBoss(id, foeTypes)));
 
   // 用官方 engine.mjs runOnce 做一次完整环境/徽章/天气/月相/RNG 初始化
   const initTeam = candidates[0].map((id) => ({ id, level: 100, shiny: false, rank: 0, reg: spec.region }));
@@ -675,76 +726,223 @@ async function handleSolveAndPruneBucket(task) {
   g.Game.gainXp = () => {};
   if (g.Adventure.tryCapture) g.Adventure.tryCapture = () => false;
 
-  // Stage A.1: 快速探测合法最低达标档位（起点猜测：elite+1）
-  const probeCount = Math.min(4, candidates.length);
-  const probeAt = (tIdx) => {
-    const ladderObj = LEGAL_LADDER[tIdx];
-    for (let pi = 0; pi < probeCount; pi++) {
-      const builds = makeLadderBuilds(candMetas[pi], ladderObj);
-      if (evalPassFast(zone, spec, elite, candidates[pi], candMetas[pi], builds, 5, 4)) return true;
+  const runStageA = (teamList, metaList, fastRuns = 8) => {
+    const probeCount = Math.min(4, teamList.length);
+    const probeAt = (tIdx) => {
+      const ladderObj = LEGAL_LADDER[tIdx];
+      for (let pi = 0; pi < probeCount; pi++) {
+        const builds = makeLadderBuilds(metaList[pi], ladderObj);
+        if (evalPassFast(zone, spec, elite, teamList[pi], metaList[pi], builds, 5, 4)) return true;
+      }
+      return false;
+    };
+
+    let minTierIdx = Math.min(LEGAL_LADDER.length - 1, Math.max(0, elite + 1));
+    if (probeAt(minTierIdx)) {
+      while (minTierIdx > 0 && probeAt(minTierIdx - 1)) minTierIdx--;
+    } else {
+      while (minTierIdx < LEGAL_LADDER.length - 1) {
+        minTierIdx++;
+        if (probeAt(minTierIdx)) break;
+      }
     }
-    return false;
+
+    const evalRows = [];
+    for (let ci = 0; ci < teamList.length; ci++) {
+      const builds = makeLadderBuilds(metaList[ci], LEGAL_LADDER[minTierIdx]);
+      const r = evalFullFast(zone, spec, elite, teamList[ci], metaList[ci], builds, fastRuns, false);
+      evalRows.push({ ids: teamList[ci], tierIdx: minTierIdx, ...r });
+    }
+
+    const passedAtMin = evalRows.filter((x) => x.winRate >= WIN_THRESHOLD);
+    const finalPool = [...passedAtMin];
+    if (passedAtMin.length < 10 && minTierIdx < LEGAL_LADDER.length - 1) {
+      const nextIdx = minTierIdx + 1;
+      const rest = evalRows
+        .filter((x) => x.winRate < WIN_THRESHOLD)
+        .sort((a, b) => b.winRate - a.winRate || a.avgKo - b.avgKo)
+        .slice(0, 12);
+      for (const item of rest) {
+        const metas = item.ids.map((id) => getMonMetaForBoss(id, foeTypes));
+        const builds = makeLadderBuilds(metas, LEGAL_LADDER[nextIdx]);
+        const r = evalFullFast(zone, spec, elite, item.ids, metas, builds, fastRuns, false);
+        finalPool.push({ ids: item.ids, tierIdx: nextIdx, ...r });
+      }
+    } else if (passedAtMin.length < 10) {
+      for (const x of evalRows) if (!finalPool.includes(x)) finalPool.push(x);
+    }
+
+    return { minTierIdx, passedAtMin, finalPool };
   };
 
-  let minTierIdx = Math.min(LEGAL_LADDER.length - 1, Math.max(0, elite + 1));
-  if (probeAt(minTierIdx)) {
-    while (minTierIdx > 0 && probeAt(minTierIdx - 1)) minTierIdx--;
-  } else {
-    while (minTierIdx < LEGAL_LADDER.length - 1) {
-      minTierIdx++;
-      if (probeAt(minTierIdx)) break;
+  let { minTierIdx, passedAtMin, finalPool } = runStageA(candidates, candMetas);
+
+  let empFallbackRan = false;
+  const runEmpiricalFallback = () => {
+    empFallbackRan = true;
+    const empRankings = scoreCandidatesEmpirical(zone, spec, elite, foeTypes);
+    const statRankings = scoreCandidatesForBoss(spec);
+    const empTeams = buildDiverseEliteTeams(spec, empRankings);
+    const existingSigs = new Set(empTeams.map((t) => [...t].sort((a, b) => a - b).join(',')));
+    const pushExtra = (ids) => {
+      if (ids.length !== 6) return;
+      const selfBase = g.FORMS?.baseOf?.(spec.foeId) ?? spec.foeId;
+      const legalSet = new Set(GLOBAL_POOL.filter((id) => id !== spec.foeId && (g.FORMS?.baseOf?.(id) ?? id) !== selfBase));
+      if (!isTeamLegal(g, ids, legalSet)) return;
+      const sig = [...ids].sort((a, b) => a - b).join(',');
+      if (!existingSigs.has(sig)) {
+        existingSigs.add(sig);
+        empTeams.push(ids);
+      }
+    };
+    const topEmpNon = empRankings.nonLegRanked.slice(0, 20);
+    const topStatNon = statRankings.nonLegRanked.slice(0, 8);
+    const topLegs = [...new Set([...empRankings.legRanked.slice(0, 6), ...statRankings.legRanked.slice(0, 3)])];
+    const canJoin = (arr, nid) => {
+      if (arr.includes(nid)) return false;
+      const fam = g.Game.candyFamily?.(nid) ?? nid;
+      const pk = g.FORMS?.single?.(nid) || `sp:${nid}`;
+      if (!arr.every((p) => (g.Game.candyFamily?.(p) ?? p) !== fam && (g.FORMS?.single?.(p) || `sp:${p}`) !== pk)) return false;
+      for (const [a, blist] of g.CONFIG.TEAM_APART || []) {
+        if ((nid === a && arr.some((p) => blist.includes(p))) || (blist.includes(nid) && arr.includes(a))) return false;
+      }
+      return true;
+    };
+    const pickDiverseEmp = (maxSameType, count, skipNids = new Set()) => {
+      const picked = [];
+      const typeCnt = {};
+      for (const nid of topEmpNon) {
+        if (picked.length >= count) break;
+        if (skipNids.has(nid)) continue;
+        const t0 = g.Game.DEX[nid]?.types?.[0] || 'normal';
+        if ((typeCnt[t0] || 0) >= maxSameType) continue;
+        if (canJoin(picked, nid)) {
+          picked.push(nid);
+          typeCnt[t0] = (typeCnt[t0] || 0) + 1;
+        }
+      }
+      return picked;
+    };
+    const empGhosts = topEmpNon.filter((id) => g.Game.DEX[id]?.types?.includes('ghost')).slice(0, 4);
+    const empNonGhosts = topEmpNon.filter((id) => !g.Game.DEX[id]?.types?.includes('ghost'));
+    const divEmp2 = pickDiverseEmp(2, 5);
+    const divEmp1 = pickDiverseEmp(1, 5);
+    const coreDot3 = pickDiverseEmp(2, 3);
+    // 去纯毒扎堆（单属性纯毒最多 1 只，毒系副属性也控制上限；保留双属性克制抗性手如罗丝雷朵/毒刺水母）
+    const nonPoisonCap = [];
+    let purePoisonCnt = 0;
+    let anyPoisonCnt = 0;
+    for (const nid of topEmpNon) {
+      if (nonPoisonCap.length >= 5) break;
+      const types = g.Game.DEX[nid]?.types || [];
+      if (types.length === 1 && types[0] === 'poison') {
+        if (purePoisonCnt >= 1) continue;
+        purePoisonCnt++;
+      } else if (types.includes('poison')) {
+        if (anyPoisonCnt >= 3) continue;
+        anyPoisonCnt++;
+      }
+      if (canJoin(nonPoisonCap, nid)) nonPoisonCap.push(nid);
     }
+    const nonPoisonCore = nonPoisonCap.slice(0, 3);
+    const nonPurePoisonTop = topEmpNon.filter((nid) => {
+      const types = g.Game.DEX[nid]?.types || [];
+      return !(types.length === 1 && types[0] === 'poison');
+    });
+    for (const lid of topLegs) {
+      if (divEmp2.length === 5) pushExtra([lid, ...divEmp2]);
+      if (divEmp1.length === 5) pushExtra([lid, ...divEmp1]);
+      if (nonPoisonCap.length === 5) pushExtra([lid, ...nonPoisonCap]);
+      const mixStat = [lid];
+      for (const nid of [...coreDot3, ...topStatNon]) {
+        if (mixStat.length >= 6) break;
+        if (canJoin(mixStat, nid)) mixStat.push(nid);
+      }
+      pushExtra(mixStat);
+      const mixStat2 = [lid];
+      for (const nid of [...nonPoisonCore, ...topStatNon]) {
+        if (mixStat2.length >= 6) break;
+        if (canJoin(mixStat2, nid)) mixStat2.push(nid);
+      }
+      pushExtra(mixStat2);
+      // 实测非纯毒前 2 + 公式强攻前 3（兼顾克制输出与耐久消耗）
+      const mixStat3 = [lid];
+      for (const nid of [...nonPurePoisonTop.slice(0, 2), ...topStatNon]) {
+        if (mixStat3.length >= 6) break;
+        if (canJoin(mixStat3, nid)) mixStat3.push(nid);
+      }
+      pushExtra(mixStat3);
+      // 公式强攻前 4 + 实测非纯毒第 1/2
+      const mixStat4 = [lid];
+      for (const nid of [...topStatNon.slice(0, 4), ...nonPurePoisonTop]) {
+        if (mixStat4.length >= 6) break;
+        if (canJoin(mixStat4, nid)) mixStat4.push(nid);
+      }
+      pushExtra(mixStat4);
+      if (empGhosts.length >= 2) {
+        const gMix = [lid];
+        for (const nid of [...empGhosts.slice(0, 3), ...empNonGhosts.slice(0, 4), ...topStatNon]) {
+          if (gMix.length >= 6) break;
+          if (canJoin(gMix, nid)) gMix.push(nid);
+        }
+        pushExtra(gMix);
+        const gStatMix = [lid];
+        for (const nid of [...empGhosts.slice(0, 3), ...topStatNon]) {
+          if (gStatMix.length >= 6) break;
+          if (canJoin(gStatMix, nid)) gStatMix.push(nid);
+        }
+        pushExtra(gStatMix);
+      }
+    }
+    const empMetas = empTeams.map((ids) => ids.map((id) => getMonMetaForBoss(id, foeTypes)));
+    const empRes = runStageA(empTeams, empMetas, 12);
+    const seenSig = new Set(empRes.finalPool.map((x) => `${x.tierIdx}:${[...x.ids].sort((a, b) => a - b).join(',')}`));
+    for (const x of finalPool) {
+      const sig = `${x.tierIdx}:${[...x.ids].sort((a, b) => a - b).join(',')}`;
+      if (!seenSig.has(sig)) {
+        seenSig.add(sig);
+        empRes.finalPool.push(x);
+      }
+    }
+    finalPool = empRes.finalPool;
+    minTierIdx = Math.min(minTierIdx, empRes.minTierIdx);
+  };
+
+  // 若常规公式候选在最高阶仍无队达 80%（典型如高 HP 异常消耗战 Boss），启用 1v1 实测伤害重选候选队 + 混编强攻手
+  if (minTierIdx === LEGAL_LADDER.length - 1 && passedAtMin.length < 3) {
+    runEmpiricalFallback();
   }
 
-  // Stage A.2: 在 minTierIdx 评估全部 24 支候选（8 局快评）
-  const evalRows = [];
-  for (let ci = 0; ci < candidates.length; ci++) {
-    const builds = makeLadderBuilds(candMetas[ci], LEGAL_LADDER[minTierIdx]);
-    const r = evalFullFast(zone, spec, elite, candidates[ci], candMetas[ci], builds, 8, false);
-    evalRows.push({ ids: candidates[ci], tierIdx: minTierIdx, ...r });
+  const sortAndPrune = (shortlistCap = 10) => {
+    finalPool.sort(
+      (a, b) =>
+        Number(b.winRate >= WIN_THRESHOLD) - Number(a.winRate >= WIN_THRESHOLD) ||
+        a.tierIdx - b.tierIdx ||
+        b.winRate - a.winRate ||
+        a.avgKo - b.avgKo ||
+        a.avgTurns - b.avgTurns
+    );
+    const shortlist = finalPool.slice(0, shortlistCap);
+    const list = shortlist.map((item) => pruneShortlistTeam(zone, spec, elite, item, foeTypes));
+    list.sort((a, b) => {
+      const aOk = a.winRate >= WIN_THRESHOLD;
+      const bOk = b.winRate >= WIN_THRESHOLD;
+      if (aOk !== bOk) return Number(bOk) - Number(aOk);
+      if (!aOk && !bOk) {
+        return b.winRate - a.winRate || a.costScore - b.costScore || a.avgKo - b.avgKo || a.avgTurns - b.avgTurns;
+      }
+      return a.costScore - b.costScore || b.winRate - a.winRate || a.avgKo - b.avgKo || a.avgTurns - b.avgTurns;
+    });
+    return list.slice(0, 10);
+  };
+
+  let prunedList = sortAndPrune(10);
+  const topTierIdx = Math.max(minTierIdx, prunedList[0]?.tierIdx ?? 0);
+  const minTargetWr = topTierIdx >= LEGAL_LADDER.length - 2 ? 85 : WIN_THRESHOLD;
+  if (!empFallbackRan && (prunedList[0]?.winRate ?? 0) < minTargetWr) {
+    runEmpiricalFallback();
+    prunedList = sortAndPrune(15);
   }
-
-  // 若不足 10 支达标且尚未到 R5，则在 minTierIdx + 1 补评其余前 12 支
-  const passedAtMin = evalRows.filter((x) => x.winRate >= WIN_THRESHOLD);
-  const finalPool = [...passedAtMin];
-  if (passedAtMin.length < 10 && minTierIdx < LEGAL_LADDER.length - 1) {
-    const nextIdx = minTierIdx + 1;
-    const rest = evalRows
-      .filter((x) => x.winRate < WIN_THRESHOLD)
-      .sort((a, b) => b.winRate - a.winRate || a.avgKo - b.avgKo)
-      .slice(0, 12);
-    for (const item of rest) {
-      const metas = item.ids.map((id) => getMonMetaForBoss(id, foeTypes));
-      const builds = makeLadderBuilds(metas, LEGAL_LADDER[nextIdx]);
-      const r = evalFullFast(zone, spec, elite, item.ids, metas, builds, 8, false);
-      finalPool.push({ ids: item.ids, tierIdx: nextIdx, ...r });
-    }
-  } else if (passedAtMin.length < 10) {
-    for (const x of evalRows) if (!finalPool.includes(x)) finalPool.push(x);
-  }
-
-  finalPool.sort(
-    (a, b) =>
-      Number(b.winRate >= WIN_THRESHOLD) - Number(a.winRate >= WIN_THRESHOLD) ||
-      a.tierIdx - b.tierIdx ||
-      b.winRate - a.winRate ||
-      a.avgKo - b.avgKo ||
-      a.avgTurns - b.avgTurns
-  );
-  const shortlist = finalPool.slice(0, 10);
-
-  // Stage B: 对 Top 10 逐只剥离至最低合法配置并 20 局终验
-  const prunedList = shortlist.map((item) => pruneShortlistTeam(zone, spec, elite, item, foeTypes));
-
-  prunedList.sort((a, b) => {
-    const aOk = a.winRate >= WIN_THRESHOLD;
-    const bOk = b.winRate >= WIN_THRESHOLD;
-    if (aOk !== bOk) return Number(bOk) - Number(aOk);
-    if (!aOk && !bOk) {
-      return b.winRate - a.winRate || a.costScore - b.costScore || a.avgKo - b.avgKo || a.avgTurns - b.avgTurns;
-    }
-    return a.costScore - b.costScore || b.winRate - a.winRate || a.avgKo - b.avgKo || a.avgTurns - b.avgTurns;
-  });
   prunedList.forEach((t, idx) => (t.rank = idx + 1));
 
   const best = prunedList[0];

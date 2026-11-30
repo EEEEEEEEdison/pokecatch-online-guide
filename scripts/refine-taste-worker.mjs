@@ -315,12 +315,24 @@ function evalFullFast(zone, spec, elite, ids, metas, builds, runs = 20, abortOnF
   };
 }
 
-function mapOldTasteToNew(oldT) {
+function mapOldTasteToNew(oldT, buildObj) {
   if (oldT <= 0) return 0;
+  // 已是 17 档精修后格式（含 k 或 pct 字段）时直接保留 0..17 索引，避免将 t=2/3 误映射为 7/17
+  if (buildObj && (buildObj.k !== undefined || buildObj.pct !== undefined)) {
+    return Math.min(MAX_TASTE_IDX, oldT);
+  }
   if (oldT === 1) return 1; // +10.0%
   if (oldT === 2) return 7; // +14.9%
   if (oldT === 3) return MAX_TASTE_IDX; // +20.0%
   return Math.min(MAX_TASTE_IDX, oldT);
+}
+
+function isSlotFlavorFlipped(meta, buildObj) {
+  if (!buildObj || Number(buildObj.t || 0) <= 0) return false;
+  const lbl = String(buildObj.lbl || '');
+  if (lbl.includes('辣') && meta.flavorZh !== '辣') return true;
+  if (lbl.includes('涩') && meta.flavorZh !== '涩') return true;
+  return false;
 }
 
 function cloneBuilds(builds) {
@@ -330,9 +342,12 @@ function cloneBuilds(builds) {
 function refineSingleTeam(zone, spec, elite, team) {
   const ids = team.ids;
   const metas = ids.map(getMonMeta);
-  const origBuilds = (team.monBuilds || ids.map(() => ({ s: 0, t: 0, r: 0 }))).map((b, i) => ({
+  const rawBuilds = team.monBuilds || ids.map(() => ({ s: 0, t: 0, r: 0 }));
+  const flippedSlots = rawBuilds.map((b, i) => isSlotFlavorFlipped(metas[i], b));
+  const hasFlippedTaste = flippedSlots.some(Boolean);
+  const origBuilds = rawBuilds.map((b, i) => ({
     s: metas[i].isLegend ? false : Boolean(b.s),
-    t: mapOldTasteToNew(Number(b.t || 0)),
+    t: flippedSlots[i] ? MAX_TASTE_IDX : mapOldTasteToNew(Number(b.t || 0), b),
     r: Number(b.r || 0)
   }));
   let builds = cloneBuilds(origBuilds);
@@ -347,8 +362,8 @@ function refineSingleTeam(zone, spec, elite, team) {
     });
   }
 
-  // 本身在满档就低于 80%（如固拉多 E5 / 盖欧卡 E5 / 雷吉奇卡斯 E5）：直接用图鉴推荐口味做 20 局复验
-  if (team.winRate < WIN_THRESHOLD) {
+  // 本身在满档就低于 80%（且未发生口味方向反转）：直接用图鉴推荐口味做 20 局复验
+  if (!hasFlippedTaste && team.winRate < WIN_THRESHOLD) {
     const vr = evalFullFast(zone, spec, elite, ids, metas, builds, 20, false);
     return finalizeTeam(team, metas, builds, vr);
   }
@@ -486,6 +501,23 @@ function repairSub80Team(zone, spec, elite, team) {
       vr = evalFullFast(zone, spec, elite, ids, metas, builds, 20, true);
       if (vr.winRate >= WIN_THRESHOLD) break;
     }
+  }
+  // 若全员口味补满仍 < 80%，按成本升序尝试补非传说闪光或升宝石阶数（<= 5）
+  let extraSteps = 0;
+  while (vr.winRate < WIN_THRESHOLD && extraSteps < 15) {
+    extraSteps++;
+    const upgrades = [];
+    for (let idx = 0; idx < ids.length; idx++) {
+      const b = builds[idx];
+      const m = metas[idx];
+      if (!b.s && !m.isLegend) upgrades.push({ idx, field: 's', nextVal: true, cost: 1200 });
+      if (b.r < 5) upgrades.push({ idx, field: 'r', nextVal: b.r + 1, cost: m.gemCost * 10 });
+    }
+    if (!upgrades.length) break;
+    upgrades.sort((a, b) => a.cost - b.cost || a.idx - b.idx);
+    const pick = upgrades[0];
+    builds[pick.idx][pick.field] = pick.nextVal;
+    vr = evalFullFast(zone, spec, elite, ids, metas, builds, 20, extraSteps < 15);
   }
   if (vr.avgTurns === 0) vr = evalFullFast(zone, spec, elite, ids, metas, builds, 20, false);
   return finalizeTeam(team, metas, builds, vr);
