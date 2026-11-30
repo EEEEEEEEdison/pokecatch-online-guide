@@ -788,6 +788,69 @@ for (const [srcRel, dstName, transform] of refTransforms) {
           : '';
         for (const id of ids) addHabitat(id, `Ch.${chNo} ${placeZh}（${baseTag}${badgeNote}）`, 1);
       }
+
+      if (st.byStarter) {
+        for (const [sk, sv] of Object.entries(st.byStarter)) {
+          if (sk === 'starter' || !sv?.gift) continue;
+          const ids = [
+            ...(sv.gift.choices || []),
+            ...(sv.gift.id ? [sv.gift.id] : [])
+          ];
+          for (const id of ids) {
+            addHabitat(id, `Ch.${chNo} ${placeZh}（按初始宝可梦分支剧情赠送）`, 1);
+          }
+        }
+      }
+
+      if (st.phenom) {
+        for (const [wk, pool] of Object.entries(st.phenom)) {
+          const wZh = WEATHER_ZH_MAP[wk] || wk;
+          for (const idStr of Object.keys(pool || {})) {
+            const pid = Number(idStr);
+            if (Number.isInteger(pid)) addHabitat(pid, `Ch.${chNo} ${placeZh}（${wZh}现象遭遇）`, 3);
+          }
+        }
+      }
+    }
+  }
+
+  // 合众道路现象遭遇（摇晃草丛 / 尘土 / 桥上阴影 / 水面波纹）
+  const PHENOM_KIND_ZH = {
+    grass: '摇晃草丛',
+    dust: '洞穴/山路尘土',
+    shadow: '桥上阴影',
+    ripple: '水面波纹'
+  };
+  for (const [pk, pInfo] of Object.entries(g.CONFIG?.PHENOMENA?.KINDS || {})) {
+    const kindZh = PHENOM_KIND_ZH[pk] || pk;
+    for (const idStr of Object.keys(pInfo?.pool || {})) {
+      const pid = Number(idStr);
+      if (Number.isInteger(pid)) {
+        addHabitat(pid, `合众地区道路（现象遭遇·${kindZh}）`, 3);
+      }
+    }
+  }
+
+  // 游戏城代币兑换（多边兽２型、多边兽乙型、沙铃仙人掌、铁哑铃等）
+  for (const cas of g.CONFIG?.CASINOS || []) {
+    const casZh = tZh(cas.name);
+    for (const pr of cas.prizes || []) {
+      if (pr?.id) {
+        addHabitat(pr.id, `${casZh}（${pr.price} 代币兑换）`, 2);
+      }
+    }
+  }
+
+  // 培育屋生蛋限定（无野生/剧情来源的幼年宝可梦与霏欧纳）
+  for (const dm of g.POKEDEX || []) {
+    if (dm?.baby && !habitatsByMon.has(dm.id)) {
+      addHabitat(dm.id, '培育屋生蛋孵出（携带对应进化型）', 2);
+    }
+  }
+  for (const [parentStr, childId] of Object.entries(g.CONFIG?.PENSION?.LAYS || {})) {
+    const parentId = Number(parentStr);
+    if (childId && parentId !== childId) {
+      addHabitat(childId, `培育屋生蛋孵出（携带 ${pokeNameById(parentId)}）`, 2);
     }
   }
 
@@ -848,6 +911,14 @@ for (const [srcRel, dstName, transform] of refTransforms) {
       env: envParts.length ? envParts.join(' · ') : '无特殊限制',
       cond: formatZoneCond(z.cond, regZh),
       elite: z.noElite ? '无精英战' : eliteP[String(z.id)] != null ? String(eliteP[String(z.id)]) : '-'
+    });
+  }
+  if (!legendInfoMap.has(493)) {
+    legendInfoMap.set(493, {
+      place: '神奥 · 创始之殿（世界 Boss）',
+      env: '全服协同挑战（随世界 Boss 轮换开放）',
+      cond: '世界 Boss 活动阶段达成捕获条件',
+      elite: '无精英战'
     });
   }
 
@@ -926,6 +997,7 @@ for (const [srcRel, dstName, transform] of refTransforms) {
   const CAP_MAX = cfgRaw.CAPTURE_MAX ?? 0.6;
   const LEG_RATE = cfgRaw.LEGENDARY_CAPTURE_RATE ?? 3;
   const ROAM_CATCH = cfgRaw.ROAMING?.CATCH ?? 0.04;
+  const BLACKLIST_MOVES = new Set(g.CONFIG?.MOVE_BLACKLIST || cfgRaw.MOVE_BLACKLIST || []);
 
   const fullList = pokedexRaw.map((p) => {
     let formZh = p.formZh || null;
@@ -966,17 +1038,27 @@ for (const [srcRel, dstName, transform] of refTransforms) {
       catchKind = 'evo';
     }
 
-    // 取最高威力前 4 个招式
-    const learnedMoves = (p.learn || [])
-      .map(([lv, key]) => {
-        const m = moveMap[key];
-        if (!m || !m.power) return null;
-        return { lv, nameZh: m.nameZh, type: m.type, typeZh: m.typeZh, cat: m.cat, power: m.power };
-      })
-      .filter(Boolean);
+    // 使用原版引擎重算后的真实学习表（learnAll）与真实战斗威力（movePower，含覆写/专属/多段期望，剔除黑名单与 Lv.101 彩蛋技）
+    const rawLearnList = g.Game?.DEX?.[p.id]?.learnAll || p.learn || [];
+    const seenMoveKeys = new Set();
+    const learnedMoves = [];
+    for (const entry of rawLearnList) {
+      const lv = entry[0];
+      const key = entry[1];
+      if (lv > 100 || BLACKLIST_MOVES.has(key) || seenMoveKeys.has(key)) continue;
+      const m = moveMap[key];
+      if (!m) continue;
+      const rawPow = g.Game?.movePower
+        ? g.Game.movePower(key, { id: p.id })
+        : (m.effectivePowerOverride ?? m.signaturePower ?? m.power ?? 0);
+      const power = Math.round(rawPow * 10) / 10;
+      if (power <= 0) continue;
+      seenMoveKeys.add(key);
+      learnedMoves.push({ lv, nameZh: m.nameZh, type: m.type, typeZh: m.typeZh, cat: m.cat, power });
+    }
 
     const topMoves = [...learnedMoves]
-      .sort((a, b) => b.power - a.power)
+      .sort((a, b) => b.power - a.power || a.lv - b.lv)
       .filter((m, i, arr) => arr.findIndex((x) => x.nameZh === m.nameZh) === i)
       .slice(0, 4);
 
