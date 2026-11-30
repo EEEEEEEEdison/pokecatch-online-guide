@@ -55,7 +55,7 @@ const teamCards: HomeCard[] = [
     spriteId: 382,
     title: '糖果工厂',
     link: '/guide/candy-factory',
-    desc: '3 档 6 人爬塔队稳拿每日 25 颗神奇糖果，附商店经验糖果性价比。'
+    desc: '50 层低保免换队稳拿 25 神奇糖，与每日 18 属性特化冲高层爆特大经验糖。'
   }
 ];
 

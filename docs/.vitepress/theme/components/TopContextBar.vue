@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useRoute, withBase } from 'vitepress';
 import chaptersData from '../../data/chapters.json';
 import {
+  candyGoal,
   casinoTab,
   challengeRegion,
   farmingTab,
@@ -55,6 +56,7 @@ const pageKind = computed(() => {
   const p = path.value;
   if (p.endsWith('/guide/progression-teams')) return 'progression';
   if (p.endsWith('/guide/farming')) return 'farming';
+  if (p.endsWith('/guide/candy-factory')) return 'candy';
   if (p.endsWith('/guide/legendary-challenges')) return 'challenges';
   if (p.endsWith('/guide/underground')) return 'underground';
   if (p.endsWith('/guide/rank-priority')) {
@@ -128,6 +130,32 @@ const pageKind = computed(() => {
           @click="farmingTab = 'gold'"
         >
           刷金币
+        </button>
+      </div>
+    </template>
+
+    <!-- 糖果工厂：顶栏切换 50 层低保 / 冲击高层 -->
+    <template v-else-if="pageKind === 'candy'">
+      <div class="ctx-group" role="tablist" aria-label="切换糖果工厂攻略目标">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="candyGoal === 'baseline'"
+          class="ctx-btn"
+          :class="{ active: candyGoal === 'baseline' }"
+          @click="candyGoal = 'baseline'"
+        >
+          50 层低保
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="candyGoal === 'high'"
+          class="ctx-btn"
+          :class="{ active: candyGoal === 'high' }"
+          @click="candyGoal = 'high'"
+        >
+          冲击高层
         </button>
       </div>
     </template>
