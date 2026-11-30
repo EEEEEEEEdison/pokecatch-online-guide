@@ -11,11 +11,13 @@ import {
   priorityTier,
   progressionRegion,
   rankPool,
+  shinyTier,
   typeCategory,
   undergroundTheme,
   type PokedexRegionKey,
   type RankPoolKey,
   type RegionKey,
+  type ShinyTierFilterKey,
   type UndergroundThemeKey
 } from '../utils/pageContext';
 
@@ -59,13 +61,13 @@ const pageKind = computed(() => {
   if (p.endsWith('/guide/candy-factory')) return 'candy';
   if (p.endsWith('/guide/legendary-challenges')) return 'challenges';
   if (p.endsWith('/guide/underground')) return 'underground';
+  if (p.endsWith('/guide/shiny-priority')) {
+    return 'shiny-priority';
+  }
   if (p.endsWith('/guide/rank-priority')) {
     return 'rank-priority';
   }
-  if (
-    p.endsWith('/guide/shiny-priority') ||
-    p.endsWith('/guide/shiny-rank-priority')
-  ) {
+  if (p.endsWith('/guide/shiny-rank-priority')) {
     return 'priority';
   }
   if (p.endsWith('/guide/type-tier-list')) return 'type-tier';
@@ -219,6 +221,22 @@ const pageKind = computed(() => {
     </template>
 
     <!-- 异色推荐：顶栏梯度快筛 -->
+    <template v-else-if="pageKind === 'shiny-priority'">
+      <div class="ctx-group" role="group" aria-label="按梯度快速筛选">
+        <button
+          v-for="t in (['all', 'S', 'A', 'B'] as ShinyTierFilterKey[])"
+          :key="t"
+          type="button"
+          class="ctx-btn"
+          :class="{ active: shinyTier === t }"
+          @click="shinyTier = t"
+        >
+          {{ t === 'all' ? '全部梯度' : `${t} 级` }}
+        </button>
+      </div>
+    </template>
+
+    <!-- 异色与进阶汇总（旧页）：顶栏梯度快筛 -->
     <template v-else-if="pageKind === 'priority'">
       <div class="ctx-group" role="group" aria-label="按梯度快速筛选">
         <button

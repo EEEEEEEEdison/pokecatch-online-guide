@@ -203,6 +203,7 @@ function formatNum(n: number) {
                 :id="top.id"
                 variant="avatar"
                 size="sm"
+                disable-dex-link
               />
             </div>
             <div class="rp-pool-meta">

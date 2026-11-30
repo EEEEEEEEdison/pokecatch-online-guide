@@ -64,13 +64,13 @@ const growthCards: HomeCard[] = [
     spriteId: 132,
     title: '异色推荐',
     link: '/guide/shiny-priority',
-    desc: '高优先级非传说孵蛋刷闪榜与培育屋 1/8 出闪机制。'
+    desc: '四大终局非传说刷闪顺位，区分 1/8 孵蛋、化石复活与禁产蛋定点。'
   },
   {
     spriteId: 384,
     title: '口味优先',
     link: '/guide/taste-priority',
-    desc: '跨精英神兽、方块首领与地下通道，排出彩虹/单色能量方块最高性价比顺位。'
+    desc: '跨四大终局实测，分红蓝单色方块池排出最高性价比投喂顺位。'
   },
   {
     spriteId: 646,

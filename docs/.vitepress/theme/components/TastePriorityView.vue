@@ -5,12 +5,14 @@ import PokemonSlot from './PokemonSlot.vue';
 
 interface TasteItem {
   rank: number;
+  poolRank?: number;
   tier: 'S' | 'A' | 'B';
   score: number;
   id: number;
   nameZh: string;
   types: string[];
   typesZh: string[];
+  flavorKey?: 'atk' | 'spa';
   flavorMain: string;
   flavorHate: string;
   role: string;
@@ -44,6 +46,11 @@ const displayedList = computed<TasteItem[]>(() => {
 
 function shortName(name: string) {
   return name.replace(/^酋雷姆[（(](焰白酋雷姆|暗黑酋雷姆)[）)]$/, '$1');
+}
+
+function displayRank(item: TasteItem) {
+  if (flavorFilter.value !== 'all' && item.poolRank) return item.poolRank;
+  return item.rank;
 }
 
 function tierBadgeClass(tier: string) {
@@ -115,7 +122,7 @@ function tierBadgeClass(tier: string) {
       <div class="tp-list">
         <div v-for="item in displayedList" :key="`${activeTab}-${item.id}`" class="tp-row">
           <div class="tp-left">
-            <span class="tp-rank">#{{ item.rank }}</span>
+            <span class="tp-rank">#{{ displayRank(item) }}</span>
             <span class="pc-badge" :class="tierBadgeClass(item.tier)">{{ item.tier }}</span>
             <PokemonSlot
               :id="item.id"
@@ -128,7 +135,7 @@ function tierBadgeClass(tier: string) {
           <div class="tp-mid">
             <div class="tp-flavor-line">
               <span class="pc-badge" :class="item.flavorMain.startsWith('辣') ? 'pc-badge-warn' : 'pc-badge-purple'">
-                首选 {{ item.flavorMain }}
+                首选 {{ item.flavorMain }}<template v-if="flavorFilter === 'all' && item.poolRank"> · {{ item.flavorMain.startsWith('辣') ? '红池' : '蓝池' }} #{{ item.poolRank }}</template>
               </span>
               <span class="pc-tag">嫌弃 {{ item.flavorHate }}</span>
               <strong class="tp-target" :class="{ full: item.needFull }">{{ item.targetTier }}</strong>

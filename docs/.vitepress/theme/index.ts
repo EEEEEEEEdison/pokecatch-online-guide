@@ -21,6 +21,7 @@ import LegendaryChallengesView from './components/LegendaryChallengesView.vue';
 import BlocBossView from './components/BlocBossView.vue';
 import TastePriorityView from './components/TastePriorityView.vue';
 import RankPriorityView from './components/RankPriorityView.vue';
+import ShinyPriorityView from './components/ShinyPriorityView.vue';
 import './custom.css';
 
 export default {
@@ -47,5 +48,6 @@ export default {
     app.component('BlocBossView', BlocBossView);
     app.component('TastePriorityView', TastePriorityView);
     app.component('RankPriorityView', RankPriorityView);
+    app.component('ShinyPriorityView', ShinyPriorityView);
   }
 } satisfies Theme;
