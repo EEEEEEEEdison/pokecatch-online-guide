@@ -17,6 +17,7 @@ import PokedexView from './components/PokedexView.vue';
 import HomeView from './components/HomeView.vue';
 import CasinoGuideView from './components/CasinoGuideView.vue';
 import CandyFactoryView from './components/CandyFactoryView.vue';
+import LegendaryChallengesView from './components/LegendaryChallengesView.vue';
 import './custom.css';
 
 export default {
@@ -39,5 +40,6 @@ export default {
     app.component('HomeView', HomeView);
     app.component('CasinoGuideView', CasinoGuideView);
     app.component('CandyFactoryView', CandyFactoryView);
+    app.component('LegendaryChallengesView', LegendaryChallengesView);
   }
 } satisfies Theme;

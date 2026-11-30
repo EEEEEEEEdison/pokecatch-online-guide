@@ -7,7 +7,8 @@ import { pokedexRegion, type PokedexRegionKey } from '../utils/pageContext';
 
 type EvoLink = { id: number; nameZh: string; cond: string };
 type MoveBrief = { lv: number; nameZh: string; type: string; typeZh: string; power: number };
-type LegendInfo = { place: string; env: string; cond: string; elite: string };
+type LegendInfo = { place: string; roamChapters?: string; env: string; cond: string; elite: string };
+type TasteRec = { role: string; main: string; sub: string; hate: string };
 
 type DexEntry = {
   id: number;
@@ -30,6 +31,7 @@ type DexEntry = {
   legendInfo: LegendInfo | null;
   formNote: string | null;
   topMoves: MoveBrief[];
+  tasteRec?: TasteRec;
   genusZh: string;
   flavorZh: string;
   height: number;
@@ -415,11 +417,28 @@ function clearFilters() {
             </div>
           </div>
 
+          <!-- 口味推荐 -->
+          <div v-if="selectedMon.tasteRec" class="dm-section">
+            <div class="dm-sec-title">口味推荐（正向合计封顶 +20%，最多双味分摊）</div>
+            <div class="dm-taste-box">
+              <span class="pc-badge pc-badge-ok">{{ selectedMon.tasteRec.role }}</span>
+              <span class="dm-taste-line">
+                <strong>首选单满</strong> {{ selectedMon.tasteRec.main }} · <strong>备选/分摊</strong> {{ selectedMon.tasteRec.sub }} · <strong>建议嫌弃</strong> {{ selectedMon.tasteRec.hate }}
+              </span>
+            </div>
+            <div class="dm-taste-note">
+              规则：用彩虹能量方块开口味必带 1 项天然喜欢（+10.0%）与 1 项嫌弃（-20.0%）。同味起步再喂 1 颗为 +10.9%、6 颗 +14.9%、16 颗封顶 +20.0%（若从其他天然味改喂主攻需 10 颗起至 25 颗封顶）；最多双味且正向合计 ≤ +20%，将嫌弃洗到废攻即零副作用。
+            </div>
+          </div>
+
           <!-- 神兽获取 / 形态条件 / 野生分布 -->
           <div v-if="selectedMon.legendInfo" class="dm-section">
             <div class="dm-sec-title">神兽获取方式</div>
             <div class="dm-kv-list">
               <div><span class="pc-meta">地点：</span><strong>{{ selectedMon.legendInfo.place }}</strong></div>
+              <div v-if="selectedMon.legendInfo.roamChapters">
+                <span class="pc-meta">游走刷新章节：</span><strong>{{ selectedMon.legendInfo.roamChapters }}</strong>
+              </div>
               <div><span class="pc-meta">天气 / 时段：</span>{{ selectedMon.legendInfo.env }}</div>
               <div><span class="pc-meta">解锁条件：</span>{{ selectedMon.legendInfo.cond }}</div>
               <div v-if="selectedMon.legendInfo.elite !== '-'"><span class="pc-meta">精英强度系数：</span>{{ selectedMon.legendInfo.elite }}</div>
@@ -432,7 +451,7 @@ function clearFilters() {
           </div>
 
           <div v-if="selectedMon.habitats.length" class="dm-section">
-            <div class="dm-sec-title">常见野生出没</div>
+            <div class="dm-sec-title">获取与出没地点</div>
             <div class="dm-chips">
               <span v-for="h in selectedMon.habitats" :key="h" class="pc-tag">{{ h }}</span>
             </div>
@@ -744,6 +763,27 @@ function clearFilters() {
   gap: 4px;
   font-size: var(--pc-fs-sm);
   line-height: 1.5;
+}
+
+.dm-taste-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--pc-r-sm);
+  background: var(--vp-c-bg-soft);
+  border: 1px solid var(--pc-border);
+  font-size: var(--pc-fs-xs);
+  line-height: 1.55;
+  color: var(--vp-c-text-1);
+}
+
+.dm-taste-note {
+  margin-top: 6px;
+  font-size: var(--pc-fs-xs);
+  line-height: 1.5;
+  color: var(--pc-muted);
 }
 
 .dm-text {

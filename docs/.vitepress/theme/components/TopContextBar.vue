@@ -4,8 +4,8 @@ import { useRoute, withBase } from 'vitepress';
 import chaptersData from '../../data/chapters.json';
 import {
   casinoTab,
+  challengeRegion,
   farmingTab,
-  legendaryView,
   pokedexRegion,
   priorityTier,
   progressionRegion,
@@ -42,7 +42,7 @@ const pageKind = computed(() => {
   const p = path.value;
   if (p.endsWith('/guide/progression-teams')) return 'progression';
   if (p.endsWith('/guide/farming')) return 'farming';
-  if (p.endsWith('/guide/legendary-route')) return 'legendary';
+  if (p.endsWith('/guide/legendary-challenges')) return 'challenges';
   if (
     p.endsWith('/guide/shiny-priority') ||
     p.endsWith('/guide/rank-priority') ||
@@ -116,28 +116,20 @@ const pageKind = computed(() => {
       </div>
     </template>
 
-    <!-- 从零神兽：顶栏切换滚雪球路线 / 单 Boss 速查 -->
-    <template v-else-if="pageKind === 'legendary'">
-      <div class="ctx-group" role="tablist" aria-label="切换神兽路线视图">
+    <!-- 神兽挑战：顶栏按 5 大地区筛选 -->
+    <template v-else-if="pageKind === 'challenges'">
+      <div class="ctx-group" role="tablist" aria-label="按地区筛选神兽挑战">
         <button
+          v-for="r in DEX_REGIONS"
+          :key="r.key"
           type="button"
           role="tab"
-          :aria-selected="legendaryView === 'snowball'"
+          :aria-selected="challengeRegion === r.key"
           class="ctx-btn"
-          :class="{ active: legendaryView === 'snowball' }"
-          @click="legendaryView = 'snowball'"
+          :class="{ active: challengeRegion === r.key }"
+          @click="challengeRegion = r.key"
         >
-          滚雪球全收集路线
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="legendaryView === 'lookup'"
-          class="ctx-btn"
-          :class="{ active: legendaryView === 'lookup' }"
-          @click="legendaryView = 'lookup'"
-        >
-          单 Boss Top 10 速查
+          {{ r.zh }}
         </button>
       </div>
     </template>

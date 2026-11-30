@@ -31,7 +31,13 @@ const teamCards: HomeCard[] = [
     spriteId: 384,
     title: '从零神兽',
     link: '/guide/legendary-route',
-    desc: '4 只非传说起步滚雪球 60/60 捕获追踪（含无骑士蜗牛全季节方案），附单 Boss 速查。'
+    desc: '4 只纯常规起步滚雪球 60/60 捕获追踪，含无骑士蜗牛全季节 9 波方案。'
+  },
+  {
+    spriteId: 487,
+    title: '神兽挑战',
+    link: '/guide/legendary-challenges',
+    desc: '全 60 神兽普通 + 精英 I~V 阶 Top 10 配队，逐只标明最低口味、异色与宝石阶数。'
   },
   {
     spriteId: 445,
@@ -73,7 +79,7 @@ const dataCards: HomeCard[] = [
     spriteId: 25,
     title: '图鉴大全',
     link: '/reference/pokedex',
-    desc: '全 728 只宝可梦分类检索，含单球捕获率、进化链、多形态与神兽获取。'
+    desc: '全 728 只分类检索，含口味推荐、游走刷新章节、关键道具掉落率与捕获进化信息。'
   },
   {
     spriteId: 137,
@@ -104,7 +110,7 @@ const dataCards: HomeCard[] = [
         <span class="home-group-bar" />
         <h2 class="home-group-title">阵容配队</h2>
       </div>
-      <div class="home-grid-5">
+      <div class="home-grid-3">
         <a v-for="c in teamCards" :key="c.link" class="home-card" :href="withBase(c.link)">
           <div class="hc-top">
             <div class="hc-sprite">

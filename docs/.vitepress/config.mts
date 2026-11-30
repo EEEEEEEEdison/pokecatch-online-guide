@@ -28,6 +28,7 @@ export default defineConfig({
           { text: '地区开荒', link: '/guide/progression-teams' },
           { text: '挂机资源', link: '/guide/farming' },
           { text: '从零神兽', link: '/guide/legendary-route' },
+          { text: '神兽挑战', link: '/guide/legendary-challenges' },
           { text: '地下通道', link: '/guide/underground' },
           { text: '糖果工厂', link: '/guide/candy-factory' }
         ]

@@ -639,6 +639,11 @@ function onImgError() {
   white-space: nowrap;
 }
 
+.ps-avatar-chip.highlight .ps-avatar-cap {
+  color: var(--pc-warn);
+  font-weight: 600;
+}
+
 /* Mini（简短配置行） */
 .ps-mini {
   display: inline-flex;

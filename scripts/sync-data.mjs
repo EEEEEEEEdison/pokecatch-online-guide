@@ -375,18 +375,18 @@ const WEATHER_ZH_MAP = {
   gale: '强风'
 };
 const ITEM_COND_ZH_MAP = {
-  auroraticket: '获取诞生之岛船票',
-  'adamant-orb': '在天冠山获取金刚宝珠',
-  'lustrous-orb': '在天冠山获取白玉宝珠',
-  'griseous-orb': '击败精英 I 阶骑拉帝纳获取白金宝珠',
-  'light-stone': '在古代城堡获取光明石',
-  'dark-stone': '在古代城堡获取黑暗石',
-  'douse-drive': '击败精英 II 阶盖诺赛克特获取水流卡带',
-  'shock-drive': '击败精英 III 阶盖诺赛克特获取闪电卡带',
-  'burn-drive': '击败精英 I 阶盖诺赛克特获取火焰卡带',
-  'chill-drive': '击败精英 IV 阶盖诺赛克特获取冰冻卡带',
-  'reveal-glass': '在 14 号道路获取现形镜',
-  gracidea: '白天携带谢米前往花苑镇花田获取葛拉西蒂亚花'
+  auroraticket: '在对战塔商店兑换诞生之岛船票（需 40 层解锁，1,000 BP）',
+  'adamant-orb': '在 Ch.51 / Ch.58 天冠山刷图掉落金刚宝珠（掉落率 5%，需集齐三湖神）',
+  'lustrous-orb': '在 Ch.51 / Ch.58 天冠山刷图掉落白玉宝珠（掉落率 5%，需集齐三湖神）',
+  'griseous-orb': '击败精英 I 阶骑拉帝纳获取白金宝珠（通关必得）',
+  'light-stone': '在 Ch.70 古代城刷图掉落光明石（掉落率 5%）',
+  'dark-stone': '在 Ch.70 古代城刷图掉落黑暗石（掉落率 5%）',
+  'douse-drive': '击败精英 II 阶盖诺赛克特获取水流卡带（通关必得）',
+  'shock-drive': '击败精英 III 阶盖诺赛克特获取闪电卡带（通关必得）',
+  'burn-drive': '击败精英 I 阶盖诺赛克特获取火焰卡带（通关必得）',
+  'chill-drive': '击败精英 IV 阶盖诺赛克特获取冰冻卡带（通关必得）',
+  'reveal-glass': '在 Ch.84 14 号道路刷图掉落现形镜（掉落率 10%，需拥有土地云）',
+  gracidea: '白天携带谢米前往 Ch.50 花苑花田获取葛拉西蒂亚花（掉落率 100%）'
 };
 const MOVES_ZH_MAP = {
   overheat: '过热',
@@ -733,8 +733,8 @@ for (const [srcRel, dstName, transform] of refTransforms) {
       } else if (st.kind === 'static' && st.id) {
         const conds = [];
         if (st.night) conds.push('夜晚');
-        if (st.needs === 'soul' && st.needN) conds.push(`需先捕获 ${st.needN} 只幽灵系激活`);
-        else if (st.needs === 'axew-fang' && st.needN) conds.push(`需集齐 ${st.needN} 个牙牙之牙`);
+        if (st.needs === 'soul' && st.needN) conds.push(`需刷神奥幽灵系收集 ${st.needN} 个灵魂，单次掉落率 20%`);
+        else if (st.needs === 'axew-fang' && st.needN) conds.push(`需在 Ch.73 吹寄洞穴收集 ${st.needN} 个牙牙之牙，单次掉落率 10%`);
         const suffix = conds.length ? `·${conds.join('，')}` : '';
         addHabitat(st.id, `Ch.${chNo} ${placeZh}（定点${suffix}）`, 0);
         if (st.id === 442) {
@@ -742,6 +742,25 @@ for (const [srcRel, dstName, transform] of refTransforms) {
         }
       } else if (st.kind === 'egg' && st.id) {
         addHabitat(st.id, `Ch.${chNo} ${placeZh}（剧情赠蛋）`, 1);
+      }
+
+      // 刷图掉落特殊蛋（玛纳霏 / 燃烧虫）
+      if (st.loot) {
+        for (const [lk, lv] of Object.entries(st.loot)) {
+          if (lk.startsWith('egg:')) {
+            const eggMonId = Number(lk.slice(4));
+            const pct = Math.round(((typeof lv === 'object' ? lv.p : lv) ?? 1) * 100);
+            const extra = [];
+            if (lv?.skies?.includes('sun')) extra.push('大晴天');
+            if (lv?.eggs) extra.push(`累计孵蛋 ≥ ${lv.eggs} 颗`);
+            if (lv?.badge) extra.push(`需通关${tZh(lv.badge).replace(/冠军|大师/g, '')}联盟`);
+            addHabitat(
+              eggMonId,
+              `Ch.${chNo} ${placeZh}（刷图掉蛋·掉落率 ${pct}%${extra.length ? '，' + extra.join('、') : ''}）`,
+              0
+            );
+          }
+        }
       }
 
       if (st.gift) {
@@ -772,12 +791,18 @@ for (const [srcRel, dstName, transform] of refTransforms) {
     wildPlacesByMon.set(mid, sorted);
   }
 
-  // 进化链正反向映射
+  // 进化链正反向映射（为刷图掉落进化道具补全掉落概率）
+  const DROP_ITEM_NOTE = {
+    'deep-sea-tooth': '（Ch.34 弃船刷图掉落，掉落率 10%）',
+    'deep-sea-scale': '（Ch.41 海底刷图掉落，掉落率 10%）',
+    'prism-scale': '（Ch.40 冰之间刷图掉落，掉落率 10%）'
+  };
   const evoFromMap = new Map();
   const evoToMap = new Map();
   const formatEvoCond = (e) => {
-    if (e.itemNameZh) return `道具：${e.itemNameZh}`;
-    if (e.item) return `道具：${tZh(e.item)}`;
+    const dropNote = e.item && DROP_ITEM_NOTE[e.item] ? DROP_ITEM_NOTE[e.item] : '';
+    if (e.itemNameZh) return `道具：${e.itemNameZh}${dropNote}`;
+    if (e.item) return `道具：${tZh(e.item)}${dropNote}`;
     if (e.party) return `队伍携带${pokeNameById(e.party)}时升级`;
     if (e.level) return `Lv.${e.level}`;
     return '特殊条件';
@@ -810,20 +835,51 @@ for (const [srcRel, dstName, transform] of refTransforms) {
     });
   }
 
+  // 计算每组游走传说真实可刷新的章节号（严格按原版 Roaming：联盟前且含室外野生路线）
+  const isOutdoorStep = (s, chIdx) =>
+    s.indoor != null ? !s.indoor : !(g.DAYTIME?.indoorNode?.({ ...s, ch: chIdx }) ?? /cave|gym/.test(s.bg || ''));
+  const formatChRanges = (nums) => {
+    if (!nums.length) return '';
+    const segs = [];
+    let start = nums[0];
+    let prev = nums[0];
+    for (let i = 1; i < nums.length; i++) {
+      if (nums[i] === prev + 1) {
+        prev = nums[i];
+      } else {
+        segs.push(start === prev ? `Ch.${start}` : `Ch.${start}~Ch.${prev}`);
+        start = prev = nums[i];
+      }
+    }
+    segs.push(start === prev ? `Ch.${start}` : `Ch.${start}~Ch.${prev}`);
+    return segs.join('、');
+  };
+
   const roamingSet = new Set();
   const roamWeather = cfgRaw.ROAMING?.WEATHER || {};
-  for (const g of cfgRaw.ROAMING?.GROUPS || []) {
-    const regKey = g.regions?.[0] || 'johto';
+  for (const grp of cfgRaw.ROAMING?.GROUPS || []) {
+    const regKey = grp.regions?.[0] || 'johto';
     const regZh = REGION_ZH_MAP[regKey] || regKey;
-    for (const id of g.ids || []) {
+    const regChs = ST.chaptersOf(regKey) || [];
+    const firstLeague = Math.min(...regChs.filter((i) => ST.CHAPTERS[i]?.league));
+    const roamChNums = regChs
+      .filter(
+        (ci) =>
+          ci < firstLeague &&
+          (ST.CHAPTERS[ci]?.steps || []).some((s) => s.kind === 'route' && s.wild > 0 && isOutdoorStep(s, ci))
+      )
+      .map((ci) => ci + 1);
+    const chRangeText = formatChRanges(roamChNums);
+    for (const id of grp.ids || []) {
       roamingSet.add(id);
       if (!legendInfoMap.has(id)) {
         const w = roamWeather[String(id)];
         legendInfoMap.set(id, {
-          place: `${regZh}全区游走（每次停留 15 分钟）`,
+          place: `${regZh}游走 · ${chRangeText}（每 15 分钟换章）`,
+          roamChapters: chRangeText,
           env: w ? WEATHER_ZH_MAP[w] || w : '无固定天气',
-          cond: `通关${regZh}联盟`,
-          elite: '-'
+          cond: `通关${regZh}联盟（仅在联盟前室外路线章刷新）`,
+          elite: eliteP[String(id)] != null ? String(eliteP[String(id)]) : '-'
         });
       }
     }
@@ -895,16 +951,63 @@ for (const [srcRel, dstName, transform] of refTransforms) {
     }
 
     // 取最高威力前 4 个招式
-    const topMoves = (p.learn || [])
+    const learnedMoves = (p.learn || [])
       .map(([lv, key]) => {
         const m = moveMap[key];
         if (!m || !m.power) return null;
-        return { lv, nameZh: m.nameZh, type: m.type, typeZh: m.typeZh, power: m.power };
+        return { lv, nameZh: m.nameZh, type: m.type, typeZh: m.typeZh, cat: m.cat, power: m.power };
       })
-      .filter(Boolean)
+      .filter(Boolean);
+
+    const topMoves = [...learnedMoves]
       .sort((a, b) => b.power - a.power)
       .filter((m, i, arr) => arr.findIndex((x) => x.nameZh === m.nameZh) === i)
       .slice(0, 4);
+
+    // 按实际最高威力招式与面板计算合法口味推荐（原版单只总上限 +20%，最多双味分摊；辣=物攻 酸=物防 涩=特攻 苦=特防 甜=速度）
+    const st = p.stats || { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+    const pTypes = p.types || [];
+    let bestPhys = 0;
+    let bestSpec = 0;
+    for (const m of learnedMoves) {
+      const stab = pTypes.includes(m.type) ? 1.5 : 1;
+      const effP = m.power * stab;
+      if (m.cat === 'phys' && effP > bestPhys) bestPhys = effP;
+      if (m.cat === 'spec' && effP > bestSpec) bestSpec = effP;
+    }
+    const physScore = (st.atk || 1) * (bestPhys || 40);
+    const specScore = (st.spa || 1) * (bestSpec || 40);
+    const altStat = st.spe >= 90 ? '甜（速度）' : st.def >= st.spd ? '酸（物防）' : '苦（特防）';
+    let tasteRec;
+    if (physScore >= specScore * 1.12) {
+      tasteRec = {
+        role: '物攻手',
+        main: '辣（物攻 +20%）',
+        sub: altStat,
+        hate: '涩（特攻 -20%）'
+      };
+    } else if (specScore >= physScore * 1.12) {
+      tasteRec = {
+        role: '特攻手',
+        main: '涩（特攻 +20%）',
+        sub: altStat,
+        hate: '辣（物攻 -20%）'
+      };
+    } else if (st.atk >= st.spa) {
+      tasteRec = {
+        role: '双刀偏物攻',
+        main: '辣（物攻 +20%）',
+        sub: altStat,
+        hate: '涩（特攻 -20%）'
+      };
+    } else {
+      tasteRec = {
+        role: '双刀偏特攻',
+        main: '涩（特攻 +20%）',
+        sub: altStat,
+        hate: '辣（物攻 -20%）'
+      };
+    }
 
     return {
       id: p.id,
@@ -915,7 +1018,7 @@ for (const [srcRel, dstName, transform] of refTransforms) {
       cat,
       types: p.types || [],
       typesZh: p.typesZh || [],
-      stats: p.stats || { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+      stats: st,
       bst: p.bst || 0,
       baseExp: p.baseExp || 0,
       captureRate: rawRate,
@@ -926,7 +1029,8 @@ for (const [srcRel, dstName, transform] of refTransforms) {
       habitats,
       legendInfo: legendInfoMap.get(p.id) || (isLegOrMyth ? legendInfoMap.get(p.num) : null) || null,
       formNote: p.id === 90025 ? '特别个体（无法进化）' : formatFormNote(p),
-      topMoves,
+      topMoves: topMoves.map(({ lv, nameZh: mn, type, typeZh, power }) => ({ lv, nameZh: mn, type, typeZh, power })),
+      tasteRec,
       genusZh: p.genusZh || '',
       flavorZh: p.flavorZh || '',
       height: p.height || 0,
