@@ -98,6 +98,12 @@ const dataCards: HomeCard[] = [
     title: '游戏城',
     link: '/reference/casino',
     desc: '老虎机倍率省钱速算、5 区奖品独占避坑表与弹珠机闪光保底。'
+  },
+  {
+    spriteId: 201,
+    title: '解密方法',
+    link: '/reference/secrets',
+    desc: '6 处传说石碑盲文/图腾破译、隐藏机关、特殊收集与 Lv.101 彩蛋汇总。'
   }
 ];
 </script>
@@ -135,43 +141,41 @@ const dataCards: HomeCard[] = [
       </div>
     </section>
 
-    <div class="home-split-row">
-      <section class="home-group">
-        <div class="home-group-head">
-          <span class="home-group-bar" />
-          <h2 class="home-group-title">优先养成</h2>
-        </div>
-        <div class="home-grid-3">
-          <a v-for="c in growthCards" :key="c.link" class="home-card" :href="withBase(c.link)">
-            <div class="hc-top">
-              <div class="hc-sprite">
-                <img :src="spriteUrl(c.spriteId)" :alt="c.title" width="44" height="44" loading="lazy" decoding="async" />
-              </div>
-              <span class="hc-title">{{ c.title }}</span>
+    <section class="home-group">
+      <div class="home-group-head">
+        <span class="home-group-bar" />
+        <h2 class="home-group-title">优先养成</h2>
+      </div>
+      <div class="home-grid-3">
+        <a v-for="c in growthCards" :key="c.link" class="home-card" :href="withBase(c.link)">
+          <div class="hc-top">
+            <div class="hc-sprite">
+              <img :src="spriteUrl(c.spriteId)" :alt="c.title" width="44" height="44" loading="lazy" decoding="async" />
             </div>
-            <p class="hc-desc">{{ c.desc }}</p>
-          </a>
-        </div>
-      </section>
+            <span class="hc-title">{{ c.title }}</span>
+          </div>
+          <p class="hc-desc">{{ c.desc }}</p>
+        </a>
+      </div>
+    </section>
 
-      <section class="home-group">
-        <div class="home-group-head">
-          <span class="home-group-bar" />
-          <h2 class="home-group-title">数据资料</h2>
-        </div>
-        <div class="home-grid-3">
-          <a v-for="c in dataCards" :key="c.link" class="home-card" :href="withBase(c.link)">
-            <div class="hc-top">
-              <div class="hc-sprite">
-                <img :src="spriteUrl(c.spriteId)" :alt="c.title" width="44" height="44" loading="lazy" decoding="async" />
-              </div>
-              <span class="hc-title">{{ c.title }}</span>
+    <section class="home-group">
+      <div class="home-group-head">
+        <span class="home-group-bar" />
+        <h2 class="home-group-title">数据资料</h2>
+      </div>
+      <div class="home-grid-4">
+        <a v-for="c in dataCards" :key="c.link" class="home-card" :href="withBase(c.link)">
+          <div class="hc-top">
+            <div class="hc-sprite">
+              <img :src="spriteUrl(c.spriteId)" :alt="c.title" width="44" height="44" loading="lazy" decoding="async" />
             </div>
-            <p class="hc-desc">{{ c.desc }}</p>
-          </a>
-        </div>
-      </section>
-    </div>
+            <span class="hc-title">{{ c.title }}</span>
+          </div>
+          <p class="hc-desc">{{ c.desc }}</p>
+        </a>
+      </div>
+    </section>
 
     <!-- 低调置于底部的评测规则卡片与版本来源信息 -->
     <footer class="home-footnote">

@@ -10,6 +10,7 @@ export type ShinyTierFilterKey = 'all' | 'S' | 'A' | 'B';
 export type RankPoolKey = 'legend' | 'rare' | 'uncommon';
 export type TypeCategoryKey = 'all' | 'regular' | 'legend';
 export type UndergroundThemeKey = 'flooded' | 'volcanic' | 'crystal' | 'dark' | 'ancient' | 'galleries';
+export type SecretCategoryKey = 'all' | 'riddles' | 'mechanics' | 'collection' | 'easter';
 export type TeamIconSizeKey = 'sm' | 'md' | 'lg';
 
 const ICON_SIZE_STORAGE = 'pc-team-icon-size-v1';
@@ -25,6 +26,7 @@ export const shinyTier = ref<ShinyTierFilterKey>('all');
 export const rankPool = ref<RankPoolKey>('legend');
 export const typeCategory = ref<TypeCategoryKey>('all');
 export const undergroundTheme = ref<UndergroundThemeKey>('flooded');
+export const secretCategory = ref<SecretCategoryKey>('all');
 export const teamIconSize = ref<TeamIconSizeKey>('md');
 
 let iconSizeLoaded = false;

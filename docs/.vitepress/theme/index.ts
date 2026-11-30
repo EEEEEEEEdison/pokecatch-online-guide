@@ -22,6 +22,7 @@ import BlocBossView from './components/BlocBossView.vue';
 import TastePriorityView from './components/TastePriorityView.vue';
 import RankPriorityView from './components/RankPriorityView.vue';
 import ShinyPriorityView from './components/ShinyPriorityView.vue';
+import SecretsGuideView from './components/SecretsGuideView.vue';
 import './custom.css';
 
 export default {
@@ -49,5 +50,6 @@ export default {
     app.component('TastePriorityView', TastePriorityView);
     app.component('RankPriorityView', RankPriorityView);
     app.component('ShinyPriorityView', ShinyPriorityView);
+    app.component('SecretsGuideView', SecretsGuideView);
   }
 } satisfies Theme;

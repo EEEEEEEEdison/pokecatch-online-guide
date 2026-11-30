@@ -47,7 +47,8 @@ export default defineConfig({
         items: [
           { text: '属性强度', link: '/guide/type-tier-list' },
           { text: '图鉴大全', link: '/reference/pokedex' },
-          { text: '游戏城', link: '/reference/casino' }
+          { text: '游戏城', link: '/reference/casino' },
+          { text: '解密方法', link: '/reference/secrets' }
         ]
       }
     ],

@@ -11,12 +11,14 @@ import {
   priorityTier,
   progressionRegion,
   rankPool,
+  secretCategory,
   shinyTier,
   typeCategory,
   undergroundTheme,
   type PokedexRegionKey,
   type RankPoolKey,
   type RegionKey,
+  type SecretCategoryKey,
   type ShinyTierFilterKey,
   type UndergroundThemeKey
 } from '../utils/pageContext';
@@ -73,6 +75,7 @@ const pageKind = computed(() => {
   if (p.endsWith('/guide/type-tier-list')) return 'type-tier';
   if (p.endsWith('/reference/pokedex')) return 'pokedex';
   if (p.endsWith('/reference/casino')) return 'casino';
+  if (p.endsWith('/reference/secrets')) return 'secrets';
   if (p === '/' || p.endsWith('/pokecatch-online-guide') || p.endsWith('/pokecatch-online-guide/')) {
     return 'home';
   }
@@ -332,6 +335,30 @@ const pageKind = computed(() => {
           @click="casinoTab = 'pachi'"
         >
           弹珠机保底
+        </button>
+      </div>
+    </template>
+
+    <!-- 解密方法：顶栏按解密类型筛选 -->
+    <template v-else-if="pageKind === 'secrets'">
+      <div class="ctx-group" role="tablist" aria-label="按解密类型筛选">
+        <button
+          v-for="c in ([
+            { key: 'all', zh: '全部' },
+            { key: 'riddles', zh: '石碑谜题' },
+            { key: 'mechanics', zh: '隐藏机关' },
+            { key: 'collection', zh: '特殊收集' },
+            { key: 'easter', zh: '彩蛋机制' }
+          ] as { key: SecretCategoryKey; zh: string }[])"
+          :key="c.key"
+          type="button"
+          role="tab"
+          :aria-selected="secretCategory === c.key"
+          class="ctx-btn"
+          :class="{ active: secretCategory === c.key }"
+          @click="secretCategory = c.key"
+        >
+          {{ c.zh }}
         </button>
       </div>
     </template>

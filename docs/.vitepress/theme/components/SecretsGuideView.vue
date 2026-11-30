@@ -1,0 +1,885 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import PokemonSlot from './PokemonSlot.vue';
+import { secretCategory, type SecretCategoryKey } from '../utils/pageContext';
+
+type CategoryMeta = {
+  key: Exclude<SecretCategoryKey, 'all'>;
+  title: string;
+  badge: string;
+};
+
+interface SecretItem {
+  id: string;
+  category: Exclude<SecretCategoryKey, 'all'>;
+  title: string;
+  region: string;
+  location: string;
+  cipherType?: string;
+  cipherText?: string;
+  cipherMeaning?: string;
+  prereq: string;
+  method: string[];
+  note?: string;
+  statusTag?: { label: string; tone: 'ok' | 'warn' | 'neutral' | 'purple' };
+  pokemonIds: number[];
+}
+
+const CATEGORIES: CategoryMeta[] = [
+  { key: 'riddles', title: '石碑门扉谜题（6 处）', badge: '密文破译' },
+  { key: 'mechanics', title: '隐藏机关与遮蔽剧情（5 项）', badge: '机关 / 道具' },
+  { key: 'collection', title: '特殊条件收集与形态（9 项）', badge: '限定条件' },
+  { key: 'easter', title: '隐藏成就、机制与彩蛋（4 项）', badge: '机制 / 彩蛋' }
+];
+
+const BRAILLE_MAP: { ch: string; br: string }[] = [
+  { ch: 'A', br: '⠁' }, { ch: 'B', br: '⠃' }, { ch: 'C', br: '⠉' }, { ch: 'D', br: '⠙' },
+  { ch: 'E', br: '⠑' }, { ch: 'F', br: '⠋' }, { ch: 'G', br: '⠛' }, { ch: 'H', br: '⠓' },
+  { ch: 'I', br: '⠊' }, { ch: 'J', br: '⠚' }, { ch: 'K', br: '⠅' }, { ch: 'L', br: '⠇' },
+  { ch: 'M', br: '⠍' }, { ch: 'N', br: '⠝' }, { ch: 'O', br: '⠕' }, { ch: 'P', br: '⠏' },
+  { ch: 'Q', br: '⠟' }, { ch: 'R', br: '⠗' }, { ch: 'S', br: '⠎' }, { ch: 'T', br: '⠞' },
+  { ch: 'U', br: '⠥' }, { ch: 'V', br: '⠧' }, { ch: 'W', br: '⠺' }, { ch: 'X', br: '⠭' },
+  { ch: 'Y', br: '⠽' }, { ch: 'Z', br: '⠵' }
+];
+
+const SECRETS: SecretItem[] = [
+  // 1. 石碑门扉谜题（6 处）
+  {
+    id: 'riddle-regirock',
+    category: 'riddles',
+    title: '雷吉洛克（#377）石碑门',
+    region: '丰缘',
+    location: '沙漠遗迹（Ch.37 111号道路附近）',
+    cipherType: '盲文',
+    cipherText: '⠁ ⠋⠊⠛⠓⠞⠊⠝⠛ ⠏⠕⠅⠑⠍⠕⠝',
+    cipherMeaning: 'A Fighting Pokémon（一只格斗属性宝可梦）',
+    prereq: '获得丰缘平衡徽章',
+    method: [
+      '将任意一只格斗属性宝可梦放入冒险队伍。',
+      '进入沙漠遗迹石碑房间，点击「展示宝可梦」并选择该格斗属性宝可梦。',
+      '门永久开启，即可挑战雷吉洛克。'
+    ],
+    note: '选错宝可梦无惩罚，可重复尝试。',
+    pokemonIds: [377]
+  },
+  {
+    id: 'riddle-regice',
+    category: 'riddles',
+    title: '雷吉艾斯（#378）石碑门',
+    region: '丰缘',
+    location: '小岛横穴（105-106号水路附近）',
+    cipherType: '盲文',
+    cipherText: '⠺⠁⠊⠞',
+    cipherMeaning: 'Wait（等待）',
+    prereq: '获得丰缘拳击徽章',
+    method: [
+      '进入小岛横穴石碑房间，不要选择展示宝可梦。',
+      '点击「等待」按钮，保持在房间内等待满 120 秒（2 分钟）。',
+      '倒计时结束后门会自动开启。'
+    ],
+    note: '源码计时常量 RIDDLE_WAIT 为 120,000 毫秒（2 分钟）。',
+    pokemonIds: [378]
+  },
+  {
+    id: 'riddle-registeel',
+    category: 'riddles',
+    title: '雷吉斯奇鲁（#379）石碑门',
+    region: '丰缘',
+    location: '古代墓穴（120号道路附近）',
+    cipherType: '盲文',
+    cipherText: '⠁ ⠋⠇⠽⠊⠝⠛ ⠏⠕⠅⠑⠍⠕⠝',
+    cipherMeaning: 'A Flying Pokémon（一只飞行属性宝可梦）',
+    prereq: '获得丰缘羽毛徽章',
+    method: [
+      '将任意一只飞行属性宝可梦放入冒险队伍。',
+      '进入古代墓穴石碑房间，点击「展示宝可梦」并选择该飞行属性宝可梦。',
+      '门永久开启，即可挑战雷吉斯奇鲁。'
+    ],
+    pokemonIds: [379]
+  },
+  {
+    id: 'riddle-regigigas',
+    category: 'riddles',
+    title: '雷吉奇卡斯（#486）神殿门',
+    region: '神奥',
+    location: '雪峰神殿（冰河徽章附近）',
+    cipherType: '盲文',
+    cipherText: '⠞⠓⠑ ⠞⠓⠗⠑⠑ ⠛⠊⠁⠝⠞⠎',
+    cipherMeaning: 'The three giants（三尊巨人）',
+    prereq: '通关神奥联盟，且已捕获丰缘三神柱',
+    method: [
+      '在冒险队伍中同时携带雷吉洛克（#377）、雷吉艾斯（#378）与雷吉斯奇鲁（#379）。',
+      '进入雪峰神殿石碑房间，点击「展示宝可梦」并选择三者中任意一只。',
+      '系统校验全队集齐三神柱后开启神殿大门。'
+    ],
+    pokemonIds: [486, 377, 378, 379]
+  },
+  {
+    id: 'riddle-keldeo',
+    category: 'riddles',
+    title: '凯路迪欧（#647）石碑门',
+    region: '合众',
+    location: '雪花湿地',
+    cipherType: '未知图腾文字',
+    cipherText: 'THE THREE SWORDS',
+    cipherMeaning: 'The three swords（三把圣剑）',
+    prereq: '通关合众联盟，且已捕获三圣剑',
+    method: [
+      '在冒险队伍中同时携带勾帕路翁（#638）、代拉基翁（#639）与毕力吉翁（#640）。',
+      '进入雪花湿地石碑房间，点击「展示宝可梦」并选择三者中任意一只。',
+      '系统校验全队集齐三圣剑后开启门扉。'
+    ],
+    note: '石碑以像素风未知图腾字母图形显示英文。',
+    pokemonIds: [647, 638, 639, 640]
+  },
+  {
+    id: 'riddle-landorus',
+    category: 'riddles',
+    title: '土地云（#645）祠堂门',
+    region: '合众',
+    location: '丰饶之祠',
+    cipherType: '未知图腾文字',
+    cipherText: 'THE WIND AND THE LIGHTNING',
+    cipherMeaning: 'The wind and the lightning（风与雷电）',
+    prereq: '通关合众联盟，且已捕获龙卷云与雷电云',
+    method: [
+      '在冒险队伍中同时携带龙卷云（#641）与雷电云（#642）。',
+      '进入丰饶之祠石碑房间，点击「展示宝可梦」并选择其中任意一只。',
+      '门开启后可挑战土地云，并解锁后续 14 号道路现形镜掉落。'
+    ],
+    pokemonIds: [645, 641, 642]
+  },
+
+  // 2. 隐藏机关与遮蔽剧情（5 项）
+  {
+    id: 'mech-black-market',
+    category: 'mechanics',
+    title: '火箭队黑市（游戏城海报机关）',
+    region: '全地区',
+    location: '活动 › 游戏城背景墙',
+    prereq: '解锁游戏城且处于官方开放期',
+    statusTag: { label: '当前版本已关闭', tone: 'warn' },
+    method: [
+      '进入「游戏城」，观察舞台上方写有“大奖：柜台兑换多边兽”的海报（每隔 7 秒轻微晃动）。',
+      '点击海报将其掀起，此时提示“咦？海报没贴牢……后面有个按钮！”。',
+      '在 5 秒内点击海报背后的红色开关按钮，触发火箭队手下对话后即解锁「社交 › 黑市」。'
+    ],
+    note: '当前游戏配置 MARKET.OPEN 为 false，游戏内会提示“海报后面的通道被砌死了 / 黑市关门了”。',
+    pokemonIds: [137]
+  },
+  {
+    id: 'mech-silph-scope',
+    category: 'mechanics',
+    title: '宝可梦塔幽灵与嘎啦嘎啦显形',
+    region: '关都',
+    location: 'Ch.5 宝可梦塔 ↔ Ch.6 火箭队基地',
+    prereq: '推进主线至 Ch.5 宝可梦塔',
+    method: [
+      '初次进入 Ch.5 宝可梦塔时，幽灵系野生宝可梦与山顶的 Lv.45 嘎啦嘎啦处于隐蔽遮蔽状态（veil）。',
+      '前往 Ch.6 金黄市击败火箭队基地，自动取得关键道具「西尔佛检视镜」（silph-scope）。',
+      '返回 Ch.5 宝可梦塔即可显形并捕获幽灵系与嘎啦嘎啦，完成后获赠 Lv.30 卡拉卡拉。'
+    ],
+    pokemonIds: [105, 104]
+  },
+  {
+    id: 'mech-devon-scope',
+    category: 'mechanics',
+    title: '119 / 120 / 123 号道路隐形变隐龙',
+    region: '丰缘',
+    location: 'Ch.38 119号 / 120号 / 123号道路',
+    prereq: '推进主线至 Ch.38 羽毛徽章',
+    method: [
+      '变隐龙（#352）在上述三条道路默认隐形，不会出现在常规遇敌中。',
+      '推进 Ch.38 剧情与大吾交互，触发“大吾给你看了他的得文侦测镜”（devon-scope）。',
+      '解锁后即可在 119、120、123 号道路正常遇到并捕获变隐龙。'
+    ],
+    pokemonIds: [352]
+  },
+  {
+    id: 'mech-shoal-tide',
+    category: 'mechanics',
+    title: '浅滩洞窟潮汐与「冰之间」',
+    region: '丰缘',
+    location: 'Ch.40 浅滩洞窟 · 冰之间',
+    prereq: '推进至 Ch.40 心灵徽章',
+    method: [
+      '浅滩洞窟的潮汐每 3 小时在涨潮与退潮之间切换一次（地图和顶部状态栏会显示下次退潮时间）。',
+      '仅在「退潮」时段可进入隐藏区域「冰之间」。',
+      '退潮进入冰之间可遇到冰系宝可梦，并有 10% 概率掉落丑丑鱼的进化道具「美丽鳞片」（prism-scale）。'
+    ],
+    pokemonIds: [361, 363, 349, 350]
+  },
+  {
+    id: 'mech-roadblock',
+    category: 'mechanics',
+    title: '挡路机关与暴鲤龙静态剧情',
+    region: '关都 / 城都',
+    location: 'Ch.5 12号道路、Ch.18 36号道路、Ch.21 愤怒之湖',
+    prereq: '推进至对应主线章节',
+    method: [
+      '卡比兽（#143）：关都 Ch.5 12号道路（与 16 号道路）触发静态对战后捕获。',
+      '树才怪（#185）：城都 Ch.18 36号道路挡路的“奇怪的树”，触发战斗后捕获。',
+      '红色暴鲤龙（#130）：城都 Ch.21 愤怒之湖在暴雨天气下触发，必定为异色（Lv.58）。'
+    ],
+    pokemonIds: [143, 185, 130]
+  },
+
+  // 3. 特殊条件收集与形态（9 项）
+  {
+    id: 'col-spiritomb',
+    category: 'collection',
+    title: '花岩怪（#442）108 个灵魂封印',
+    region: '神奥',
+    location: 'Ch.52 209号道路 · 灵魂之塔',
+    prereq: '抵达神奥 Ch.52，收集 108 个灵魂',
+    method: [
+      '在神奥地区任意野外路线击败野生「幽灵」属性宝可梦，每次有 20% 概率掉落 1 个「灵魂」（soul）。',
+      '累计集齐 108 个灵魂后，在「夜晚」时段前往 Ch.52 灵魂之塔。',
+      '触发“108个灵魂苏醒”事件并挑战 Lv.30 花岩怪；首次完成任务后，209号道路也会解锁花岩怪野生池（1%）。'
+    ],
+    note: '未满 108 个灵魂或白天时段均无法触发灵魂之塔静态战。',
+    pokemonIds: [442]
+  },
+  {
+    id: 'col-rotom',
+    category: 'collection',
+    title: '洛托姆（#479）及 5 种电器形态',
+    region: '神奥',
+    location: 'Ch.50 森之洋馆 + 5 处神奥特定地点',
+    prereq: '需先在森之洋馆捕获基础洛托姆',
+    method: [
+      '第 1 步（本体）：在「夜晚」前往 Ch.50 森之洋馆，触发电视机静态遭遇捕获 Lv.20 洛托姆（#479）。',
+      '第 2 步（5 形态）：持有 #479 后，按下列地点+天气/时段有 25% 概率触发对应电器形态：',
+      '• 旋转（风扇 #47904）：Ch.50 山谷发电厂 + 雷暴。',
+      '• 清洗（洗衣机 #47902）：Ch.53 213号道路 + 下雨或雷暴。',
+      '• 切割（割草机 #47905）：Ch.53 自豪的后院 + 白天。',
+      '• 结冰（冰箱 #47903）：Ch.56 217号道路 + 夜晚 + 暴风雪。',
+      '• 加热（微波炉 #47901）：Ch.66 227号道路 + 大晴天或火山灰。'
+    ],
+    pokemonIds: [479, 47901, 47902, 47903, 47904, 47905]
+  },
+  {
+    id: 'col-unown',
+    category: 'collection',
+    title: '未知图腾（#201）全 28 形态刷新规律',
+    region: '城都 / 神奥',
+    location: '城都 · 阿露福遗迹 / 神奥 · 随意遗迹',
+    prereq: '解锁任意一座遗迹路线',
+    method: [
+      '28 种字母与符号并非全天随机，而是按时段与天气分组解锁：',
+      '• 全天基础（15 种）：A ~ O（其中 K ~ O 仅在白天出现，夜间会被 P ~ T 替代）。',
+      '• 夜晚专属（5 种）：P ~ T。',
+      '• 下雨 / 雷暴天气（4 种）：U ~ X。',
+      '• 雷暴天气专属（4 种）：Y、Z、!、?（随意遗迹白天明确屏蔽 ! 与 ?）。'
+    ],
+    note: '集齐全部 28 种形态可解锁城都成就边框「未知图腾」。',
+    pokemonIds: [201]
+  },
+  {
+    id: 'col-manaphy',
+    category: 'collection',
+    title: '玛纳霏（#490）与霏欧纳（#489）',
+    region: '神奥',
+    location: 'Ch.59 220号 / Ch.60 223号 / Ch.66 226号水路',
+    prereq: '通关神奥联盟 + 培育屋累计孵蛋 20 颗',
+    method: [
+      '完成神奥联盟（获得神奥冠军徽章）并在培育屋累计孵化满 20 颗蛋。',
+      '前往 220号、223号或 226号水路，宝可梦巡护员会赠送一颗蓝色半透明的「玛纳霏的蛋」（100% 触发一次）。',
+      '将孵出的玛纳霏（或霏欧纳）放进培育屋与百变怪配对，下出的蛋必定为霏欧纳（#489）。'
+    ],
+    pokemonIds: [490, 489]
+  },
+  {
+    id: 'col-larvesta',
+    category: 'collection',
+    title: '燃烧虫（#636）沙海太阳蛋',
+    region: '合众',
+    location: 'Ch.70 荒野名胜区',
+    prereq: '通关合众联盟',
+    method: [
+      '击败合众联盟冠军后，在「大晴天」（sun）天气下前往 Ch.70 荒野名胜区。',
+      '首次大晴天访问必定发现一颗炙热的燃烧虫蛋（自动送入培育屋或队列等待）。',
+      '此外，大晴天时荒野名胜区野生池也有 1% 概率直接遇到燃烧虫。'
+    ],
+    pokemonIds: [636]
+  },
+  {
+    id: 'col-axew',
+    category: 'collection',
+    title: '牙牙（#610）10 颗断牙巢穴',
+    region: '合众',
+    location: 'Ch.73 吹寄洞穴',
+    prereq: '抵达合众 Ch.73 喷射徽章',
+    method: [
+      '在 Ch.73 吹寄洞穴刷图探险，每次前进有 10% 概率拾取 1 颗「断牙」（axew-fang）。',
+      '累计拾取 10 颗断牙后，在洞穴深处触发牙牙（#610）巢穴静态遭遇战。'
+    ],
+    pokemonIds: [610]
+  },
+  {
+    id: 'col-arceus',
+    category: 'collection',
+    title: '阿尔宙斯（#493）与 16 块石板形态',
+    region: '神奥',
+    location: '世界 Boss（创世神殿）+ 地下通道',
+    prereq: '抵达神奥地区解锁世界 Boss',
+    method: [
+      '阿尔宙斯作为限时「世界 Boss」于每周五 18:00（巴黎时间）开启：前 3 天由全服玩家共同击破 4 条血条护盾，破盾后开启 24 小时捕获窗口。',
+      '16 种属性石板仅在「地下通道」挖掘或击败守卫时随机掉落（已拥有的石板不会重复掉落）。',
+      '在阿尔宙斯的资料卡中点击「给予石板」，会消耗石板并将该阿尔宙斯永久变为对应属性形态（每种形态限拥有 1 只）。'
+    ],
+    note: '集齐全部 17 种形态可解锁隐藏成就边框（见到阿尔宙斯前该边框条目隐藏）。',
+    pokemonIds: [493]
+  },
+  {
+    id: 'col-phenomena',
+    category: 'collection',
+    title: '合众「现象」独占与索罗亚「幻觉」',
+    region: '合众',
+    location: '合众各常规探索路线 / 迷幻森林',
+    prereq: '进入合众地区',
+    method: [
+      '合众普通路线每次遇敌有 5%~10% 概率触发地形「现象」，出现常规表以外的稀有宝可梦：',
+      '• 草丛晃动（草原/森林/城镇）：差不多娃娃（#531）、电飞鼠（#587）。',
+      '• 尘土扬起（洞穴/山地）：螺钉地鼠（#529）、龙头地鼠（#530）。',
+      '• 桥面黑影（码头/桥梁）：鸭宝宝（#580）、舞天鹅（#581）。',
+      '• 水面波纹（湖泊/海滩）：保姆曼波（#594）。',
+      '• 幻觉伪装：野生索罗亚（#570）与索罗亚克（#571）入场会伪装成同路线其他非传说宝可梦，攻击或触发特效后解除幻觉现出真身。'
+    ],
+    pokemonIds: [531, 587, 529, 530, 580, 581, 594, 570, 571]
+  },
+  {
+    id: 'col-moon-season',
+    category: 'collection',
+    title: '月相双岛与四季轮换形态',
+    region: '神奥 / 合众',
+    location: '满月岛 / 新月岛 / 合众各户外路线',
+    prereq: '通关神奥联盟 / 进入合众地区',
+    method: [
+      '克雷色利亚（#488）：通关神奥联盟后，仅在「满月」夜晚开放满月岛。',
+      '达克莱伊（#491）：需先拥有克雷色利亚，且仅在「新月」夜晚开放新月岛。',
+      '四季鹿（#585）与萌芽鹿（#586）：随游戏内春、夏、秋、冬四季轮换对应形态；部分合众野生池也会按季节切换。'
+    ],
+    pokemonIds: [488, 491, 585, 586]
+  },
+
+  // 4. 隐藏成就、机制与彩蛋（4 项）
+  {
+    id: 'east-badge-polish',
+    category: 'easter',
+    title: '擦拭徽章隐藏边框「擦得锃亮」',
+    region: '全地区',
+    location: '训练家卡 › 徽章盒',
+    prereq: '任意地区集齐 8 枚徽章',
+    statusTag: { label: '隐藏边框', tone: 'purple' },
+    method: [
+      '打开个人「训练家卡」，点击任意已集齐 8 枚徽章的地区徽章盒，进入擦拭界面。',
+      '徽章共有 4 档光泽度：暗淡 → 普通 → 闪亮 → 闪闪发光（不擦每周会下降 1 档）。',
+      '用鼠标或手指反复擦拭同地区的全部 8 枚徽章，使 8 枚同时达到「闪闪发光」，即自动解锁隐藏边框「擦得锃亮」（Faut que ça biche）。'
+    ],
+    pokemonIds: [25]
+  },
+  {
+    id: 'east-tastes',
+    category: 'easter',
+    title: '宝可方块隐藏口味解密（???）',
+    region: '合众',
+    location: '宝可梦资料卡 › 口味',
+    prereq: '抵达合众地区解锁口味系统',
+    method: [
+      '每只宝可梦固定有 1 个喜欢的口味（对应能力 +10%）和 1 个讨厌的口味（对应能力 -20%），初始全部显示为「???」。',
+      '喂食 1 颗「彩虹宝可方块」（mystery-candy）即可揭晓其喜恶口味；再次喂彩虹方块可重新随机抽取。',
+      '喂食对应颜色的宝可方块可将对应能力继续提升至最多 +20%（最多提升 2 项能力）。'
+    ],
+    note: '一旦把宝可梦与其他玩家在线交易，接收方的口味记录会重置回「???」。',
+    pokemonIds: [384]
+  },
+  {
+    id: 'east-shuckle-bidoof',
+    category: 'easter',
+    title: '壶壶与大牙狸 Lv.101 隐藏神技彩蛋',
+    region: '城都 / 神奥',
+    location: '图鉴 / 宝可梦资料卡 › 招式表',
+    prereq: 'v0.5.13 更新日志埋入的彩蛋',
+    statusTag: { label: '暂不可学（上限 Lv.100）', tone: 'neutral' },
+    method: [
+      'v0.5.13 更新日志提示“A secret awaits Shuckle and Bidoof…”。在游戏源码技能学习表 learnAll 中，两者在 Lv.101 各有 1 个专属彩蛋技能：',
+      '• 壶壶（#213）：Lv.101 学会「剧毒」（toxic）。',
+      '• 大牙狸（#399）：Lv.101 学会专属招式「成为神」（become-god）—— 一般属性物理招式，威力 999、命中 100。'
+    ],
+    note: '目前游戏等级上限 CONFIG.MAX_LEVEL 锁定为 100 级，正常流程暂时无法升到 101 级学会这两招，可在招式表预览。',
+    pokemonIds: [213, 399]
+  },
+  {
+    id: 'east-pikasquette',
+    category: 'easter',
+    title: "独一无二稀有度：Pika'Squette（#90025）",
+    region: '特殊',
+    location: '全图鉴特殊编号 #90025',
+    prereq: '非正常捕获流程获取',
+    statusTag: { label: 'Unique 稀有度', tone: 'purple' },
+    method: [
+      '在游戏常量 a.SPECIALS 中注册的唯一特殊个体，名为 Pika\'Squette（#90025），基于皮卡丘（#025）。',
+      '拥有全游戏独有的粉色「独一无二」（unique）稀有度标记，具有独立立绘与异色立绘资源。',
+      '源码中限制 unique 宝可梦无法在野外刷新、不可放入培育屋繁殖，也无法在黑市或交换板交易。'
+    ],
+    pokemonIds: [90025]
+  }
+];
+
+const query = ref('');
+const activeCategory = secretCategory;
+const showBrailleTable = ref(false);
+
+const normalizedQuery = computed(() => query.value.trim().toLowerCase());
+
+const categoryCounts = computed(() => {
+  const map: Record<SecretCategoryKey, number> = {
+    all: SECRETS.length,
+    riddles: 0,
+    mechanics: 0,
+    collection: 0,
+    easter: 0
+  };
+  for (const item of SECRETS) map[item.category]++;
+  return map;
+});
+
+const visibleGroups = computed(() => {
+  const q = normalizedQuery.value;
+  return CATEGORIES.filter((cat) => activeCategory.value === 'all' || activeCategory.value === cat.key)
+    .map((cat) => {
+      const items = SECRETS.filter((item) => {
+        if (item.category !== cat.key) return false;
+        if (!q) return true;
+        const haystack = [
+          item.title,
+          item.region,
+          item.location,
+          item.cipherType || '',
+          item.cipherText || '',
+          item.cipherMeaning || '',
+          item.prereq,
+          item.note || '',
+          ...item.method
+        ]
+          .join(' ')
+          .toLowerCase();
+        return haystack.includes(q);
+      });
+      return { ...cat, items };
+    })
+    .filter((g) => g.items.length > 0);
+});
+
+function clearSearch() {
+  query.value = '';
+  activeCategory.value = 'all';
+}
+</script>
+
+<template>
+  <div class="secrets-wrap">
+    <!-- 移动端分类切换（桌面端由顶栏切换） -->
+    <div class="pc-tabs pc-mobile-only" role="tablist" aria-label="解密分类切换" style="margin-bottom: 12px;">
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeCategory === 'all'"
+        class="pc-tab"
+        :class="{ active: activeCategory === 'all' }"
+        @click="activeCategory = 'all'"
+      >
+        全部 ({{ categoryCounts.all }})
+      </button>
+      <button
+        v-for="cat in CATEGORIES"
+        :key="cat.key"
+        type="button"
+        role="tab"
+        :aria-selected="activeCategory === cat.key"
+        class="pc-tab"
+        :class="{ active: activeCategory === cat.key }"
+        @click="activeCategory = cat.key"
+      >
+        {{ cat.title.replace(/（.*）/, '') }} ({{ categoryCounts[cat.key] }})
+      </button>
+    </div>
+
+    <!-- 搜索与汇总 -->
+    <div class="pc-panel secrets-toolbar">
+      <div class="secrets-search-row">
+        <input
+          v-model="query"
+          type="search"
+          class="pc-input secrets-search"
+          placeholder="搜索宝可梦、地区、石碑密文、道具或机关名称"
+          aria-label="搜索解密方法"
+        />
+        <button v-if="query || activeCategory !== 'all'" type="button" class="secrets-reset-btn" @click="clearSearch">
+          重置
+        </button>
+      </div>
+      <div class="secrets-stats">
+        <span>共收录 {{ SECRETS.length }} 项游戏解密、隐藏机关与彩蛋机制</span>
+        <button type="button" class="braille-toggle-btn" @click="showBrailleTable = !showBrailleTable">
+          {{ showBrailleTable ? '收起盲文对照表' : '查看盲文 A–Z 对照表' }}
+        </button>
+      </div>
+
+      <!-- 盲文速查对照表 -->
+      <div v-if="showBrailleTable" class="braille-ref-box">
+        <div class="braille-ref-head">
+          <strong>游戏石碑盲文对照表（A–Z）</strong>
+          <span class="pc-meta">简体中文界面石碑默认按英文拼写转码</span>
+        </div>
+        <div class="braille-grid">
+          <div v-for="b in BRAILLE_MAP" :key="b.ch" class="braille-cell">
+            <span class="braille-glyph">{{ b.br }}</span>
+            <span class="braille-letter">{{ b.ch }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 空状态 -->
+    <div v-if="visibleGroups.length === 0" class="pc-panel secrets-empty">
+      <p>没有匹配的解密内容。清空搜索词或切换全部分类后重试。</p>
+      <button type="button" class="secrets-reset-btn" @click="clearSearch">查看全部 {{ SECRETS.length }} 项</button>
+    </div>
+
+    <!-- 分类内容区 -->
+    <section v-for="group in visibleGroups" :key="group.key" class="secrets-group">
+      <div class="pc-section-title">
+        <span>{{ group.title }}</span>
+        <span class="pc-meta">{{ group.items.length }} 项 · {{ group.badge }}</span>
+      </div>
+
+      <div class="secrets-grid">
+        <article v-for="item in group.items" :key="item.id" class="pc-panel secret-card">
+          <header class="sc-head">
+            <div class="sc-title-col">
+              <div class="sc-badges">
+                <span class="sc-tag region">{{ item.region }}</span>
+                <span v-if="item.cipherType" class="sc-tag cipher">{{ item.cipherType }}</span>
+                <span v-if="item.statusTag" class="sc-tag" :class="item.statusTag.tone">
+                  {{ item.statusTag.label }}
+                </span>
+              </div>
+              <h2 class="sc-title">{{ item.title }}</h2>
+              <div class="sc-loc">{{ item.location }}</div>
+            </div>
+            <div class="sc-mons">
+              <PokemonSlot
+                v-for="pid in item.pokemonIds"
+                :key="pid"
+                :id="pid"
+                variant="avatar"
+                size="sm"
+              />
+            </div>
+          </header>
+
+          <!-- 密文区块（仅石碑谜题） -->
+          <div v-if="item.cipherText" class="sc-cipher-box">
+            <div class="sc-cipher-raw">{{ item.cipherText }}</div>
+            <div class="sc-cipher-meaning">释义：{{ item.cipherMeaning }}</div>
+          </div>
+
+          <div class="sc-prereq">
+            <span class="sc-label">前置条件</span>
+            <span>{{ item.prereq }}</span>
+          </div>
+
+          <ol class="sc-steps">
+            <li v-for="(step, idx) in item.method" :key="idx">{{ step }}</li>
+          </ol>
+
+          <div v-if="item.note" class="sc-note">
+            <strong>说明：</strong>{{ item.note }}
+          </div>
+        </article>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.secrets-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.secrets-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.secrets-search-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.secrets-search {
+  flex: 1;
+}
+
+.secrets-reset-btn,
+.braille-toggle-btn {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--pc-r-sm);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg);
+  color: var(--vp-c-text-1);
+  font-size: var(--pc-fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+
+.secrets-reset-btn:hover,
+.braille-toggle-btn:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
+
+.secrets-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--pc-fs-sm);
+  color: var(--pc-muted);
+}
+
+.braille-ref-box {
+  margin-top: 4px;
+  padding: 12px;
+  border-radius: var(--pc-r-md);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg);
+}
+
+.braille-ref-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: var(--pc-fs-sm);
+}
+
+.braille-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: 6px;
+}
+
+.braille-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 4px;
+  border-radius: var(--pc-r-sm);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg-soft);
+}
+
+.braille-glyph {
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.braille-letter {
+  font-size: var(--pc-fs-xs);
+  font-weight: 700;
+  color: var(--pc-muted);
+}
+
+.secrets-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.secrets-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 900px) {
+  .secrets-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.secret-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: var(--vp-c-bg);
+}
+
+.sc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.sc-title-col {
+  min-width: 0;
+  flex: 1;
+}
+
+.sc-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.sc-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--pc-r-pill);
+  font-size: var(--pc-fs-xs);
+  font-weight: 600;
+  background: var(--vp-c-bg-soft);
+  color: var(--pc-muted);
+  border: 1px solid var(--pc-border);
+}
+
+.sc-tag.region {
+  color: var(--vp-c-text-1);
+}
+
+.sc-tag.cipher {
+  color: var(--vp-c-brand-1);
+  border-color: var(--vp-c-brand-soft);
+  background: var(--vp-c-brand-soft);
+}
+
+.sc-tag.warn {
+  color: var(--pc-warn);
+  background: var(--pc-warn-bg);
+  border-color: transparent;
+}
+
+.sc-tag.purple {
+  color: var(--pc-purple);
+  background: var(--pc-purple-bg);
+  border-color: transparent;
+}
+
+.sc-tag.ok {
+  color: var(--pc-ok);
+  background: var(--pc-ok-bg);
+  border-color: transparent;
+}
+
+.sc-title {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  font-size: var(--pc-fs-lg) !important;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--vp-c-text-1);
+}
+
+.sc-loc {
+  margin-top: 2px;
+  font-size: var(--pc-fs-sm);
+  color: var(--pc-muted);
+}
+
+.sc-mons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 170px;
+  flex-shrink: 0;
+}
+
+.sc-cipher-box {
+  padding: 10px 12px;
+  border-radius: var(--pc-r-md);
+  border: 1px dashed var(--pc-border);
+  background: var(--vp-c-bg-soft);
+}
+
+.sc-cipher-raw {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--vp-c-text-1);
+  word-break: break-word;
+}
+
+.sc-cipher-meaning {
+  margin-top: 4px;
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-muted);
+}
+
+.sc-prereq {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--pc-fs-sm);
+  color: var(--vp-c-text-1);
+}
+
+.sc-label {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: var(--pc-fs-xs);
+  font-weight: 600;
+  background: var(--vp-c-bg-soft);
+  color: var(--pc-muted);
+}
+
+.sc-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--pc-fs-sm);
+  line-height: 1.55;
+  color: var(--vp-c-text-1);
+}
+
+.sc-note {
+  padding: 8px 10px;
+  border-radius: var(--pc-r-sm);
+  background: var(--vp-c-bg-soft);
+  font-size: var(--pc-fs-xs);
+  line-height: 1.5;
+  color: var(--pc-muted);
+}
+
+.secrets-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px;
+  text-align: center;
+  color: var(--pc-muted);
+}
+</style>
