@@ -1,14 +1,11 @@
 /**
- * 地下通道（Underground）单主题并行求解 Worker
- * 严格遵循原版 g.Underground.simulate(teamMons, themeObj, 1)：
+ * 地下通道（Underground）并行求解 Worker
+ * 严格遵循原版 g.Underground.simulate(teamMons, themeObj, fromFloor) 与 CONFIG.UNDERGROUND.LOOT：
  * - 零传说闪（传说/幻兽 shiny = false），合法单味（按图鉴推荐口味 +20% / 嫌弃废攻 -20%）
  * - 严格遵守同族唯一 / FORMS.single / TEAM_APART
- * 输出该主题：
- * 1. 高效单卡池：传说 Top 12 + 非传说 Top 24（均含 R0 / 单味+20% / 闪·单味 R2 实测单卡推进力与均层）
- * 2. 零重复轮换梯队：
- *    - 含传说（withLegendTeams）：全池按实测强度混编 8 支零重复梯队（24 只不重复，覆盖每日基础 8 趟）
- *    - 不含传说（nonLegendTeams）：纯非传说 8 支零重复梯队（24 只不重复，覆盖每日基础 8 趟）
- *    - legendTeams：保留 4 支纯传说梯队供进阶/口味优先脚本兼容读取
+ * 支持两阶段任务：
+ * 1. eval-pools：求解单主题 R0 / R5 单卡效率池 + 单主题 8 队裸 R0 零重复轮换梯队（含最优起步层）
+ * 2. eval-push-teams：对全局 6 副本互不重复分配的 2 支含传说 + 2 支不含传说冲层队，实测裸 R0 与拉满极限 R5 在全起步层下的到达层数与期望收益
  */
 
 import fs from 'node:fs';
@@ -37,7 +34,18 @@ for (const p of pdData.list || []) {
 const siteMeta = JSON.parse(fs.readFileSync(META_PATH, 'utf8'));
 const typeZhMap = Object.fromEntries(Object.entries(siteMeta.types || {}).map(([k, v]) => [k, v.zh]));
 
+const ugCfg = g.CONFIG.UNDERGROUND;
+const lootCfg = ugCfg.LOOT;
 const TASTE_MAX = g.CONFIG?.TASTES?.MAX ?? 25;
+const GEM_PRICE = ugCfg.GEM_PRICE || [100, 170, 340, 1000];
+const GEODE_UP = ugCfg.GEODE_UP || [0.1, 0.06, 0.03];
+const GEODE_SHARD_EQ = [
+  (1 - (GEODE_UP[0] || 0)) * GEM_PRICE[0] + (GEODE_UP[0] || 0) * GEM_PRICE[1],
+  (1 - (GEODE_UP[1] || 0)) * GEM_PRICE[1] + (GEODE_UP[1] || 0) * GEM_PRICE[2],
+  (1 - (GEODE_UP[2] || 0)) * GEM_PRICE[2] + (GEODE_UP[2] || 0) * GEM_PRICE[3],
+  GEM_PRICE[3]
+];
+
 const LEGEND_SET = new Set();
 const LEG_POOL = [];
 const NON_LEG_POOL = [];
@@ -60,8 +68,7 @@ for (const d of Object.values(g.Game.DEX || {})) {
 
 const TIERS = {
   r0: { shiny: false, taste: false, rank: 0 },
-  t20: { shiny: false, taste: true, rank: 0 },
-  r2: { shiny: true, taste: true, rank: 2 }
+  r5: { shiny: true, taste: true, rank: ugCfg.RANK_MAX || 5 }
 };
 
 function makeMonObj(id, tierKey, uidSuffix) {
@@ -97,12 +104,12 @@ function canAddMon(picked, id) {
   return true;
 }
 
-function analyticScoreAgainstTypes(id, foeTypesList) {
+function analyticScoreAgainstTypes(id, foeTypesList, rank = 0) {
   const G = g.Game;
   const dex = G.DEX[id];
   if (!dex) return 0;
   const isLeg = LEGEND_SET.has(id);
-  const mon = G.makeMon(id, 100, { shiny: !isLeg, rank: 2 });
+  const mon = G.makeMon(id, 100, { shiny: rank > 0 && !isLeg, rank });
   const st = G.statsOf(mon);
   let sum = 0;
   for (const fType of foeTypesList) {
@@ -119,119 +126,241 @@ function analyticScoreAgainstTypes(id, foeTypesList) {
   return sum / Math.max(1, foeTypesList.length);
 }
 
-async function simTeamFloors(ids, themeObj, tierKey, runs = 3) {
-  let sum = 0;
-  for (let r = 0; r < runs; r++) {
-    const mons = ids.map((id, i) => makeMonObj(id, tierKey, `${r}_${i}`));
-    const res = await g.Underground.simulate(mons, themeObj, 1);
-    sum += res?.floors ?? res?.floor ?? res?.reached ?? 0;
+/**
+ * 基于原版 LOOT 表与 START_BONUS 计算单趟期望掉落（无抽样抖动）
+ */
+function calcExpectedLoot(fromFloor, reachedFloor) {
+  if (reachedFloor < fromFloor) {
+    return { directShards: 0, geodeShards: 0, shardEq: 0, g2: 0, g3: 0, gold: 0 };
   }
-  return Math.round(sum / runs);
+  const bonus = +(ugCfg.START_BONUS?.[fromFloor] || 1);
+  let directShards = 0;
+  let geodeShards = 0;
+  let gold = 0;
+  let g2 = 0;
+  let g3 = 0;
+  for (let f = fromFloor; f <= reachedFloor; f++) {
+    let b = 0;
+    lootCfg.BANDS.forEach((lim, idx) => {
+      if (f >= lim) b = idx;
+    });
+    gold += lootCfg.FIGHT[b] * bonus;
+
+    const wallPool = lootCfg.ITEMS.filter((it) => it.w[b] > 0 && !it.guard);
+    const wallTot = wallPool.reduce((a, x) => a + x.w[b], 0);
+    const wallRolls = lootCfg.WALL_ROLLS * bonus;
+    for (const it of wallPool) {
+      const p = it.w[b] / wallTot;
+      if (it.kind === 'shards') directShards += wallRolls * p * lootCfg.SHARDS[b];
+      if (it.kind === 'money') gold += wallRolls * p * lootCfg.MONEY[b];
+    }
+
+    if (ugCfg.GUARD_EVERY && f % ugCfg.GUARD_EVERY === 0) {
+      directShards += lootCfg.GUARD_SHARDS[b] * bonus;
+      // 剔除集齐后不再掉落的石板，保留其它常规掉落池
+      const gPool = lootCfg.ITEMS.filter((it) => it.w[b] > 0 && it.kind !== 'plate');
+      const gTot = gPool.reduce((a, x) => a + x.w[b], 0);
+      const gRolls = lootCfg.GUARD_ROLLS * bonus;
+      for (const it of gPool) {
+        const p = it.w[b] / gTot;
+        if (it.kind === 'shards') directShards += gRolls * p * lootCfg.SHARDS[b] * lootCfg.GUARD_MULT;
+        if (it.kind === 'money') gold += gRolls * p * lootCfg.MONEY[b] * lootCfg.GUARD_MULT;
+        if (it.kind === 'geode') {
+          geodeShards += gRolls * p * (GEODE_SHARD_EQ[it.tier] || 0);
+          if (it.tier === 2) g2 += gRolls * p;
+          if (it.tier === 3) g3 += gRolls * p;
+        }
+      }
+    }
+  }
+  return {
+    directShards: +directShards.toFixed(1),
+    geodeShards: Math.round(geodeShards),
+    shardEq: Math.round(directShards + geodeShards),
+    g2: +g2.toFixed(2),
+    g3: +g3.toFixed(2),
+    gold: Math.round(gold)
+  };
 }
 
-async function solveTheme(themeKey) {
-  // 用 engine.runOnce 做一次完整神奥/全地区解锁初始化
+async function simTeam(ids, themeObj, tierKey, fromFloor = 1, runs = 3) {
+  let floorSum = 0;
+  let maxFloor = 0;
+  let endStepsSum = 0;
+  for (let r = 0; r < runs; r++) {
+    const mons = ids.map((id, i) => makeMonObj(id, tierKey, `${r}_${i}`));
+    const res = await g.Underground.simulate(mons, themeObj, fromFloor);
+    const fl = res?.floors ?? res?.floor ?? res?.reached ?? 0;
+    floorSum += fl;
+    if (fl > maxFloor) maxFloor = fl;
+    endStepsSum += res?.end ?? res?.steps ?? 0;
+  }
+  const avgFloor = Math.round(floorSum / runs);
+  const durationMin = Math.max(1, Math.round(((endStepsSum / runs) * ugCfg.STEP_MS) / 60000));
+  const loot = calcExpectedLoot(fromFloor, avgFloor);
+  const shardEqPerHour = Math.round((loot.shardEq * 60) / durationMin);
+  return {
+    fromFloor,
+    avgFloor,
+    maxFloor,
+    durationMin,
+    shardEqPerHour,
+    ...loot
+  };
+}
+
+async function evalTeamAcrossStarts(ids, themeObj, tierKey, startList, runs = 3) {
+  const byFromFloor = [];
+  for (const ff of startList) {
+    byFromFloor.push(await simTeam(ids, themeObj, tierKey, ff, runs));
+  }
+  // 单趟期望碎片等值收益最大者为最优起步层（若收益相同取更快/更高起步层）
+  let best = byFromFloor[0];
+  for (const row of byFromFloor) {
+    if (row.shardEq > best.shardEq || (row.shardEq === best.shardEq && row.durationMin < best.durationMin)) {
+      best = row;
+    }
+  }
+  const from1 = byFromFloor.find((x) => x.fromFloor === 1) || byFromFloor[0];
+  return {
+    bestFromFloor: best.fromFloor,
+    avgFloor: best.avgFloor,
+    maxFloor: best.maxFloor,
+    from1AvgFloor: from1.avgFloor,
+    from1MaxFloor: from1.maxFloor,
+    shardEq: best.shardEq,
+    directShards: best.directShards,
+    g2: best.g2,
+    g3: best.g3,
+    gold: best.gold,
+    durationMin: best.durationMin,
+    shardEqPerHour: best.shardEqPerHour,
+    byFromFloor
+  };
+}
+
+async function initEngineForTheme(themeKey) {
   await eng.runOnce(
-    { mode: 'underground', theme: themeKey, fromFloor: 1, team: [{ id: 384, level: 100 }, { id: 150, level: 100 }, { id: 445, level: 100 }] },
+    {
+      mode: 'underground',
+      theme: themeKey,
+      fromFloor: 1,
+      team: [
+        { id: 384, level: 100 },
+        { id: 150, level: 100 },
+        { id: 445, level: 100 }
+      ]
+    },
     310000 + themeKey.length * 97,
     false
   );
-  const themeObj = g.Underground.themeOf(themeKey);
+  return g.Underground.themeOf(themeKey);
+}
+
+function buildMonEntry(id, soloR0, soloR5) {
+  const dex = g.Game.DEX[id];
+  return {
+    id,
+    nameZh: eng.getMonName(id),
+    types: dex.types || [],
+    typesZh: (dex.types || []).map((t) => typeZhMap[t] || t),
+    flavorZh: pokedexTasteMap.get(id) === 'spa' ? '涩' : '辣',
+    isLegend: LEGEND_SET.has(id),
+    soloR0,
+    soloR5
+  };
+}
+
+async function handleEvalPools(themeKey) {
+  const themeObj = await initEngineForTheme(themeKey);
   const foeTypes = themeObj.types || [];
 
-  // 1. 解析初筛：挑出传说 Top 22 + 非传说 Top 48 做真实单卡推进力模拟
-  const legShort = [...LEG_POOL]
-    .sort((a, b) => analyticScoreAgainstTypes(b, foeTypes) - analyticScoreAgainstTypes(a, foeTypes))
-    .slice(0, 22);
-  const nonLegShort = [...NON_LEG_POOL]
-    .sort((a, b) => analyticScoreAgainstTypes(b, foeTypes) - analyticScoreAgainstTypes(a, foeTypes))
-    .slice(0, 48);
+  // 1. 解析初筛后实测 R0 与 R5 单卡推进力
+  const legR0Cand = [...LEG_POOL]
+    .sort((a, b) => analyticScoreAgainstTypes(b, foeTypes, 0) - analyticScoreAgainstTypes(a, foeTypes, 0))
+    .slice(0, 20);
+  const nonLegR0Cand = [...NON_LEG_POOL]
+    .sort((a, b) => analyticScoreAgainstTypes(b, foeTypes, 0) - analyticScoreAgainstTypes(a, foeTypes, 0))
+    .slice(0, 44);
+  const legR5Cand = [...LEG_POOL]
+    .sort((a, b) => analyticScoreAgainstTypes(b, foeTypes, 5) - analyticScoreAgainstTypes(a, foeTypes, 5))
+    .slice(0, 20);
+  const nonLegR5Cand = [...NON_LEG_POOL]
+    .sort((a, b) => analyticScoreAgainstTypes(b, foeTypes, 5) - analyticScoreAgainstTypes(a, foeTypes, 5))
+    .slice(0, 36);
 
-  const evalPool = async (ids, targetCount) => {
-    const scored = [];
-    for (const id of ids) {
-      const fR2 = await simTeamFloors([id, id, id], themeObj, 'r2', 3);
-      scored.push({ id, fR2 });
-    }
-    scored.sort((a, b) => b.fR2 - a.fR2);
+  const r0ScoreById = {};
+  const r5ScoreById = {};
 
-    // 去重同族，保留前 targetCount 只互不冲突的独立物种
-    const picked = [];
+  for (const id of new Set([...legR0Cand, ...nonLegR0Cand])) {
+    const res = await simTeam([id, id, id], themeObj, 'r0', 1, 2);
+    r0ScoreById[id] = res.avgFloor;
+  }
+  for (const id of new Set([...legR5Cand, ...nonLegR5Cand])) {
+    const res = await simTeam([id, id, id], themeObj, 'r5', 100, 2);
+    r5ScoreById[id] = res.avgFloor;
+  }
+
+  // 构建 R0 单主题去重池（用于 8 队裸 R0 轮换梯队）
+  const pickUnique = (ids, scoreMap, limit) => {
+    const sorted = [...ids].sort((a, b) => (scoreMap[b] || 0) - (scoreMap[a] || 0));
     const pickedIds = [];
-    for (const item of scored) {
-      if (picked.length >= targetCount) break;
-      if (!canAddMon(pickedIds, item.id)) continue;
-      pickedIds.push(item.id);
-      const fR0 = await simTeamFloors([item.id, item.id, item.id], themeObj, 'r0', 2);
-      const fT20 = await simTeamFloors([item.id, item.id, item.id], themeObj, 't20', 2);
-      const dex = g.Game.DEX[item.id];
-      picked.push({
-        id: item.id,
-        nameZh: eng.getMonName(item.id),
-        types: dex.types || [],
-        typesZh: (dex.types || []).map((t) => typeZhMap[t] || t),
-        flavorZh: pokedexTasteMap.get(item.id) === 'spa' ? '涩' : '辣',
-        isLegend: LEGEND_SET.has(item.id),
-        soloR0: fR0,
-        soloT20: fT20,
-        soloR2: item.fR2
-      });
+    for (const id of sorted) {
+      if (pickedIds.length >= limit) break;
+      if (canAddMon(pickedIds, id)) pickedIds.push(id);
     }
-    return picked;
+    return pickedIds;
   };
 
-  const legPool = await evalPool(legShort, 12);
-  const nonLegPool = await evalPool(nonLegShort, 24);
+  const legR0Ids = pickUnique(legR0Cand, r0ScoreById, 12);
+  const nonLegR0Ids = pickUnique(nonLegR0Cand, r0ScoreById, 24);
+  const mergedR0Candidates = [...legR0Ids, ...nonLegR0Ids].sort(
+    (a, b) => (r0ScoreById[b] || 0) - (r0ScoreById[a] || 0)
+  );
+  const mergedR0Ids24 = pickUnique(mergedR0Candidates, r0ScoreById, 24);
 
-  // 2. 构建零重复轮换梯队：
-  //    - 含传说（withLegendTeams）：全池按实测强度混编 8 支零重复梯队（24 只不重人，打满基础 8 趟）
-  //    - 不含传说（nonLegendTeams）：纯非传说 8 支零重复梯队（24 只不重人，打满基础 8 趟）
-  //    - legendTeams：保留 4 支纯传说梯队兼容下游脚本
-  const buildDisjointTeams = async (poolList, teamCount = 8) => {
+  // 高效单卡池：合并展示 12 传说 + 24 非传说（以 R5 冲层与 R0 兼顾排序，供玩家手头挑 3 只）
+  const legPoolIds = pickUnique([...new Set([...legR5Cand, ...legR0Cand])], r5ScoreById, 12);
+  const nonLegPoolIds = pickUnique([...new Set([...nonLegR5Cand, ...nonLegR0Cand])], r5ScoreById, 24);
+  const legPool = legPoolIds.map((id) => buildMonEntry(id, r0ScoreById[id] || 0, r5ScoreById[id] || 0));
+  const nonLegPool = nonLegPoolIds.map((id) => buildMonEntry(id, r0ScoreById[id] || 0, r5ScoreById[id] || 0));
+
+  // 2. 构建单主题 8 队裸 R0 零重复轮换梯队，并实测最优起步层（[1, 25, 50, 75]）
+  const buildR0RotationTeams = async (poolIds, teamCount = 8) => {
     const teams = [];
     for (let ti = 0; ti < teamCount; ti++) {
-      const slice = poolList.slice(ti * 3, ti * 3 + 3);
+      const slice = poolIds.slice(ti * 3, ti * 3 + 3);
       if (slice.length < 3) break;
-      const ids = slice.map((x) => x.id);
-      const r0Avg = await simTeamFloors(ids, themeObj, 'r0', 4);
-      const t20Avg = await simTeamFloors(ids, themeObj, 't20', 4);
-      const r2Avg = await simTeamFloors(ids, themeObj, 'r2', 4);
-      const isLegends = slice.map((x) => Boolean(x.isLegend));
+      const r0Stat = await evalTeamAcrossStarts(slice, themeObj, 'r0', [1, 25, 50, 75], 3);
+      const isLegends = slice.map((id) => LEGEND_SET.has(id));
       teams.push({
         tierNo: ti + 1,
-        ids,
-        namesZh: slice.map((x) => x.nameZh),
-        flavors: slice.map((x) => x.flavorZh),
+        ids: slice,
+        namesZh: slice.map((id) => eng.getMonName(id)),
+        typesZh: slice.map((id) => (g.Game.DEX[id]?.types || []).map((t) => typeZhMap[t] || t)),
         isLegends,
         legendCount: isLegends.filter(Boolean).length,
-        r0Avg,
-        t20Avg,
-        r2Avg
+        r0Avg: r0Stat.from1AvgFloor,
+        bestFromFloor: r0Stat.bestFromFloor,
+        bestAvgFloor: r0Stat.avgFloor,
+        shardEq: r0Stat.shardEq,
+        directShards: r0Stat.directShards,
+        gold: r0Stat.gold,
+        durationMin: r0Stat.durationMin,
+        shardEqPerHour: r0Stat.shardEqPerHour,
+        byFromFloor: r0Stat.byFromFloor
       });
     }
-    teams.sort((a, b) => b.r2Avg - a.r2Avg || b.t20Avg - a.t20Avg || b.r0Avg - a.r0Avg);
+    teams.sort((a, b) => b.shardEq - a.shardEq || b.bestAvgFloor - a.bestAvgFloor || b.r0Avg - a.r0Avg);
     teams.forEach((tm, idx) => {
       tm.tierNo = idx + 1;
     });
     return teams;
   };
 
-  // 全池合并按 R2 -> T20 -> R0 排序，校验同族不冲突后取前 24 只编排 8 支含传说混编梯队
-  const mergedCandidates = [...legPool, ...nonLegPool].sort(
-    (a, b) => b.soloR2 - a.soloR2 || b.soloT20 - a.soloT20 || b.soloR0 - a.soloR0
-  );
-  const mergedPool24 = [];
-  const mergedPickedIds = [];
-  for (const mon of mergedCandidates) {
-    if (mergedPool24.length >= 24) break;
-    if (!canAddMon(mergedPickedIds, mon.id)) continue;
-    mergedPickedIds.push(mon.id);
-    mergedPool24.push(mon);
-  }
-
-  const withLegendTeams = await buildDisjointTeams(mergedPool24, 8);
-  const nonLegendTeams = await buildDisjointTeams(nonLegPool, 8);
-  const legendTeams = await buildDisjointTeams(legPool, 4);
+  const withLegendTeams = await buildR0RotationTeams(mergedR0Ids24, 8);
+  const nonLegendTeams = await buildR0RotationTeams(nonLegR0Ids, 8);
+  const legendTeams = await buildR0RotationTeams(legR0Ids, 4);
 
   return {
     key: themeKey,
@@ -239,15 +368,110 @@ async function solveTheme(themeKey) {
     typesZh: foeTypes.map((t) => typeZhMap[t] || t),
     legPool,
     nonLegPool,
+    r0ScoreById,
+    r5ScoreById,
     withLegendTeams,
     nonLegendTeams,
     legendTeams
   };
 }
 
+async function handleEvalPushTeams(themeKey, withLegendIds6, nonLegendIds6) {
+  const themeObj = await initEngineForTheme(themeKey);
+
+  // 对 6 只互不冲突的宝可梦穷举全部 10 种 3+3 分队方案，找出两队单趟期望总收益（碎片等值之和）最高的搭配
+  const findRewardOptimalPair = async (ids6) => {
+    const parts = [];
+    for (let b = 1; b < 6; b++) {
+      for (let c = b + 1; c < 6; c++) {
+        const aSet = new Set([0, b, c]);
+        const rest = [0, 1, 2, 3, 4, 5].filter((x) => !aSet.has(x));
+        parts.push([[0, b, c].map((i) => ids6[i]), rest.map((i) => ids6[i])]);
+      }
+    }
+
+    // 1. 先以 50/100/150 三个高收益起步层（2 次模拟）快速筛出所有 20 个 3 人子集的单趟最佳收益
+    const fastCache = new Map();
+    const getFastBest = async (ids3) => {
+      const k = [...ids3].sort((a, b) => a - b).join(',');
+      if (fastCache.has(k)) return fastCache.get(k);
+      const stat = await evalTeamAcrossStarts(ids3, themeObj, 'r5', [50, 100, 150], 2);
+      fastCache.set(k, stat.shardEq);
+      return stat.shardEq;
+    };
+
+    const rankedParts = [];
+    for (const [A, B] of parts) {
+      const eqA = await getFastBest(A);
+      const eqB = await getFastBest(B);
+      rankedParts.push({ A, B, fastTotal: eqA + eqB });
+    }
+    rankedParts.sort((x, y) => y.fastTotal - x.fastTotal);
+
+    // 2. 对初筛前 2 名的分队方案做全 6 档起步层（1/25/50/75/100/150，各 4 次）精确复核，锁定真最优搭配
+    const fullCache = new Map();
+    const getFullR5 = async (ids3) => {
+      const k = [...ids3].sort((a, b) => a - b).join(',');
+      if (fullCache.has(k)) return fullCache.get(k);
+      const stat = await evalTeamAcrossStarts(ids3, themeObj, 'r5', [1, 25, 50, 75, 100, 150], 4);
+      fullCache.set(k, stat);
+      return stat;
+    };
+
+    let bestPair = null;
+    for (const cand of rankedParts.slice(0, 2)) {
+      const r5A = await getFullR5(cand.A);
+      const r5B = await getFullR5(cand.B);
+      const total = r5A.shardEq + r5B.shardEq;
+      if (!bestPair || total > bestPair.total) {
+        bestPair = { total, pairs: [{ ids: cand.A, r5: r5A }, { ids: cand.B, r5: r5B }] };
+      }
+    }
+
+    // 3. 对最终胜出的 2 支队伍补充裸 R0 无味全起步层（1/25/50/75，各 3 次）收益对照
+    const out = [];
+    for (const item of bestPair.pairs) {
+      const ids = item.ids;
+      const r0 = await evalTeamAcrossStarts(ids, themeObj, 'r0', [1, 25, 50, 75], 3);
+      const isLegends = ids.map((id) => LEGEND_SET.has(id));
+      out.push({
+        tierNo: 1,
+        ids,
+        namesZh: ids.map((id) => eng.getMonName(id)),
+        flavors: ids.map((id) => (pokedexTasteMap.get(id) === 'spa' ? '涩' : '辣')),
+        isLegends,
+        legendCount: isLegends.filter(Boolean).length,
+        r0,
+        r5: item.r5
+      });
+    }
+    out.sort((a, b) => b.r5.shardEq - a.r5.shardEq || b.r5.avgFloor - a.r5.avgFloor);
+    out.forEach((tm, idx) => {
+      tm.tierNo = idx + 1;
+    });
+    return out;
+  };
+
+  const pushWithLegendTeams = await findRewardOptimalPair(withLegendIds6);
+  const pushNonLegendTeams = await findRewardOptimalPair(nonLegendIds6);
+
+  return {
+    key: themeKey,
+    pushWithLegendTeams,
+    pushNonLegendTeams
+  };
+}
+
 parentPort.on('message', async (task) => {
   try {
-    const result = await solveTheme(task.themeKey);
+    let result;
+    if (task.kind === 'eval-pools') {
+      result = await handleEvalPools(task.themeKey);
+    } else if (task.kind === 'eval-push-teams') {
+      result = await handleEvalPushTeams(task.themeKey, task.withLegendIds6, task.nonLegendIds6);
+    } else {
+      throw new Error(`未知任务类型: ${task.kind}`);
+    }
     parentPort.postMessage({ id: task.id, ok: true, result });
   } catch (err) {
     parentPort.postMessage({ id: task.id, ok: false, error: err?.stack || err?.message || String(err) });
