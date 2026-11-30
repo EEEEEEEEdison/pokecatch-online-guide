@@ -132,7 +132,8 @@ const copiedKey = ref('');
 
 function selectBossFromUrl() {
   if (typeof window === 'undefined') return;
-  const raw = new URLSearchParams(window.location.search).get('boss');
+  const params = new URLSearchParams(window.location.search);
+  const raw = params.get('boss');
   if (!raw) return;
   const bid = Number(raw);
   if (!Number.isFinite(bid)) return;
@@ -142,8 +143,11 @@ function selectBossFromUrl() {
   eliteFilter.value = 'all';
   searchQuery.value = '';
   selectedFoeId.value = target.foeId;
+  const diffRaw = params.get('diff');
   if (!target.hasElite) {
     selectedDiff.value = '0';
+  } else if (diffRaw && (['0', '1', '2', '3', '4', '5'] as const).includes(diffRaw as DiffKey)) {
+    selectedDiff.value = diffRaw as DiffKey;
   }
 }
 

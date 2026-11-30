@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { withBase } from 'vitepress';
 import snowballData from '../../data/snowball.json';
 import pokedexFull from '../../data/pokedex-full.json';
+import challengesData from '../../data/legend-challenges.json';
 import { initTeamIconSize, teamIconSize, type TeamIconSizeKey } from '../utils/pageContext';
 import { openQuickDex } from '../utils/quickDex';
 import PokemonSlot from './PokemonSlot.vue';
@@ -47,9 +48,58 @@ function dexHref(id: number): string {
   return withBase(`/reference/pokedex?id=${id}`);
 }
 
-function challengeHref(id: number): string {
-  return withBase(`/guide/legendary-challenges?boss=${id}`);
+function challengeHref(id: number, diff?: string): string {
+  const qs = diff ? `boss=${id}&diff=${diff}` : `boss=${id}`;
+  return withBase(`/guide/legendary-challenges?${qs}`);
 }
+
+type ChallengeMonBuild = { lbl: string };
+type ChallengeTopTeam = {
+  ids: number[];
+  namesZh: string[];
+  winRate: number;
+  avgTurns: number;
+  isZeroLegend?: boolean;
+  monBuilds?: ChallengeMonBuild[];
+};
+type ChallengeDiffBucket = {
+  minCostSummary?: string;
+  minTierLabel?: string;
+  top10: ChallengeTopTeam[];
+};
+type ChallengeBossEntry = {
+  foeId: number;
+  elites?: Record<string, ChallengeDiffBucket> | null;
+};
+
+const ELITE_PREREQ_SPECS = [
+  { key: 'elite_487_1', foeId: 487, diff: '1', diffLabel: '精英 I', bossName: '骑拉帝纳', unlockName: '起源骑拉帝纳' },
+  { key: 'elite_644_1', foeId: 644, diff: '1', diffLabel: '精英 I', bossName: '捷克罗姆', unlockName: '暗黑酋雷姆' },
+  { key: 'elite_643_1', foeId: 643, diff: '1', diffLabel: '精英 I', bossName: '莱希拉姆', unlockName: '焰白酋雷姆' },
+  { key: 'elite_649_1', foeId: 649, diff: '1', diffLabel: '精英 I', bossName: '盖诺赛克特', unlockName: '火焰卡带' },
+  { key: 'elite_649_2', foeId: 649, diff: '2', diffLabel: '精英 II', bossName: '盖诺赛克特', unlockName: '水流卡带' },
+  { key: 'elite_649_3', foeId: 649, diff: '3', diffLabel: '精英 III', bossName: '盖诺赛克特', unlockName: '闪电卡带' },
+  { key: 'elite_649_4', foeId: 649, diff: '4', diffLabel: '精英 IV', bossName: '盖诺赛克特', unlockName: '冰冻卡带' }
+] as const;
+
+const challengeBossMap = new Map<number, ChallengeBossEntry>(
+  ((challengesData as unknown as { bosses?: ChallengeBossEntry[] }).bosses || []).map((b) => [b.foeId, b])
+);
+
+const liveElitePrereqs = ELITE_PREREQ_SPECS.map((spec) => {
+  const bucket = challengeBossMap.get(spec.foeId)?.elites?.[spec.diff];
+  const top = bucket?.top10?.[0];
+  return {
+    ...spec,
+    minCost: bucket?.minCostSummary || bucket?.minTierLabel || '-',
+    winRate: top?.winRate ?? 0,
+    avgTurns: top?.avgTurns ?? 0,
+    isZeroLegend: Boolean(top?.isZeroLegend),
+    ids: top?.ids ?? [],
+    namesZh: top?.namesZh ?? [],
+    captions: top?.monBuilds?.map((b) => b.lbl) ?? []
+  };
+});
 
 const ICON_SIZES: { key: TeamIconSizeKey; label: string }[] = [
   { key: 'sm', label: '小' },
@@ -328,20 +378,6 @@ function clearFilters() {
 function resetProgress() {
   caughtSet.value = new Set();
   confirmReset.value = false;
-}
-
-function getEliteThreshold(tiers: Record<string, number>) {
-  const order: [string, string][] = [
-    ['raw_R0', '裸面板 R0'],
-    ['shiny_taste_R0', '闪光+满口味 R0'],
-    ['shiny_taste_R1', '闪光+满口味 R1'],
-    ['shiny_taste_R2', '闪光+满口味 R2'],
-    ['shiny_taste_R3', '闪光+满口味 R3']
-  ];
-  for (const [k, label] of order) {
-    if ((tiers[k] ?? 0) >= 80) return label;
-  }
-  return '需更高练度';
 }
 </script>
 
@@ -700,35 +736,38 @@ function getEliteThreshold(tiers: Record<string, number>) {
           </button>
 
           <div v-if="stage3Open || isFiltering || expandAllOverride" class="stage3-body">
-            <div class="pc-table-wrap" style="margin-bottom: 12px;">
-              <table class="pc-table elite-table">
-                <thead>
-                  <tr>
-                    <th>精英前置战（限 1 传说）</th>
-                    <th>推荐阵容（悬停看全名）</th>
-                    <th>裸 R0</th>
-                    <th>闪+味 R0</th>
-                    <th>闪+味 R1</th>
-                    <th>闪+味 R2</th>
-                    <th>最低 ≥80% 门槛</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="e in snowballData.elitePrereqs" :key="e.key">
-                    <td><strong>{{ e.label }}</strong></td>
-                    <td>
-                      <TeamAvatarStrip :ids="e.team" :names="e.teamNamesZh" show-order />
-                    </td>
-                    <td class="pc-num">{{ e.tiers.raw_R0 }}%</td>
-                    <td class="pc-num">{{ e.tiers.shiny_taste_R0 }}%</td>
-                    <td class="pc-num">{{ e.tiers.shiny_taste_R1 }}%</td>
-                    <td class="pc-num">{{ e.tiers.shiny_taste_R2 }}%</td>
-                    <td>
-                      <span class="pc-badge pc-badge-warn">{{ getEliteThreshold(e.tiers) }}</span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+            <div class="elite-prereq-block">
+              <div class="elite-prereq-head">
+                <strong>精英前置战最低实测配置（7 战）</strong>
+                <span class="pc-meta">直接同步自「神兽挑战」最新逐只精确算力 · 限 1 传说 · 传说/幻兽锁非闪</span>
+              </div>
+
+              <div class="elite-prereq-list">
+                <div v-for="e in liveElitePrereqs" :key="e.key" class="elite-prereq-card">
+                  <div class="ep-top">
+                    <div class="ep-title">
+                      <span class="pc-badge pc-badge-purple">{{ e.diffLabel }}</span>
+                      <strong>{{ e.bossName }}</strong>
+                      <span class="pc-meta">→ 解锁 {{ e.unlockName }}</span>
+                      <span v-if="e.isZeroLegend" class="pc-badge pc-badge-ok">0 传说</span>
+                    </div>
+                    <div class="ep-meta">
+                      <span class="pc-badge pc-badge-ok">胜率 {{ e.winRate }}%</span>
+                      <span class="pc-meta">{{ e.avgTurns }} 回合</span>
+                      <span class="pc-badge pc-badge-warn ep-cost">{{ e.minCost }}</span>
+                      <a :href="challengeHref(e.foeId, e.diff)" class="spawn-link primary">
+                        查看 Top 10 配队 →
+                      </a>
+                    </div>
+                  </div>
+                  <TeamAvatarStrip
+                    :ids="e.ids"
+                    :names="e.namesZh"
+                    :captions="e.captions"
+                    show-order
+                  />
+                </div>
+              </div>
             </div>
 
             <div v-if="!filteredSpecialSteps.length" class="pc-empty">
@@ -1192,8 +1231,62 @@ function getEliteThreshold(tiers: Record<string, number>) {
   border-top: 1px solid var(--pc-border);
 }
 
-.elite-table {
-  min-width: 720px;
+.elite-prereq-block {
+  margin-bottom: 14px;
+}
+
+.elite-prereq-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  margin-bottom: 10px;
+  font-size: var(--pc-fs-sm);
+}
+
+.elite-prereq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.elite-prereq-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--pc-r-md);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg-soft);
+}
+
+.ep-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.ep-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--pc-fs-sm);
+}
+
+.ep-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.ep-cost {
+  white-space: normal;
+  height: auto;
+  line-height: 1.4;
 }
 
 @media (max-width: 720px) {
