@@ -1,9 +1,55 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
+import { withBase } from 'vitepress';
 import snowballData from '../../data/snowball.json';
+import pokedexFull from '../../data/pokedex-full.json';
 import { initTeamIconSize, teamIconSize, type TeamIconSizeKey } from '../utils/pageContext';
+import { openQuickDex } from '../utils/quickDex';
 import PokemonSlot from './PokemonSlot.vue';
 import TeamAvatarStrip from './TeamAvatarStrip.vue';
+
+type LegendSpawnInfo = {
+  place: string;
+  roamChapters?: string;
+  env: string;
+  cond: string;
+  elite: string;
+};
+
+const legendInfoMap = new Map<number, LegendSpawnInfo>();
+for (const entry of (pokedexFull as { list?: { id: number; legendInfo?: LegendSpawnInfo | null }[] }).list || []) {
+  if (entry.legendInfo) {
+    legendInfoMap.set(entry.id, entry.legendInfo);
+  }
+}
+
+function getSpawnInfo(foeId: number): LegendSpawnInfo | null {
+  return legendInfoMap.get(foeId) || null;
+}
+
+function hasEnvLimit(info: LegendSpawnInfo | null): boolean {
+  return Boolean(info?.env && info.env !== '无特殊限制');
+}
+
+function hasCondLimit(info: LegendSpawnInfo | null): boolean {
+  return Boolean(info?.cond && info.cond !== '无前置限制');
+}
+
+function hasExtraSpawnRule(info: LegendSpawnInfo | null): boolean {
+  return hasEnvLimit(info) || hasCondLimit(info);
+}
+
+function showRoamChapters(info: LegendSpawnInfo | null): boolean {
+  return Boolean(info?.roamChapters && !info.place.includes(info.roamChapters));
+}
+
+function dexHref(id: number): string {
+  return withBase(`/reference/pokedex?id=${id}`);
+}
+
+function challengeHref(id: number): string {
+  return withBase(`/guide/legendary-challenges?boss=${id}`);
+}
 
 const ICON_SIZES: { key: TeamIconSizeKey; label: string }[] = [
   { key: 'sm', label: '小' },
@@ -420,7 +466,7 @@ function getEliteThreshold(tiers: Record<string, number>) {
             :class="{ active: statusFilter === 'ready' }"
             @click="statusFilter = 'ready'"
           >
-            当前可打（{{ readyNowCount }}）
+            阵容已齐（{{ readyNowCount }}）
           </button>
           <button
             type="button"
@@ -467,7 +513,7 @@ function getEliteThreshold(tiers: Record<string, number>) {
           class="pc-btn"
           @click="toggleExpandAll"
         >
-          {{ expandAllOverride ? '仅展开可打波次' : '展开全部波次' }}
+          {{ expandAllOverride ? '仅展开阵容已齐波次' : '展开全部波次' }}
         </button>
       </div>
 
@@ -511,7 +557,7 @@ function getEliteThreshold(tiers: Record<string, number>) {
               <span class="wave-name">第 {{ grp.wave }} 波</span>
               <span class="pc-meta">{{ grp.caught }} / {{ grp.steps.length }} 已捕获</span>
               <span v-if="grp.allDone" class="pc-badge pc-badge-ok">本波完成</span>
-              <span v-else-if="grp.ready > 0" class="pc-badge pc-badge-ok">可打 {{ grp.ready }} 只</span>
+              <span v-else-if="grp.ready > 0" class="pc-badge pc-badge-ok">阵容已齐 {{ grp.ready }} 只</span>
             </button>
 
             <div v-if="isWaveOpen(grp.key)" class="wave-rows">
@@ -542,59 +588,95 @@ function getEliteThreshold(tiers: Record<string, number>) {
                   </label>
                 </template>
 
-                <!-- 未捕获行：表格式单行 -->
+                <!-- 未捕获行：两行布局（第一行 Boss 与出现条件，第二行出战阵容） -->
                 <template v-else>
-                  <label class="col-target">
-                    <input
-                      type="checkbox"
-                      class="step-checkbox"
-                      :checked="false"
-                      @change="toggleCaught(s.foeId)"
-                    />
-                    <PokemonSlot
-                      :id="s.foeId"
-                      :name="s.nameZh"
-                      :sub-text="`#${s.step} · ${REGION_ZH[s.region] || s.region}${s.kind === 'roam' ? ' · 游走' : ''}`"
-                      variant="inline"
-                    />
-                  </label>
+                  <div class="step-boss-row">
+                    <div class="col-target">
+                      <input
+                        type="checkbox"
+                        class="step-checkbox"
+                        :aria-label="`标记 ${s.nameZh} 为已捕获`"
+                        :checked="false"
+                        @change="toggleCaught(s.foeId)"
+                      />
+                      <PokemonSlot
+                        :id="s.foeId"
+                        :name="s.nameZh"
+                        :sub-text="`#${s.step} · ${REGION_ZH[s.region] || s.region}${s.kind === 'roam' ? ' · 游走' : ''}`"
+                        variant="inline"
+                      />
+                    </div>
 
-                  <div class="col-stat">
-                    <span
-                      class="pc-badge"
-                      :class="s.winRate >= 90 ? 'pc-badge-ok' : 'pc-badge-warn'"
-                    >
-                      胜率 {{ s.winRate }}%
-                    </span>
-                    <span class="pc-meta">{{ s.avgTurns }} 回合</span>
-                  </div>
-
-                  <div class="col-prereq">
-                    <template v-if="s.prereqs.length">
-                      <span v-if="getMissingPrereqs(s.prereqs).length === 0" class="pc-meta prereq-ok">
-                        前置已齐
+                    <div class="col-stat">
+                      <span
+                        class="pc-badge"
+                        :class="s.winRate >= 90 ? 'pc-badge-ok' : 'pc-badge-warn'"
+                      >
+                        胜率 {{ s.winRate }}%
                       </span>
-                      <div v-else class="prereq-wrap">
-                        <span class="pc-meta">需先抓：</span>
-                        <span
-                          v-for="p in getMissingPrereqs(s.prereqs)"
-                          :key="p.id"
-                          class="pc-tag"
-                        >
-                          {{ p.nameZh }}
-                        </span>
-                      </div>
-                    </template>
-                    <span v-else class="pc-meta">可直接挑战</span>
+                      <span class="pc-meta">{{ s.avgTurns }} 回合</span>
+                    </div>
+
+                    <div
+                      v-if="getSpawnInfo(s.foeId)"
+                      class="boss-spawn-inline"
+                      :class="{ 'has-rule': hasExtraSpawnRule(getSpawnInfo(s.foeId)) }"
+                    >
+                      <span class="spawn-chip loc">
+                        <span class="spawn-chip-k">地点</span>
+                        <strong>{{ getSpawnInfo(s.foeId)!.place }}</strong>
+                      </span>
+                      <span v-if="showRoamChapters(getSpawnInfo(s.foeId))" class="spawn-chip loc">
+                        <span class="spawn-chip-k">游走刷新</span>
+                        <strong>{{ getSpawnInfo(s.foeId)!.roamChapters }}</strong>
+                      </span>
+                      <span v-if="hasEnvLimit(getSpawnInfo(s.foeId))" class="spawn-chip env">
+                        <span class="spawn-chip-k">天气/时段</span>
+                        <strong>{{ getSpawnInfo(s.foeId)!.env }}</strong>
+                      </span>
+                      <span v-if="hasCondLimit(getSpawnInfo(s.foeId))" class="spawn-chip cond">
+                        <span class="spawn-chip-k">出现条件</span>
+                        <strong>{{ getSpawnInfo(s.foeId)!.cond }}</strong>
+                      </span>
+                      <span v-else-if="!hasEnvLimit(getSpawnInfo(s.foeId))" class="spawn-chip open">
+                        到达地点即可遇敌
+                      </span>
+                    </div>
+
+                    <div class="spawn-links">
+                      <button type="button" class="spawn-link" @click="openQuickDex(s.foeId)">图鉴 ↗</button>
+                      <a :href="challengeHref(s.foeId)" class="spawn-link primary">挑战配队 →</a>
+                    </div>
                   </div>
 
-                  <div class="col-team">
-                    <TeamAvatarStrip
-                      :ids="s.teamIds"
-                      :names="s.teamNamesZh"
-                      :highlights="s.teamNamesZh.map((n) => Boolean(normalizedQuery && n.toLowerCase().includes(normalizedQuery)))"
-                      show-order
-                    />
+                  <div class="step-team-row">
+                    <div class="col-prereq">
+                      <template v-if="s.prereqs.length">
+                        <span v-if="getMissingPrereqs(s.prereqs).length === 0" class="pc-badge pc-badge-ok">
+                          前置神兽已齐
+                        </span>
+                        <div v-else class="prereq-wrap">
+                          <span class="pc-meta">需先抓：</span>
+                          <span
+                            v-for="p in getMissingPrereqs(s.prereqs)"
+                            :key="p.id"
+                            class="pc-tag"
+                          >
+                            {{ p.nameZh }}
+                          </span>
+                        </div>
+                      </template>
+                      <span v-else class="pc-badge pc-badge-neutral">起步队可用</span>
+                    </div>
+
+                    <div class="col-team">
+                      <TeamAvatarStrip
+                        :ids="s.teamIds"
+                        :names="s.teamNamesZh"
+                        :highlights="s.teamNamesZh.map((n) => Boolean(normalizedQuery && n.toLowerCase().includes(normalizedQuery)))"
+                        show-order
+                      />
+                    </div>
                   </div>
                 </template>
               </div>
@@ -674,29 +756,57 @@ function getEliteThreshold(tiers: Record<string, number>) {
                   </label>
                 </template>
                 <template v-else>
-                  <label class="col-target">
-                    <input
-                      type="checkbox"
-                      class="step-checkbox"
-                      :checked="false"
-                      @change="toggleCaught(s.foeId)"
-                    />
-                    <PokemonSlot
-                      :id="s.foeId"
-                      :name="s.nameZh"
-                      :sub-text="`#${s.step} · ${REGION_ZH[s.region] || s.region}`"
-                      variant="inline"
-                    />
-                  </label>
-                  <div class="col-stat">
-                    <span class="pc-badge pc-badge-ok">裸面板 {{ s.winRate }}%</span>
-                    <span class="pc-meta">{{ s.avgTurns }} 回合</span>
+                  <div class="step-boss-row">
+                    <div class="col-target">
+                      <input
+                        type="checkbox"
+                        class="step-checkbox"
+                        :aria-label="`标记 ${s.nameZh} 为已捕获`"
+                        :checked="false"
+                        @change="toggleCaught(s.foeId)"
+                      />
+                      <PokemonSlot
+                        :id="s.foeId"
+                        :name="s.nameZh"
+                        :sub-text="`#${s.step} · ${REGION_ZH[s.region] || s.region}`"
+                        variant="inline"
+                      />
+                    </div>
+                    <div class="col-stat">
+                      <span class="pc-badge pc-badge-ok">裸面板 {{ s.winRate }}%</span>
+                      <span class="pc-meta">{{ s.avgTurns }} 回合</span>
+                    </div>
+                    <div
+                      v-if="getSpawnInfo(s.foeId)"
+                      class="boss-spawn-inline"
+                      :class="{ 'has-rule': hasExtraSpawnRule(getSpawnInfo(s.foeId)) }"
+                    >
+                      <span class="spawn-chip loc">
+                        <span class="spawn-chip-k">地点</span>
+                        <strong>{{ getSpawnInfo(s.foeId)!.place }}</strong>
+                      </span>
+                      <span v-if="hasEnvLimit(getSpawnInfo(s.foeId))" class="spawn-chip env">
+                        <span class="spawn-chip-k">天气/时段</span>
+                        <strong>{{ getSpawnInfo(s.foeId)!.env }}</strong>
+                      </span>
+                      <span v-if="hasCondLimit(getSpawnInfo(s.foeId))" class="spawn-chip cond">
+                        <span class="spawn-chip-k">出现条件</span>
+                        <strong>{{ getSpawnInfo(s.foeId)!.cond }}</strong>
+                      </span>
+                    </div>
+                    <div class="spawn-links">
+                      <button type="button" class="spawn-link" @click="openQuickDex(s.foeId)">图鉴 ↗</button>
+                      <a :href="challengeHref(s.foeId)" class="spawn-link primary">挑战配队 →</a>
+                    </div>
                   </div>
-                  <div class="col-prereq">
-                    <span class="pc-meta">需先过上方精英前置</span>
-                  </div>
-                  <div class="col-team">
-                    <TeamAvatarStrip :ids="s.teamIds" :names="s.teamNamesZh" show-order />
+
+                  <div class="step-team-row">
+                    <div class="col-prereq">
+                      <span class="pc-badge pc-badge-warn">需先过上方精英前置</span>
+                    </div>
+                    <div class="col-team">
+                      <TeamAvatarStrip :ids="s.teamIds" :names="s.teamNamesZh" show-order />
+                    </div>
                   </div>
                 </template>
               </div>
@@ -886,11 +996,10 @@ function getEliteThreshold(tiers: Record<string, number>) {
 }
 
 .step-row {
-  display: grid;
-  grid-template-columns: 230px 126px minmax(110px, 1fr) auto;
-  align-items: center;
-  gap: 10px 14px;
-  padding: 8px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
   border-bottom: 1px solid var(--pc-border);
   background: var(--vp-c-bg);
 }
@@ -908,6 +1017,22 @@ function getEliteThreshold(tiers: Record<string, number>) {
   display: block;
   background: var(--vp-c-bg-soft);
   padding: 8px 14px;
+}
+
+.step-boss-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.step-team-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--pc-border);
 }
 
 .caught-line {
@@ -929,8 +1054,8 @@ function getEliteThreshold(tiers: Record<string, number>) {
   display: flex;
   align-items: center;
   gap: 10px;
-  cursor: pointer;
-  min-width: 0;
+  min-width: 196px;
+  flex: 0 0 auto;
 }
 
 .step-checkbox {
@@ -946,15 +1071,22 @@ function getEliteThreshold(tiers: Record<string, number>) {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
+  flex: 0 0 auto;
+  min-width: 94px;
 }
 
-.col-prereq {
+.boss-spawn-inline {
+  flex: 1 1 260px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
   min-width: 0;
 }
 
-.prereq-ok {
-  color: var(--pc-ok);
-  font-weight: 600;
+.col-prereq {
+  flex: 0 0 auto;
+  min-width: 0;
 }
 
 .prereq-wrap {
@@ -965,14 +1097,94 @@ function getEliteThreshold(tiers: Record<string, number>) {
 }
 
 .col-team {
+  flex: 1 1 auto;
   min-width: 0;
-  justify-self: end;
 }
 
 .step-row.size-lg .col-team {
-  grid-column: 1 / -1;
-  justify-self: stretch;
+  flex: 1 0 100%;
   width: 100%;
+}
+
+.spawn-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: var(--pc-r-sm);
+  font-size: var(--pc-fs-xs);
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.spawn-chip-k {
+  font-weight: 600;
+  opacity: 0.78;
+  flex-shrink: 0;
+}
+
+.spawn-chip.loc {
+  background: var(--vp-c-bg-soft);
+  border: 1px solid var(--pc-border);
+  color: var(--vp-c-text-1);
+}
+
+.spawn-chip.env {
+  background: var(--pc-purple-bg);
+  color: var(--pc-purple);
+}
+
+.spawn-chip.cond {
+  background: var(--pc-warn-bg);
+  border: 1px solid color-mix(in srgb, var(--pc-warn) 45%, transparent);
+  color: var(--pc-warn);
+}
+
+.spawn-chip.open {
+  background: var(--pc-ok-bg);
+  color: var(--pc-ok);
+  font-weight: 600;
+}
+
+.spawn-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.spawn-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--pc-r-pill);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg);
+  color: var(--vp-c-text-2);
+  font-size: var(--pc-fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none !important;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+
+.spawn-link:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
+
+.spawn-link.primary {
+  border-color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+}
+
+.spawn-link.primary:hover {
+  background: var(--vp-c-brand-1);
+  color: #ffffff;
 }
 
 .stage3-body {
@@ -984,24 +1196,20 @@ function getEliteThreshold(tiers: Record<string, number>) {
   min-width: 720px;
 }
 
-@media (max-width: 960px) {
-  .step-row {
-    grid-template-columns: 1fr auto;
-    gap: 8px 12px;
-  }
+@media (max-width: 720px) {
   .col-target {
-    grid-column: 1 / 2;
+    min-width: 0;
+    flex: 1 1 auto;
   }
   .col-stat {
-    grid-column: 2 / 3;
+    min-width: 0;
     align-items: flex-end;
   }
-  .col-prereq {
-    grid-column: 1 / -1;
+  .boss-spawn-inline {
+    flex: 1 0 100%;
   }
-  .col-team {
-    grid-column: 1 / -1;
-    justify-self: start;
+  .spawn-links {
+    margin-left: 0;
   }
 }
 </style>

@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import pokemonIndex from '../../data/pokemon-index.json';
 import metaData from '../../data/meta.json';
 import { getTypeTextColor } from '../utils/typeColor';
+import { openQuickDex } from '../utils/quickDex';
 
 const FORM_SPRITE_ID: Record<number, number> = {
   38601: 10001,
@@ -47,6 +48,8 @@ const props = withDefaults(
     buddyRank?: number | null;
     buddyTip?: string;
     showBuddySkip?: boolean;
+    disableDexLink?: boolean;
+    spriteLink?: boolean;
   }>(),
   {
     variant: 'card',
@@ -54,7 +57,9 @@ const props = withDefaults(
     badgeTone: 'neutral',
     highlight: false,
     buddyRank: null,
-    showBuddySkip: false
+    showBuddySkip: false,
+    disableDexLink: false,
+    spriteLink: true
   }
 );
 
@@ -109,6 +114,10 @@ function onImgError() {
     imgStage.value = 2;
   }
 }
+
+function onDexClick() {
+  openQuickDex(props.id);
+}
 </script>
 
 <template>
@@ -126,7 +135,31 @@ function onImgError() {
       </span>
     </div>
 
-    <div class="ps-avatar-box">
+    <button
+      v-if="!disableDexLink && spriteLink"
+      type="button"
+      class="ps-avatar-box ps-dex-hit"
+      :title="`点击打开 ${displayName} 临时图鉴`"
+      :aria-label="`查看 ${displayName} 临时图鉴`"
+      @click.stop="onDexClick"
+    >
+      <img
+        v-if="!imgFailed"
+        :src="spriteUrl"
+        :alt="displayName"
+        width="76"
+        height="76"
+        class="ps-sprite"
+        loading="lazy"
+        decoding="async"
+        @error="onImgError"
+      />
+      <span v-else class="ps-fallback" :style="{ backgroundColor: primaryColor, color: primaryTextColor }">
+        {{ displayName.slice(0, 1) }}
+      </span>
+      <span class="ps-dex-dot" aria-hidden="true">↗</span>
+    </button>
+    <div v-else class="ps-avatar-box">
       <img
         v-if="!imgFailed"
         :src="spriteUrl"
@@ -179,20 +212,46 @@ function onImgError() {
   <!-- 无边框内联模式（用于已在卡片/行容器内的场景，避免框中套框） -->
   <div v-else-if="variant === 'inline'" class="ps-inline">
     <span v-if="slotNo" class="ps-mini-order">{{ slotNo }}</span>
-    <img
-      v-if="!imgFailed"
-      :src="spriteUrl"
-      :alt="displayName"
-      width="40"
-      height="40"
-      class="ps-sprite-sm"
-      loading="lazy"
-      decoding="async"
-      @error="onImgError"
-    />
-    <span v-else class="ps-fallback-sm" :style="{ backgroundColor: primaryColor, color: primaryTextColor }">
-      {{ displayName.slice(0, 1) }}
-    </span>
+    <button
+      v-if="!disableDexLink && spriteLink"
+      type="button"
+      class="ps-sprite-link"
+      :title="`点击打开 ${displayName} 临时图鉴`"
+      :aria-label="`查看 ${displayName} 临时图鉴`"
+      @click.stop="onDexClick"
+    >
+      <img
+        v-if="!imgFailed"
+        :src="spriteUrl"
+        :alt="displayName"
+        width="40"
+        height="40"
+        class="ps-sprite-sm"
+        loading="lazy"
+        decoding="async"
+        @error="onImgError"
+      />
+      <span v-else class="ps-fallback-sm" :style="{ backgroundColor: primaryColor, color: primaryTextColor }">
+        {{ displayName.slice(0, 1) }}
+      </span>
+      <span class="ps-dex-dot ps-dex-dot-sm" aria-hidden="true">↗</span>
+    </button>
+    <template v-else>
+      <img
+        v-if="!imgFailed"
+        :src="spriteUrl"
+        :alt="displayName"
+        width="40"
+        height="40"
+        class="ps-sprite-sm"
+        loading="lazy"
+        decoding="async"
+        @error="onImgError"
+      />
+      <span v-else class="ps-fallback-sm" :style="{ backgroundColor: primaryColor, color: primaryTextColor }">
+        {{ displayName.slice(0, 1) }}
+      </span>
+    </template>
     <div class="ps-compact-body">
       <div class="ps-compact-name">
         <span class="ps-compact-title">{{ displayName }}</span>
@@ -212,20 +271,46 @@ function onImgError() {
     :style="{ '--ps-accent': primaryColor }"
   >
     <span v-if="slotNo" class="ps-mini-order">{{ slotNo }}</span>
-    <img
-      v-if="!imgFailed"
-      :src="spriteUrl"
-      :alt="displayName"
-      width="40"
-      height="40"
-      class="ps-sprite-sm"
-      loading="lazy"
-      decoding="async"
-      @error="onImgError"
-    />
-    <span v-else class="ps-fallback-sm" :style="{ backgroundColor: primaryColor, color: primaryTextColor }">
-      {{ displayName.slice(0, 1) }}
-    </span>
+    <button
+      v-if="!disableDexLink && spriteLink"
+      type="button"
+      class="ps-sprite-link"
+      :title="`点击打开 ${displayName} 临时图鉴`"
+      :aria-label="`查看 ${displayName} 临时图鉴`"
+      @click.stop="onDexClick"
+    >
+      <img
+        v-if="!imgFailed"
+        :src="spriteUrl"
+        :alt="displayName"
+        width="40"
+        height="40"
+        class="ps-sprite-sm"
+        loading="lazy"
+        decoding="async"
+        @error="onImgError"
+      />
+      <span v-else class="ps-fallback-sm" :style="{ backgroundColor: primaryColor, color: primaryTextColor }">
+        {{ displayName.slice(0, 1) }}
+      </span>
+      <span class="ps-dex-dot ps-dex-dot-sm" aria-hidden="true">↗</span>
+    </button>
+    <template v-else>
+      <img
+        v-if="!imgFailed"
+        :src="spriteUrl"
+        :alt="displayName"
+        width="40"
+        height="40"
+        class="ps-sprite-sm"
+        loading="lazy"
+        decoding="async"
+        @error="onImgError"
+      />
+      <span v-else class="ps-fallback-sm" :style="{ backgroundColor: primaryColor, color: primaryTextColor }">
+        {{ displayName.slice(0, 1) }}
+      </span>
+    </template>
     <div class="ps-compact-body">
       <div class="ps-compact-name">
         <span class="ps-compact-title">{{ displayName }}</span>
@@ -253,20 +338,63 @@ function onImgError() {
     >
       ♥{{ buddyRank }}
     </span>
-    <img
-      v-if="!imgFailed"
-      :src="spriteUrl"
-      :alt="displayName"
-      :width="size === 'lg' ? 68 : size === 'md' ? 52 : 40"
-      :height="size === 'lg' ? 68 : size === 'md' ? 52 : 40"
-      class="ps-sprite-av"
-      loading="lazy"
-      decoding="async"
-      @error="onImgError"
-    />
-    <span v-else class="ps-fallback-av" :style="{ backgroundColor: primaryColor, color: primaryTextColor }">
-      {{ displayName.slice(0, 1) }}
-    </span>
+    <button
+      v-if="!disableDexLink && !spriteLink"
+      type="button"
+      class="ps-avatar-dex-btn"
+      :class="{ 'below-buddy': Boolean(buddyRank) }"
+      :title="`点击打开 ${displayName} 临时图鉴`"
+      :aria-label="`查看 ${displayName} 临时图鉴`"
+      @click.stop="onDexClick"
+    >
+      ↗
+    </button>
+    <button
+      v-if="!disableDexLink && spriteLink"
+      type="button"
+      class="ps-avatar-sprite-link"
+      :title="`点击打开 ${displayName} 临时图鉴`"
+      :aria-label="`查看 ${displayName} 临时图鉴`"
+      @click.stop="onDexClick"
+    >
+      <img
+        v-if="!imgFailed"
+        :src="spriteUrl"
+        :alt="displayName"
+        :width="size === 'lg' ? 68 : size === 'md' ? 52 : 40"
+        :height="size === 'lg' ? 68 : size === 'md' ? 52 : 40"
+        class="ps-sprite-av"
+        loading="lazy"
+        decoding="async"
+        @error="onImgError"
+      />
+      <span v-else class="ps-fallback-av" :style="{ backgroundColor: primaryColor, color: primaryTextColor }">
+        {{ displayName.slice(0, 1) }}
+      </span>
+      <span
+        class="ps-avatar-dex-badge"
+        :class="{ 'below-buddy': Boolean(buddyRank) }"
+        aria-hidden="true"
+      >
+        ↗
+      </span>
+    </button>
+    <template v-else>
+      <img
+        v-if="!imgFailed"
+        :src="spriteUrl"
+        :alt="displayName"
+        :width="size === 'lg' ? 68 : size === 'md' ? 52 : 40"
+        :height="size === 'lg' ? 68 : size === 'md' ? 52 : 40"
+        class="ps-sprite-av"
+        loading="lazy"
+        decoding="async"
+        @error="onImgError"
+      />
+      <span v-else class="ps-fallback-av" :style="{ backgroundColor: primaryColor, color: primaryTextColor }">
+        {{ displayName.slice(0, 1) }}
+      </span>
+    </template>
     <span v-if="size !== 'sm'" class="ps-avatar-name">{{ displayName }}</span>
     <span v-if="caption" class="ps-avatar-cap">{{ caption }}</span>
   </span>
@@ -274,21 +402,56 @@ function onImgError() {
   <!-- 迷你头像标签（用于 1~3 人简短配置行） -->
   <span v-else class="ps-mini" :class="{ highlight }">
     <span v-if="slotNo" class="ps-mini-order">{{ slotNo }}</span>
-    <img
-      v-if="!imgFailed"
-      :src="spriteUrl"
-      :alt="displayName"
-      width="28"
-      height="28"
-      class="ps-sprite-xs"
-      loading="lazy"
-      decoding="async"
-      @error="onImgError"
-    />
-    <span v-else class="ps-fallback-xs" :style="{ backgroundColor: primaryColor, color: primaryTextColor }">
-      {{ displayName.slice(0, 1) }}
-    </span>
+    <button
+      v-if="!disableDexLink && spriteLink"
+      type="button"
+      class="ps-mini-sprite-link"
+      :title="`点击打开 ${displayName} 临时图鉴`"
+      :aria-label="`查看 ${displayName} 临时图鉴`"
+      @click.stop="onDexClick"
+    >
+      <img
+        v-if="!imgFailed"
+        :src="spriteUrl"
+        :alt="displayName"
+        width="28"
+        height="28"
+        class="ps-sprite-xs"
+        loading="lazy"
+        decoding="async"
+        @error="onImgError"
+      />
+      <span v-else class="ps-fallback-xs" :style="{ backgroundColor: primaryColor, color: primaryTextColor }">
+        {{ displayName.slice(0, 1) }}
+      </span>
+    </button>
+    <template v-else>
+      <img
+        v-if="!imgFailed"
+        :src="spriteUrl"
+        :alt="displayName"
+        width="28"
+        height="28"
+        class="ps-sprite-xs"
+        loading="lazy"
+        decoding="async"
+        @error="onImgError"
+      />
+      <span v-else class="ps-fallback-xs" :style="{ backgroundColor: primaryColor, color: primaryTextColor }">
+        {{ displayName.slice(0, 1) }}
+      </span>
+    </template>
     <span class="ps-mini-name">{{ displayName }}</span>
+    <button
+      v-if="!disableDexLink"
+      type="button"
+      class="ps-mini-dex-btn"
+      :title="`点击打开 ${displayName} 临时图鉴`"
+      :aria-label="`查看 ${displayName} 临时图鉴`"
+      @click.stop="onDexClick"
+    >
+      ↗
+    </button>
   </span>
 </template>
 
@@ -769,5 +932,154 @@ function onImgError() {
 :global(.dark) .ps-avatar-buddy.b-high {
   background: rgba(244, 114, 182, 0.2);
   color: #f9a8d4;
+}
+
+/* 宝可梦图标 → 临时图鉴弹窗按钮 */
+.ps-dex-hit {
+  position: relative;
+  border: none;
+  padding: 0;
+  text-decoration: none !important;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ps-dex-hit:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 2px var(--vp-c-brand-1);
+}
+
+.ps-sprite-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: var(--pc-r-sm);
+  cursor: pointer;
+  text-decoration: none !important;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ps-sprite-link:hover {
+  background: var(--vp-c-brand-soft);
+  box-shadow: 0 0 0 1.5px var(--vp-c-brand-1);
+}
+
+.ps-dex-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--vp-c-bg);
+  border: 1px solid var(--pc-border);
+  color: var(--pc-muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.ps-dex-dot-sm {
+  width: 15px;
+  height: 15px;
+  font-size: 9.5px;
+  right: -3px;
+  bottom: -2px;
+}
+
+.ps-dex-hit:hover .ps-dex-dot,
+.ps-sprite-link:hover .ps-dex-dot {
+  background: var(--vp-c-brand-1);
+  border-color: var(--vp-c-brand-1);
+  color: #ffffff;
+}
+
+.ps-avatar-sprite-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-decoration: none !important;
+  cursor: pointer;
+}
+
+.ps-avatar-dex-btn,
+.ps-avatar-dex-badge {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 4px;
+  background: var(--vp-c-bg-soft);
+  border: 1px solid var(--pc-border);
+  color: var(--pc-muted);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  text-decoration: none !important;
+  z-index: 2;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.ps-avatar-dex-btn.below-buddy,
+.ps-avatar-dex-badge.below-buddy {
+  top: 19px;
+}
+
+.ps-avatar-dex-btn:hover,
+.ps-avatar-sprite-link:hover .ps-avatar-dex-badge {
+  background: var(--vp-c-brand-1);
+  border-color: var(--vp-c-brand-1);
+  color: #ffffff;
+}
+
+.ps-mini-sprite-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-decoration: none !important;
+}
+
+.ps-mini-dex-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--pc-muted);
+  cursor: pointer;
+  text-decoration: none !important;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.ps-mini-dex-btn:hover {
+  background: var(--vp-c-brand-1);
+  color: #ffffff;
 }
 </style>

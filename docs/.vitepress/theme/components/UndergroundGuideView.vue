@@ -208,7 +208,7 @@ const comboEstimate = computed(() => {
                 @click="togglePick(m.id)"
                 title="点击移出"
               >
-                <PokemonSlot :id="m.id" :name="shortName(m.nameZh)" :slot-no="idx + 1" variant="mini" />
+                <PokemonSlot :id="m.id" :name="shortName(m.nameZh)" :slot-no="idx + 1" variant="mini" :sprite-link="false" />
                 <span class="ug-rm">×</span>
               </div>
             </template>
@@ -236,13 +236,16 @@ const comboEstimate = computed(() => {
           <span class="pc-meta">点击即可加入上方 3 选试算；下方数字为单卡 R0 / 单味 / R2 推进力</span>
         </div>
         <div class="ug-pool-grid">
-          <button
+          <div
             v-for="(m, idx) in currentTheme.legPool"
             :key="`lp-${currentTheme.key}-${m.id}`"
-            type="button"
+            role="button"
+            tabindex="0"
             class="ug-pool-card"
             :class="{ selected: pickedIds.includes(m.id) }"
             @click="togglePick(m.id)"
+            @keydown.enter.prevent="togglePick(m.id)"
+            @keydown.space.prevent="togglePick(m.id)"
           >
             <PokemonSlot
               :id="m.id"
@@ -250,10 +253,11 @@ const comboEstimate = computed(() => {
               :slot-no="idx + 1"
               :caption="`${m.flavorZh} · R0:${m.soloR0} / R2:${m.soloR2}层`"
               :highlight="pickedIds.includes(m.id)"
+              :sprite-link="false"
               variant="avatar"
               size="md"
             />
-          </button>
+          </div>
         </div>
       </div>
 
@@ -263,13 +267,16 @@ const comboEstimate = computed(() => {
           <span class="pc-meta">适合填补每日 8~12 趟体力，R2 含非传说异色 + 单味 +20%</span>
         </div>
         <div class="ug-pool-grid">
-          <button
+          <div
             v-for="(m, idx) in currentTheme.nonLegPool"
             :key="`np-${currentTheme.key}-${m.id}`"
-            type="button"
+            role="button"
+            tabindex="0"
             class="ug-pool-card"
             :class="{ selected: pickedIds.includes(m.id) }"
             @click="togglePick(m.id)"
+            @keydown.enter.prevent="togglePick(m.id)"
+            @keydown.space.prevent="togglePick(m.id)"
           >
             <PokemonSlot
               :id="m.id"
@@ -277,10 +284,11 @@ const comboEstimate = computed(() => {
               :slot-no="idx + 1"
               :caption="`${m.flavorZh} · R0:${m.soloR0} / R2:${m.soloR2}层`"
               :highlight="pickedIds.includes(m.id)"
+              :sprite-link="false"
               variant="avatar"
               size="md"
             />
-          </button>
+          </div>
         </div>
       </div>
     </div>

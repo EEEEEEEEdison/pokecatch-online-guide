@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import blocData from '../../data/bloc-boss.json';
 import PokemonSlot from './PokemonSlot.vue';
+import { openQuickDex } from '../utils/quickDex';
 
 interface TierStat {
   step: number;
@@ -193,13 +194,29 @@ async function copyNames(key: string, label: string, names: string[]) {
     <div v-if="currentBoss" class="pc-panel">
       <div class="bb-hero">
         <div class="bb-hero-left">
-          <img :src="spriteUrl(currentBoss.bossId)" :alt="currentBoss.nameZh" width="68" height="68" class="bb-hero-spr" />
+          <button
+            type="button"
+            class="bb-hero-spr-link"
+            :title="`点击打开 ${currentBoss.nameZh} 临时图鉴`"
+            :aria-label="`查看 ${currentBoss.nameZh} 临时图鉴`"
+            @click="openQuickDex(currentBoss.bossId)"
+          >
+            <img :src="spriteUrl(currentBoss.bossId)" :alt="currentBoss.nameZh" width="68" height="68" class="bb-hero-spr" />
+            <span class="bb-dex-dot" aria-hidden="true">↗</span>
+          </button>
           <div class="bb-hero-meta">
             <div class="bb-hero-title">
               <strong>{{ currentBoss.nameZh }}</strong>
               <span v-for="tz in currentBoss.typesZh" :key="tz" class="pc-tag">{{ tz }}</span>
               <span v-if="currentBoss.hasSpread" class="pc-badge pc-badge-warn">含全队 AOE</span>
               <span v-else class="pc-badge pc-badge-ok">纯单体点名</span>
+              <button
+                type="button"
+                class="bb-dex-pill"
+                @click="openQuickDex(currentBoss.bossId)"
+              >
+                图鉴 ↗
+              </button>
             </div>
             <div class="bb-moves-line">
               <span class="pc-meta">固定 3 招：</span>
@@ -567,5 +584,68 @@ async function copyNames(key: string, label: string, names: string[]) {
   line-height: 1.45;
   padding: 4px 10px;
   max-width: 100%;
+}
+
+.bb-hero-spr-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: var(--pc-r-md);
+  cursor: pointer;
+  text-decoration: none !important;
+  flex-shrink: 0;
+  transition: box-shadow 0.14s ease, transform 0.14s ease;
+}
+
+.bb-hero-spr-link:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 2px var(--vp-c-brand-1);
+}
+
+.bb-dex-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--vp-c-bg);
+  border: 1px solid var(--pc-border);
+  color: var(--pc-muted);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bb-hero-spr-link:hover .bb-dex-dot {
+  background: var(--vp-c-brand-1);
+  border-color: var(--vp-c-brand-1);
+  color: #ffffff;
+}
+
+.bb-dex-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: var(--pc-r-pill);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg);
+  color: var(--vp-c-brand-1);
+  font-size: var(--pc-fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none !important;
+}
+
+.bb-dex-pill:hover {
+  background: var(--vp-c-brand-1);
+  border-color: var(--vp-c-brand-1);
+  color: #ffffff;
 }
 </style>

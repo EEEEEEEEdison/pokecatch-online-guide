@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
+import { withBase } from 'vitepress';
 import challengesData from '../../data/legend-challenges.json';
 import {
   challengeRegion,
@@ -10,6 +11,7 @@ import {
 } from '../utils/pageContext';
 import PokemonSlot from './PokemonSlot.vue';
 import TeamAvatarStrip from './TeamAvatarStrip.vue';
+import { openQuickDex } from '../utils/quickDex';
 
 const FORM_SPRITE_ID: Record<number, number> = {
   38601: 10001,
@@ -128,8 +130,26 @@ const bossListOpen = ref(false);
 const onlyZeroLegend = ref(false);
 const copiedKey = ref('');
 
+function selectBossFromUrl() {
+  if (typeof window === 'undefined') return;
+  const raw = new URLSearchParams(window.location.search).get('boss');
+  if (!raw) return;
+  const bid = Number(raw);
+  if (!Number.isFinite(bid)) return;
+  const target = bosses.find((b) => b.foeId === bid);
+  if (!target) return;
+  regionFilter.value = 'all';
+  eliteFilter.value = 'all';
+  searchQuery.value = '';
+  selectedFoeId.value = target.foeId;
+  if (!target.hasElite) {
+    selectedDiff.value = '0';
+  }
+}
+
 onMounted(() => {
   initTeamIconSize();
+  selectBossFromUrl();
 });
 
 const filteredBosses = computed(() => {
@@ -464,7 +484,16 @@ const UNIVERSAL_GROUPS = [
       <!-- 当前难度详情头 -->
       <div v-if="currentBucket" class="boss-hero">
         <div class="bh-left">
-          <img :src="spriteUrl(currentBoss.foeId)" :alt="currentBoss.nameZh" width="68" height="68" class="bh-sprite" />
+          <button
+            type="button"
+            class="bh-sprite-link"
+            :title="`点击打开 ${currentBoss.nameZh} 临时图鉴`"
+            :aria-label="`查看 ${currentBoss.nameZh} 临时图鉴`"
+            @click="openQuickDex(currentBoss.foeId)"
+          >
+            <img :src="spriteUrl(currentBoss.foeId)" :alt="currentBoss.nameZh" width="68" height="68" class="bh-sprite" />
+            <span class="bh-dex-dot" aria-hidden="true">↗</span>
+          </button>
           <div class="bh-meta">
             <div class="bh-title-row">
               <strong class="bh-name">{{ currentBoss.nameZh }}</strong>
@@ -472,6 +501,14 @@ const UNIVERSAL_GROUPS = [
                 {{ DIFF_META.find((x) => x.key === selectedDiff)?.label }}
               </span>
               <span class="pc-tag">{{ DIFF_META.find((x) => x.key === selectedDiff)?.reward }}</span>
+              <button
+                type="button"
+                class="bh-dex-pill"
+                :title="`打开 ${currentBoss.nameZh} 临时图鉴查看出现条件与种族值`"
+                @click="openQuickDex(currentBoss.foeId)"
+              >
+                图鉴 ↗
+              </button>
             </div>
             <div class="pc-meta">
               {{ currentBoss.regionZh }} · 天气：{{ formatWeatherZh(currentBoss.weather) }}
@@ -997,5 +1034,70 @@ const UNIVERSAL_GROUPS = [
   font-size: var(--pc-fs-sm);
   font-weight: 700;
   color: var(--vp-c-text-1);
+}
+
+.bh-sprite-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: var(--pc-r-md);
+  cursor: pointer;
+  text-decoration: none !important;
+  flex-shrink: 0;
+  transition: box-shadow 0.14s ease, transform 0.14s ease;
+}
+
+.bh-sprite-link:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 2px var(--vp-c-brand-1);
+}
+
+.bh-dex-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--vp-c-bg);
+  border: 1px solid var(--pc-border);
+  color: var(--pc-muted);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.bh-sprite-link:hover .bh-dex-dot {
+  background: var(--vp-c-brand-1);
+  border-color: var(--vp-c-brand-1);
+  color: #ffffff;
+}
+
+.bh-dex-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: var(--pc-r-pill);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg);
+  color: var(--vp-c-brand-1);
+  font-size: var(--pc-fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none !important;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.bh-dex-pill:hover {
+  background: var(--vp-c-brand-1);
+  border-color: var(--vp-c-brand-1);
+  color: #ffffff;
 }
 </style>
