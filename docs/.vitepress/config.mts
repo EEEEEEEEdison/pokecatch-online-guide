@@ -29,6 +29,7 @@ export default defineConfig({
           { text: '挂机资源', link: '/guide/farming' },
           { text: '从零神兽', link: '/guide/legendary-route' },
           { text: '神兽挑战', link: '/guide/legendary-challenges' },
+          { text: '宝可方块首领', link: '/guide/bloc-boss' },
           { text: '地下通道', link: '/guide/underground' },
           { text: '糖果工厂', link: '/guide/candy-factory' }
         ]
@@ -37,6 +38,7 @@ export default defineConfig({
         text: '优先养成',
         items: [
           { text: '异色推荐', link: '/guide/shiny-priority' },
+          { text: '口味优先', link: '/guide/taste-priority' },
           { text: '进阶优先', link: '/guide/rank-priority' }
         ]
       },

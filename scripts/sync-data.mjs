@@ -17,6 +17,10 @@ function readJson(relPath) {
 }
 
 function writeJson(filename, data) {
+  if (data && typeof data === 'object' && !Array.isArray(data) && typeof meta === 'object') {
+    if ('gameVersion' in data && meta.gameVersion) data.gameVersion = meta.gameVersion;
+    if ('build' in data && meta.build) data.build = meta.build;
+  }
   const dest = path.join(OUT_DATA_DIR, filename);
   fs.writeFileSync(dest, JSON.stringify(data), 'utf8');
   const kb = (fs.statSync(dest).size / 1024).toFixed(1);
@@ -749,14 +753,16 @@ for (const [srcRel, dstName, transform] of refTransforms) {
         for (const [lk, lv] of Object.entries(st.loot)) {
           if (lk.startsWith('egg:')) {
             const eggMonId = Number(lk.slice(4));
+            const isSure = typeof lv === 'object' && Boolean(lv?.sure);
             const pct = Math.round(((typeof lv === 'object' ? lv.p : lv) ?? 1) * 100);
+            const rateText = isSure ? '首访必掉' : `掉落率 ${pct}%`;
             const extra = [];
             if (lv?.skies?.includes('sun')) extra.push('大晴天');
             if (lv?.eggs) extra.push(`累计孵蛋 ≥ ${lv.eggs} 颗`);
             if (lv?.badge) extra.push(`需通关${tZh(lv.badge).replace(/冠军|大师/g, '')}联盟`);
             addHabitat(
               eggMonId,
-              `Ch.${chNo} ${placeZh}（刷图掉蛋·掉落率 ${pct}%${extra.length ? '，' + extra.join('、') : ''}）`,
+              `Ch.${chNo} ${placeZh}（刷图掉蛋·${rateText}${extra.length ? '，' + extra.join('、') : ''}）`,
               0
             );
           }

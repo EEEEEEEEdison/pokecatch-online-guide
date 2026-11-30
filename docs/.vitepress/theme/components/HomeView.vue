@@ -40,10 +40,16 @@ const teamCards: HomeCard[] = [
     desc: '全 60 神兽普通 + 精英 I~V 阶 Top 10 配队，逐只标明最低口味、异色与宝石阶数。'
   },
   {
+    spriteId: 143,
+    title: '宝可方块首领',
+    link: '/guide/bloc-boss',
+    desc: '每日 150 秒 10 人输出战，全 16 只轮换首领顶配、纯非传说与通用懒人队。'
+  },
+  {
     spriteId: 445,
     title: '地下通道',
     link: '/guide/underground',
-    desc: '6 大主题刷宝石 3 人远征队（传说主力与非传说替代），含层数对照。'
+    desc: '6 大主题 28 只高效单卡自由 3 选试算层数，附 8 队 24 只零重复轮换梯队。'
   },
   {
     spriteId: 382,
@@ -59,6 +65,12 @@ const growthCards: HomeCard[] = [
     title: '异色推荐',
     link: '/guide/shiny-priority',
     desc: '高优先级非传说孵蛋刷闪榜与培育屋 1/8 出闪机制。'
+  },
+  {
+    spriteId: 384,
+    title: '口味优先',
+    link: '/guide/taste-priority',
+    desc: '跨精英神兽、方块首领与地下通道，排出彩虹/单色能量方块最高性价比顺位。'
   },
   {
     spriteId: 646,
@@ -110,7 +122,7 @@ const dataCards: HomeCard[] = [
         <span class="home-group-bar" />
         <h2 class="home-group-title">阵容配队</h2>
       </div>
-      <div class="home-grid-3">
+      <div class="home-grid-4">
         <a v-for="c in teamCards" :key="c.link" class="home-card" :href="withBase(c.link)">
           <div class="hc-top">
             <div class="hc-sprite">
@@ -129,7 +141,7 @@ const dataCards: HomeCard[] = [
           <span class="home-group-bar" />
           <h2 class="home-group-title">优先养成</h2>
         </div>
-        <div class="home-grid-2">
+        <div class="home-grid-3">
           <a v-for="c in growthCards" :key="c.link" class="home-card" :href="withBase(c.link)">
             <div class="hc-top">
               <div class="hc-sprite">
@@ -174,7 +186,7 @@ const dataCards: HomeCard[] = [
       </details>
 
       <div class="home-source-line">
-        <span>游戏来源：<a href="https://pokecatch-online.pages.dev/" target="_blank" rel="noopener noreferrer">pokecatch-online.pages.dev</a></span>
+        <span>游戏来源：<a href="https://pokecatch-online.app/" target="_blank" rel="noopener noreferrer">pokecatch-online.app</a></span>
         <span>·</span>
         <span>攻略版本 v{{ metaData.gameVersion }}（Build {{ metaData.build }}）</span>
         <template v-if="syncedDate">
@@ -290,13 +302,19 @@ const dataCards: HomeCard[] = [
 
 .home-split-row {
   display: grid;
-  grid-template-columns: 2fr 3fr;
+  grid-template-columns: 1fr 1fr;
   gap: 20px;
 }
 
 .home-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.home-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
 
@@ -307,7 +325,8 @@ const dataCards: HomeCard[] = [
 }
 
 @media (max-width: 1120px) {
-  .home-grid-5 {
+  .home-grid-5,
+  .home-grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .home-split-row {
@@ -327,6 +346,7 @@ const dataCards: HomeCard[] = [
     font-size: 24px;
   }
   .home-grid-5,
+  .home-grid-4,
   .home-grid-3,
   .home-grid-2 {
     grid-template-columns: 1fr;

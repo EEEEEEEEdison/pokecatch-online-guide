@@ -18,6 +18,8 @@ import HomeView from './components/HomeView.vue';
 import CasinoGuideView from './components/CasinoGuideView.vue';
 import CandyFactoryView from './components/CandyFactoryView.vue';
 import LegendaryChallengesView from './components/LegendaryChallengesView.vue';
+import BlocBossView from './components/BlocBossView.vue';
+import TastePriorityView from './components/TastePriorityView.vue';
 import './custom.css';
 
 export default {
@@ -41,5 +43,7 @@ export default {
     app.component('CasinoGuideView', CasinoGuideView);
     app.component('CandyFactoryView', CandyFactoryView);
     app.component('LegendaryChallengesView', LegendaryChallengesView);
+    app.component('BlocBossView', BlocBossView);
+    app.component('TastePriorityView', TastePriorityView);
   }
 } satisfies Theme;

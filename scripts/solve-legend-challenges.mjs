@@ -177,10 +177,12 @@ async function main() {
       };
     });
 
+    const metaPath = path.join(SITE_DIR, 'docs', '.vitepress', 'data', 'meta.json');
+    const siteMeta = fs.existsSync(metaPath) ? JSON.parse(fs.readFileSync(metaPath, 'utf8')) : {};
     const out = {
       generatedAt: new Date().toISOString(),
-      gameVersion: lookupRaw.gameVersion,
-      build: lookupRaw.build,
+      gameVersion: siteMeta.gameVersion || lookupRaw.gameVersion,
+      build: siteMeta.build || lookupRaw.build,
       totalBosses: bosses.length,
       eliteBossCount: bosses.filter((b) => b.hasElite).length,
       normalAudit: {

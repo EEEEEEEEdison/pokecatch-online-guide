@@ -1,0 +1,571 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import blocData from '../../data/bloc-boss.json';
+import PokemonSlot from './PokemonSlot.vue';
+
+interface TierStat {
+  step: number;
+  dmg: number;
+  got: number;
+  rb: number;
+  durSec: number;
+  allKoRate: number;
+}
+
+interface BossTeam {
+  ids: number[];
+  namesZh: string[];
+  flavors: string[];
+  isLegendFlags: boolean[];
+  tiers: Record<string, { weekday: TierStat; weekend: TierStat }>;
+}
+
+interface BossMove {
+  key: string;
+  nameZh: string;
+  type: string;
+  typeZh: string;
+  cat: string;
+  power: number;
+  isSpread: boolean;
+}
+
+interface BlocBossItem {
+  bossId: number;
+  nameZh: string;
+  types: string[];
+  typesZh: string[];
+  weak4x: string[];
+  weak2x: string[];
+  hasSpread: boolean;
+  moves: BossMove[];
+  legendTeam: BossTeam;
+  nonLegendTeam: BossTeam;
+}
+
+const data = blocData as unknown as {
+  mechanics: Record<string, any>;
+  tierLabels: { key: string; label: string }[];
+  universal: { legend: any; nonLegend: any };
+  bosses: BlocBossItem[];
+};
+
+const selectedBossId = ref<number>(data.bosses[0]?.bossId ?? 143);
+const dayMode = ref<'weekday' | 'weekend'>('weekday');
+const tierKey = ref<'r0' | 't20' | 'r2' | 'r5'>('r2');
+const teamKind = ref<'legend' | 'nonLegend'>('legend');
+const univKind = ref<'legend' | 'nonLegend'>('legend');
+const copiedKey = ref('');
+
+const currentBoss = computed<BlocBossItem>(
+  () => data.bosses.find((b) => b.bossId === selectedBossId.value) || data.bosses[0]
+);
+
+const activeTeam = computed<BossTeam>(() =>
+  teamKind.value === 'legend' ? currentBoss.value.legendTeam : currentBoss.value.nonLegendTeam
+);
+
+const activeStat = computed<TierStat>(() => activeTeam.value.tiers[tierKey.value][dayMode.value]);
+
+const activeUniv = computed(() =>
+  univKind.value === 'legend' ? data.universal.legend : data.universal.nonLegend
+);
+
+const FORM_SPRITE_ID: Record<number, number> = {
+  38601: 10001, 38602: 10002, 38603: 10003,
+  49201: 10006, 48701: 10007, 64801: 10018,
+  64101: 10019, 64201: 10020, 64501: 10021,
+  64601: 10022, 64602: 10023
+};
+
+function spriteUrl(id: number) {
+  const sid = FORM_SPRITE_ID[id] ?? (id > 1000 ? Math.floor(id / 100) : id);
+  return `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${sid}.png`;
+}
+
+function shortName(name: string) {
+  return name.replace(/^酋雷姆[（(](焰白酋雷姆|暗黑酋雷姆)[）)]$/, '$1');
+}
+
+function monCaption(team: BossTeam, idx: number) {
+  const fl = team.flavors[idx] || '辣';
+  const isLeg = team.isLegendFlags[idx];
+  if (tierKey.value === 'r0') return '裸R0';
+  if (tierKey.value === 't20') return `${fl}+20%·R0`;
+  const r = tierKey.value === 'r5' ? 'R5' : 'R2';
+  return isLeg ? `${fl}+20%·${r}` : `闪·${fl}+20%·${r}`;
+}
+
+async function copyNames(key: string, label: string, names: string[]) {
+  try {
+    await navigator.clipboard.writeText(`${label}：${names.map(shortName).join(' / ')}`);
+    copiedKey.value = key;
+    setTimeout(() => {
+      if (copiedKey.value === key) copiedKey.value = '';
+    }, 1500);
+  } catch {
+    // 忽略无剪贴板权限
+  }
+}
+</script>
+
+<template>
+  <div class="bb-wrap">
+    <!-- 顶部核心规则条 -->
+    <div class="pc-panel bb-mech-panel">
+      <div class="bb-mech-grid">
+        <div class="pc-kpi">
+          <div class="pc-kpi-label">解锁与节奏</div>
+          <div class="pc-kpi-val">每日 1 次 · 150 秒</div>
+          <div class="pc-meta">{{ data.mechanics.unlock }}</div>
+        </div>
+        <div class="pc-kpi">
+          <div class="pc-kpi-label">出战人数</div>
+          <div class="pc-kpi-val ok">10 只同时输出</div>
+          <div class="pc-meta">不限传说 · 严守同族唯一</div>
+        </div>
+        <div class="pc-kpi">
+          <div class="pc-kpi-label">平日单色上限</div>
+          <div class="pc-kpi-val">{{ data.mechanics.weekdayTotalBlocs }} 方块 / {{ data.mechanics.weekdayMaxRainbow }} 彩虹</div>
+          <div class="pc-meta">共 {{ data.mechanics.weekdaySteps }} 阶（第 8 阶 3 彩虹）</div>
+        </div>
+        <div class="pc-kpi">
+          <div class="pc-kpi-label">周末全色上限</div>
+          <div class="pc-kpi-val warn">{{ data.mechanics.weekendTotalBlocs }} 方块 / {{ data.mechanics.weekendMaxRainbow }} 彩虹</div>
+          <div class="pc-meta">周六/周日共 {{ data.mechanics.weekendSteps }} 阶</div>
+        </div>
+      </div>
+      <div class="bb-speed-note">
+        <strong>选人铁律</strong>：{{ data.mechanics.speedNote }}传说与幻兽原版锁闪均按非闪实测，口味按图鉴推荐单味 +20%（嫌弃废攻 -20%）。
+      </div>
+    </div>
+
+    <!-- 16 只首领快速选择网格 -->
+    <div class="pc-panel">
+      <div class="pc-section-title">
+        <span>选择今日宝可方块首领（共 {{ data.bosses.length }} 只轮换）</span>
+        <div class="bb-controls">
+          <div class="pc-seg" role="group" aria-label="切换平日或周末模式">
+            <button type="button" class="pc-seg-btn" :class="{ active: dayMode === 'weekday' }" @click="dayMode = 'weekday'">
+              平日单色
+            </button>
+            <button type="button" class="pc-seg-btn" :class="{ active: dayMode === 'weekend' }" @click="dayMode = 'weekend'">
+              周末全色
+            </button>
+          </div>
+          <div class="pc-seg" role="group" aria-label="切换参考练度">
+            <button
+              v-for="t in data.tierLabels"
+              :key="t.key"
+              type="button"
+              class="pc-seg-btn"
+              :class="{ active: tierKey === t.key }"
+              @click="tierKey = t.key as any"
+            >
+              {{ t.label }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bb-boss-grid">
+        <button
+          v-for="b in data.bosses"
+          :key="b.bossId"
+          type="button"
+          class="bb-boss-btn"
+          :class="{ active: selectedBossId === b.bossId }"
+          @click="selectedBossId = b.bossId"
+        >
+          <img :src="spriteUrl(b.bossId)" :alt="b.nameZh" width="38" height="38" class="bb-boss-spr" loading="lazy" />
+          <div class="bb-boss-info">
+            <strong class="bb-boss-name">{{ b.nameZh }}</strong>
+            <span class="pc-meta">
+              {{ b.typesZh.join('/') }}
+              <template v-if="b.hasSpread"> · 含AOE</template>
+            </span>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- 当前首领详情 + 10 人配队 -->
+    <div v-if="currentBoss" class="pc-panel">
+      <div class="bb-hero">
+        <div class="bb-hero-left">
+          <img :src="spriteUrl(currentBoss.bossId)" :alt="currentBoss.nameZh" width="68" height="68" class="bb-hero-spr" />
+          <div class="bb-hero-meta">
+            <div class="bb-hero-title">
+              <strong>{{ currentBoss.nameZh }}</strong>
+              <span v-for="tz in currentBoss.typesZh" :key="tz" class="pc-tag">{{ tz }}</span>
+              <span v-if="currentBoss.hasSpread" class="pc-badge pc-badge-warn">含全队 AOE</span>
+              <span v-else class="pc-badge pc-badge-ok">纯单体点名</span>
+            </div>
+            <div class="bb-moves-line">
+              <span class="pc-meta">固定 3 招：</span>
+              <span v-for="m in currentBoss.moves" :key="m.key" class="bb-move-chip" :class="{ spread: m.isSpread }">
+                {{ m.nameZh }}（{{ m.typeZh }}·{{ m.cat }}{{ m.isSpread ? '·AOE' : '' }}）
+              </span>
+            </div>
+            <div class="pc-meta">
+              <template v-if="currentBoss.weak4x.length">
+                <strong>4× 弱点</strong>：{{ currentBoss.weak4x.join('、') }} ·
+              </template>
+              <template v-if="currentBoss.weak2x.length">
+                <strong>2× 弱点</strong>：{{ currentBoss.weak2x.join('、') }}
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <div class="pc-kpi-row">
+          <div class="pc-kpi">
+            <div class="pc-kpi-label">{{ dayMode === 'weekday' ? '平日' : '周末' }}推进阶段</div>
+            <div class="pc-kpi-val ok">第 {{ activeStat.step }} 阶</div>
+          </div>
+          <div class="pc-kpi">
+            <div class="pc-kpi-label">单色 / 彩虹方块</div>
+            <div class="pc-kpi-val">{{ activeStat.got }} 颗 / {{ activeStat.rb }} 彩虹</div>
+          </div>
+          <div class="pc-kpi">
+            <div class="pc-kpi-label">150s 总伤害</div>
+            <div class="pc-kpi-val">{{ activeStat.dmg.toLocaleString() }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 含传说顶配 vs 纯非传说切换 -->
+      <div class="bb-team-bar">
+        <div class="pc-seg" role="group" aria-label="切换含传说或纯非传说 10 人队">
+          <button type="button" class="pc-seg-btn" :class="{ active: teamKind === 'legend' }" @click="teamKind = 'legend'">
+            含传说 10 人顶配
+          </button>
+          <button type="button" class="pc-seg-btn" :class="{ active: teamKind === 'nonLegend' }" @click="teamKind = 'nonLegend'">
+            纯非传说 10 人队
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="pc-btn pc-btn-sm"
+          @click="copyNames(`${currentBoss.bossId}-${teamKind}`, `${currentBoss.nameZh} ${teamKind === 'legend' ? '10人顶配' : '纯非传说10人'}`, activeTeam.namesZh)"
+        >
+          {{ copiedKey === `${currentBoss.bossId}-${teamKind}` ? '已复制 10 人队' : '复制 10 人队' }}
+        </button>
+      </div>
+
+      <div class="bb-team-10">
+        <PokemonSlot
+          v-for="(id, idx) in activeTeam.ids"
+          :key="`bb-${currentBoss.bossId}-${teamKind}-${id}`"
+          :id="id"
+          :name="shortName(activeTeam.namesZh[idx])"
+          :caption="monCaption(activeTeam, idx)"
+          :slot-no="idx + 1"
+          :highlight="tierKey !== 'r0' && !activeTeam.isLegendFlags[idx] && tierKey !== 't20'"
+          variant="avatar"
+          size="md"
+        />
+      </div>
+
+      <!-- 4 档练度收益对照表 -->
+      <div class="pc-table-wrap" style="margin-top: 14px;">
+        <table class="pc-table">
+          <thead>
+            <tr>
+              <th>练度档位</th>
+              <th>平日均阶段</th>
+              <th>平日单色 / 彩虹</th>
+              <th>周末均阶段</th>
+              <th>周末全色 / 彩虹</th>
+              <th>平均存活</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="t in data.tierLabels" :key="t.key" :class="{ 'bb-row-active': tierKey === t.key }">
+              <td><strong>{{ t.label }}</strong></td>
+              <td>第 {{ activeTeam.tiers[t.key].weekday.step }} 阶</td>
+              <td>{{ activeTeam.tiers[t.key].weekday.got }} 颗 / <strong>{{ activeTeam.tiers[t.key].weekday.rb }} 彩虹</strong></td>
+              <td>第 {{ activeTeam.tiers[t.key].weekend.step }} 阶</td>
+              <td>{{ activeTeam.tiers[t.key].weekend.got }} 颗 / <strong>{{ activeTeam.tiers[t.key].weekend.rb }} 彩虹</strong></td>
+              <td>{{ activeTeam.tiers[t.key][dayMode].durSec }} 秒</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 全 16 首领通用 10 人懒人队 -->
+    <div class="pc-panel">
+      <div class="pc-section-title">
+        <span>全 16 首领通用 10 人懒人通刷队（不想每天换队可常驻）</span>
+        <div class="bb-controls">
+          <div class="pc-seg" role="group" aria-label="切换通用队类型">
+            <button type="button" class="pc-seg-btn" :class="{ active: univKind === 'legend' }" @click="univKind = 'legend'">
+              含传说通用
+            </button>
+            <button type="button" class="pc-seg-btn" :class="{ active: univKind === 'nonLegend' }" @click="univKind = 'nonLegend'">
+              纯非传说通用
+            </button>
+          </div>
+          <button
+            type="button"
+            class="pc-btn pc-btn-sm"
+            @click="copyNames(`univ-${univKind}`, `全16方块首领通用10人(${univKind === 'legend' ? '含传说' : '纯非传说'})`, activeUniv.namesZh)"
+          >
+            {{ copiedKey === `univ-${univKind}` ? '已复制' : '复制通用队' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="bb-univ-summary">
+        <span class="pc-badge pc-badge-ok">
+          {{ data.tierLabels.find((x) => x.key === tierKey)?.label }} · 平日均 {{ activeUniv.tiers[tierKey].weekday.avgStep }} 阶（最低 {{ activeUniv.tiers[tierKey].weekday.minStep }} 阶 · 均 {{ activeUniv.tiers[tierKey].weekday.avgGot }} 方块 / {{ activeUniv.tiers[tierKey].weekday.avgRb }} 彩虹）
+        </span>
+        <span class="pc-badge pc-badge-purple">
+          周末均 {{ activeUniv.tiers[tierKey].weekend.avgStep }} 阶（均 {{ activeUniv.tiers[tierKey].weekend.avgGot }} 方块 / {{ activeUniv.tiers[tierKey].weekend.avgRb }} 彩虹）
+        </span>
+      </div>
+
+      <div class="bb-team-10">
+        <PokemonSlot
+          v-for="(id, idx) in activeUniv.ids"
+          :key="`bb-u-${univKind}-${id}`"
+          :id="id"
+          :name="shortName(activeUniv.namesZh[idx])"
+          :caption="monCaption(activeUniv, idx)"
+          :slot-no="idx + 1"
+          variant="avatar"
+          size="md"
+        />
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.bb-wrap {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.bb-mech-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 900px) {
+  .bb-mech-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .bb-mech-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bb-speed-note {
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-muted);
+  line-height: 1.55;
+  padding: 7px 10px;
+  border-radius: var(--pc-r-sm);
+  background: var(--vp-c-bg);
+  border: 1px dashed var(--pc-border);
+}
+
+.bb-speed-note strong {
+  color: var(--vp-c-text-1);
+}
+
+.bb-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.bb-controls .pc-seg {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.bb-controls .pc-seg-btn {
+  padding: 4px 8px;
+  font-size: var(--pc-fs-xs);
+}
+
+.bb-boss-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 960px) {
+  .bb-boss-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.bb-boss-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--pc-r-sm);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.bb-boss-btn:hover {
+  border-color: var(--vp-c-brand-1);
+}
+
+.bb-boss-btn.active {
+  border-color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+}
+
+.bb-boss-spr {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+.bb-boss-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.bb-boss-name {
+  font-size: var(--pc-fs-sm);
+  color: var(--vp-c-text-1);
+}
+
+.bb-hero {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: var(--pc-r-md);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg);
+  margin-bottom: 14px;
+}
+
+.bb-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 240px;
+  max-width: 100%;
+}
+
+.bb-hero-spr {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: var(--vp-c-bg-soft);
+  border-radius: var(--pc-r-md);
+  flex-shrink: 0;
+}
+
+.bb-hero-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bb-hero-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--pc-fs-xl);
+}
+
+.bb-moves-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.bb-move-chip {
+  font-size: var(--pc-fs-xs);
+  padding: 1px 7px;
+  border-radius: var(--pc-r-sm);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg-soft);
+  color: var(--vp-c-text-1);
+}
+
+.bb-move-chip.spread {
+  border-color: var(--pc-warn);
+  background: var(--pc-warn-bg);
+  color: var(--pc-warn);
+  font-weight: 600;
+}
+
+.bb-team-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.bb-team-10 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 780px) {
+  .bb-team-10 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.bb-team-10 :deep(.ps-avatar-chip) {
+  min-width: 0;
+  width: 100%;
+}
+
+.bb-row-active {
+  background: var(--vp-c-brand-soft);
+}
+
+.bb-univ-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.bb-univ-summary .pc-badge {
+  white-space: normal;
+  height: auto;
+  line-height: 1.45;
+  padding: 4px 10px;
+  max-width: 100%;
+}
+</style>

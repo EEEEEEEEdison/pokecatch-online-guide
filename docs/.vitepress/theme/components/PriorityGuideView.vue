@@ -229,7 +229,7 @@ function clearFilters() {
           <li><strong>解锁条件</strong>：{{ priorityData.pensionMechanics.unlock }}。</li>
           <li><strong>闪光概率跃升</strong>：野生 {{ priorityData.pensionMechanics.wildShinyRate }} → 培育屋基础孵蛋 {{ priorityData.pensionMechanics.eggBaseShinyRate }} → <strong>异色亲代 {{ priorityData.pensionMechanics.eggShinyParentRate }}</strong> → <strong>异色亲代 + 靛莓果 {{ priorityData.pensionMechanics.eggShinyParentWithBerry }}</strong>。</li>
           <li><strong>靛莓果来源</strong>：{{ priorityData.pensionMechanics.belueBerrySource }}。</li>
-          <li><strong>孵蛋周期</strong>：产蛋 {{ priorityData.pensionMechanics.eggTimeHours }} 小时 + 孵化 {{ priorityData.pensionMechanics.hatchTimeHours }} 小时（配合异色亲代产糖果效率 ×10）。</li>
+          <li><strong>孵蛋周期与等待队列（v0.5.191）</strong>：产蛋 {{ priorityData.pensionMechanics.eggTimeHours }} 小时 + 孵化 {{ priorityData.pensionMechanics.hatchTimeHours }} 小时（配合异色亲代产糖果效率 ×10）。孵化器已满时，剧情/刷图掉蛋（含第 70 章大晴天首访必掉的燃烧虫蛋）会自动进入等待队列，空出蛋位后自动开始孵化。</li>
           <li><strong>糖果与经验产出</strong>：产出周期 <code>CANDY_MIN</code> 已由 10 分钟缩短至 {{ priorityData.pensionMechanics.candyIntervalMin }} 分钟，家族经验与糖果产出速度翻倍。</li>
           <li><strong>禁止产蛋名单</strong>：{{ priorityData.pensionMechanics.noEggNames.join('、') }}（以及常规传说/幻兽；玛纳霏可产霏欧纳蛋）。</li>
         </ul>
