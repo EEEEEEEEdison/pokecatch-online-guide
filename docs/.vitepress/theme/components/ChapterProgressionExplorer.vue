@@ -102,6 +102,8 @@ type RegionMetaEntry = {
   fossil: {
     chapterNo: number;
     locationZh: string;
+    reviveChapterNo?: number;
+    reviveLocationZh?: string;
     giftKey: string;
     choices: FossilChoice[];
   } | null;
@@ -379,7 +381,8 @@ const fossilContext = computed(() => {
     Boolean(leagueDefaultTeam.value?.ids.some((id) => fossilIds.has(id))) ||
     allTeams.value.some((t) => t.ids.some((id) => fossilIds.has(id)));
   const chNo = currentItem.value?.ch.chapterNo ?? 0;
-  const isBeforeFossilChapter = chNo < f.chapterNo;
+  const effectiveChapterNo = f.reviveChapterNo ?? f.chapterNo;
+  const isBeforeFossilChapter = chNo < effectiveChapterNo;
   const usedInThisBranch = Boolean(
     curSum?.firstFossilMainChapter || curSum?.fossilUsedInLeagueTop1 || (curSum?.fossilChaptersCount || 0) > 0
   );
@@ -390,7 +393,7 @@ const fossilContext = computed(() => {
     altChoice,
     inActiveTeam,
     isBeforeFossilChapter,
-    shouldShowBanner: inActiveTeam || inAnyChapterTeam || chNo === f.chapterNo || (isBeforeFossilChapter && usedInThisBranch)
+    shouldShowBanner: inActiveTeam || inAnyChapterTeam || chNo === effectiveChapterNo || (isBeforeFossilChapter && usedInThisBranch)
   };
 });
 
@@ -659,7 +662,7 @@ async function copyTeam(label: string, t: TeamEntry) {
 
           <div v-if="currentRegionMeta.fossil" class="picker-group">
             <div class="picker-label">
-              本区化石（Ch.{{ currentRegionMeta.fossil.chapterNo }} {{ currentRegionMeta.fossil.locationZh }}）
+              本区化石（Ch.{{ currentRegionMeta.fossil.chapterNo }} {{ currentRegionMeta.fossil.locationZh }}<template v-if="currentRegionMeta.fossil.reviveChapterNo"> · Ch.{{ currentRegionMeta.fossil.reviveChapterNo }} {{ currentRegionMeta.fossil.reviveLocationZh }}复活</template>）
             </div>
             <div class="fossil-cards-2">
               <button
@@ -861,7 +864,7 @@ async function copyTeam(label: string, t: TeamEntry) {
       <div v-if="fossilContext?.shouldShowBanner && !currentItem.ch.isPostLeague" class="fossil-note">
         <span class="fossil-note-text">
           <template v-if="fossilContext.isBeforeFossilChapter">
-            化石分支：当前按「{{ fossilContext.curChoice.itemZh }} → {{ fossilContext.curChoice.finalNameZh }}」（Ch.{{ fossilContext.fossil.chapterNo }} {{ fossilContext.fossil.locationZh }}二选一）规划全段攻略。
+            化石分支：当前按「{{ fossilContext.curChoice.itemZh }} → {{ fossilContext.curChoice.finalNameZh }}」（Ch.{{ fossilContext.fossil.chapterNo }} {{ fossilContext.fossil.locationZh }}二选一<template v-if="fossilContext.fossil.reviveChapterNo">，Ch.{{ fossilContext.fossil.reviveChapterNo }} {{ fossilContext.fossil.reviveLocationZh }}复活</template>）规划全段攻略。
           </template>
           <template v-else-if="fossilContext.inActiveTeam">
             化石分支：当前阵容包含「{{ fossilContext.curChoice.itemZh }} → {{ fossilContext.curChoice.finalNameZh }}」（Ch.{{ fossilContext.fossil.chapterNo }} 二选一）。

@@ -106,26 +106,38 @@ async function main() {
     }
   }
 
-  const tasks = [...taskMap.values()];
-  console.log(`启动 ${NUM_WORKERS} 核实测全 84 章伙伴推图顺位：共 ${tasks.length} 组唯一配队...`);
-
-  const pool = new WorkerPool(NUM_WORKERS);
+  const existingMap = fs.existsSync(OUT_PATH)
+    ? JSON.parse(fs.readFileSync(OUT_PATH, 'utf8'))
+    : {};
+  const allTasks = [...taskMap.values()];
   const outMap = {};
-  let done = 0;
+  const tasks = [];
+  for (const tk of allTasks) {
+    if (existingMap[tk.key]) {
+      outMap[tk.key] = existingMap[tk.key];
+    } else {
+      tasks.push(tk);
+    }
+  }
+  console.log(`启动 ${NUM_WORKERS} 核实测全 84 章伙伴推图顺位：总计 ${allTasks.length} 组，复用缓存 ${Object.keys(outMap).length} 组，新增实测 ${tasks.length} 组...`);
 
-  try {
-    await Promise.all(
-      tasks.map(async (tk) => {
-        const res = await pool.run(tk);
-        outMap[res.key] = { r: res.ranks, t: res.tips };
-        done++;
-        if (done % 250 === 0 || done === tasks.length) {
-          console.log(`  进度 ${done}/${tasks.length} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
-        }
-      })
-    );
-  } finally {
-    await pool.close();
+  if (tasks.length) {
+    const pool = new WorkerPool(NUM_WORKERS);
+    let done = 0;
+    try {
+      await Promise.all(
+        tasks.map(async (tk) => {
+          const res = await pool.run(tk);
+          outMap[res.key] = { r: res.ranks, t: res.tips };
+          done++;
+          if (done % 250 === 0 || done === tasks.length) {
+            console.log(`  进度 ${done}/${tasks.length} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+          }
+        })
+      );
+    } finally {
+      await pool.close();
+    }
   }
 
   fs.writeFileSync(OUT_PATH, JSON.stringify(outMap), 'utf8');

@@ -769,14 +769,24 @@ for (const [srcRel, dstName, transform] of refTransforms) {
         }
       }
 
+      if (st.kind === 'find' && st.item && FOSSIL_MON[st.item]) {
+        const revSuffix = chNo === 1 ? '，Ch.7 红莲岛实验室复活' : '';
+        addHabitat(FOSSIL_MON[st.item], `Ch.${chNo} ${placeZh}（拾取化石${revSuffix}）`, 1);
+      }
+
       if (st.gift) {
         const ids = [
           ...(st.gift.choices || []),
           ...(st.gift.id ? [st.gift.id] : []),
           ...(st.gift.items || []).map((it) => FOSSIL_MON[it]).filter(Boolean)
         ];
-        const tag = st.gift.items?.length ? '化石复活' : '剧情赠送';
-        for (const id of ids) addHabitat(id, `Ch.${chNo} ${placeZh}（${tag}）`, 1);
+        const baseTag = st.gift.items?.length
+          ? (chNo === 2 ? '获取化石，Ch.7 红莲岛实验室复活' : '化石复活')
+          : '剧情赠送';
+        const badgeNote = st.badge
+          ? `，需通关${tZh(st.badge).replace(/冠军|大师/g, '')}联盟`
+          : '';
+        for (const id of ids) addHabitat(id, `Ch.${chNo} ${placeZh}（${baseTag}${badgeNote}）`, 1);
       }
     }
   }
