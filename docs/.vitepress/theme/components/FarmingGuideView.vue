@@ -8,11 +8,11 @@ import PokemonSlot from './PokemonSlot.vue';
 const activeTab = farmingTab;
 
 const SHORT_TIPS = [
-  { title: '关闭自动捕捉', desc: '全图鉴后关闭可省去重复捕获耗时' },
-  { title: '双树果叠加', desc: '兰萨果金币 ×1.25 + 凰梨果经验 ×1.25（上限 8h）' },
-  { title: '升级位设伙伴', desc: '板凳位设伙伴仍享 ×1.3 经验并定期送糖' },
+  { title: '3× 速度与精简动画', desc: '开启 3× 速度并关闭特效动画可提速；离线野怪强制转糖果（每只 +4.5 秒）' },
+  { title: '双树果叠加', desc: '兰萨果仅直钱 ×1.25（卖道具不加成）+ 凰梨果经验 ×1.25，上限 8h' },
+  { title: '升级位设伙伴', desc: '板凳位设伙伴仍享 ×1.3 经验，并按击杀数送伙伴经验糖' },
   { title: '防离线溢出', desc: '离线单次最多升 12 级，低级建议在线带' },
-  { title: '每日额外收益', desc: '糖果工厂（25 神奇糖上限）+ 地下通道远征' }
+  { title: '每日额外收益', desc: '糖果工厂（每日上限 25 神奇糖果）+ 地下通道远征' }
 ];
 
 interface ExpSpotCard {
@@ -22,6 +22,8 @@ interface ExpSpotCard {
   map: string;
   carryIds: number[];
   carryNames: string[];
+  carryAltIds: number[];
+  carryAltNames: string[];
   traineeCount: number;
   expMain: string;
   expSub: string;
@@ -32,9 +34,7 @@ interface ExpSpotCard {
 }
 
 function shortCarryName(name: string) {
-  return name
-    .replace(/^酋雷姆[（(](焰白酋雷姆|暗黑酋雷姆)[）)]$/, '$1')
-    .replace(/^超梦[（(]或阿尔宙斯[）)]$/, '超梦/创世神');
+  return name.replace(/^酋雷姆[（(](焰白酋雷姆|暗黑酋雷姆)[）)]$/, '$1');
 }
 
 const ROLE_TAG: Record<string, string> = {
@@ -59,7 +59,10 @@ const expCards = computed<ExpSpotCard[]>(() =>
     // 拆分「离线直钱 / 经验」
     const offParts = row.offlineSummary.split('/').map((s) => s.trim().replace(/\s+/g, ''));
     const offlineText =
-      offParts.length >= 2 ? `离线：${offParts[0]} 金币 · ${offParts[1]} 经验/h` : `离线：${row.offlineSummary}`;
+      offParts.length >= 2 ? `离线：直钱 ${offParts[0]} · ${offParts[1]} 经验/h` : `离线：${row.offlineSummary}`;
+
+    const altIds = 'carryAltIds' in row && Array.isArray(row.carryAltIds) ? row.carryAltIds : [];
+    const altNames = 'carryAltNamesZh' in row && Array.isArray(row.carryAltNamesZh) ? row.carryAltNamesZh : [];
 
     return {
       id: row.id,
@@ -68,6 +71,8 @@ const expCards = computed<ExpSpotCard[]>(() =>
       map: row.map,
       carryIds: row.carryIds,
       carryNames: row.carryNamesZh.map(shortCarryName),
+      carryAltIds: altIds,
+      carryAltNames: altNames.map(shortCarryName),
       traineeCount: row.traineeCount,
       expMain,
       expSub,
@@ -78,15 +83,6 @@ const expCards = computed<ExpSpotCard[]>(() =>
     };
   })
 );
-
-function fmtNum(n: number) {
-  return Math.round(n).toLocaleString();
-}
-
-function fmtXp(n: number) {
-  if (n >= 10000) return `${(n / 10000).toFixed(1)} 万`;
-  return fmtNum(n);
-}
 </script>
 
 <template>
@@ -120,7 +116,7 @@ function fmtXp(n: number) {
       <div class="pc-panel">
         <div class="pc-section-title" style="margin-bottom: 14px;">
           <span>带练升级推荐地图</span>
-          <span class="pc-meta">全队 6 只均得 100% 经验 · Lv.5→100 约需 7,482 万 XP</span>
+          <span class="pc-meta">出战每只得 110%、板凳每只得 100% 经验 · 合众 0 阶 Lv.5→100 约需 7,482 万 XP</span>
         </div>
 
         <div class="exp-grid">
@@ -141,7 +137,7 @@ function fmtXp(n: number) {
               <div class="ec-head-pills">
                 <span class="pc-badge pc-badge-neutral">带 {{ c.traineeCount }} 只</span>
                 <span class="pc-badge" :class="c.stable ? 'pc-badge-ok' : 'pc-badge-warn'">
-                  {{ c.stable ? '0 翻车' : '离线偶发' }}
+                  {{ c.stable ? '0 翻车' : '偶发翻车' }}
                 </span>
               </div>
             </div>
@@ -156,6 +152,15 @@ function fmtXp(n: number) {
                 variant="avatar"
                 size="md"
               />
+              <template v-for="(altId, aIdx) in c.carryAltIds" :key="`${c.id}-alt-${altId}`">
+                <span class="ec-or-sep">或</span>
+                <PokemonSlot
+                  :id="altId"
+                  :name="c.carryAltNames[aIdx]"
+                  variant="avatar"
+                  size="md"
+                />
+              </template>
               <div class="ec-bench-slot" :title="`其余 ${c.traineeCount} 个空位放入待升级宝可梦`">
                 <span class="ec-bench-plus">+{{ c.traineeCount }}</span>
                 <span class="ec-bench-lbl">升级位</span>
@@ -183,9 +188,9 @@ function fmtXp(n: number) {
         </div>
 
         <div class="quick-notes">
-          <span class="pc-tag">纯冲级备选：关都联盟 #10–14（经验 +12%，金币减半）</span>
-          <span class="pc-tag">单主力微调：#77 冠军之路带 5 只（经验 +13%，金币 -17%）</span>
-          <span class="pc-tag">巨人洞窟主力升阶后可减至 2 主力带 4 只且离线 0 翻车</span>
+          <span class="pc-tag">纯冲级备选：关都联盟 #10–14（离线经验 +33% 且 0 翻车，金币约减半；在线建议 3 主力防翻车）</span>
+          <span class="pc-tag">单主力微调：#77 冠军之路 1 带 5（单只在线经验 +23%，直钱 -15%）</span>
+          <span class="pc-tag">巨人洞窟主力升至 V 阶闪后可减至 2 主力带 4 只，在线与离线均 0 翻车</span>
           <a class="pc-tag quick-link-tag" :href="withBase('/guide/candy-factory')">
             每日糖果工厂 6 人爬塔配队 →
           </a>
@@ -198,7 +203,7 @@ function fmtXp(n: number) {
       <div class="pc-panel">
         <div class="pc-section-title" style="margin-bottom: 12px;">
           <span>6 人纯刷金币小时收益排行</span>
-          <span class="pc-meta">吃兰萨果全部 ×1.25</span>
+          <span class="pc-meta">在线列：3× 开动画 / 关动画 · 吃兰萨果仅直钱 ×1.25（卖道具不加成）</span>
         </div>
         <div class="pc-table-wrap">
           <table class="pc-table farm-table">
@@ -225,6 +230,11 @@ function fmtXp(n: number) {
               </tr>
             </tbody>
           </table>
+        </div>
+        <div class="quick-notes">
+          <span class="pc-tag">测算基准：6 神兽队（超梦 / 阿尔宙斯 / 焰白酋雷姆 / 烈空坐 / 盖欧卡 / 固拉多），升阶上限为 Rank 5（V 阶）</span>
+          <span class="pc-tag">城镇事件有 2 分钟全局冷却，单局不足 120 秒时隔局触发；#76 双龙馆仅 7 徽章，城镇糖果不含特大糖</span>
+          <span class="pc-tag">离线遇已拥有野怪强制转糖果（每只 +4.5 秒），0 野怪图 #57 银河队基地离线直钱追平 #76 双龙道馆</span>
         </div>
       </div>
 
@@ -317,6 +327,16 @@ function fmtXp(n: number) {
   flex-wrap: wrap;
   align-items: stretch;
   gap: 8px;
+}
+
+.ec-or-sep {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 2px;
+  font-size: var(--pc-fs-xs);
+  font-weight: 700;
+  color: var(--pc-muted);
 }
 
 .ec-bench-slot {
@@ -448,44 +468,5 @@ function fmtXp(n: number) {
   font-size: var(--pc-fs-xs);
   color: var(--pc-muted);
   line-height: 1.5;
-}
-
-.candy-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.candy-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--pc-r-md);
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
-}
-
-.candy-info {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.candy-stats {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.candy-team {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 6px;
-  overflow-x: auto;
-  max-width: 100%;
 }
 </style>
