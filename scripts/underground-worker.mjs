@@ -4,9 +4,11 @@
  * - 零传说闪（传说/幻兽 shiny = false），合法单味（按图鉴推荐口味 +20% / 嫌弃废攻 -20%）
  * - 严格遵守同族唯一 / FORMS.single / TEAM_APART
  * 输出该主题：
- * 1. 高效单卡池：传说 Top 12 + 非传说 Top 16（均含 R0 / 单味+20% / 闪·单味 R2 实测单卡推进力与均层）
- * 2. 零重复轮换梯队：4 队互不重复传说梯队（12 只）+ 4 队互不重复纯非传说梯队（12 只）= 刚好覆盖每日基础 8 趟（24 只不重复）
- * 3. 高频黄金组合实测表 + 任意 3 选层数估算校准系数
+ * 1. 高效单卡池：传说 Top 12 + 非传说 Top 24（均含 R0 / 单味+20% / 闪·单味 R2 实测单卡推进力与均层）
+ * 2. 零重复轮换梯队：
+ *    - 含传说（withLegendTeams）：全池按实测强度混编 8 支零重复梯队（24 只不重复，覆盖每日基础 8 趟）
+ *    - 不含传说（nonLegendTeams）：纯非传说 8 支零重复梯队（24 只不重复，覆盖每日基础 8 趟）
+ *    - legendTeams：保留 4 支纯传说梯队供进阶/口味优先脚本兼容读取
  */
 
 import fs from 'node:fs';
@@ -137,13 +139,13 @@ async function solveTheme(themeKey) {
   const themeObj = g.Underground.themeOf(themeKey);
   const foeTypes = themeObj.types || [];
 
-  // 1. 解析初筛：挑出传说 Top 22 + 非传说 Top 36 做真实单卡推进力模拟
+  // 1. 解析初筛：挑出传说 Top 22 + 非传说 Top 48 做真实单卡推进力模拟
   const legShort = [...LEG_POOL]
     .sort((a, b) => analyticScoreAgainstTypes(b, foeTypes) - analyticScoreAgainstTypes(a, foeTypes))
     .slice(0, 22);
   const nonLegShort = [...NON_LEG_POOL]
     .sort((a, b) => analyticScoreAgainstTypes(b, foeTypes) - analyticScoreAgainstTypes(a, foeTypes))
-    .slice(0, 36);
+    .slice(0, 48);
 
   const evalPool = async (ids, targetCount) => {
     const scored = [];
@@ -179,11 +181,13 @@ async function solveTheme(themeKey) {
   };
 
   const legPool = await evalPool(legShort, 12);
-  const nonLegPool = await evalPool(nonLegShort, 16);
+  const nonLegPool = await evalPool(nonLegShort, 24);
 
-  // 2. 构建 4 支完全不重复的传说梯队（12 只不重人）+ 4 支完全不重复的纯非传说梯队（12 只不重人）
-  //    按蛇形均衡或强强联手？梯队制（1 队最强冲击深层，2/3/4 队依次递进）最符合玩家优先把最强 3 只派去高保底层的习惯！
-  const buildDisjointTeams = async (poolList, teamCount = 4) => {
+  // 2. 构建零重复轮换梯队：
+  //    - 含传说（withLegendTeams）：全池按实测强度混编 8 支零重复梯队（24 只不重人，打满基础 8 趟）
+  //    - 不含传说（nonLegendTeams）：纯非传说 8 支零重复梯队（24 只不重人，打满基础 8 趟）
+  //    - legendTeams：保留 4 支纯传说梯队兼容下游脚本
+  const buildDisjointTeams = async (poolList, teamCount = 8) => {
     const teams = [];
     for (let ti = 0; ti < teamCount; ti++) {
       const slice = poolList.slice(ti * 3, ti * 3 + 3);
@@ -192,78 +196,42 @@ async function solveTheme(themeKey) {
       const r0Avg = await simTeamFloors(ids, themeObj, 'r0', 4);
       const t20Avg = await simTeamFloors(ids, themeObj, 't20', 4);
       const r2Avg = await simTeamFloors(ids, themeObj, 'r2', 4);
+      const isLegends = slice.map((x) => Boolean(x.isLegend));
       teams.push({
         tierNo: ti + 1,
         ids,
         namesZh: slice.map((x) => x.nameZh),
         flavors: slice.map((x) => x.flavorZh),
+        isLegends,
+        legendCount: isLegends.filter(Boolean).length,
         r0Avg,
         t20Avg,
         r2Avg
       });
     }
+    teams.sort((a, b) => b.r2Avg - a.r2Avg || b.t20Avg - a.t20Avg || b.r0Avg - a.r0Avg);
+    teams.forEach((tm, idx) => {
+      tm.tierNo = idx + 1;
+    });
     return teams;
   };
 
+  // 全池合并按 R2 -> T20 -> R0 排序，校验同族不冲突后取前 24 只编排 8 支含传说混编梯队
+  const mergedCandidates = [...legPool, ...nonLegPool].sort(
+    (a, b) => b.soloR2 - a.soloR2 || b.soloT20 - a.soloT20 || b.soloR0 - a.soloR0
+  );
+  const mergedPool24 = [];
+  const mergedPickedIds = [];
+  for (const mon of mergedCandidates) {
+    if (mergedPool24.length >= 24) break;
+    if (!canAddMon(mergedPickedIds, mon.id)) continue;
+    mergedPickedIds.push(mon.id);
+    mergedPool24.push(mon);
+  }
+
+  const withLegendTeams = await buildDisjointTeams(mergedPool24, 8);
+  const nonLegendTeams = await buildDisjointTeams(nonLegPool, 8);
   const legendTeams = await buildDisjointTeams(legPool, 4);
-  const nonLegendTeams = await buildDisjointTeams(nonLegPool, 4);
-
-  // 3. 额外实测 10 组热门混搭/黄金组合（如 1 传说 + 2 非传说、2 传说 + 1 非传说），并记录 exactCombos 供前端自由 3 选精确查表
-  const goldenCandidates = [
-    [legPool[0]?.id, nonLegPool[0]?.id, nonLegPool[1]?.id],
-    [legPool[0]?.id, legPool[1]?.id, nonLegPool[0]?.id],
-    [legPool[1]?.id, nonLegPool[0]?.id, nonLegPool[1]?.id],
-    [legPool[2]?.id, nonLegPool[2]?.id, nonLegPool[3]?.id],
-    [legPool[0]?.id, nonLegPool[2]?.id, nonLegPool[3]?.id],
-    [legPool[1]?.id, nonLegPool[2]?.id, nonLegPool[3]?.id],
-    [legPool[0]?.id, legPool[2]?.id, nonLegPool[0]?.id],
-    [legPool[3]?.id, nonLegPool[0]?.id, nonLegPool[1]?.id],
-    [nonLegPool[0]?.id, nonLegPool[1]?.id, nonLegPool[3]?.id],
-    [nonLegPool[0]?.id, nonLegPool[2]?.id, nonLegPool[4]?.id]
-  ];
-
-  const exactCombos = {};
-  const comboKey = (ids) => [...ids].sort((a, b) => a - b).join(',');
-  for (const t of [...legendTeams, ...nonLegendTeams]) {
-    exactCombos[comboKey(t.ids)] = { r0: t.r0Avg, t20: t.t20Avg, r2: t.r2Avg };
-  }
-
-  const goldenCombos = [];
-  const soloById = new Map([...legPool, ...nonLegPool].map((x) => [x.id, x]));
-  const synergyDeltas = { r0: [], t20: [], r2: [] };
-
-  for (const ids of goldenCandidates) {
-    if (!ids.every(Boolean)) continue;
-    const valid = [];
-    for (const id of ids) if (canAddMon(valid, id)) valid.push(id);
-    if (valid.length !== 3) continue;
-    const k = comboKey(valid);
-    if (exactCombos[k]) continue;
-    const r0 = await simTeamFloors(valid, themeObj, 'r0', 3);
-    const t20 = await simTeamFloors(valid, themeObj, 't20', 3);
-    const r2 = await simTeamFloors(valid, themeObj, 'r2', 3);
-    exactCombos[k] = { r0, t20, r2 };
-
-    const avgR0 = valid.reduce((a, id) => a + (soloById.get(id)?.soloR0 || 0), 0) / 3;
-    const avgT20 = valid.reduce((a, id) => a + (soloById.get(id)?.soloT20 || 0), 0) / 3;
-    const avgR2 = valid.reduce((a, id) => a + (soloById.get(id)?.soloR2 || 0), 0) / 3;
-    synergyDeltas.r0.push(r0 - avgR0);
-    synergyDeltas.t20.push(t20 - avgT20);
-    synergyDeltas.r2.push(r2 - avgR2);
-
-    const legCnt = valid.filter((id) => LEGEND_SET.has(id)).length;
-    goldenCombos.push({
-      ids: valid,
-      namesZh: valid.map((id) => eng.getMonName(id)),
-      tag: legCnt === 0 ? '纯非传说' : `${legCnt}传说+${3 - legCnt}非传说`,
-      r0Avg: r0,
-      t20Avg: t20,
-      r2Avg: r2
-    });
-  }
-  goldenCombos.sort((a, b) => b.r2Avg - a.r2Avg);
-
-  const avgDelta = (arr) => (arr.length ? +(arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1) : 0);
 
   return {
     key: themeKey,
@@ -271,15 +239,9 @@ async function solveTheme(themeKey) {
     typesZh: foeTypes.map((t) => typeZhMap[t] || t),
     legPool,
     nonLegPool,
-    legendTeams,
+    withLegendTeams,
     nonLegendTeams,
-    goldenCombos: goldenCombos.slice(0, 6),
-    exactCombos,
-    synergyOffset: {
-      r0: avgDelta(synergyDeltas.r0),
-      t20: avgDelta(synergyDeltas.t20),
-      r2: avgDelta(synergyDeltas.r2)
-    }
+    legendTeams
   };
 }
 

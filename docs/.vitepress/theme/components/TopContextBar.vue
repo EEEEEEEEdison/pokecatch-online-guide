@@ -11,9 +11,11 @@ import {
   progressionRegion,
   rankPool,
   typeCategory,
+  undergroundTheme,
   type PokedexRegionKey,
   type RankPoolKey,
-  type RegionKey
+  type RegionKey,
+  type UndergroundThemeKey
 } from '../utils/pageContext';
 
 const route = useRoute();
@@ -31,6 +33,15 @@ const DEX_REGIONS: { key: PokedexRegionKey; zh: string }[] = [
   ...REGIONS
 ];
 
+const UNDERGROUND_THEMES: { key: UndergroundThemeKey; zh: string }[] = [
+  { key: 'flooded', zh: '淹没洞窟' },
+  { key: 'volcanic', zh: '熔岩洞窟' },
+  { key: 'crystal', zh: '结晶洞窟' },
+  { key: 'dark', zh: '幽暗洞窟' },
+  { key: 'ancient', zh: '远古洞窟' },
+  { key: 'galleries', zh: '普通坑道' }
+];
+
 const regionCounts = computed(() => {
   const counts: Record<string, number> = {};
   const list = (chaptersData as { chapters?: { region: string }[] }).chapters || [];
@@ -45,6 +56,7 @@ const pageKind = computed(() => {
   if (p.endsWith('/guide/progression-teams')) return 'progression';
   if (p.endsWith('/guide/farming')) return 'farming';
   if (p.endsWith('/guide/legendary-challenges')) return 'challenges';
+  if (p.endsWith('/guide/underground')) return 'underground';
   if (p.endsWith('/guide/rank-priority')) {
     return 'rank-priority';
   }
@@ -134,6 +146,24 @@ const pageKind = computed(() => {
           @click="challengeRegion = r.key"
         >
           {{ r.zh }}
+        </button>
+      </div>
+    </template>
+
+    <!-- 地下通道：顶栏切换 6 大副本 -->
+    <template v-else-if="pageKind === 'underground'">
+      <div class="ctx-group" role="tablist" aria-label="选择地下通道副本">
+        <button
+          v-for="th in UNDERGROUND_THEMES"
+          :key="th.key"
+          type="button"
+          role="tab"
+          :aria-selected="undergroundTheme === th.key"
+          class="ctx-btn"
+          :class="{ active: undergroundTheme === th.key }"
+          @click="undergroundTheme = th.key"
+        >
+          {{ th.zh }}
         </button>
       </div>
     </template>
@@ -329,6 +359,12 @@ const pageKind = computed(() => {
   font-size: var(--pc-fs-xs);
   opacity: 0.78;
   font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1180px) {
+  .ctx-btn {
+    padding: 0 8px;
+  }
 }
 
 @media (max-width: 959px) {

@@ -43,7 +43,7 @@ async function main() {
 
   const ugCfg = g.CONFIG.UNDERGROUND;
   const themeKeys = (ugCfg.THEMES || []).map((t) => t.key);
-  console.log(`启动 ${themeKeys.length} 核并行求解全部 6 大地下通道主题（单卡 Top 28 + 8 队零重复 + 组合校准）...`);
+  console.log(`启动 ${themeKeys.length} 核并行求解全部 6 大地下通道主题（单卡 Top 36 + 含/不含传说各 8 队零重复）...`);
 
   const results = await Promise.all(
     themeKeys.map(
@@ -55,7 +55,7 @@ async function main() {
             if (msg.ok) {
               const r = msg.result;
               console.log(
-                `  ✓ ${THEME_SHORT_ZH[themeKey] || themeKey} 完成 · 传说1队 R2 ${r.legendTeams[0]?.r2Avg}层 / 4队 ${r.legendTeams[3]?.r2Avg}层 | 非传说1队 ${r.nonLegendTeams[0]?.r2Avg}层 / 4队 ${r.nonLegendTeams[3]?.r2Avg}层 (${((Date.now() - t0) / 1000).toFixed(1)}s)`
+                `  ✓ ${THEME_SHORT_ZH[themeKey] || themeKey} 完成 · 含传说1队 R2 ${r.withLegendTeams[0]?.r2Avg}层 / 8队 ${r.withLegendTeams[7]?.r2Avg}层 | 不含传说1队 ${r.nonLegendTeams[0]?.r2Avg}层 / 8队 ${r.nonLegendTeams[7]?.r2Avg}层 (${((Date.now() - t0) / 1000).toFixed(1)}s)`
               );
               resolve(r);
             } else {

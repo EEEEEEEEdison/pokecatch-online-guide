@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import ugData from '../../data/underground-full.json';
+import metaData from '../../data/meta.json';
+import pokemonIndex from '../../data/pokemon-index.json';
+import { undergroundTheme, type UndergroundThemeKey } from '../utils/pageContext';
+import { getTypeTextColor } from '../utils/typeColor';
+import { openQuickDex } from '../utils/quickDex';
 import PokemonSlot from './PokemonSlot.vue';
 
 interface PoolMon {
@@ -20,34 +25,44 @@ interface DisjointTeam {
   ids: number[];
   namesZh: string[];
   flavors: string[];
-  r0Avg: number;
-  t20Avg: number;
-  r2Avg: number;
-}
-
-interface GoldenCombo {
-  ids: number[];
-  namesZh: string[];
-  tag: string;
+  isLegends?: boolean[];
+  legendCount?: number;
   r0Avg: number;
   t20Avg: number;
   r2Avg: number;
 }
 
 interface UgTheme {
-  key: string;
+  key: UndergroundThemeKey;
   zh: string;
   shortZh: string;
   types: string[];
   typesZh: string[];
   legPool: PoolMon[];
   nonLegPool: PoolMon[];
-  legendTeams: DisjointTeam[];
+  withLegendTeams?: DisjointTeam[];
   nonLegendTeams: DisjointTeam[];
-  goldenCombos: GoldenCombo[];
-  exactCombos: Record<string, { r0: number; t20: number; r2: number }>;
-  synergyOffset: { r0: number; t20: number; r2: number };
+  legendTeams?: DisjointTeam[];
 }
+
+const FORM_SPRITE_ID: Record<number, number> = {
+  38601: 10001,
+  38602: 10002,
+  38603: 10003,
+  49201: 10006,
+  48701: 10007,
+  47901: 10008,
+  47902: 10009,
+  47903: 10010,
+  47904: 10011,
+  47905: 10012,
+  64801: 10018,
+  64101: 10019,
+  64201: 10020,
+  64501: 10021,
+  64601: 10022,
+  64602: 10023
+};
 
 const data = ugData as unknown as {
   stamina: {
@@ -65,539 +80,682 @@ const data = ugData as unknown as {
   themes: UgTheme[];
 };
 
-const selectedThemeKey = ref<string>(data.themes[0]?.key ?? 'flooded');
-const pickedIds = ref<number[]>([]);
-const teamTab = ref<'legend' | 'nonLegend' | 'golden'>('legend');
+const typeMap = metaData.types as Record<string, { zh: string; color: string }>;
+const pokedex = pokemonIndex as Record<string, { num?: number }>;
+
+// 二级横幅切换：轮换梯队 / 高效单卡池
+const viewMode = ref<'teams' | 'pool'>('teams');
+// 含传说 / 不含传说开关（统一作用于梯队与单卡池）
+const includeLegend = ref<boolean>(true);
+const failedSpriteIds = ref<Record<number, number>>({});
 
 const currentTheme = computed<UgTheme>(
-  () => data.themes.find((t) => t.key === selectedThemeKey.value) || data.themes[0]
+  () => data.themes.find((t) => t.key === undergroundTheme.value) || data.themes[0]
 );
 
-watch(selectedThemeKey, () => {
-  const first = currentTheme.value?.legendTeams?.[0]?.ids || [];
-  pickedIds.value = [...first];
-}, { immediate: true });
-
-const allPoolMap = computed(() => {
-  const m = new Map<number, PoolMon>();
-  for (const x of [...(currentTheme.value?.legPool || []), ...(currentTheme.value?.nonLegPool || [])]) {
-    m.set(x.id, x);
+const activeTeams = computed<DisjointTeam[]>(() => {
+  const th = currentTheme.value;
+  if (!th) return [];
+  if (includeLegend.value) {
+    return th.withLegendTeams?.length ? th.withLegendTeams : (th.legendTeams || []);
   }
-  return m;
+  return th.nonLegendTeams || [];
+});
+
+const activePool = computed<PoolMon[]>(() => {
+  const th = currentTheme.value;
+  if (!th) return [];
+  if (!includeLegend.value) {
+    return th.nonLegPool || [];
+  }
+  return [...(th.legPool || []), ...(th.nonLegPool || [])].sort(
+    (a, b) => b.soloR2 - a.soloR2 || b.soloT20 - a.soloT20 || b.soloR0 - a.soloR0
+  );
 });
 
 function shortName(name: string) {
   return name.replace(/^酋雷姆[（(](焰白酋雷姆|暗黑酋雷姆)[）)]$/, '$1');
 }
 
-function togglePick(id: number) {
-  const idx = pickedIds.value.indexOf(id);
-  if (idx >= 0) {
-    pickedIds.value = pickedIds.value.filter((x) => x !== id);
-    return;
-  }
-  if (pickedIds.value.length >= 3) {
-    pickedIds.value = [...pickedIds.value.slice(1), id];
-  } else {
-    pickedIds.value = [...pickedIds.value, id];
-  }
-}
-
-function applyPreset(ids: number[]) {
-  pickedIds.value = [...ids];
-}
-
-const pickedMons = computed(() =>
-  pickedIds.value.map((id) => allPoolMap.value.get(id)).filter((x): x is PoolMon => Boolean(x))
-);
-
-const comboEstimate = computed(() => {
-  if (pickedMons.value.length !== 3) return null;
-  const key = [...pickedIds.value].sort((a, b) => a - b).join(',');
-  const exact = currentTheme.value.exactCombos?.[key];
-  if (exact) {
-    return { ...exact, isExact: true };
-  }
-  const mons = pickedMons.value;
-  const avgR0 = mons.reduce((a, x) => a + x.soloR0, 0) / 3;
-  const avgT20 = mons.reduce((a, x) => a + x.soloT20, 0) / 3;
-  const avgR2 = mons.reduce((a, x) => a + x.soloR2, 0) / 3;
-  const off = currentTheme.value.synergyOffset || { r0: 0, t20: 0, r2: 0 };
-  // 多属性覆盖小幅协同修正
-  const uniqTypes = new Set(mons.flatMap((m) => m.types)).size;
-  const divBonus = uniqTypes >= 4 ? 3 : uniqTypes >= 3 ? 1 : 0;
+function getTypeStyle(typeKey: string) {
   return {
-    r0: Math.max(1, Math.round(avgR0 + off.r0 + divBonus)),
-    t20: Math.max(1, Math.round(avgT20 + off.t20 + divBonus)),
-    r2: Math.max(1, Math.round(avgR2 + off.r2 + divBonus)),
-    isExact: false
+    backgroundColor: typeMap[typeKey]?.color || '#7c8696',
+    color: getTypeTextColor(typeKey)
   };
-});
+}
+
+function teamCompLabel(tm: DisjointTeam) {
+  const legCnt = tm.legendCount ?? (tm.isLegends ? tm.isLegends.filter(Boolean).length : 0);
+  if (legCnt === 0) return '纯非传说';
+  if (legCnt === 3) return '3 传说';
+  return `${legCnt} 传说 + ${3 - legCnt} 非传说`;
+}
+
+function flavorDetail(flavorZh: string) {
+  return flavorZh === '涩' ? '涩（特攻 +20%）' : '辣（物攻 +20%）';
+}
+
+function spriteUrl(id: number) {
+  const stage = failedSpriteIds.value[id] || 0;
+  const formId = FORM_SPRITE_ID[id];
+  const dexNum = pokedex[String(id)]?.num ?? id;
+  const targetId = stage === 0 && formId ? formId : dexNum;
+  return `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${targetId}.png`;
+}
+
+function onSpriteError(id: number) {
+  const stage = failedSpriteIds.value[id] || 0;
+  failedSpriteIds.value = {
+    ...failedSpriteIds.value,
+    [id]: stage === 0 && FORM_SPRITE_ID[id] ? 1 : 2
+  };
+}
 </script>
 
 <template>
   <div class="ug-wrap">
-    <!-- 每日体力与不重复出战规则条 -->
-    <div class="pc-panel">
-      <div class="ug-stamina-grid">
-        <div class="pc-kpi">
-          <div class="pc-kpi-label">基础每日体力</div>
-          <div class="pc-kpi-val">{{ data.stamina.baseDailyTrips }} 趟 / 日</div>
-          <div class="pc-meta">每次 3 只 · 需 {{ data.stamina.baseUniqueMons }} 只不重复</div>
-        </div>
-        <div class="pc-kpi">
-          <div class="pc-kpi-label">满 {{ data.stamina.maxSlots }} 槽上限</div>
-          <div class="pc-kpi-val ok">{{ data.stamina.maxDailyTrips }} 趟 / 日</div>
-          <div class="pc-meta">买槽 {{ data.stamina.slotCosts.join(' / ') }} 碎片 · 最多 {{ data.stamina.maxUniqueMons }} 只</div>
-        </div>
-        <div class="pc-kpi">
-          <div class="pc-kpi-label">出战疲劳限制</div>
-          <div class="pc-kpi-val warn">每只每日限 1 次</div>
-          <div class="pc-meta">同一只不可当天重复派遣</div>
-        </div>
-        <div class="pc-kpi">
-          <div class="pc-kpi-label">推荐备队规模</div>
-          <div class="pc-kpi-val">4 传说 + 4 非传说</div>
-          <div class="pc-meta">8 队 24 只 0 重复，刚好打满基础体力</div>
-        </div>
-      </div>
+    <!-- 移动端 6 副本切换（桌面端已上移至顶栏） -->
+    <div class="pc-tabs pc-mobile-only" role="tablist" aria-label="选择地下通道副本">
+      <button
+        v-for="th in data.themes"
+        :key="th.key"
+        type="button"
+        role="tab"
+        :aria-selected="undergroundTheme === th.key"
+        class="pc-tab"
+        :class="{ active: undergroundTheme === th.key }"
+        @click="undergroundTheme = th.key"
+      >
+        {{ th.shortZh }}
+      </button>
     </div>
 
-    <!-- 6 大主题切换 -->
-    <div class="pc-panel">
-      <div class="ug-theme-tabs" role="tablist" aria-label="选择地下通道主题">
+    <!-- 当前副本概览与体力规则条 -->
+    <div class="pc-panel ug-head-panel">
+      <div class="ug-theme-summary">
+        <div class="ug-theme-title-row">
+          <h2 class="ug-theme-name">{{ currentTheme.shortZh }}</h2>
+          <div class="ug-theme-types">
+            <span
+              v-for="(tk, idx) in currentTheme.types"
+              :key="tk"
+              class="pc-type-pill"
+              :data-type="tk"
+              :style="getTypeStyle(tk)"
+            >
+              {{ currentTheme.typesZh[idx] || tk }}
+            </span>
+          </div>
+        </div>
+
+        <div class="ug-rules-inline">
+          <span class="ug-rule-pill">
+            基础 <strong>{{ data.stamina.baseDailyTrips }} 趟 / 日</strong>（{{ data.stamina.baseUniqueMons }} 只不重复）
+          </span>
+          <span class="ug-rule-pill">
+            满 {{ data.stamina.maxSlots }} 槽 <strong>{{ data.stamina.maxDailyTrips }} 趟 / 日</strong>（{{ data.stamina.maxUniqueMons }} 只 · 买槽 {{ data.stamina.slotCosts.join(' / ') }} 碎片）
+          </span>
+          <span class="ug-rule-pill is-warn">
+            每只每日限 1 次 · 传说锁非闪
+          </span>
+        </div>
+      </div>
+
+      <!-- 二级横幅列表：轮换梯队 / 高效单卡池 -->
+      <div class="ug-sub-banners" role="tablist" aria-label="切换副本板块">
         <button
-          v-for="th in data.themes"
-          :key="th.key"
           type="button"
           role="tab"
-          :aria-selected="selectedThemeKey === th.key"
-          class="ug-theme-tab"
-          :class="{ active: selectedThemeKey === th.key }"
-          @click="selectedThemeKey = th.key"
+          :aria-selected="viewMode === 'teams'"
+          class="ug-sub-banner"
+          :class="{ active: viewMode === 'teams' }"
+          @click="viewMode = 'teams'"
         >
-          <strong>{{ th.shortZh }}</strong>
-          <span>{{ th.typesZh.join(' / ') }}</span>
+          <strong>零重复轮换梯队</strong>
+          <span>{{ activeTeams.length }} 支 0 重复阵容 · 覆盖每日基础 {{ data.stamina.baseDailyTrips }} 趟</span>
         </button>
-      </div>
 
-      <!-- 自由 3 选层数试算区 -->
-      <div class="ug-picker-box">
-        <div class="ug-picker-head">
-          <div>
-            <strong>自由 3 选层数试算（{{ currentTheme.zh }}）</strong>
-            <div class="pc-meta">在下方高效单卡池中点选你手头已有的任意 3 只宝可梦，实时查看可推进层数（传说锁非闪，口味按图鉴单味 +20%）</div>
-          </div>
-          <button
-            v-if="pickedIds.length"
-            type="button"
-            class="pc-btn pc-btn-sm"
-            @click="pickedIds = []"
-          >
-            清空已选（{{ pickedIds.length }}/3）
-          </button>
-        </div>
-
-        <div class="ug-picked-row">
-          <div class="ug-picked-slots">
-            <template v-if="pickedMons.length">
-              <div
-                v-for="(m, idx) in pickedMons"
-                :key="`pk-${m.id}`"
-                class="ug-picked-chip"
-                @click="togglePick(m.id)"
-                title="点击移出"
-              >
-                <PokemonSlot :id="m.id" :name="shortName(m.nameZh)" :slot-no="idx + 1" variant="mini" :sprite-link="false" />
-                <span class="ug-rm">×</span>
-              </div>
-            </template>
-            <span v-else class="pc-meta">请在下方池中点选 3 只宝可梦…</span>
-          </div>
-
-          <div v-if="comboEstimate" class="ug-est-kpis">
-            <span class="pc-badge" :class="comboEstimate.isExact ? 'pc-badge-ok' : 'pc-badge-neutral'">
-              {{ comboEstimate.isExact ? '原版引擎实测' : '单卡模型估算' }}
-            </span>
-            <span class="ug-est-item">裸 R0：<strong>约 {{ comboEstimate.r0 }} 层</strong></span>
-            <span class="ug-est-item">单味+20%：<strong>约 {{ comboEstimate.t20 }} 层</strong></span>
-            <span class="ug-est-item ok">闪·单味 R2：<strong>约 {{ comboEstimate.r2 }} 层</strong></span>
-          </div>
-          <div v-else class="pc-meta">
-            还需再选 {{ 3 - pickedMons.length }} 只以计算推进层数
-          </div>
-        </div>
-      </div>
-
-      <!-- 高效单卡 Top 池：传说 Top 12 + 非传说 Top 16 -->
-      <div class="ug-pool-section">
-        <div class="ug-pool-title">
-          <strong>传说 / 幻兽高效单卡池（Top {{ currentTheme.legPool.length }} · 锁非闪）</strong>
-          <span class="pc-meta">点击即可加入上方 3 选试算；下方数字为单卡 R0 / 单味 / R2 推进力</span>
-        </div>
-        <div class="ug-pool-grid">
-          <div
-            v-for="(m, idx) in currentTheme.legPool"
-            :key="`lp-${currentTheme.key}-${m.id}`"
-            role="button"
-            tabindex="0"
-            class="ug-pool-card"
-            :class="{ selected: pickedIds.includes(m.id) }"
-            @click="togglePick(m.id)"
-            @keydown.enter.prevent="togglePick(m.id)"
-            @keydown.space.prevent="togglePick(m.id)"
-          >
-            <PokemonSlot
-              :id="m.id"
-              :name="shortName(m.nameZh)"
-              :slot-no="idx + 1"
-              :caption="`${m.flavorZh} · R0:${m.soloR0} / R2:${m.soloR2}层`"
-              :highlight="pickedIds.includes(m.id)"
-              :sprite-link="false"
-              variant="avatar"
-              size="md"
-            />
-          </div>
-        </div>
-      </div>
-
-      <div class="ug-pool-section">
-        <div class="ug-pool-title">
-          <strong>非传说高效单卡池（Top {{ currentTheme.nonLegPool.length }} · 可孵蛋刷闪）</strong>
-          <span class="pc-meta">适合填补每日 8~12 趟体力，R2 含非传说异色 + 单味 +20%</span>
-        </div>
-        <div class="ug-pool-grid">
-          <div
-            v-for="(m, idx) in currentTheme.nonLegPool"
-            :key="`np-${currentTheme.key}-${m.id}`"
-            role="button"
-            tabindex="0"
-            class="ug-pool-card"
-            :class="{ selected: pickedIds.includes(m.id) }"
-            @click="togglePick(m.id)"
-            @keydown.enter.prevent="togglePick(m.id)"
-            @keydown.space.prevent="togglePick(m.id)"
-          >
-            <PokemonSlot
-              :id="m.id"
-              :name="shortName(m.nameZh)"
-              :slot-no="idx + 1"
-              :caption="`${m.flavorZh} · R0:${m.soloR0} / R2:${m.soloR2}层`"
-              :highlight="pickedIds.includes(m.id)"
-              :sprite-link="false"
-              variant="avatar"
-              size="md"
-            />
-          </div>
-        </div>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="viewMode === 'pool'"
+          class="ug-sub-banner"
+          :class="{ active: viewMode === 'pool' }"
+          @click="viewMode = 'pool'"
+        >
+          <strong>高效单卡池</strong>
+          <span>共 {{ activePool.length }} 只 · 手头有哪只任选 3 只出战</span>
+        </button>
       </div>
     </div>
 
-    <!-- 零重复轮换梯队 & 黄金混搭层数对照 -->
+    <!-- 主内容面板 -->
     <div class="pc-panel">
-      <div class="ug-teams-head">
-        <div>
-          <strong>{{ currentTheme.shortZh }} · 开箱即用零重复轮换梯队</strong>
-          <span class="pc-meta">（4 支传说队 + 4 支非传说队共 24 只完全不重人，点击任意队可载入上方试算）</span>
+      <div class="ug-section-head">
+        <div class="ug-section-title-group">
+          <strong>
+            {{ currentTheme.shortZh }} · {{ viewMode === 'teams' ? '零重复轮换梯队' : '高效单卡池' }}
+          </strong>
+          <span class="pc-badge" :class="includeLegend ? 'pc-badge-purple' : 'pc-badge-ok'">
+            {{ includeLegend ? '含传说（全池混编）' : '不含传说（纯非传说）' }}
+          </span>
         </div>
-        <div class="pc-seg" role="tablist" aria-label="切换地下通道推荐队伍类型">
-          <button type="button" class="pc-seg-btn" :class="{ active: teamTab === 'legend' }" @click="teamTab = 'legend'">
-            4 队传说主力（12 只不重）
+
+        <!-- 含传说 / 不含传说开关 -->
+        <div class="pc-seg" role="group" aria-label="切换是否包含传说宝可梦">
+          <button
+            type="button"
+            class="pc-seg-btn"
+            :class="{ active: includeLegend }"
+            @click="includeLegend = true"
+          >
+            含传说（全池混编）
           </button>
-          <button type="button" class="pc-seg-btn" :class="{ active: teamTab === 'nonLegend' }" @click="teamTab = 'nonLegend'">
-            4 队纯非传说（12 只不重）
-          </button>
-          <button type="button" class="pc-seg-btn" :class="{ active: teamTab === 'golden' }" @click="teamTab = 'golden'">
-            混搭组合层数对照
+          <button
+            type="button"
+            class="pc-seg-btn"
+            :class="{ active: !includeLegend }"
+            @click="includeLegend = false"
+          >
+            不含传说（纯非传说）
           </button>
         </div>
       </div>
 
-      <!-- 4 队传说 / 4 队非传说 -->
-      <div v-if="teamTab !== 'golden'" class="ug-disjoint-grid">
-        <div
-          v-for="tm in (teamTab === 'legend' ? currentTheme.legendTeams : currentTheme.nonLegendTeams)"
-          :key="`dt-${currentTheme.key}-${teamTab}-${tm.tierNo}`"
+      <!-- 视图一：8 支零重复轮换梯队 -->
+      <div v-if="viewMode === 'teams'" class="ug-teams-grid">
+        <article
+          v-for="tm in activeTeams"
+          :key="`tm-${currentTheme.key}-${includeLegend ? 'leg' : 'non'}-${tm.tierNo}`"
           class="ug-team-card"
-          @click="applyPreset(tm.ids)"
         >
-          <div class="ug-tc-head">
-            <strong>第 {{ tm.tierNo }} 梯队（{{ teamTab === 'legend' ? '全传说' : '纯非传说' }}）</strong>
+          <header class="ug-tc-head">
+            <div class="ug-tc-title">
+              <strong>第 {{ tm.tierNo }} 梯队</strong>
+              <span
+                class="pc-badge"
+                :class="(tm.legendCount ?? 0) > 0 ? 'pc-badge-purple' : 'pc-badge-neutral'"
+              >
+                {{ teamCompLabel(tm) }}
+              </span>
+            </div>
             <span class="pc-badge pc-badge-ok">R2 均 {{ tm.r2Avg }} 层</span>
+          </header>
+
+          <div class="ug-tc-metrics">
+            <div class="ug-metric-cell">
+              <span class="ug-metric-label">裸 R0</span>
+              <strong class="ug-metric-val">{{ tm.r0Avg }} 层</strong>
+            </div>
+            <div class="ug-metric-cell">
+              <span class="ug-metric-label">单味 +20%</span>
+              <strong class="ug-metric-val">{{ tm.t20Avg }} 层</strong>
+            </div>
+            <div class="ug-metric-cell is-ok">
+              <span class="ug-metric-label">闪·单味 R2</span>
+              <strong class="ug-metric-val">{{ tm.r2Avg }} 层</strong>
+            </div>
           </div>
-          <div class="ug-tc-floors pc-meta">
-            裸 R0：<strong>{{ tm.r0Avg }} 层</strong> · 单味+20%：<strong>{{ tm.t20Avg }} 层</strong> · 闪·单味 R2：<strong>{{ tm.r2Avg }} 层</strong>
-          </div>
+
           <div class="ug-team-3">
             <PokemonSlot
               v-for="(id, idx) in tm.ids"
-              :key="`dtm-${id}`"
+              :key="`dtm-${tm.tierNo}-${id}`"
               :id="id"
               :name="shortName(tm.namesZh[idx])"
-              :caption="`${tm.flavors[idx]}+20%`"
               :slot-no="idx + 1"
-              variant="avatar"
-              size="md"
+              :badge-text="tm.isLegends?.[idx] ? '传说' : undefined"
+              badge-tone="purple"
+              :sub-text="`${tm.flavors[idx]} +20% · ${tm.isLegends?.[idx] ? '锁非闪' : '可刷闪'}`"
+              variant="card"
             />
           </div>
-        </div>
+        </article>
       </div>
 
-      <!-- 常见混搭组合层数对照表 -->
-      <div v-else class="pc-table-wrap">
-        <table class="pc-table">
-          <thead>
-            <tr>
-              <th>组合构成</th>
-              <th>3 人阵容（点击载入上方试算）</th>
-              <th>裸 R0 均层</th>
-              <th>单味+20% 均层</th>
-              <th>闪·单味 R2 均层</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="(gc, gi) in currentTheme.goldenCombos"
-              :key="`gc-${currentTheme.key}-${gi}`"
-              class="ug-combo-row"
-              @click="applyPreset(gc.ids)"
+      <!-- 视图二：宽敞 4 列高效单卡池 -->
+      <div v-else class="ug-pool-grid">
+        <article
+          v-for="(m, idx) in activePool"
+          :key="`pool-${currentTheme.key}-${includeLegend ? 'leg' : 'non'}-${m.id}`"
+          class="ug-mon-card"
+          :class="{ 'is-legend': m.isLegend }"
+        >
+          <div class="ug-mon-top">
+            <div class="ug-mon-top-left">
+              <span class="ug-mon-rank">#{{ idx + 1 }}</span>
+              <span v-if="m.isLegend" class="pc-badge pc-badge-purple">传说</span>
+              <span v-else class="pc-tag">可刷闪</span>
+            </div>
+            <button
+              type="button"
+              class="ug-dex-btn"
+              :title="`打开 ${shortName(m.nameZh)} 临时图鉴`"
+              :aria-label="`打开 ${shortName(m.nameZh)} 临时图鉴`"
+              @click="openQuickDex(m.id)"
             >
-              <td><span class="pc-tag">{{ gc.tag }}</span></td>
-              <td><strong>{{ gc.namesZh.map(shortName).join(' + ') }}</strong></td>
-              <td>{{ gc.r0Avg }} 层</td>
-              <td>{{ gc.t20Avg }} 层</td>
-              <td><strong class="ok-text">{{ gc.r2Avg }} 层</strong></td>
-            </tr>
-          </tbody>
-        </table>
+              图鉴 ↗
+            </button>
+          </div>
+
+          <div class="ug-mon-main">
+            <button
+              type="button"
+              class="ug-mon-avatar"
+              :title="`打开 ${shortName(m.nameZh)} 临时图鉴`"
+              :aria-label="`打开 ${shortName(m.nameZh)} 临时图鉴`"
+              @click="openQuickDex(m.id)"
+            >
+              <img
+                v-if="(failedSpriteIds[m.id] || 0) < 2"
+                :src="spriteUrl(m.id)"
+                :alt="shortName(m.nameZh)"
+                width="64"
+                height="64"
+                class="ug-mon-sprite"
+                loading="lazy"
+                decoding="async"
+                @error="onSpriteError(m.id)"
+              />
+              <span v-else class="ug-mon-fallback">{{ shortName(m.nameZh).slice(0, 1) }}</span>
+            </button>
+
+            <div class="ug-mon-info">
+              <div class="ug-mon-name">{{ shortName(m.nameZh) }}</div>
+              <div class="ug-mon-types">
+                <span
+                  v-for="(tk, ti) in m.types"
+                  :key="tk"
+                  class="pc-type-pill"
+                  :data-type="tk"
+                  :style="getTypeStyle(tk)"
+                >
+                  {{ m.typesZh[ti] || tk }}
+                </span>
+              </div>
+              <div class="ug-mon-flavor">
+                <span class="pc-meta">{{ flavorDetail(m.flavorZh) }}</span>
+              </div>
+            </div>
+          </div>
+        </article>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.ug-stamina-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+.ug-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ug-head-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ug-theme-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.ug-theme-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
 }
 
-@media (max-width: 900px) {
-  .ug-stamina-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.ug-theme-name {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  font-size: var(--pc-fs-xl) !important;
+  font-weight: 800 !important;
+  color: var(--vp-c-text-1);
 }
 
-@media (max-width: 480px) {
-  .ug-stamina-grid {
+.ug-theme-types {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ug-rules-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.ug-rule-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--pc-r-sm);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg);
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ug-rule-pill strong {
+  color: var(--vp-c-text-1);
+}
+
+.ug-rule-pill.is-warn {
+  color: var(--pc-warn);
+  border-color: var(--pc-warn-bg);
+  background: var(--pc-warn-bg);
+  font-weight: 600;
+}
+
+/* 二级横幅列表（宽敞卡片式双格切换） */
+.ug-sub-banners {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .ug-sub-banners {
     grid-template-columns: 1fr;
   }
 }
 
-.ug-theme-tabs {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 14px;
-}
-
-@media (max-width: 900px) {
-  .ug-theme-tabs {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 480px) {
-  .ug-theme-tabs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.ug-theme-tab {
+.ug-sub-banner {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 8px 10px;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 16px;
   border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
   background: var(--vp-c-bg);
+  color: var(--vp-c-text-1);
   cursor: pointer;
-  transition: border-color 0.14s ease, background-color 0.14s ease;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
 
-.ug-theme-tab strong {
-  font-size: var(--pc-fs-sm);
+.ug-sub-banner strong {
+  font-size: var(--pc-fs-md);
+  font-weight: 700;
 }
 
-.ug-theme-tab span {
-  font-size: 11px;
-  opacity: 0.78;
+.ug-sub-banner span {
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-muted);
 }
 
-.ug-theme-tab:hover {
+.ug-sub-banner:hover:not(.active) {
   border-color: var(--vp-c-brand-1);
 }
 
-.ug-theme-tab.active {
+.ug-sub-banner.active {
   border-color: var(--vp-c-brand-1);
   background: var(--vp-c-brand-1);
   color: #ffffff;
 }
 
-.ug-picker-box {
-  padding: 12px 14px;
-  border-radius: var(--pc-r-md);
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
-  margin-bottom: 14px;
+.ug-sub-banner.active span {
+  color: rgba(255, 255, 255, 0.88);
 }
 
-.ug-picker-head {
+/* 内容面板头 + 含传说开关 */
+.ug-section-head {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: 10px 14px;
+  margin-bottom: 16px;
 }
 
-.ug-picked-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-}
-
-.ug-picked-slots {
+.ug-section-title-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  font-size: var(--pc-fs-lg);
 }
 
-.ug-picked-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-}
-
-.ug-rm {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--pc-muted);
-}
-
-.ug-est-kpis {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  font-size: var(--pc-fs-sm);
-}
-
-.ug-est-item.ok strong,
-.ok-text {
-  color: var(--pc-ok);
-}
-
-.ug-pool-section {
-  margin-top: 14px;
-}
-
-.ug-pool-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.ug-pool-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
-  gap: 8px;
-}
-
-.ug-pool-card {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  text-align: center;
-}
-
-.ug-pool-card :deep(.ps-avatar-chip) {
-  width: 100%;
-  min-width: 0;
-}
-
-.ug-teams-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.ug-disjoint-grid {
+/* 零重复轮换梯队：2 列宽敞队卡 */
+.ug-teams-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
-@media (max-width: 820px) {
-  .ug-disjoint-grid {
+@media (max-width: 960px) {
+  .ug-teams-grid {
     grid-template-columns: 1fr;
   }
 }
 
 .ug-team-card {
-  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
   border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
   background: var(--vp-c-bg);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  cursor: pointer;
-  transition: border-color 0.14s ease;
-}
-
-.ug-team-card:hover {
-  border-color: var(--vp-c-brand-1);
 }
 
 .ug-tc-head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
 }
 
-.ug-tc-floors {
-  font-variant-numeric: tabular-nums;
+.ug-tc-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--pc-fs-md);
 }
 
-.ug-team-3 {
+.ug-tc-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
-.ug-team-3 :deep(.ps-avatar-chip) {
-  min-width: 0;
-  width: 100%;
-}
-
-.ug-combo-row {
-  cursor: pointer;
-}
-
-.ug-combo-row:hover {
+.ug-metric-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--pc-r-sm);
   background: var(--vp-c-bg-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.ug-metric-label {
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-muted);
+}
+
+.ug-metric-val {
+  font-size: var(--pc-fs-md);
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+}
+
+.ug-metric-cell.is-ok .ug-metric-val {
+  color: var(--pc-ok);
+}
+
+.ug-team-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 520px) {
+  .ug-team-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 高效单卡池：桌面 4 列宽敞大卡，充分分行 */
+.ug-pool-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 1120px) {
+  .ug-pool-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 780px) {
+  .ug-pool-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .ug-pool-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ug-mon-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--pc-r-md);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg);
+  min-width: 0;
+  transition: border-color 0.14s ease;
+}
+
+.ug-mon-card:hover {
+  border-color: var(--vp-c-brand-1);
+}
+
+.ug-mon-card.is-legend {
+  border-top: 3px solid var(--pc-purple);
+}
+
+.ug-mon-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.ug-mon-top-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ug-mon-rank {
+  font-size: var(--pc-fs-sm);
+  font-weight: 800;
+  color: var(--vp-c-text-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.ug-dex-btn {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--pc-r-sm);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg-soft);
+  color: var(--pc-muted);
+  font-size: var(--pc-fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+
+.ug-dex-btn:hover {
+  border-color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-1);
+  color: #ffffff;
+}
+
+.ug-mon-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ug-mon-avatar {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.14s ease;
+}
+
+.ug-mon-avatar:hover {
+  border-color: var(--vp-c-brand-1);
+  transform: translateY(-1px);
+}
+
+.ug-mon-sprite {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.ug-mon-fallback {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--vp-c-text-1);
+}
+
+.ug-mon-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ug-mon-name {
+  font-size: var(--pc-fs-md);
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.ug-mon-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ug-mon-flavor {
+  line-height: 1.35;
 }
 </style>
