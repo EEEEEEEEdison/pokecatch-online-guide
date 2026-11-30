@@ -5,6 +5,7 @@ export type PokedexRegionKey = 'all' | RegionKey;
 export type FarmingTabKey = 'exp' | 'gold';
 export type CasinoTabKey = 'slots' | 'prizes' | 'pachi';
 export type TierFilterKey = 'all' | 'T0' | 'T1' | 'T2';
+export type RankPoolKey = 'legend' | 'rare' | 'uncommon';
 export type TypeCategoryKey = 'all' | 'regular' | 'legend';
 export type TeamIconSizeKey = 'sm' | 'md' | 'lg';
 
@@ -16,6 +17,7 @@ export const challengeRegion = ref<PokedexRegionKey>('all');
 export const farmingTab = ref<FarmingTabKey>('exp');
 export const casinoTab = ref<CasinoTabKey>('slots');
 export const priorityTier = ref<TierFilterKey>('all');
+export const rankPool = ref<RankPoolKey>('legend');
 export const typeCategory = ref<TypeCategoryKey>('all');
 export const teamIconSize = ref<TeamIconSizeKey>('md');
 

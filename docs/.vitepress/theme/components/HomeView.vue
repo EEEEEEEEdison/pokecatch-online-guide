@@ -76,7 +76,7 @@ const growthCards: HomeCard[] = [
     spriteId: 646,
     title: '进阶优先',
     link: '/guide/rank-priority',
-    desc: '传说与幻兽宝石升阶顺序、Rank 1~5 与口味收益对照。'
+    desc: '按传说、稀有、罕见三类宝石池独立排序，附双属性省材与 R1~R5 收益对照。'
   }
 ];
 
