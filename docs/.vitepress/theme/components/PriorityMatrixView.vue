@@ -1,0 +1,884 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import priority2d from '../../data/priority-2d.json';
+import metaData from '../../data/meta.json';
+import { priorityDim, priorityTopN, type PriorityDimKey, type PriorityTopN } from '../utils/pageContext';
+import { openQuickDex } from '../utils/quickDex';
+import { getTypeTextColor } from '../utils/typeColor';
+import PokemonSlot from './PokemonSlot.vue';
+
+export type PrioritySystemKey = 'shiny' | 'taste' | 'rank';
+
+interface PriorityItem {
+  id: number;
+  num: number;
+  spriteId: number;
+  nameZh: string;
+  types: string[];
+  typesZh: string[];
+  isLegend: boolean;
+  tasteMain: string;
+  combo: number;
+  end: number;
+  res: number;
+  breedKind?: 'breed' | 'fossil' | 'no-egg';
+  breedLabel?: string;
+  gemTier?: number;
+  gemTierZh?: string;
+  shardPrice?: number;
+  days15?: number;
+  hits: {
+    elite: number;
+    bloc: number;
+    candy: number;
+    ug: number;
+  };
+  endDetail: {
+    elite: number;
+    bloc: number;
+    candy: number;
+    ug: number;
+  };
+  resDetail: {
+    gen: number;
+    costScore?: number;
+    ug: number;
+    bloc: number;
+    candy: number;
+  };
+}
+
+interface SystemPayload {
+  key: PrioritySystemKey;
+  title: string;
+  poolSize: number;
+  items: PriorityItem[];
+}
+
+const props = defineProps<{
+  system: PrioritySystemKey;
+}>();
+
+const TOP_N_OPTIONS: PriorityTopN[] = [10, 20, 30, 50, 100];
+const DIM_OPTIONS: { key: PriorityDimKey; label: string }[] = [
+  { key: 'combo', label: '二维综合' },
+  { key: 'end', label: '只看终局' },
+  { key: 'res', label: '只看资源' }
+];
+
+const rawData = priority2d as unknown as {
+  systems: Record<PrioritySystemKey, SystemPayload>;
+};
+const typeMap = metaData.types as Record<string, { key: string; zh: string; color: string }>;
+
+const sysData = computed(() => rawData.systems[props.system]);
+const dim = priorityDim;
+const topN = priorityTopN;
+const zoomMode = ref<'full' | 'focus'>('full');
+
+const topSlice = computed<PriorityItem[]>(() => {
+  const arr = [...(sysData.value?.items || [])];
+  const k = dim.value;
+  arr.sort((a, b) => b[k] - a[k] || b.end - a.end || b.res - a.res || a.id - b.id);
+  return arr.slice(0, topN.value);
+});
+
+// =========================================================================
+// 二维象限坐标（860 × 440 画布，直接按真实得分放置大图标，允许自然重叠）
+// =========================================================================
+const PLOT_W = 860;
+const PLOT_H = 440;
+const PAD_L = 52;
+const PAD_R = 28;
+const PAD_T = 26;
+const PAD_B = 42;
+
+const avatarPx = computed(() => {
+  if (topN.value <= 10) return 60;
+  if (topN.value <= 20) return 52;
+  if (topN.value <= 30) return 44;
+  if (topN.value <= 50) return 38;
+  return 32;
+});
+
+const bounds = computed(() => {
+  if (zoomMode.value === 'full' || !topSlice.value.length) {
+    return { minX: 0, maxX: 100, minY: 0, maxY: 100 };
+  }
+  const xs = topSlice.value.map((i) => i.res);
+  const ys = topSlice.value.map((i) => i.end);
+  const minX = Math.max(0, Math.floor((Math.min(...xs) - 5) / 5) * 5);
+  const maxX = Math.min(100, Math.ceil((Math.max(...xs) + 4) / 5) * 5);
+  const minY = Math.max(0, Math.floor((Math.min(...ys) - 5) / 5) * 5);
+  const maxY = Math.min(100, Math.ceil((Math.max(...ys) + 4) / 5) * 5);
+  return {
+    minX: maxX - minX < 20 ? Math.max(0, maxX - 20) : minX,
+    maxX,
+    minY: maxY - minY < 20 ? Math.max(0, maxY - 20) : minY,
+    maxY
+  };
+});
+
+function toPlotX(v: number, b = bounds.value): number {
+  const innerW = PLOT_W - PAD_L - PAD_R;
+  const ratio = (v - b.minX) / Math.max(1, b.maxX - b.minX);
+  return PAD_L + Math.max(0, Math.min(1, ratio)) * innerW;
+}
+
+function toPlotY(v: number, b = bounds.value): number {
+  const innerH = PLOT_H - PAD_T - PAD_B;
+  const ratio = (v - b.minY) / Math.max(1, b.maxY - b.minY);
+  return PAD_T + (1 - Math.max(0, Math.min(1, ratio))) * innerH;
+}
+
+const xTicks = computed(() => {
+  const { minX, maxX } = bounds.value;
+  if (zoomMode.value === 'full') return [0, 25, 50, 75, 100];
+  const step = maxX - minX <= 40 ? 10 : 20;
+  const out: number[] = [];
+  for (let v = Math.ceil(minX / step) * step; v <= maxX; v += step) out.push(v);
+  return out;
+});
+
+const yTicks = computed(() => {
+  const { minY, maxY } = bounds.value;
+  if (zoomMode.value === 'full') return [0, 25, 50, 75, 100];
+  const step = maxY - minY <= 40 ? 10 : 20;
+  const out: number[] = [];
+  for (let v = Math.ceil(minY / step) * step; v <= maxY; v += step) out.push(v);
+  return out;
+});
+
+const diagonalLine = computed(() => {
+  const b = bounds.value;
+  const lo = Math.max(b.minX, b.minY);
+  const hi = Math.min(b.maxX, b.maxY);
+  if (lo >= hi) return null;
+  return { x1: toPlotX(lo, b), y1: toPlotY(lo, b), x2: toPlotX(hi, b), y2: toPlotY(hi, b) };
+});
+
+const plotNodes = computed(() =>
+  topSlice.value.map((item, idx) => ({
+    item,
+    rank: idx + 1,
+    x: toPlotX(item.res),
+    y: toPlotY(item.end)
+  }))
+);
+
+function spriteSrc(item: PriorityItem): string {
+  return `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${item.spriteId}.png`;
+}
+
+function onSpriteError(e: Event, item: PriorityItem) {
+  const img = e.target as HTMLImageElement | null;
+  if (!img || img.dataset.fallbackDone) return;
+  img.dataset.fallbackDone = '1';
+  img.src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${item.spriteId}.png`;
+}
+
+function ringClass(item: PriorityItem): string {
+  if (props.system === 'shiny') {
+    return item.breedKind === 'no-egg' ? 'ring-warn' : 'ring-nonleg';
+  }
+  return item.isLegend ? 'ring-leg' : 'ring-nonleg';
+}
+
+function primaryScore(item: PriorityItem): number {
+  return Math.round(item[dim.value]);
+}
+
+function primaryLabel(): string {
+  if (dim.value === 'end') return '终局';
+  if (dim.value === 'res') return '资源';
+  return '综合';
+}
+
+function scoreBarColor(score: number): string {
+  if (score >= 85) return 'var(--pc-ok)';
+  if (score >= 60) return '#2563eb';
+  if (score >= 40) return '#d97706';
+  return '#64748b';
+}
+</script>
+
+<template>
+  <div class="pm-wrap">
+    <!-- 移动端切换条 + 二维图坐标范围与图例条 -->
+    <div v-if="dim === 'combo'" class="pc-panel pm-bar-panel">
+      <div class="pm-toolbar">
+        <div class="pm-ctrl-group pc-mobile-only">
+          <div class="pc-tabs" role="tablist" aria-label="切换视角">
+            <button
+              v-for="opt in DIM_OPTIONS"
+              :key="opt.key"
+              type="button"
+              class="pc-tab"
+              role="tab"
+              :aria-selected="dim === opt.key"
+              :class="{ active: dim === opt.key }"
+              @click="dim = opt.key"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+        </div>
+
+        <div class="pm-ctrl-group pc-mobile-only">
+          <div class="pc-tabs" role="tablist" aria-label="切换数量">
+            <button
+              v-for="n in TOP_N_OPTIONS"
+              :key="n"
+              type="button"
+              class="pc-tab"
+              role="tab"
+              :aria-selected="topN === n"
+              :class="{ active: topN === n }"
+              @click="topN = n"
+            >
+              {{ n }}
+            </button>
+          </div>
+        </div>
+
+        <div class="pm-ctrl-group">
+          <div class="pc-tabs" role="tablist" aria-label="切换坐标范围">
+            <button type="button" class="pc-tab" :class="{ active: zoomMode === 'full' }" @click="zoomMode = 'full'">
+              0~100 全图
+            </button>
+            <button type="button" class="pc-tab" :class="{ active: zoomMode === 'focus' }" @click="zoomMode = 'focus'">
+              聚焦分布区
+            </button>
+          </div>
+        </div>
+
+        <div class="pm-legend">
+          <template v-if="props.system === 'shiny'">
+            <span class="pm-leg-item"><i class="pm-dot ring-nonleg" />可孵蛋</span>
+            <span class="pm-leg-item"><i class="pm-dot ring-warn" />不可生蛋</span>
+          </template>
+          <template v-else>
+            <span class="pm-leg-item"><i class="pm-dot ring-leg" />传说 / 幻兽</span>
+            <span class="pm-leg-item"><i class="pm-dot ring-nonleg" />非传说</span>
+          </template>
+        </div>
+      </div>
+    </div>
+
+    <!-- 移动端单维度切换条（仅移动端可见） -->
+    <div v-else class="pc-panel pm-bar-panel pc-mobile-only">
+      <div class="pm-toolbar">
+        <div class="pm-ctrl-group">
+          <div class="pc-tabs" role="tablist" aria-label="切换视角">
+            <button
+              v-for="opt in DIM_OPTIONS"
+              :key="opt.key"
+              type="button"
+              class="pc-tab"
+              role="tab"
+              :aria-selected="dim === opt.key"
+              :class="{ active: dim === opt.key }"
+              @click="dim = opt.key"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+        </div>
+        <div class="pm-ctrl-group">
+          <div class="pc-tabs" role="tablist" aria-label="切换数量">
+            <button
+              v-for="n in TOP_N_OPTIONS"
+              :key="n"
+              type="button"
+              class="pc-tab"
+              role="tab"
+              :aria-selected="topN === n"
+              :class="{ active: topN === n }"
+              @click="topN = n"
+            >
+              {{ n }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. 二维象限纯图标散点图（点击图标直接跳转图鉴） -->
+    <section v-if="dim === 'combo'" class="pc-panel pm-chart-panel" aria-label="终局与资源二维分布图">
+      <div class="pm-plot-shell">
+        <div class="pm-plot-canvas" :style="{ aspectRatio: `${PLOT_W} / ${PLOT_H}` }">
+          <svg
+            class="pm-plot-svg"
+            :viewBox="`0 0 ${PLOT_W} ${PLOT_H}`"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <rect
+              v-if="bounds.maxX >= 50 && bounds.maxY >= 50"
+              :x="toPlotX(Math.max(50, bounds.minX))"
+              :y="toPlotY(bounds.maxY)"
+              :width="Math.max(0, toPlotX(bounds.maxX) - toPlotX(Math.max(50, bounds.minX)))"
+              :height="Math.max(0, toPlotY(Math.max(50, bounds.minY)) - toPlotY(bounds.maxY))"
+              class="pm-quad-core"
+            />
+
+            <g v-for="xt in xTicks" :key="`gx-${xt}`">
+              <line
+                :x1="toPlotX(xt)"
+                :y1="PAD_T"
+                :x2="toPlotX(xt)"
+                :y2="PLOT_H - PAD_B"
+                :class="xt === 50 ? 'pm-axis-mid' : 'pm-grid-line'"
+              />
+              <text :x="toPlotX(xt)" :y="PLOT_H - PAD_B + 16" text-anchor="middle" class="pm-tick-txt">
+                {{ xt }}
+              </text>
+            </g>
+
+            <g v-for="yt in yTicks" :key="`gy-${yt}`">
+              <line
+                :x1="PAD_L"
+                :y1="toPlotY(yt)"
+                :x2="PLOT_W - PAD_R"
+                :y2="toPlotY(yt)"
+                :class="yt === 50 ? 'pm-axis-mid' : 'pm-grid-line'"
+              />
+              <text :x="PAD_L - 8" :y="toPlotY(yt) + 4" text-anchor="end" class="pm-tick-txt">
+                {{ yt }}
+              </text>
+            </g>
+
+            <rect
+              :x="PAD_L"
+              :y="PAD_T"
+              :width="PLOT_W - PAD_L - PAD_R"
+              :height="PLOT_H - PAD_T - PAD_B"
+              class="pm-plot-frame"
+            />
+
+            <line
+              v-if="diagonalLine"
+              :x1="diagonalLine.x1"
+              :y1="diagonalLine.y1"
+              :x2="diagonalLine.x2"
+              :y2="diagonalLine.y2"
+              class="pm-diag-line"
+            />
+
+            <text
+              v-if="bounds.maxX >= 50 && bounds.maxY >= 50"
+              :x="PLOT_W - PAD_R - 10"
+              :y="Math.max(PAD_T + 18, toPlotY(Math.max(50, bounds.minY)) - 10)"
+              text-anchor="end"
+              class="pm-quad-label pm-quad-core-txt"
+            >
+              双修核心
+            </text>
+            <text :x="PAD_L + 10" :y="PAD_T + 16" text-anchor="start" class="pm-quad-label">终局特化</text>
+            <text :x="PLOT_W - PAD_R - 10" :y="PLOT_H - PAD_B - 10" text-anchor="end" class="pm-quad-label">
+              资源性价比
+            </text>
+            <text :x="PAD_L + 10" :y="PLOT_H - PAD_B - 10" text-anchor="start" class="pm-quad-label">过渡补位</text>
+
+            <text :x="(PAD_L + PLOT_W - PAD_R) / 2" :y="PLOT_H - 6" text-anchor="middle" class="pm-axis-title">
+              资源分 →
+            </text>
+            <text
+              x="16"
+              :y="(PAD_T + PLOT_H - PAD_B) / 2"
+              text-anchor="middle"
+              :transform="`rotate(-90 16 ${(PAD_T + PLOT_H - PAD_B) / 2})`"
+              class="pm-axis-title"
+            >
+              ↑ 终局分
+            </text>
+          </svg>
+
+          <!-- 纯图标点位层：无排名、无文字气泡，点击直达图鉴 -->
+          <div class="pm-nodes-layer">
+            <button
+              v-for="n in plotNodes"
+              :key="`node-${n.item.id}`"
+              type="button"
+              class="pm-avatar-node"
+              :class="ringClass(n.item)"
+              :style="{
+                left: `${(n.x / PLOT_W) * 100}%`,
+                top: `${(n.y / PLOT_H) * 100}%`,
+                width: `${avatarPx}px`,
+                height: `${avatarPx}px`,
+                zIndex: Math.max(1, topN + 10 - n.rank)
+              }"
+              :title="`#${n.rank} ${n.item.nameZh} · 综合 ${Math.round(n.item.combo)} / 终局 ${Math.round(n.item.end)} / 资源 ${Math.round(n.item.res)}`"
+              :aria-label="`${n.item.nameZh} 图鉴`"
+              @click="openQuickDex(n.item.id)"
+            >
+              <img
+                :src="spriteSrc(n.item)"
+                :alt="n.item.nameZh"
+                loading="lazy"
+                @error="onSpriteError($event, n.item)"
+              />
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 榜单列表（选什么维度就按什么维度排序并展示对应分数） -->
+    <section class="pc-panel pm-list-panel" aria-label="优先养成排行榜">
+      <div class="pm-rows">
+        <div
+          v-for="(item, idx) in topSlice"
+          :key="`${props.system}-${dim}-${item.id}`"
+          class="pm-row"
+          @click="openQuickDex(item.id)"
+        >
+          <div class="pm-row-left">
+            <span class="pm-row-rank" :class="{ top3: idx < 3 }">#{{ idx + 1 }}</span>
+            <PokemonSlot :id="item.id" :name="item.nameZh" size="sm" variant="avatar" />
+            <div class="pm-row-ident">
+              <div class="pm-row-name-line">
+                <strong class="pm-name-txt">{{ item.nameZh }}</strong>
+                <span
+                  v-for="(tz, ti) in item.typesZh"
+                  :key="tz"
+                  class="pm-type-tag"
+                  :style="{
+                    borderColor: typeMap[item.types[ti]]?.color || '#94a3b8',
+                    color: getTypeTextColor(typeMap[item.types[ti]]?.color || '#64748b')
+                  }"
+                >
+                  {{ tz }}
+                </span>
+              </div>
+              <div class="pm-row-sub">
+                <template v-if="props.system === 'shiny'">
+                  <span>{{ item.breedLabel }}</span> · <span>{{ item.tasteMain }}</span>
+                </template>
+                <template v-else-if="props.system === 'taste'">
+                  <span>{{ item.tasteMain }}</span>
+                </template>
+                <template v-else>
+                  <span>{{ item.gemTierZh }}档({{ item.shardPrice }}碎片)</span> · <span>R5约{{ item.days15 }}天</span>
+                </template>
+              </div>
+            </div>
+          </div>
+
+          <div class="pm-row-scores">
+            <div class="pm-main-score">
+              <span class="pm-score-lbl">{{ primaryLabel() }}</span>
+              <strong class="pm-score-num">{{ primaryScore(item) }}</strong>
+              <div class="pm-bar-track">
+                <div
+                  class="pm-bar-fill"
+                  :style="{ width: `${Math.min(100, item[dim])}%`, backgroundColor: scoreBarColor(item[dim]) }"
+                />
+              </div>
+            </div>
+
+            <div v-if="dim === 'combo'" class="pm-sub-metrics">
+              <div class="pm-mini-metric">
+                <span>终局 <b>{{ Math.round(item.end) }}</b></span>
+                <div class="pm-mini-track"><div class="pm-mini-fill" :style="{ width: `${item.end}%` }" /></div>
+              </div>
+              <div class="pm-mini-metric">
+                <span>资源 <b>{{ Math.round(item.res) }}</b></span>
+                <div class="pm-mini-track"><div class="pm-mini-fill res" :style="{ width: `${item.res}%` }" /></div>
+              </div>
+            </div>
+
+            <div v-else-if="dim === 'end'" class="pm-sub-chips">
+              <span class="pm-bd-chip">精英 <b>{{ Math.round(item.endDetail.elite) }}</b> <i>({{ item.hits.elite }}场)</i></span>
+              <span class="pm-bd-chip">方块 <b>{{ Math.round(item.endDetail.bloc) }}</b> <i>({{ item.hits.bloc }}/16)</i></span>
+              <span class="pm-bd-chip">糖果 <b>{{ Math.round(item.endDetail.candy) }}</b> <i>({{ item.hits.candy }}/18)</i></span>
+              <span class="pm-bd-chip">地下 <b>{{ Math.round(item.endDetail.ug) }}</b> <i>({{ item.hits.ug }}/6)</i></span>
+            </div>
+
+            <div v-else class="pm-sub-chips">
+              <template v-if="props.system === 'rank'">
+                <span class="pm-bd-chip highlight">产出 <b>{{ Math.round(item.resDetail.gen) }}</b></span>
+                <span class="pm-bd-chip highlight">省时 <b>{{ Math.round(item.resDetail.costScore ?? 0) }}</b></span>
+              </template>
+              <span class="pm-bd-chip">地下 <b>{{ Math.round(item.resDetail.ug) }}</b></span>
+              <span class="pm-bd-chip">方块 <b>{{ Math.round(item.resDetail.bloc) }}</b></span>
+              <span class="pm-bd-chip">糖果 <b>{{ Math.round(item.resDetail.candy) }}</b></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.pm-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pm-bar-panel {
+  padding: 10px 14px;
+}
+
+.pm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.pm-ctrl-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pm-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-muted);
+}
+
+.pm-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pm-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  display: inline-block;
+}
+.pm-dot.ring-leg { border-color: #d97706; background: rgba(217, 119, 6, 0.22); }
+.pm-dot.ring-nonleg { border-color: #2563eb; background: rgba(37, 99, 235, 0.2); }
+.pm-dot.ring-warn { border-color: #dc2626; background: rgba(220, 38, 38, 0.2); }
+
+/* 二维象限图 */
+.pm-chart-panel {
+  padding: 12px 14px;
+}
+
+.pm-plot-shell {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  overflow: hidden;
+}
+
+.pm-plot-canvas {
+  position: relative;
+  width: 100%;
+  min-height: 340px;
+  background: var(--vp-c-bg);
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-r-md);
+  overflow: hidden;
+}
+
+.pm-plot-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.pm-quad-core {
+  fill: rgba(21, 128, 61, 0.055);
+}
+
+.pm-grid-line {
+  stroke: var(--pc-border);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+.pm-axis-mid {
+  stroke: var(--vp-c-text-3);
+  stroke-width: 1.25;
+  stroke-dasharray: 5 4;
+  opacity: 0.7;
+}
+
+.pm-plot-frame {
+  fill: none;
+  stroke: var(--pc-border);
+  stroke-width: 1.2;
+}
+
+.pm-diag-line {
+  stroke: var(--vp-c-brand-1);
+  stroke-width: 1;
+  stroke-dasharray: 4 5;
+  opacity: 0.3;
+}
+
+.pm-tick-txt {
+  font-size: 11px;
+  fill: var(--pc-muted);
+}
+
+.pm-axis-title {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--vp-c-text-2);
+}
+
+.pm-quad-label {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--vp-c-text-3);
+  opacity: 0.78;
+}
+
+.pm-quad-core-txt {
+  fill: var(--pc-ok);
+}
+
+.pm-nodes-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  isolation: isolate;
+  z-index: 1;
+}
+
+.pm-avatar-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  border-radius: 50%;
+  padding: 1px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 2px solid #2563eb;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.dark .pm-avatar-node {
+  background: rgba(30, 32, 40, 0.86);
+}
+
+.pm-avatar-node.ring-leg { border-color: #d97706; }
+.pm-avatar-node.ring-nonleg { border-color: #2563eb; }
+.pm-avatar-node.ring-warn { border-color: #dc2626; }
+
+.pm-avatar-node img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.pm-avatar-node:hover {
+  z-index: 200 !important;
+  transform: translate(-50%, -50%) scale(1.22);
+  box-shadow: 0 0 0 3px var(--vp-c-brand-soft), 0 6px 14px rgba(0, 0, 0, 0.25);
+}
+
+/* 榜单 */
+.pm-list-panel {
+  padding: 12px 14px;
+}
+
+.pm-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pm-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 12px;
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-r-md);
+  background: var(--vp-c-bg);
+  cursor: pointer;
+  transition: border-color 0.14s ease;
+}
+
+.pm-row:hover {
+  border-color: var(--vp-c-brand-1);
+}
+
+.pm-row-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
+}
+
+.pm-row-rank {
+  min-width: 34px;
+  font-size: var(--pc-fs-sm);
+  font-weight: 700;
+  color: var(--pc-muted);
+  text-align: center;
+}
+
+.pm-row-rank.top3 {
+  color: var(--vp-c-brand-1);
+  font-size: var(--pc-fs-md);
+}
+
+.pm-row-ident {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pm-row-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pm-name-txt {
+  font-size: var(--pc-fs-md);
+  color: var(--vp-c-text-1);
+}
+
+.pm-type-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 6px;
+  border-radius: var(--pc-r-pill);
+  border: 1px solid;
+}
+
+.pm-row-sub {
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-muted);
+}
+
+.pm-row-scores {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.pm-main-score {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 165px;
+}
+
+.pm-score-lbl {
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-muted);
+}
+
+.pm-score-num {
+  min-width: 28px;
+  text-align: right;
+  font-size: var(--pc-fs-lg);
+}
+
+.pm-bar-track {
+  width: 84px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--pc-card-bg);
+  overflow: hidden;
+  border: 1px solid var(--pc-border);
+}
+
+.pm-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.pm-sub-metrics {
+  display: flex;
+  gap: 12px;
+}
+
+.pm-mini-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 76px;
+  font-size: var(--pc-fs-xs);
+}
+
+.pm-mini-track {
+  width: 76px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--pc-card-bg);
+  overflow: hidden;
+}
+
+.pm-mini-fill {
+  height: 100%;
+  background: #2563eb;
+}
+
+.pm-mini-fill.res {
+  background: var(--pc-ok);
+}
+
+.pm-sub-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.pm-bd-chip {
+  font-size: var(--pc-fs-xs);
+  padding: 2px 7px;
+  border-radius: var(--pc-r-sm);
+  background: var(--pc-card-bg);
+  border: 1px solid var(--pc-border);
+}
+
+.pm-bd-chip.highlight {
+  border-color: rgba(37, 99, 235, 0.35);
+  background: rgba(37, 99, 235, 0.08);
+}
+
+.pm-bd-chip i {
+  font-style: normal;
+  color: var(--pc-muted);
+}
+
+@media (max-width: 760px) {
+  .pm-legend {
+    margin-left: 0;
+  }
+  .pm-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pm-row-scores {
+    justify-content: space-between;
+  }
+  .pm-sub-chips {
+    justify-content: flex-start;
+  }
+}
+</style>

@@ -8,18 +8,18 @@ import {
   challengeRegion,
   farmingTab,
   pokedexRegion,
+  priorityDim,
   priorityTier,
+  priorityTopN,
   progressionRegion,
-  rankPool,
   secretCategory,
-  shinyTier,
   typeCategory,
   undergroundTheme,
   type PokedexRegionKey,
-  type RankPoolKey,
+  type PriorityDimKey,
+  type PriorityTopN,
   type RegionKey,
   type SecretCategoryKey,
-  type ShinyTierFilterKey,
   type UndergroundThemeKey
 } from '../utils/pageContext';
 
@@ -63,11 +63,12 @@ const pageKind = computed(() => {
   if (p.endsWith('/guide/candy-factory')) return 'candy';
   if (p.endsWith('/guide/legendary-challenges')) return 'challenges';
   if (p.endsWith('/guide/underground')) return 'underground';
-  if (p.endsWith('/guide/shiny-priority')) {
-    return 'shiny-priority';
-  }
-  if (p.endsWith('/guide/rank-priority')) {
-    return 'rank-priority';
+  if (
+    p.endsWith('/guide/shiny-priority') ||
+    p.endsWith('/guide/taste-priority') ||
+    p.endsWith('/guide/rank-priority')
+  ) {
+    return 'priority-2d';
   }
   if (p.endsWith('/guide/shiny-rank-priority')) {
     return 'priority';
@@ -201,40 +202,38 @@ const pageKind = computed(() => {
       </div>
     </template>
 
-    <!-- 进阶优先：顶栏按宝石稀有度切换材料池 -->
-    <template v-else-if="pageKind === 'rank-priority'">
-      <div class="ctx-group" role="tablist" aria-label="按宝石稀有度切换材料池">
+    <!-- 新版二维优先养成：视角切换与 Top N 选择 -->
+    <template v-else-if="pageKind === 'priority-2d'">
+      <div class="ctx-group" role="tablist" aria-label="切换优先养成视角">
         <button
-          v-for="p in ([
-            { key: 'legend', zh: '传说宝石' },
-            { key: 'rare', zh: '稀有宝石' },
-            { key: 'uncommon', zh: '罕见宝石' }
-          ] as { key: RankPoolKey; zh: string }[])"
-          :key="p.key"
+          v-for="d in ([
+            { key: 'combo', zh: '二维综合' },
+            { key: 'end', zh: '只看终局' },
+            { key: 'res', zh: '只看资源' }
+          ] as { key: PriorityDimKey; zh: string }[])"
+          :key="d.key"
           type="button"
           role="tab"
-          :aria-selected="rankPool === p.key"
+          :aria-selected="priorityDim === d.key"
           class="ctx-btn"
-          :class="{ active: rankPool === p.key }"
-          @click="rankPool = p.key"
+          :class="{ active: priorityDim === d.key }"
+          @click="priorityDim = d.key"
         >
-          {{ p.zh }}
+          {{ d.zh }}
         </button>
       </div>
-    </template>
-
-    <!-- 异色推荐：顶栏梯度快筛 -->
-    <template v-else-if="pageKind === 'shiny-priority'">
-      <div class="ctx-group" role="group" aria-label="按梯度快速筛选">
+      <div class="ctx-group" role="tablist" aria-label="切换展示数量">
         <button
-          v-for="t in (['all', 'S', 'A', 'B'] as ShinyTierFilterKey[])"
-          :key="t"
+          v-for="n in ([10, 20, 30, 50, 100] as PriorityTopN[])"
+          :key="n"
           type="button"
+          role="tab"
+          :aria-selected="priorityTopN === n"
           class="ctx-btn"
-          :class="{ active: shinyTier === t }"
-          @click="shinyTier = t"
+          :class="{ active: priorityTopN === n }"
+          @click="priorityTopN = n"
         >
-          {{ t === 'all' ? '全部梯度' : `${t} 级` }}
+          {{ n }}
         </button>
       </div>
     </template>
