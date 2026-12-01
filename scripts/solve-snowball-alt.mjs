@@ -10,7 +10,7 @@ import os from 'node:os';
 import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { createEngine } from '../../sim/core/engine.mjs';
-import { getGlobalLegendBossSpecs, isTeamLegal } from '../../sim/core/pools.mjs';
+import { getGlobalLegendBossSpecs, getTrueLegendPrereqs, isTeamLegal } from '../../sim/core/pools.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_DIR = path.resolve(__dirname, '..');
@@ -20,44 +20,6 @@ const OUT_PATH = path.join(SITE_DIR, 'docs', '.vitepress', 'data', 'snowball-alt
 
 const NUM_WORKERS = Math.min(18, Math.max(4, os.cpus().length - 2));
 const WIN_THRESHOLD = 80;
-
-const LEGEND_PREREQS = {
-  144: [], 145: [], 146: [], 150: [],
-  151: [144, 145, 146, 150],
-  243: [], 244: [], 245: [],
-  249: [144, 145, 146],
-  250: [243, 244, 245],
-  251: [243, 244, 245, 249, 250],
-  377: [], 378: [], 379: [], 380: [], 381: [], 382: [], 383: [],
-  386: [], 38601: [], 38602: [], 38603: [],
-  384: [382, 383],
-  385: [377, 378, 379, 380, 381, 382, 383, 384],
-  480: [], 481: [], 482: [], 485: [], 488: [],
-  486: [377, 378, 379],
-  483: [480, 481, 482],
-  484: [480, 481, 482],
-  487: [483, 484],
-  491: [488],
-  492: [480, 481, 482, 483, 484, 485, 486, 487, 488],
-  49201: [492],
-  638: [], 639: [], 640: [], 641: [], 642: [], 643: [], 644: [], 649: [],
-  647: [638, 639, 640],
-  645: [641, 642],
-  64101: [641],
-  64201: [642],
-  64501: [645],
-  646: [643, 644],
-  494: [638, 639, 640, 641, 642, 643, 644, 645, 646],
-  648: [494, 647],
-  64801: [648],
-  48701: [487],
-  64601: [646],
-  64602: [646],
-  64903: [649],
-  64901: [649],
-  64902: [649],
-  64904: [649],
-};
 
 const ELITE_GATED_IDS = new Set([48701, 64601, 64602, 64901, 64902, 64903, 64904]);
 
@@ -199,7 +161,7 @@ async function tryBeatWithOwned(g, pool, spec, ownedIds, { runs = 40, seed = 600
   return { ...cur, won: cur.winRate >= WIN_THRESHOLD };
 }
 
-async function runSnowball(g, eng, pool, starters, nonEliteBosses, { fullVerify = false } = {}) {
+async function runSnowball(g, eng, pool, starters, nonEliteBosses, legendPrereqs, { fullVerify = false } = {}) {
   const owned = new Set(starters);
   const captured = new Set();
   const verifiedSteps = [];
@@ -208,7 +170,7 @@ async function runSnowball(g, eng, pool, starters, nonEliteBosses, { fullVerify 
   while (captured.size < nonEliteBosses.length) {
     wave++;
     const unlocked = nonEliteBosses.filter(
-      (b) => !captured.has(b.foeId) && (LEGEND_PREREQS[b.foeId] || []).every((req) => captured.has(req))
+      (b) => !captured.has(b.foeId) && (legendPrereqs[b.foeId] || []).every((req) => captured.has(req))
     );
     if (!unlocked.length) break;
 
@@ -260,7 +222,7 @@ async function runSnowball(g, eng, pool, starters, nonEliteBosses, { fullVerify 
           kind: boss.kind,
           region: boss.region,
           nameZh: eng.getMonName(boss.foeId),
-          prereqs: (LEGEND_PREREQS[boss.foeId] || []).map((id) => ({ id, nameZh: eng.getMonName(id) })),
+          prereqs: (legendPrereqs[boss.foeId] || []).map((id) => ({ id, nameZh: eng.getMonName(id) })),
           teamIds: vr.ids,
           teamNamesZh: vr.ids.map((id) => eng.getMonName(id)),
           winRate: vr.winRate,
@@ -289,6 +251,7 @@ async function main() {
   g.Game.load();
 
   const allBosses = getGlobalLegendBossSpecs(g);
+  const legendPrereqs = getTrueLegendPrereqs(g);
   const nonEliteBosses = allBosses.filter((b) => !ELITE_GATED_IDS.has(b.foeId));
   const eliteGatedBosses = allBosses.filter((b) => ELITE_GATED_IDS.has(b.foeId));
   const pool = new WorkerPool(NUM_WORKERS);
@@ -370,7 +333,7 @@ async function main() {
     const k4Pass = [];
     for (const cid of extraCandidates) {
       const starters = [...base3, cid];
-      const sim = await runSnowball(g, eng, pool, starters, nonEliteBosses, { fullVerify: false });
+      const sim = await runSnowball(g, eng, pool, starters, nonEliteBosses, legendPrereqs, { fullVerify: false });
       console.log(`  k=4 +${eng.getMonName(cid).padEnd(6)} => ${sim.captured}/53 (${sim.waves}波)`);
       if (sim.captured === 53) {
         k4Pass.push({ starters, waves: sim.waves });
@@ -384,7 +347,7 @@ async function main() {
 
     for (const cand of k4Pass) {
       console.log(`\n=== [2/3] 100 次终验 k=4: ${cand.starters.map((i) => eng.getMonName(i)).join(' + ')} ===`);
-      const res = await runSnowball(g, eng, pool, cand.starters, nonEliteBosses, { fullVerify: true });
+      const res = await runSnowball(g, eng, pool, cand.starters, nonEliteBosses, legendPrereqs, { fullVerify: true });
       if (res.captured === 53) {
         chosenStarter = cand.starters;
         full = res;
@@ -407,7 +370,7 @@ async function main() {
 
       for (const starters of k5Sets) {
         console.log(`\n=== 100 次终验 k=5: ${starters.map((i) => eng.getMonName(i)).join(' + ')} ===`);
-        const res = await runSnowball(g, eng, pool, starters, nonEliteBosses, { fullVerify: true });
+        const res = await runSnowball(g, eng, pool, starters, nonEliteBosses, legendPrereqs, { fullVerify: true });
         if (res.captured === 53) {
           chosenStarter = starters;
           full = res;

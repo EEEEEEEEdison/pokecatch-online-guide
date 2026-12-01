@@ -140,7 +140,7 @@ const plans = computed<PlanEntry[]>(() => {
   return [
     {
       id: 'with-escavalier',
-      label: '含骑士蜗牛（原版 14 波）',
+      label: '含骑士蜗牛（原版 11 波）',
       note: '',
       starters: snowballData.starters,
       mainSteps: snowballData.mainSteps,
@@ -437,14 +437,6 @@ function resetProgress() {
           variant="card"
         />
       </div>
-
-      <details v-if="currentPlan.id === 'with-escavalier'" class="pc-details">
-        <summary>3 只极限省宠方案（省去超甲狂犀）</summary>
-        <p style="margin: 0; font-size: 13px; color: var(--pc-muted); line-height: 1.6;">
-          如果接受凤王单关胜率为 78%，可先只练骑士蜗牛、劈斩司令、班基拉斯 3 只非传说，凤王改用
-          <code>班基拉斯 → 雷吉洛克 → 代拉基翁 → 捷克罗姆 → 帕路奇亚 → 盖欧卡</code>，过关后时拉比仍为 100%。
-        </p>
-      </details>
     </div>
 
     <!-- 进度条、筛选与波次折叠列表 -->
@@ -686,25 +678,6 @@ function resetProgress() {
                   </div>
 
                   <div class="step-team-row">
-                    <div class="col-prereq">
-                      <template v-if="s.prereqs.length">
-                        <span v-if="getMissingPrereqs(s.prereqs).length === 0" class="pc-badge pc-badge-ok">
-                          前置神兽已齐
-                        </span>
-                        <div v-else class="prereq-wrap">
-                          <span class="pc-meta">需先抓：</span>
-                          <span
-                            v-for="p in getMissingPrereqs(s.prereqs)"
-                            :key="p.id"
-                            class="pc-tag"
-                          >
-                            {{ p.nameZh }}
-                          </span>
-                        </div>
-                      </template>
-                      <span v-else class="pc-badge pc-badge-neutral">起步队可用</span>
-                    </div>
-
                     <div class="col-team">
                       <TeamAvatarStrip
                         :ids="s.teamIds"
@@ -1126,13 +1099,6 @@ function resetProgress() {
 .col-prereq {
   flex: 0 0 auto;
   min-width: 0;
-}
-
-.prereq-wrap {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
 }
 
 .col-team {
