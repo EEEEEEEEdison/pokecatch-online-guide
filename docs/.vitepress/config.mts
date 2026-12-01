@@ -39,13 +39,13 @@ export default defineConfig({
         items: [
           { text: '异色推荐', link: '/guide/shiny-priority' },
           { text: '口味优先', link: '/guide/taste-priority' },
-          { text: '进阶优先', link: '/guide/rank-priority' }
+          { text: '进阶优先', link: '/guide/rank-priority' },
+          { text: '属性强度', link: '/guide/type-tier-list' }
         ]
       },
       {
         text: '数据资料',
         items: [
-          { text: '属性强度', link: '/guide/type-tier-list' },
           { text: '图鉴大全', link: '/reference/pokedex' },
           { text: '游戏城', link: '/reference/casino' },
           { text: '解密方法', link: '/reference/secrets' }

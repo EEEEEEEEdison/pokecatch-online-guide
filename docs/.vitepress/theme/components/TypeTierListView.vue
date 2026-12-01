@@ -1,454 +1,1029 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import typeTiersData from '../../data/type-tiers.json';
-import PokemonSlot from './PokemonSlot.vue';
+import metaData from '../../data/meta.json';
+import {
+  typeBuild,
+  typeCategory,
+  typeDim,
+  type TypeBuildKey,
+  type TypeDimKey
+} from '../utils/pageContext';
+import { openQuickDex } from '../utils/quickDex';
 import { getTypeTextColor } from '../utils/typeColor';
-import { typeCategory } from '../utils/pageContext';
+import PokemonSlot from './PokemonSlot.vue';
 
-const activeTypeKey = ref(typeTiersData.types[0].key);
-const categoryFilter = typeCategory;
-const query = ref('');
+interface BucketStats {
+  cnt: number[];
+  val: (number | null)[];
+}
 
-const currentType = computed(() => {
-  return typeTiersData.types.find((t) => t.key === activeTypeKey.value) || typeTiersData.types[0];
+interface BuildStats100 {
+  hp: number;
+  atk: number;
+  def: number;
+  spa: number;
+  spd: number;
+  spe: number;
+  maxHp: number;
+}
+
+interface BuildProfile {
+  dpr: number;
+  surv: number;
+  off: BucketStats;
+  def: BucketStats;
+}
+
+interface TypePokemon {
+  id: number;
+  num: number;
+  spriteId: number;
+  nameZh: string;
+  types: string[];
+  typesZh: string[];
+  isLegend: boolean;
+  bst: number;
+  stats100: {
+    r0: BuildStats100;
+    max: BuildStats100;
+  };
+}
+
+interface TypeMemberScore {
+  id: number;
+  r0: BuildProfile;
+  max: BuildProfile;
+}
+
+interface TypeGroup {
+  key: string;
+  zh: string;
+  color: string;
+  totalFinalCount: number;
+  legendCount: number;
+  regularCount: number;
+  members: TypeMemberScore[];
+}
+
+const rawData = typeTiersData as unknown as {
+  pokemon: TypePokemon[];
+  types: TypeGroup[];
+};
+
+const typeMap = metaData.types as Record<string, { key: string; zh: string; color: string }>;
+
+const BUILD_OPTIONS: { key: TypeBuildKey; label: string }[] = [
+  { key: 'r0', label: '裸 R0' },
+  { key: 'max', label: '满配 R5' }
+];
+
+const CATEGORY_OPTIONS: { key: 'all' | 'regular' | 'legend'; label: string }[] = [
+  { key: 'all', label: '全部' },
+  { key: 'regular', label: '仅常规' },
+  { key: 'legend', label: '仅传说' }
+];
+
+const DIM_OPTIONS: { key: TypeDimKey; label: string }[] = [
+  { key: 'combo', label: '二维综合' },
+  { key: 'dpr', label: '只看输出' },
+  { key: 'surv', label: '只看生存' }
+];
+
+const OFF_LABELS = ['4×', '2×', '1×', '抗'];
+const DEF_LABELS = ['被克', '1×', '抗'];
+
+const selectedType = ref<string>(rawData.types?.[0]?.key || 'fire');
+const zoomMode = ref<'full' | 'focus'>('full');
+const dim = typeDim;
+const build = typeBuild;
+const category = typeCategory;
+
+const pokemonById = computed(() => {
+  const map = new Map<number, TypePokemon>();
+  for (const p of rawData.pokemon || []) map.set(p.id, p);
+  return map;
 });
 
-const normalizedQuery = computed(() => query.value.trim().toLowerCase());
+const currentTypeGroup = computed(
+  () => rawData.types?.find((t) => t.key === selectedType.value) || rawData.types?.[0]
+);
 
-// 搜索时跨全 18 属性匹配，未搜索时按当前选中属性展示
-const filteredEntries = computed(() => {
-  const q = normalizedQuery.value;
-  if (q) {
-    const seen = new Set<number>();
-    const results: (typeof currentType.value.regulars)[number][] = [];
-    for (const tg of typeTiersData.types) {
-      for (const m of [...tg.legends, ...tg.regulars]) {
-        if (seen.has(m.id)) continue;
-        if (categoryFilter.value === 'regular' && m.isLegend) continue;
-        if (categoryFilter.value === 'legend' && !m.isLegend) continue;
-        if (
-          m.nameZh.toLowerCase().includes(q) ||
-          m.topMoves.some((mv) => mv.nameZh.toLowerCase().includes(q))
-        ) {
-          seen.add(m.id);
-          results.push(m);
-        }
-      }
+function typeBadgeCount(t: TypeGroup): number {
+  if (category.value === 'legend') return t.legendCount;
+  if (category.value === 'regular') return t.regularCount;
+  return t.totalFinalCount;
+}
+
+interface EnrichedItem {
+  mon: TypePokemon;
+  profile: BuildProfile;
+  stats100: BuildStats100;
+  comboNorm: number;
+  dprNorm: number;
+  survNorm: number;
+}
+
+const activeList = computed<EnrichedItem[]>(() => {
+  const grp = currentTypeGroup.value;
+  if (!grp) return [];
+  const bKey = build.value;
+  const rows = (grp.members || [])
+    .map((m) => {
+      const mon = pokemonById.value.get(m.id);
+      return mon ? { mon, profile: m[bKey], stats100: mon.stats100[bKey] } : null;
+    })
+    .filter((x): x is { mon: TypePokemon; profile: BuildProfile; stats100: BuildStats100 } => Boolean(x))
+    .filter(({ mon }) => {
+      if (category.value === 'legend') return mon.isLegend;
+      if (category.value === 'regular') return !mon.isLegend;
+      return true;
+    });
+
+  if (!rows.length) return [];
+  const maxDpr = Math.max(1, ...rows.map((r) => r.profile.dpr));
+  const maxSurv = Math.max(0.01, ...rows.map((r) => r.profile.surv));
+
+  const enriched: EnrichedItem[] = rows.map(({ mon, profile, stats100 }) => {
+    const dprNorm = (profile.dpr / maxDpr) * 100;
+    const survNorm = (profile.surv / maxSurv) * 100;
+    return {
+      mon,
+      profile,
+      stats100,
+      comboNorm: dprNorm * 0.5 + survNorm * 0.5,
+      dprNorm,
+      survNorm
+    };
+  });
+
+  if (dim.value === 'dpr') {
+    enriched.sort((a, b) => b.profile.dpr - a.profile.dpr || b.profile.surv - a.profile.surv || a.mon.id - b.mon.id);
+  } else if (dim.value === 'surv') {
+    enriched.sort((a, b) => b.profile.surv - a.profile.surv || b.profile.dpr - a.profile.dpr || a.mon.id - b.mon.id);
+  } else {
+    enriched.sort((a, b) => b.comboNorm - a.comboNorm || b.profile.dpr - a.profile.dpr || a.mon.id - b.mon.id);
+  }
+  return enriched;
+});
+
+// =========================================================================
+// 二维象限散点图：横轴 = 最终 DPR，纵轴 = 最终生存（回合）
+// =========================================================================
+const PLOT_W = 860;
+const PLOT_H = 440;
+const PAD_L = 56;
+const PAD_R = 28;
+const PAD_T = 26;
+const PAD_B = 42;
+
+const avatarPx = computed(() => {
+  const n = activeList.value.length;
+  if (n <= 18) return 52;
+  if (n <= 34) return 44;
+  return 36;
+});
+
+function niceCeil(val: number, stepOptions: number[]): number {
+  for (const step of stepOptions) {
+    if (val <= step * 6) {
+      return Math.ceil(val / step) * step;
     }
-    return results.sort((a, b) => b.totalScore - a.totalScore);
   }
-
-  return categoryFilter.value === 'legend'
-    ? currentType.value.legends
-    : categoryFilter.value === 'regular'
-      ? currentType.value.regulars
-      : [...currentType.value.legends, ...currentType.value.regulars].sort(
-          (a, b) => b.totalScore - a.totalScore
-        );
-});
-
-const groupedByTier = computed(() => {
-  const groups = [
-    { tier: 'S', label: 'S 级 · 版本核心顶点', items: [] as typeof filteredEntries.value },
-    { tier: 'A', label: 'A 级 · 高强度主力', items: [] as typeof filteredEntries.value },
-    { tier: 'B', label: 'B 级 · 过渡与特化备选', items: [] as typeof filteredEntries.value }
-  ];
-  for (const item of filteredEntries.value) {
-    const g = groups.find((x) => x.tier === item.tier) || groups[2];
-    g.items.push(item);
-  }
-  return groups.filter((g) => g.items.length > 0);
-});
-
-function clearFilters() {
-  categoryFilter.value = 'all';
-  query.value = '';
+  const big = stepOptions[stepOptions.length - 1];
+  return Math.ceil(val / big) * big;
 }
 
-function fmtPower(power: number) {
-  return Number.isInteger(power) ? String(power) : String(Number(power.toFixed(1)));
+function medianOf(nums: number[]): number {
+  if (!nums.length) return 0;
+  const s = [...nums].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 === 1 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
+
+const medians = computed(() => {
+  const xs = activeList.value.map((i) => i.profile.dpr);
+  const ys = activeList.value.map((i) => i.profile.surv);
+  return { x: medianOf(xs), y: medianOf(ys) };
+});
+
+const bounds = computed(() => {
+  const list = activeList.value;
+  if (!list.length) return { minX: 0, maxX: 500, minY: 0, maxY: 10 };
+  const xs = list.map((i) => i.profile.dpr);
+  const ys = list.map((i) => i.profile.surv);
+  const hiX = Math.max(...xs);
+  const hiY = Math.max(...ys);
+
+  if (zoomMode.value === 'full') {
+    const maxX = Math.max(100, niceCeil(hiX * 1.08, [25, 50, 100, 200, 250]));
+    const maxY = Math.max(4, niceCeil(hiY * 1.1, [1, 2, 5, 10]));
+    return { minX: 0, maxX, minY: 0, maxY };
+  }
+
+  const loX = Math.min(...xs);
+  const loY = Math.min(...ys);
+  const spanX = Math.max(40, hiX - loX);
+  const spanY = Math.max(1.5, hiY - loY);
+  const stepX = spanX <= 150 ? 20 : spanX <= 400 ? 50 : 100;
+  const stepY = spanY <= 6 ? 1 : spanY <= 15 ? 2 : 5;
+  return {
+    minX: Math.max(0, Math.floor((loX - spanX * 0.08) / stepX) * stepX),
+    maxX: Math.ceil((hiX + spanX * 0.08) / stepX) * stepX,
+    minY: Math.max(0, Math.floor((loY - spanY * 0.08) / stepY) * stepY),
+    maxY: Math.ceil((hiY + spanY * 0.08) / stepY) * stepY
+  };
+});
+
+function toPlotX(v: number, b = bounds.value): number {
+  const innerW = PLOT_W - PAD_L - PAD_R;
+  const ratio = (v - b.minX) / Math.max(1, b.maxX - b.minX);
+  return PAD_L + Math.max(0, Math.min(1, ratio)) * innerW;
+}
+
+function toPlotY(v: number, b = bounds.value): number {
+  const innerH = PLOT_H - PAD_T - PAD_B;
+  const ratio = (v - b.minY) / Math.max(0.1, b.maxY - b.minY);
+  return PAD_T + (1 - Math.max(0, Math.min(1, ratio))) * innerH;
+}
+
+function buildTicks(min: number, max: number, count = 4): number[] {
+  const span = max - min;
+  const rawStep = span / count;
+  const candidates = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500];
+  const step = candidates.find((c) => c >= rawStep) || 500;
+  const out: number[] = [];
+  for (let v = Math.ceil(min / step) * step; v <= max + step * 0.01; v += step) {
+    out.push(Number(v.toFixed(1)));
+  }
+  return out;
+}
+
+const xTicks = computed(() => buildTicks(bounds.value.minX, bounds.value.maxX, 5));
+const yTicks = computed(() => buildTicks(bounds.value.minY, bounds.value.maxY, 5));
+
+const plotNodes = computed(() =>
+  activeList.value.map((item, idx) => ({
+    item,
+    rank: idx + 1,
+    x: toPlotX(item.profile.dpr),
+    y: toPlotY(item.profile.surv)
+  }))
+);
+
+function spriteSrc(mon: TypePokemon): string {
+  return `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${mon.spriteId}.png`;
+}
+
+function onSpriteError(e: Event, mon: TypePokemon) {
+  const img = e.target as HTMLImageElement | null;
+  if (!img) return;
+  if (!img.dataset.fallbackMirror) {
+    img.dataset.fallbackMirror = '1';
+    img.src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${mon.spriteId}.png`;
+    return;
+  }
+  if (!img.dataset.fallbackBase && mon.spriteId !== mon.num) {
+    img.dataset.fallbackBase = '1';
+    img.src = `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${mon.num}.png`;
+  }
+}
+
+function formatTooltip(n: { item: EnrichedItem; rank: number }): string {
+  const { mon, profile } = n.item;
+  const offTxt = OFF_LABELS.map((l, i) => `${l}:${profile.off.val[i] ?? '-'}`).join(' / ');
+  const defTxt = DEF_LABELS.map((l, i) => `${l}:${profile.def.val[i] != null ? `${profile.def.val[i]}t` : '-'}`).join(' / ');
+  return `#${n.rank} ${mon.nameZh} · DPR ${profile.dpr} (${offTxt}) · 生存 ${profile.surv}t (${defTxt})`;
+}
+
+const maxListDpr = computed(() => Math.max(1, ...activeList.value.map((i) => i.profile.dpr)));
+const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => i.profile.surv)));
 </script>
 
 <template>
-  <div class="types-wrap">
-    <!-- 18 属性选择墙：默认中性圆点按钮，仅激活态上属性色 -->
-    <div class="pc-panel">
-      <div class="type-btn-grid" role="tablist" aria-label="选择宝可梦属性">
+  <div class="tt-wrap">
+    <!-- 18 属性选择条 -->
+    <div class="pc-panel tt-type-panel">
+      <div class="tt-type-grid" role="tablist" aria-label="切换宝可梦属性">
         <button
-          v-for="t in typeTiersData.types"
+          v-for="t in rawData.types"
           :key="t.key"
           type="button"
           role="tab"
-          :aria-selected="!normalizedQuery && activeTypeKey === t.key"
-          class="type-btn"
-          :class="{ active: !normalizedQuery && activeTypeKey === t.key }"
-          :style="{ '--tb-color': t.color, '--tb-text': getTypeTextColor(t.key) }"
-          @click="activeTypeKey = t.key; query = ''"
+          :aria-selected="selectedType === t.key"
+          class="tt-type-btn"
+          :class="{ active: selectedType === t.key }"
+          :style="
+            selectedType === t.key
+              ? { backgroundColor: t.color, borderColor: t.color, color: getTypeTextColor(t.key) }
+              : { '--type-color': t.color }
+          "
+          @click="selectedType = t.key"
         >
-          <span class="type-dot" :style="{ backgroundColor: t.color }" />
-          <span class="type-zh">{{ t.zh }}</span>
-          <span class="type-cnt">{{ t.totalFinalCount }}</span>
-        </button>
-      </div>
-
-      <div class="pc-controls" style="margin-top: 14px; margin-bottom: 0;">
-        <div class="pc-seg pc-mobile-only" role="group" aria-label="筛选常规或传说">
-          <button
-            type="button"
-            class="pc-seg-btn"
-            :class="{ active: categoryFilter === 'all' }"
-            @click="categoryFilter = 'all'"
-          >
-            全部
-          </button>
-          <button
-            type="button"
-            class="pc-seg-btn"
-            :class="{ active: categoryFilter === 'regular' }"
-            @click="categoryFilter = 'regular'"
-          >
-            仅非传说常规
-          </button>
-          <button
-            type="button"
-            class="pc-seg-btn"
-            :class="{ active: categoryFilter === 'legend' }"
-            @click="categoryFilter = 'legend'"
-          >
-            仅传说 / 幻兽
-          </button>
-        </div>
-
-        <input
-          v-model="query"
-          class="pc-input"
-          type="search"
-          placeholder="全属性搜索宝可梦或招式，例如：地震"
-          aria-label="全属性搜索宝可梦或招式"
-        />
-
-        <button v-if="categoryFilter !== 'all' || query" type="button" class="pc-btn" @click="clearFilters">
-          清空筛选
+          <span class="tt-type-dot" :style="{ backgroundColor: selectedType === t.key ? 'currentColor' : t.color }" />
+          <span>{{ t.zh }}</span>
+          <span class="tt-type-cnt">{{ typeBadgeCount(t) }}</span>
         </button>
       </div>
     </div>
 
-    <!-- 当前属性强度梯度列表 -->
-    <div class="pc-panel">
-      <div class="summary-bar">
-        <span
-          v-if="!normalizedQuery"
-          class="pc-type-pill pc-type-pill-lg"
-          :data-type="currentType.key"
-          :style="{ backgroundColor: currentType.color, color: getTypeTextColor(currentType.key) }"
-        >
-          {{ currentType.zh }}系
-        </span>
-        <span v-else class="pc-tag">全图鉴搜索</span>
-        <h3 class="summary-title">
-          <template v-if="!normalizedQuery">
-            终极形态共 {{ currentType.totalFinalCount }} 只
-            <span class="pc-meta">（传说 {{ currentType.legendCount }} · 常规 {{ currentType.regularCount }}）</span>
-          </template>
-          <template v-else>
-            匹配“{{ query }}”共 {{ filteredEntries.length }} 只终极形态
-          </template>
-        </h3>
-      </div>
-
-      <div v-if="!groupedByTier.length" class="pc-empty">
-        没有匹配的宝可梦。清空筛选条件后可查看当前属性全部强度分档。
-      </div>
-
-      <div v-else class="tier-sections">
-        <div v-for="grp in groupedByTier" :key="grp.tier" class="tier-section">
-          <div class="tier-header">
-            <span class="tier-mark" :class="`tm-${grp.tier.toLowerCase()}`">{{ grp.tier }}</span>
-            <span class="tier-title">{{ grp.label }}</span>
-            <span class="pc-meta">{{ grp.items.length }} 只</span>
-          </div>
-
-          <div class="mon-grid">
-            <div
-              v-for="m in grp.items"
-              :key="m.id"
-              class="mon-card"
-              :class="`mc-${grp.tier.toLowerCase()}`"
+    <!-- 控制条（移动端视角/档位切换 + 坐标缩放与图例） -->
+    <div class="pc-panel tt-bar-panel">
+      <div class="tt-toolbar">
+        <div class="tt-ctrl-group pc-mobile-only">
+          <div class="pc-tabs" role="tablist" aria-label="切换维度视角">
+            <button
+              v-for="opt in DIM_OPTIONS"
+              :key="opt.key"
+              type="button"
+              class="pc-tab"
+              :class="{ active: dim === opt.key }"
+              @click="dim = opt.key"
             >
-              <div class="mon-head">
-                <PokemonSlot
-                  :id="m.id"
-                  :name="m.nameZh"
-                  :sub-text="`${m.typesZh.join(' / ')} · ${m.isLegend ? '传说' : '常规'}`"
-                  variant="inline"
-                />
-                <div class="score-box">
-                  <div class="score-val">{{ m.totalScore }}</div>
-                  <div class="score-lbl">实战分</div>
-                </div>
-              </div>
+              {{ opt.label }}
+            </button>
+          </div>
+        </div>
 
-              <div v-if="m.topMoves.length" class="moves-line">
-                <template v-for="(mv, i) in m.topMoves" :key="mv.nameZh">
-                  <span v-if="i > 0" class="move-sep">·</span>
-                  <span class="move-item">
-                    <strong>{{ mv.nameZh }}</strong>
-                    <span class="move-meta">{{ mv.typeZh }} {{ fmtPower(mv.power) }}</span>
-                  </span>
-                </template>
-              </div>
+        <div class="tt-ctrl-group pc-mobile-only">
+          <div class="pc-tabs" role="tablist" aria-label="切换养成档位">
+            <button
+              v-for="b in BUILD_OPTIONS"
+              :key="b.key"
+              type="button"
+              class="pc-tab"
+              :class="{ active: build === b.key }"
+              @click="build = b.key"
+            >
+              {{ b.label }}
+            </button>
+          </div>
+        </div>
 
-              <div class="stats-row">
-                <span>HP {{ m.stats100.hp }}</span>
-                <span>物攻 {{ m.stats100.atk }}</span>
-                <span>特攻 {{ m.stats100.spa }}</span>
-                <span>速度 {{ m.stats100.spe }}</span>
-              </div>
+        <div class="tt-ctrl-group pc-mobile-only">
+          <div class="pc-tabs" role="tablist" aria-label="按常规或传说筛选">
+            <button
+              v-for="c in CATEGORY_OPTIONS"
+              :key="c.key"
+              type="button"
+              class="pc-tab"
+              :class="{ active: category === c.key }"
+              @click="category = c.key"
+            >
+              {{ c.label }}
+            </button>
+          </div>
+        </div>
 
-              <div v-if="m.tags.length" class="tags-row">
-                <span v-for="tg in m.tags" :key="tg" class="pc-tag">
-                  {{ tg }}
+        <div v-if="dim === 'combo'" class="tt-ctrl-group">
+          <div class="pc-tabs" role="tablist" aria-label="切换坐标范围">
+            <button type="button" class="pc-tab" :class="{ active: zoomMode === 'full' }" @click="zoomMode = 'full'">
+              全图分布
+            </button>
+            <button type="button" class="pc-tab" :class="{ active: zoomMode === 'focus' }" @click="zoomMode = 'focus'">
+              聚焦分布区
+            </button>
+          </div>
+        </div>
+
+        <div class="tt-legend">
+          <span class="tt-leg-item"><i class="tt-dot ring-leg" />传说 / 幻兽</span>
+          <span class="tt-leg-item"><i class="tt-dot ring-nonleg" />非传说</span>
+          <span class="tt-leg-meta">{{ build === 'max' ? '非传说异色+单味+R5 / 传说单味+R5' : '裸 R0 · Lv.100' }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. 二维纯图标散点图（X=输出 DPR, Y=生存回合，点击图标直接跳转图鉴） -->
+    <section v-if="dim === 'combo' && activeList.length" class="pc-panel tt-chart-panel" aria-label="输出与生存二维分布图">
+      <div class="tt-plot-shell">
+        <div class="tt-plot-canvas" :style="{ aspectRatio: `${PLOT_W} / ${PLOT_H}` }">
+          <svg
+            class="tt-plot-svg"
+            :viewBox="`0 0 ${PLOT_W} ${PLOT_H}`"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <!-- 右上高攻高耐核心象限微亮底色 -->
+            <rect
+              v-if="medians.x <= bounds.maxX && medians.y <= bounds.maxY"
+              :x="toPlotX(Math.max(medians.x, bounds.minX))"
+              :y="toPlotY(bounds.maxY)"
+              :width="Math.max(0, toPlotX(bounds.maxX) - toPlotX(Math.max(medians.x, bounds.minX)))"
+              :height="Math.max(0, toPlotY(Math.max(medians.y, bounds.minY)) - toPlotY(bounds.maxY))"
+              class="tt-quad-core"
+            />
+
+            <g v-for="xt in xTicks" :key="`gx-${xt}`">
+              <line :x1="toPlotX(xt)" :y1="PAD_T" :x2="toPlotX(xt)" :y2="PLOT_H - PAD_B" class="tt-grid-line" />
+              <text :x="toPlotX(xt)" :y="PLOT_H - PAD_B + 16" text-anchor="middle" class="tt-tick-txt">
+                {{ xt }}
+              </text>
+            </g>
+
+            <g v-for="yt in yTicks" :key="`gy-${yt}`">
+              <line :x1="PAD_L" :y1="toPlotY(yt)" :x2="PLOT_W - PAD_R" :y2="toPlotY(yt)" class="tt-grid-line" />
+              <text :x="PAD_L - 8" :y="toPlotY(yt) + 4" text-anchor="end" class="tt-tick-txt">
+                {{ yt }}t
+              </text>
+            </g>
+
+            <!-- 样本中位数十字参照线 -->
+            <line
+              v-if="medians.x >= bounds.minX && medians.x <= bounds.maxX"
+              :x1="toPlotX(medians.x)"
+              :y1="PAD_T"
+              :x2="toPlotX(medians.x)"
+              :y2="PLOT_H - PAD_B"
+              class="tt-axis-mid"
+            />
+            <line
+              v-if="medians.y >= bounds.minY && medians.y <= bounds.maxY"
+              :x1="PAD_L"
+              :y1="toPlotY(medians.y)"
+              :x2="PLOT_W - PAD_R"
+              :y2="toPlotY(medians.y)"
+              class="tt-axis-mid"
+            />
+
+            <rect
+              :x="PAD_L"
+              :y="PAD_T"
+              :width="PLOT_W - PAD_L - PAD_R"
+              :height="PLOT_H - PAD_T - PAD_B"
+              class="tt-plot-frame"
+            />
+
+            <text :x="PLOT_W - PAD_R - 10" :y="PAD_T + 16" text-anchor="end" class="tt-quad-label tt-quad-core-txt">
+              攻守双强
+            </text>
+            <text :x="PAD_L + 10" :y="PAD_T + 16" text-anchor="start" class="tt-quad-label">高耐偏守</text>
+            <text :x="PLOT_W - PAD_R - 10" :y="PLOT_H - PAD_B - 10" text-anchor="end" class="tt-quad-label">
+              高攻脆皮
+            </text>
+            <text :x="PAD_L + 10" :y="PLOT_H - PAD_B - 10" text-anchor="start" class="tt-quad-label">双低过渡</text>
+
+            <text :x="(PAD_L + PLOT_W - PAD_R) / 2" :y="PLOT_H - 6" text-anchor="middle" class="tt-axis-title">
+              输出 DPR（每回合加权伤害）→
+            </text>
+            <text
+              x="16"
+              :y="(PAD_T + PLOT_H - PAD_B) / 2"
+              text-anchor="middle"
+              :transform="`rotate(-90 16 ${(PAD_T + PLOT_H - PAD_B) / 2})`"
+              class="tt-axis-title"
+            >
+              ↑ 生存能力（等效回合）
+            </text>
+          </svg>
+
+          <!-- 纯头像点击层 -->
+          <div class="tt-nodes-layer">
+            <button
+              v-for="n in plotNodes"
+              :key="`node-${n.item.mon.id}`"
+              type="button"
+              class="tt-avatar-node"
+              :class="n.item.mon.isLegend ? 'ring-leg' : 'ring-nonleg'"
+              :style="{
+                left: `${(n.x / PLOT_W) * 100}%`,
+                top: `${(n.y / PLOT_H) * 100}%`,
+                width: `${avatarPx}px`,
+                height: `${avatarPx}px`,
+                zIndex: Math.max(1, activeList.length + 10 - n.rank)
+              }"
+              :title="formatTooltip(n)"
+              :aria-label="`${n.item.mon.nameZh} 图鉴`"
+              @click="openQuickDex(n.item.mon.id)"
+            >
+              <img
+                :src="spriteSrc(n.item.mon)"
+                :alt="n.item.mon.nameZh"
+                loading="lazy"
+                @error="onSpriteError($event, n.item.mon)"
+              />
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 榜单列表 -->
+    <section class="pc-panel tt-list-panel" aria-label="属性强度排行榜">
+      <div v-if="!activeList.length" class="tt-empty">当前筛选暂无收录宝可梦</div>
+      <div v-else class="tt-rows">
+        <div
+          v-for="(item, idx) in activeList"
+          :key="`${selectedType}-${build}-${dim}-${item.mon.id}`"
+          class="tt-row"
+          @click="openQuickDex(item.mon.id)"
+        >
+          <div class="tt-row-left">
+            <span class="tt-row-rank" :class="{ top3: idx < 3 }">#{{ idx + 1 }}</span>
+            <PokemonSlot :id="item.mon.id" :name="item.mon.nameZh" size="sm" variant="avatar" />
+            <div class="tt-row-ident">
+              <div class="tt-row-name-line">
+                <strong class="tt-name-txt">{{ item.mon.nameZh }}</strong>
+                <span
+                  v-for="(tz, ti) in item.mon.typesZh"
+                  :key="tz"
+                  class="tt-type-tag"
+                  :style="{
+                    borderColor: typeMap[item.mon.types[ti]]?.color || '#94a3b8',
+                    color: getTypeTextColor(typeMap[item.mon.types[ti]]?.color || '#64748b')
+                  }"
+                >
+                  {{ tz }}
                 </span>
+              </div>
+              <div class="tt-row-sub">
+                <span>HP {{ item.stats100.maxHp }}</span> ·
+                <span>攻 {{ item.stats100.atk }}</span> ·
+                <span>特攻 {{ item.stats100.spa }}</span> ·
+                <span>速 {{ item.stats100.spe }}</span>
               </div>
             </div>
           </div>
+
+          <div class="tt-row-scores">
+            <template v-if="dim === 'combo'">
+              <div class="tt-combo-pair">
+                <div class="tt-metric-box">
+                  <div class="tt-metric-head">
+                    <span>输出 DPR</span>
+                    <b>{{ item.profile.dpr }}</b>
+                  </div>
+                  <div class="tt-bar-track">
+                    <div
+                      class="tt-bar-fill dpr"
+                      :style="{ width: `${Math.min(100, (item.profile.dpr / maxListDpr) * 100)}%` }"
+                    />
+                  </div>
+                </div>
+                <div class="tt-metric-box">
+                  <div class="tt-metric-head">
+                    <span>生存回合</span>
+                    <b>{{ item.profile.surv }}t</b>
+                  </div>
+                  <div class="tt-bar-track">
+                    <div
+                      class="tt-bar-fill surv"
+                      :style="{ width: `${Math.min(100, (item.profile.surv / maxListSurv) * 100)}%` }"
+                    />
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <template v-else-if="dim === 'dpr'">
+              <div class="tt-main-val">
+                <span class="tt-score-lbl">输出 DPR</span>
+                <strong class="tt-score-num">{{ item.profile.dpr }}</strong>
+              </div>
+              <div class="tt-sub-chips">
+                <span v-for="(lbl, bi) in OFF_LABELS" :key="lbl" class="tt-bd-chip">
+                  {{ lbl }}
+                  <b>{{ item.profile.off.val[bi] ?? '-' }}</b>
+                  <i>({{ item.profile.off.cnt[bi] }})</i>
+                </span>
+              </div>
+            </template>
+
+            <template v-else>
+              <div class="tt-main-val">
+                <span class="tt-score-lbl">生存回合</span>
+                <strong class="tt-score-num">{{ item.profile.surv }}t</strong>
+              </div>
+              <div class="tt-sub-chips">
+                <span v-for="(lbl, bi) in DEF_LABELS" :key="lbl" class="tt-bd-chip">
+                  {{ lbl }}
+                  <b>{{ item.profile.def.val[bi] != null ? `${item.profile.def.val[bi]}t` : '-' }}</b>
+                  <i>({{ item.profile.def.cnt[bi] }})</i>
+                </span>
+              </div>
+            </template>
+          </div>
         </div>
       </div>
-    </div>
+    </section>
   </div>
 </template>
 
 <style scoped>
-.type-btn-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
-  gap: 8px;
+.tt-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-.type-btn {
+.tt-type-panel {
+  padding: 10px 14px;
+}
+
+.tt-type-grid {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
-  height: 36px;
-  padding: 0 10px;
-  border-radius: var(--pc-r-md);
+}
+
+.tt-type-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--pc-r-pill);
   border: 1px solid var(--pc-border);
   background: var(--vp-c-bg);
   color: var(--vp-c-text-1);
-  font-size: var(--pc-fs-sm);
+  font-size: var(--pc-fs-xs);
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+  transition: border-color 0.14s ease, transform 0.1s ease;
 }
 
-.type-btn:hover:not(.active) {
-  border-color: var(--vp-c-brand-1);
+.tt-type-btn:hover {
+  border-color: var(--type-color, var(--vp-c-brand-1));
 }
 
-.type-btn.active {
-  background: var(--tb-color);
-  border-color: var(--tb-color);
-  color: var(--tb-text, #ffffff);
+.tt-type-btn.active {
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
 }
 
-.dark .type-btn.active {
-  background: color-mix(in srgb, var(--tb-color) 82%, var(--vp-c-bg));
-  border-color: color-mix(in srgb, var(--tb-color) 82%, var(--vp-c-bg));
-}
-
-.type-btn.active .type-cnt {
-  color: var(--tb-text, #ffffff);
-  opacity: 0.85;
-}
-
-.type-dot {
-  width: 9px;
-  height: 9px;
+.tt-type-dot {
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  flex-shrink: 0;
 }
 
-.dark .type-dot {
-  filter: saturate(0.84) brightness(0.95);
+.tt-type-cnt {
+  opacity: 0.78;
+  font-variant-numeric: tabular-nums;
 }
 
-.type-btn.active .type-dot {
-  background: var(--tb-text, #ffffff) !important;
-  filter: none;
+.tt-bar-panel {
+  padding: 10px 14px;
 }
 
-.type-cnt {
+.tt-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.tt-ctrl-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tt-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-left: auto;
   font-size: var(--pc-fs-xs);
   color: var(--pc-muted);
-  font-variant-numeric: tabular-nums;
 }
 
-.summary-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding-bottom: 14px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--pc-border);
-}
-
-.summary-title {
-  margin: 0 !important;
-  padding: 0 !important;
-  border: none !important;
-  font-size: var(--pc-fs-lg) !important;
-  font-weight: 700 !important;
-  line-height: 1.35 !important;
-}
-
-.tier-sections {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
-.tier-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.tier-mark {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--pc-r-sm);
-  color: #ffffff;
-  font-size: var(--pc-fs-md);
-  font-weight: 700;
+.tt-leg-item {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 5px;
 }
 
-.tm-s {
-  background: var(--pc-tier-s);
+.tt-leg-meta {
+  opacity: 0.85;
 }
 
-.tm-a {
-  background: var(--pc-tier-a);
+.tt-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  display: inline-block;
+}
+.tt-dot.ring-leg { border-color: #d97706; background: rgba(217, 119, 6, 0.22); }
+.tt-dot.ring-nonleg { border-color: #2563eb; background: rgba(37, 99, 235, 0.2); }
+
+/* 二维图 */
+.tt-chart-panel {
+  padding: 12px 14px;
 }
 
-.tm-b {
-  background: var(--pc-tier-b);
-}
-
-.tier-title {
-  font-size: var(--pc-fs-lg);
-  font-weight: 700;
-  color: var(--vp-c-text-1);
-}
-
-.mon-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-  gap: 12px;
-}
-
-.mon-card {
-  padding: 14px;
-  border-radius: var(--pc-r-md);
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
+.tt-plot-shell {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
   overflow: hidden;
 }
 
-.mon-card.mc-s {
-  border-left: 3px solid var(--pc-tier-s);
+.tt-plot-canvas {
+  position: relative;
+  width: 100%;
+  min-height: 340px;
+  background: var(--vp-c-bg);
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-r-md);
+  overflow: hidden;
 }
 
-.mon-card.mc-a {
-  border-left: 3px solid var(--pc-tier-a);
+.tt-plot-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
-.mon-card.mc-b {
-  border-left: 3px solid var(--pc-tier-b);
+.tt-quad-core {
+  fill: rgba(21, 128, 61, 0.055);
 }
 
-.mon-head {
+.tt-grid-line {
+  stroke: var(--pc-border);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+.tt-axis-mid {
+  stroke: var(--vp-c-text-3);
+  stroke-width: 1.25;
+  stroke-dasharray: 5 4;
+  opacity: 0.72;
+}
+
+.tt-plot-frame {
+  fill: none;
+  stroke: var(--pc-border);
+  stroke-width: 1.2;
+}
+
+.tt-tick-txt {
+  font-size: 11px;
+  fill: var(--pc-muted);
+}
+
+.tt-axis-title {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--vp-c-text-2);
+}
+
+.tt-quad-label {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--vp-c-text-3);
+  opacity: 0.78;
+}
+
+.tt-quad-core-txt {
+  fill: var(--pc-ok);
+}
+
+.tt-nodes-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  isolation: isolate;
+  z-index: 1;
+}
+
+.tt-avatar-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  border-radius: 50%;
+  padding: 1px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 2px solid #2563eb;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.dark .tt-avatar-node {
+  background: rgba(30, 32, 40, 0.86);
+}
+
+.tt-avatar-node.ring-leg { border-color: #d97706; }
+.tt-avatar-node.ring-nonleg { border-color: #2563eb; }
+
+.tt-avatar-node img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.tt-avatar-node:hover {
+  z-index: 200 !important;
+  transform: translate(-50%, -50%) scale(1.22);
+  box-shadow: 0 0 0 3px var(--vp-c-brand-soft), 0 6px 14px rgba(0, 0, 0, 0.25);
+}
+
+/* 榜单列表 */
+.tt-list-panel {
+  padding: 12px 14px;
+}
+
+.tt-empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--pc-muted);
+  font-size: var(--pc-fs-sm);
+}
+
+.tt-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tt-row {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-  min-width: 0;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 12px;
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-r-md);
+  background: var(--vp-c-bg);
+  cursor: pointer;
+  transition: border-color 0.14s ease;
 }
 
-.mon-head :deep(.ps-inline) {
-  flex: 1 1 auto;
-  min-width: 0;
+.tt-row:hover {
+  border-color: var(--vp-c-brand-1);
 }
 
-.score-box {
-  text-align: right;
-  flex-shrink: 0;
-  min-width: 56px;
+.tt-row-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
 }
 
-.score-val {
-  font-size: var(--pc-fs-xl);
+.tt-row-rank {
+  min-width: 34px;
+  font-size: var(--pc-fs-sm);
   font-weight: 700;
+  color: var(--pc-muted);
+  text-align: center;
+}
+
+.tt-row-rank.top3 {
+  color: var(--vp-c-brand-1);
+  font-size: var(--pc-fs-md);
+}
+
+.tt-row-ident {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tt-row-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tt-name-txt {
+  font-size: var(--pc-fs-md);
   color: var(--vp-c-text-1);
-  line-height: 1.15;
+}
+
+.tt-type-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 6px;
+  border-radius: var(--pc-r-pill);
+  border: 1px solid;
+}
+
+.tt-row-sub {
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.score-lbl {
+.tt-row-scores {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.tt-combo-pair {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.tt-metric-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 118px;
+}
+
+.tt-metric-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
   font-size: var(--pc-fs-xs);
   color: var(--pc-muted);
 }
 
-.moves-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
+.tt-metric-head b {
   font-size: var(--pc-fs-sm);
   color: var(--vp-c-text-1);
-  line-height: 1.45;
-}
-
-.move-item {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-}
-
-.move-meta {
-  font-size: var(--pc-fs-xs);
-  color: var(--pc-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.move-sep {
-  color: var(--pc-border);
+.tt-bar-track {
+  width: 118px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--pc-card-bg);
+  border: 1px solid var(--pc-border);
+  overflow: hidden;
 }
 
-.stats-row {
+.tt-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+.tt-bar-fill.dpr { background: #2563eb; }
+.tt-bar-fill.surv { background: var(--pc-ok); }
+
+.tt-main-val {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 120px;
+  justify-content: flex-end;
+}
+
+.tt-score-lbl {
   font-size: var(--pc-fs-xs);
   color: var(--pc-muted);
+}
+
+.tt-score-num {
+  font-size: var(--pc-fs-lg);
+  color: var(--vp-c-text-1);
   font-variant-numeric: tabular-nums;
 }
 
-.tags-row {
+.tt-sub-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: auto;
-  padding-top: 2px;
+  justify-content: flex-end;
+}
+
+.tt-bd-chip {
+  font-size: var(--pc-fs-xs);
+  padding: 2px 7px;
+  border-radius: var(--pc-r-sm);
+  background: var(--pc-card-bg);
+  border: 1px solid var(--pc-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-bd-chip i {
+  font-style: normal;
+  color: var(--pc-muted);
+}
+
+@media (max-width: 760px) {
+  .tt-legend {
+    margin-left: 0;
+  }
+  .tt-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tt-row-scores {
+    justify-content: space-between;
+  }
+  .tt-main-val {
+    justify-content: flex-start;
+  }
+  .tt-sub-chips {
+    justify-content: flex-start;
+  }
 }
 </style>

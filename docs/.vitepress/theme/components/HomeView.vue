@@ -77,16 +77,16 @@ const growthCards: HomeCard[] = [
     title: '进阶优先',
     link: '/guide/rank-priority',
     desc: '按传说、稀有、罕见三类宝石池独立排序，附双属性省材与 R1~R5 收益对照。'
-  }
-];
-
-const dataCards: HomeCard[] = [
+  },
   {
     spriteId: 493,
     title: '属性强度',
     link: '/guide/type-tier-list',
-    desc: '377 只终极形态按 18 属性划定 S / A / B 实战梯度。'
-  },
+    desc: '377 只终极形态按 18 属性统计 100 回合实战 DPR 与生存回合二维分布。'
+  }
+];
+
+const dataCards: HomeCard[] = [
   {
     spriteId: 25,
     title: '图鉴大全',

@@ -13,13 +13,17 @@ import {
   priorityTopN,
   progressionRegion,
   secretCategory,
+  typeBuild,
   typeCategory,
+  typeDim,
   undergroundTheme,
   type PokedexRegionKey,
   type PriorityDimKey,
   type PriorityTopN,
   type RegionKey,
   type SecretCategoryKey,
+  type TypeBuildKey,
+  type TypeDimKey,
   type UndergroundThemeKey
 } from '../utils/pageContext';
 
@@ -91,7 +95,7 @@ const pageKind = computed(() => {
       <div class="ctx-group" role="navigation" aria-label="快捷入口">
         <a class="ctx-link" :href="withBase('/guide/progression-teams')">阵容配队</a>
         <a class="ctx-link" :href="withBase('/guide/shiny-priority')">优先养成</a>
-        <a class="ctx-link" :href="withBase('/guide/type-tier-list')">数据资料</a>
+        <a class="ctx-link" :href="withBase('/reference/pokedex')">数据资料</a>
       </div>
     </template>
 
@@ -254,8 +258,43 @@ const pageKind = computed(() => {
       </div>
     </template>
 
-    <!-- 属性强度：顶栏常规/传说快筛 -->
+    <!-- 属性强度：顶栏视角 / 养成档位 / 常规传说筛选 -->
     <template v-else-if="pageKind === 'type-tier'">
+      <div class="ctx-group" role="tablist" aria-label="切换属性强度视角">
+        <button
+          v-for="d in ([
+            { key: 'combo', zh: '二维综合' },
+            { key: 'dpr', zh: '只看输出' },
+            { key: 'surv', zh: '只看生存' }
+          ] as { key: TypeDimKey; zh: string }[])"
+          :key="d.key"
+          type="button"
+          role="tab"
+          :aria-selected="typeDim === d.key"
+          class="ctx-btn"
+          :class="{ active: typeDim === d.key }"
+          @click="typeDim = d.key"
+        >
+          {{ d.zh }}
+        </button>
+      </div>
+      <div class="ctx-group" role="tablist" aria-label="切换养成档位">
+        <button
+          v-for="b in ([
+            { key: 'r0', zh: '裸 R0' },
+            { key: 'max', zh: '满配 R5' }
+          ] as { key: TypeBuildKey; zh: string }[])"
+          :key="b.key"
+          type="button"
+          role="tab"
+          :aria-selected="typeBuild === b.key"
+          class="ctx-btn"
+          :class="{ active: typeBuild === b.key }"
+          @click="typeBuild = b.key"
+        >
+          {{ b.zh }}
+        </button>
+      </div>
       <div class="ctx-group" role="group" aria-label="按常规或传说筛选">
         <button
           type="button"
@@ -279,7 +318,7 @@ const pageKind = computed(() => {
           :class="{ active: typeCategory === 'legend' }"
           @click="typeCategory = 'legend'"
         >
-          仅传说 / 幻兽
+          仅传说
         </button>
       </div>
     </template>
