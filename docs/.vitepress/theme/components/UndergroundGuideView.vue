@@ -60,6 +60,33 @@ interface PushTeam {
   r5: PushTierStat;
 }
 
+interface PushScheduleTrip {
+  themeKey: UndergroundThemeKey;
+  themeZh: string;
+  tierNo: number;
+  namesZh: string[];
+  fromFloor: number;
+  avgFloor: number;
+  shardEq: number;
+  durationMin: number;
+}
+
+interface PushScheduleSlot {
+  slotNo: number;
+  totalMin: number;
+  totalShardEq: number;
+  trips: PushScheduleTrip[];
+}
+
+interface PushScheduleSummary {
+  adjustedCount: number;
+  totalShardEq: number;
+  totalDurationMin: number;
+  maxSlotMin: number;
+  worst3Min: number;
+  slots: PushScheduleSlot[];
+}
+
 interface UgTheme {
   key: UndergroundThemeKey;
   zh: string;
@@ -104,6 +131,10 @@ const data = ugData as unknown as {
     maxFloors: number;
     startFloors: number[];
   };
+  pushSchedules?: {
+    withLegend: PushScheduleSummary;
+    nonLegend: PushScheduleSummary;
+  };
   themes: UgTheme[];
 };
 
@@ -124,6 +155,11 @@ const activePushTeams = computed<PushTeam[]>(() => {
   const th = currentTheme.value;
   if (!th) return [];
   return includeLegend.value ? (th.pushWithLegendTeams || []) : (th.pushNonLegendTeams || []);
+});
+
+const activeSchedule = computed<PushScheduleSummary | null>(() => {
+  if (!data.pushSchedules) return null;
+  return includeLegend.value ? data.pushSchedules.withLegend : data.pushSchedules.nonLegend;
 });
 
 const activePool = computed<PoolMon[]>(() => {
@@ -296,7 +332,45 @@ function onSpriteError(id: number) {
 
       <!-- 视图一：冲层配置（每副本 2 队，全 6 副本 12 队 36 只全局互不重复；裸 R0 vs 满配 R5 + 各自起步层对照） -->
       <div v-if="viewMode === 'push'" class="ug-push-wrap">
-        <div class="ug-push-note pc-meta">
+        <div v-if="activeSchedule" class="ug-sched-panel">
+          <div class="ug-sched-kpis">
+            <div class="pc-kpi">
+              <div class="pc-kpi-label">全 6 副本 12 趟总收益</div>
+              <div class="pc-kpi-val ok">{{ activeSchedule.totalShardEq }} 碎片等值</div>
+              <div class="pc-meta">全 36 只互不重复，每副本出战 2 队</div>
+            </div>
+            <div class="pc-kpi">
+              <div class="pc-kpi-label">4 槽 × 3 轮最长槽位</div>
+              <div class="pc-kpi-val">{{ formatDuration(activeSchedule.maxSlotMin) }}</div>
+              <div class="pc-meta">4 槽均摊 {{ formatDuration(Math.round(activeSchedule.totalDurationMin / 4)) }} · 远低于 24 小时</div>
+            </div>
+            <div class="pc-kpi">
+              <div class="pc-kpi-label">最坏 3 趟同槽耗时</div>
+              <div class="pc-kpi-val">{{ formatDuration(activeSchedule.worst3Min) }}</div>
+              <div class="pc-meta">任意 3 队撞槽仍可在 24 小时内打完</div>
+            </div>
+          </div>
+
+          <details class="pc-details ug-sched-details">
+            <summary>4 槽 × 3 轮 24 小时内参考排班（共 12 趟）</summary>
+            <div class="ug-slots-grid">
+              <div v-for="slot in activeSchedule.slots" :key="`sl-${slot.slotNo}`" class="ug-slot-box">
+                <div class="ug-slot-head">
+                  <strong>第 {{ slot.slotNo }} 槽位（3 轮）</strong>
+                  <span class="pc-badge pc-badge-ok">{{ formatDuration(slot.totalMin) }} · {{ slot.totalShardEq }} 碎片等值</span>
+                </div>
+                <div class="ug-slot-trips">
+                  <div v-for="(tr, idx) in slot.trips" :key="`tr-${slot.slotNo}-${idx}`" class="ug-slot-trip">
+                    <span>第 {{ idx + 1 }} 轮 · <strong>{{ tr.themeZh }} 队 {{ tr.tierNo }}</strong>（{{ tr.fromFloor }} 层起）</span>
+                    <span class="pc-meta">{{ formatDuration(tr.durationMin) }} · {{ tr.shardEq }} 碎片等值</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div v-else class="ug-push-note pc-meta">
           满 4 槽每日共 {{ data.stamina.maxDailyTrips }} 趟、轮转覆盖 6 大副本（每副本约 2 趟），全 6 副本共 12 队 36 只宝可梦跨副本互不重复。两支队伍按单趟「碎片 + 晶洞折算碎片」总期望最大搭配（最高 500 层）。
         </div>
 
@@ -710,6 +784,75 @@ function onSpriteError(id: number) {
   border-radius: var(--pc-r-sm);
   border: 1px dashed var(--pc-border);
   background: var(--vp-c-bg);
+}
+
+.ug-sched-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ug-sched-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 780px) {
+  .ug-sched-kpis {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ug-sched-details {
+  margin-top: 0;
+}
+
+.ug-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 820px) {
+  .ug-slots-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ug-slot-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--pc-r-sm);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg-soft);
+}
+
+.ug-slot-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--pc-fs-sm);
+}
+
+.ug-slot-trips {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ug-slot-trip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: var(--pc-fs-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .ug-push-compare {

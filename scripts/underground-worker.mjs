@@ -1,11 +1,12 @@
 /**
- * 地下通道（Underground）并行求解 Worker
+ * 地下通道（Underground）常驻并行求解 Worker
  * 严格遵循原版 g.Underground.simulate(teamMons, themeObj, fromFloor) 与 CONFIG.UNDERGROUND.LOOT：
  * - 零传说闪（传说/幻兽 shiny = false），合法单味（按图鉴推荐口味 +20% / 嫌弃废攻 -20%）
  * - 严格遵守同族唯一 / FORMS.single / TEAM_APART
- * 支持两阶段任务：
- * 1. eval-pools：求解单主题 R0 / R5 单卡效率池 + 单主题 8 队裸 R0 零重复轮换梯队（含最优起步层）
- * 2. eval-push-teams：对全局 6 副本互不重复分配的 2 支含传说 + 2 支不含传说冲层队，实测裸 R0 与拉满极限 R5 在全起步层下的到达层数与期望收益
+ * 支持常驻多阶段指令（单主题只需初始化 1 次，且内置子集模拟缓存）：
+ * 1. eval-pools：求解单主题 R0 / R5 单卡效率池 + 单主题 8 队裸 R0 零重复轮换梯队
+ * 2. eval-6-fast：对指定 6 只宝可梦穷举全部 10 种 3+3 分队并做多起步层精筛，返回两队最大碎片等值之和
+ * 3. eval-push-final：对最终胜出的 2 支冲层队做高精度（R0 4 次 / R5 6 次）全起步层实测
  */
 
 import fs from 'node:fs';
@@ -171,7 +172,6 @@ function calcExpectedLoot(fromFloor, reachedFloor) {
 
     if (ugCfg.GUARD_EVERY && f % ugCfg.GUARD_EVERY === 0) {
       directShards += lootCfg.GUARD_SHARDS[b] * bonus;
-      // 剔除集齐后不再掉落的石板，保留其它常规掉落池
       const gPool = lootCfg.ITEMS.filter((it) => it.w[b] > 0 && it.kind !== 'plate');
       const gTot = gPool.reduce((a, x) => a + x.w[b], 0);
       const gRolls = lootCfg.GUARD_ROLLS * bonus;
@@ -228,7 +228,6 @@ async function evalTeamAcrossStarts(ids, themeObj, tierKey, startList, runs = 3)
   for (const ff of startList) {
     byFromFloor.push(await simTeam(ids, themeObj, tierKey, ff, runs));
   }
-  // 单趟期望碎片等值收益最大者为最优起步层（若收益相同取更快/更高起步层）
   let best = byFromFloor[0];
   for (const row of byFromFloor) {
     if (row.shardEq > best.shardEq || (row.shardEq === best.shardEq && row.durationMin < best.durationMin)) {
@@ -253,7 +252,13 @@ async function evalTeamAcrossStarts(ids, themeObj, tierKey, startList, runs = 3)
   };
 }
 
-async function initEngineForTheme(themeKey) {
+let activeThemeKey = null;
+let activeThemeObj = null;
+const fastSubsetCache = new Map();
+const midSubsetCache = new Map();
+
+async function ensureTheme(themeKey) {
+  if (activeThemeKey === themeKey && activeThemeObj) return activeThemeObj;
   await eng.runOnce(
     {
       mode: 'underground',
@@ -268,7 +273,11 @@ async function initEngineForTheme(themeKey) {
     310000 + themeKey.length * 97,
     false
   );
-  return g.Underground.themeOf(themeKey);
+  activeThemeKey = themeKey;
+  activeThemeObj = g.Underground.themeOf(themeKey);
+  fastSubsetCache.clear();
+  midSubsetCache.clear();
+  return activeThemeObj;
 }
 
 function buildMonEntry(id, soloR0, soloR5) {
@@ -286,10 +295,9 @@ function buildMonEntry(id, soloR0, soloR5) {
 }
 
 async function handleEvalPools(themeKey) {
-  const themeObj = await initEngineForTheme(themeKey);
+  const themeObj = await ensureTheme(themeKey);
   const foeTypes = themeObj.types || [];
 
-  // 1. 解析初筛后实测 R0 与 R5 单卡推进力
   const legR0Cand = [...LEG_POOL]
     .sort((a, b) => analyticScoreAgainstTypes(b, foeTypes, 0) - analyticScoreAgainstTypes(a, foeTypes, 0))
     .slice(0, 20);
@@ -298,10 +306,10 @@ async function handleEvalPools(themeKey) {
     .slice(0, 44);
   const legR5Cand = [...LEG_POOL]
     .sort((a, b) => analyticScoreAgainstTypes(b, foeTypes, 5) - analyticScoreAgainstTypes(a, foeTypes, 5))
-    .slice(0, 20);
+    .slice(0, 22);
   const nonLegR5Cand = [...NON_LEG_POOL]
     .sort((a, b) => analyticScoreAgainstTypes(b, foeTypes, 5) - analyticScoreAgainstTypes(a, foeTypes, 5))
-    .slice(0, 36);
+    .slice(0, 40);
 
   const r0ScoreById = {};
   const r5ScoreById = {};
@@ -315,7 +323,6 @@ async function handleEvalPools(themeKey) {
     r5ScoreById[id] = res.avgFloor;
   }
 
-  // 构建 R0 单主题去重池（用于 8 队裸 R0 轮换梯队）
   const pickUnique = (ids, scoreMap, limit) => {
     const sorted = [...ids].sort((a, b) => (scoreMap[b] || 0) - (scoreMap[a] || 0));
     const pickedIds = [];
@@ -333,13 +340,11 @@ async function handleEvalPools(themeKey) {
   );
   const mergedR0Ids24 = pickUnique(mergedR0Candidates, r0ScoreById, 24);
 
-  // 高效单卡池：合并展示 12 传说 + 24 非传说（以 R5 冲层与 R0 兼顾排序，供玩家手头挑 3 只）
   const legPoolIds = pickUnique([...new Set([...legR5Cand, ...legR0Cand])], r5ScoreById, 12);
   const nonLegPoolIds = pickUnique([...new Set([...nonLegR5Cand, ...nonLegR0Cand])], r5ScoreById, 24);
   const legPool = legPoolIds.map((id) => buildMonEntry(id, r0ScoreById[id] || 0, r5ScoreById[id] || 0));
   const nonLegPool = nonLegPoolIds.map((id) => buildMonEntry(id, r0ScoreById[id] || 0, r5ScoreById[id] || 0));
 
-  // 2. 构建单主题 8 队裸 R0 零重复轮换梯队，并实测最优起步层（[1, 25, 50, 75]）
   const buildR0RotationTeams = async (poolIds, teamCount = 8) => {
     const teams = [];
     for (let ti = 0; ti < teamCount; ti++) {
@@ -390,63 +395,76 @@ async function handleEvalPools(themeKey) {
   };
 }
 
-async function handleEvalPushTeams(themeKey, withLegendIds6, nonLegendIds6) {
-  const themeObj = await initEngineForTheme(themeKey);
-
-  // 对 6 只互不冲突的宝可梦穷举全部 10 种 3+3 分队方案，找出两队单趟期望总收益（碎片等值之和）最高的搭配
-  const findRewardOptimalPair = async (ids6) => {
-    const parts = [];
-    for (let b = 1; b < 6; b++) {
-      for (let c = b + 1; c < 6; c++) {
-        const aSet = new Set([0, b, c]);
-        const rest = [0, 1, 2, 3, 4, 5].filter((x) => !aSet.has(x));
-        parts.push([[0, b, c].map((i) => ids6[i]), rest.map((i) => ids6[i])]);
-      }
+function build10Partitions(ids6) {
+  const parts = [];
+  for (let b = 1; b < 6; b++) {
+    for (let c = b + 1; c < 6; c++) {
+      const aSet = new Set([0, b, c]);
+      const rest = [0, 1, 2, 3, 4, 5].filter((x) => !aSet.has(x));
+      parts.push([[0, b, c].map((i) => ids6[i]), rest.map((i) => ids6[i])]);
     }
+  }
+  return parts;
+}
 
-    // 1. 先以 50/100/150 三个高收益起步层（2 次模拟）快速筛出所有 20 个 3 人子集的单趟最佳收益
-    const fastCache = new Map();
-    const getFastBest = async (ids3) => {
-      const k = [...ids3].sort((a, b) => a - b).join(',');
-      if (fastCache.has(k)) return fastCache.get(k);
-      const stat = await evalTeamAcrossStarts(ids3, themeObj, 'r5', [50, 100, 150], 2);
-      fastCache.set(k, stat.shardEq);
-      return stat.shardEq;
-    };
+/**
+ * 给定 6 只宝可梦，利用常驻子集缓存快速选出两队总碎片等值最高的 3+3 分队方案
+ */
+async function handleEval6Fast(themeKey, ids6) {
+  const themeObj = await ensureTheme(themeKey);
+  const parts = build10Partitions(ids6);
 
-    const rankedParts = [];
-    for (const [A, B] of parts) {
-      const eqA = await getFastBest(A);
-      const eqB = await getFastBest(B);
-      rankedParts.push({ A, B, fastTotal: eqA + eqB });
+  const getFast = async (ids3) => {
+    const k = [...ids3].sort((a, b) => a - b).join(',');
+    if (fastSubsetCache.has(k)) return fastSubsetCache.get(k);
+    const stat = await evalTeamAcrossStarts(ids3, themeObj, 'r5', [50, 100, 150], 2);
+    fastSubsetCache.set(k, stat.shardEq);
+    return stat.shardEq;
+  };
+
+  const ranked = [];
+  for (const [A, B] of parts) {
+    ranked.push({ A, B, fastTotal: (await getFast(A)) + (await getFast(B)) });
+  }
+  ranked.sort((x, y) => y.fastTotal - x.fastTotal);
+
+  const getMid = async (ids3) => {
+    const k = [...ids3].sort((a, b) => a - b).join(',');
+    if (midSubsetCache.has(k)) return midSubsetCache.get(k);
+    const stat = await evalTeamAcrossStarts(ids3, themeObj, 'r5', [1, 25, 50, 75, 100, 150], 4);
+    midSubsetCache.set(k, stat);
+    return stat;
+  };
+
+  let best = null;
+  for (const cand of ranked.slice(0, 2)) {
+    const rA = await getMid(cand.A);
+    const rB = await getMid(cand.B);
+    const totalShardEq = rA.shardEq + rB.shardEq;
+    if (!best || totalShardEq > best.totalShardEq) {
+      best = {
+        totalShardEq,
+        teams: [
+          { ids: cand.A, r5: rA },
+          { ids: cand.B, r5: rB }
+        ]
+      };
     }
-    rankedParts.sort((x, y) => y.fastTotal - x.fastTotal);
+  }
+  return best;
+}
 
-    // 2. 对初筛前 2 名的分队方案做全 6 档起步层（1/25/50/75/100/150，各 4 次）精确复核，锁定真最优搭配
-    const fullCache = new Map();
-    const getFullR5 = async (ids3) => {
-      const k = [...ids3].sort((a, b) => a - b).join(',');
-      if (fullCache.has(k)) return fullCache.get(k);
-      const stat = await evalTeamAcrossStarts(ids3, themeObj, 'r5', [1, 25, 50, 75, 100, 150], 4);
-      fullCache.set(k, stat);
-      return stat;
-    };
+/**
+ * 对最终定稿的 2 支冲层队做高精度全起步层实测（R0 4次 / R5 6次）
+ */
+async function handleEvalPushFinal(themeKey, withLegendIdsPair, nonLegendIdsPair) {
+  const themeObj = await ensureTheme(themeKey);
 
-    let bestPair = null;
-    for (const cand of rankedParts.slice(0, 2)) {
-      const r5A = await getFullR5(cand.A);
-      const r5B = await getFullR5(cand.B);
-      const total = r5A.shardEq + r5B.shardEq;
-      if (!bestPair || total > bestPair.total) {
-        bestPair = { total, pairs: [{ ids: cand.A, r5: r5A }, { ids: cand.B, r5: r5B }] };
-      }
-    }
-
-    // 3. 对最终胜出的 2 支队伍补充裸 R0 无味全起步层（1/25/50/75，各 3 次）收益对照
+  const evalPair = async (pairIds) => {
     const out = [];
-    for (const item of bestPair.pairs) {
-      const ids = item.ids;
-      const r0 = await evalTeamAcrossStarts(ids, themeObj, 'r0', [1, 25, 50, 75], 3);
+    for (const ids of pairIds) {
+      const r0 = await evalTeamAcrossStarts(ids, themeObj, 'r0', [1, 25, 50, 75], 4);
+      const r5 = await evalTeamAcrossStarts(ids, themeObj, 'r5', [1, 25, 50, 75, 100, 150], 6);
       const isLegends = ids.map((id) => LEGEND_SET.has(id));
       out.push({
         tierNo: 1,
@@ -456,7 +474,7 @@ async function handleEvalPushTeams(themeKey, withLegendIds6, nonLegendIds6) {
         isLegends,
         legendCount: isLegends.filter(Boolean).length,
         r0,
-        r5: item.r5
+        r5
       });
     }
     out.sort((a, b) => b.r5.shardEq - a.r5.shardEq || b.r5.avgFloor - a.r5.avgFloor);
@@ -466,13 +484,10 @@ async function handleEvalPushTeams(themeKey, withLegendIds6, nonLegendIds6) {
     return out;
   };
 
-  const pushWithLegendTeams = await findRewardOptimalPair(withLegendIds6);
-  const pushNonLegendTeams = await findRewardOptimalPair(nonLegendIds6);
-
   return {
     key: themeKey,
-    pushWithLegendTeams,
-    pushNonLegendTeams
+    pushWithLegendTeams: await evalPair(withLegendIdsPair),
+    pushNonLegendTeams: await evalPair(nonLegendIdsPair)
   };
 }
 
@@ -481,13 +496,15 @@ parentPort.on('message', async (task) => {
     let result;
     if (task.kind === 'eval-pools') {
       result = await handleEvalPools(task.themeKey);
-    } else if (task.kind === 'eval-push-teams') {
-      result = await handleEvalPushTeams(task.themeKey, task.withLegendIds6, task.nonLegendIds6);
+    } else if (task.kind === 'eval-6-fast') {
+      result = await handleEval6Fast(task.themeKey, task.ids6);
+    } else if (task.kind === 'eval-push-final') {
+      result = await handleEvalPushFinal(task.themeKey, task.withLegendIdsPair, task.nonLegendIdsPair);
     } else {
       throw new Error(`未知任务类型: ${task.kind}`);
     }
-    parentPort.postMessage({ id: task.id, ok: true, result });
+    parentPort.postMessage({ reqId: task.reqId, ok: true, result });
   } catch (err) {
-    parentPort.postMessage({ id: task.id, ok: false, error: err?.stack || err?.message || String(err) });
+    parentPort.postMessage({ reqId: task.reqId, ok: false, error: err?.stack || err?.message || String(err) });
   }
 });
