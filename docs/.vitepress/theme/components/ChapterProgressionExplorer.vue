@@ -98,7 +98,7 @@ type BranchSummary = {
 
 type RegionMetaEntry = {
   regionZh: string;
-  starters: { id: number; nameZh: string; types: string[] }[];
+  starters: { id: number; nameZh: string; types: string[]; noteZh?: string }[];
   fossil: {
     chapterNo: number;
     locationZh: string;
@@ -628,17 +628,23 @@ async function copyTeam(label: string, t: TeamEntry) {
         <div
           v-if="configOpen"
           class="route-picker"
-          :class="{ 'no-fossil': !currentRegionMeta.fossil }"
+          :class="{
+            'no-fossil': !currentRegionMeta.fossil,
+            'has-4-starters': currentRegionMeta.starters.length >= 4
+          }"
         >
           <div class="picker-group">
-            <div class="picker-label">初始御三家</div>
-            <div class="starter-cards-3">
+            <div class="picker-label">
+              初始御三家<template v-if="currentRegionMeta.starters.length >= 4">（含 Esc 隐藏皮卡丘）</template>
+            </div>
+            <div class="starter-cards-3" :class="{ 'is-4': currentRegionMeta.starters.length >= 4 }">
               <button
                 v-for="st in currentRegionMeta.starters"
                 :key="st.id"
                 type="button"
                 class="choice-card"
                 :class="{ active: currentStarterId === st.id }"
+                :title="st.noteZh ? '选御三家界面按 Esc 键触发隐藏领取' : st.nameZh"
                 @click="selectStarter(st.id)"
               >
                 <img :src="spriteUrl(st.id)" :alt="st.nameZh" width="40" height="40" class="choice-sprite" loading="lazy" />
@@ -655,6 +661,7 @@ async function copyTeam(label: string, t: TeamEntry) {
                       {{ getTypeZh(t) }}
                     </span>
                   </div>
+                  <span v-if="st.noteZh" class="choice-note">{{ st.noteZh }}</span>
                 </div>
               </button>
             </div>
@@ -1132,12 +1139,17 @@ async function copyTeam(label: string, t: TeamEntry) {
   margin-top: 10px;
 }
 
+.route-picker.has-4-starters {
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.05fr) minmax(0, 1fr);
+}
+
 .route-picker.no-fossil {
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
 }
 
 @media (max-width: 1100px) {
   .route-picker,
+  .route-picker.has-4-starters,
   .route-picker.no-fossil {
     grid-template-columns: 1fr;
   }
@@ -1166,6 +1178,11 @@ async function copyTeam(label: string, t: TeamEntry) {
   gap: 8px;
 }
 
+.starter-cards-3.is-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
 .starter-cards-3 .choice-card {
   flex-direction: column;
   justify-content: center;
@@ -1182,6 +1199,18 @@ async function copyTeam(label: string, t: TeamEntry) {
   justify-content: center;
 }
 
+.choice-note {
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: var(--pc-r-pill);
+  background: var(--pc-warn-bg);
+  color: var(--pc-warn);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
 .fossil-cards-2 {
   display: grid;
   grid-template-columns: 1fr;
@@ -1191,6 +1220,9 @@ async function copyTeam(label: string, t: TeamEntry) {
 @media (max-width: 560px) {
   .starter-cards-3 {
     grid-template-columns: 1fr;
+  }
+  .starter-cards-3.is-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

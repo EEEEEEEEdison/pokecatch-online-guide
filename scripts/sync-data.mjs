@@ -239,7 +239,7 @@ const mainSteps = snowballRaw.mainSnowball53.steps.map((s) => ({
   kind: s.kind,
   region: s.region,
   nameZh: s.nameZh,
-  prereqs: (s.prereqs || []).map((pid) => ({
+  prereqs: (s.prereqIds || s.prereqs || []).map((pid) => ({
     id: pid,
     nameZh: pokemonIndex[pid]?.nameZh || `#${pid}`
   })),
@@ -278,9 +278,10 @@ const altSnowball = fs.existsSync(altSnowballPath)
   ? JSON.parse(fs.readFileSync(altSnowballPath, 'utf8'))
   : null;
 
+const defaultMaxWave = Math.max(0, ...mainSteps.map((s) => s.wave));
 const defaultPlan = {
   id: 'with-escavalier',
-  label: '含骑士蜗牛（原版 14 波）',
+  label: `含骑士蜗牛（原版 ${defaultMaxWave} 波）`,
   note: '原版起步方案，骑士蜗牛为季节限定；若当前季节抓不到请切到全季节方案。',
   starters: {
     ids: snowballRaw.mainSnowball53.starterNonLegendIds,
@@ -787,6 +788,9 @@ for (const [srcRel, dstName, transform] of refTransforms) {
           ? `，需通关${tZh(st.badge).replace(/冠军|大师/g, '')}联盟`
           : '';
         for (const id of ids) addHabitat(id, `Ch.${chNo} ${placeZh}（${baseTag}${badgeNote}）`, 1);
+        if (st.gift.key === 'starter') {
+          addHabitat(25, `Ch.${chNo} ${placeZh}（隐藏初始，选御三家时按 Esc 领取）`, 1);
+        }
       }
 
       if (st.byStarter) {
