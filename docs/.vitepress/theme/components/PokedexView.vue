@@ -5,10 +5,23 @@ import metaData from '../../data/meta.json';
 import { getTypeTextColor } from '../utils/typeColor';
 import { pokedexRegion, type PokedexRegionKey } from '../utils/pageContext';
 import { openQuickDex } from '../utils/quickDex';
+import { useLocale } from '../utils/i18n';
 
-type EvoLink = { id: number; nameZh: string; cond: string };
-type MoveBrief = { lv: number; nameZh: string; type: string; typeZh: string; power: number };
-type LegendInfo = { place: string; roamChapters?: string; env: string; cond: string; elite: string };
+const { t, tf, isEn, pokeName, typeName, regionName } = useLocale();
+
+type EvoLink = { id: number; nameZh: string; nameEn?: string; cond: string; condEn?: string };
+type MoveBrief = { lv: number; nameZh: string; nameEn?: string; type: string; typeZh: string; typeEn?: string; power: number };
+type LegendInfo = {
+  place: string;
+  placeEn?: string;
+  roamChapters?: string;
+  env: string;
+  envEn?: string;
+  cond: string;
+  condEn?: string;
+  elite: string;
+  eliteEn?: string;
+};
 type TasteRec = { role: string; main: string; sub: string; hate: string };
 
 type DexEntry = {
@@ -20,6 +33,7 @@ type DexEntry = {
   cat: 'regular' | 'legendary' | 'mythical' | 'form' | 'unown' | 'special';
   types: string[];
   typesZh: string[];
+  typesEn?: string[];
   stats: { hp: number; atk: number; def: number; spa: number; spd: number; spe: number };
   bst: number;
   baseExp: number;
@@ -29,12 +43,16 @@ type DexEntry = {
   evoFrom: EvoLink | null;
   evoTo: EvoLink[];
   habitats: string[];
+  habitatsEn?: string[];
   legendInfo: LegendInfo | null;
   formNote: string | null;
+  formNoteEn?: string | null;
   topMoves: MoveBrief[];
   tasteRec?: TasteRec;
   genusZh: string;
+  genusEn?: string;
   flavorZh: string;
+  flavorEn?: string;
   height: number;
   weight: number;
 };
@@ -58,33 +76,25 @@ const FORM_SPRITE_ID: Record<number, number> = {
   64602: 10023
 };
 
-const REGION_LIST: { key: PokedexRegionKey; zh: string }[] = [
-  { key: 'all', zh: '全部' },
-  { key: 'kanto', zh: '关都' },
-  { key: 'johto', zh: '城都' },
-  { key: 'hoenn', zh: '丰缘' },
-  { key: 'sinnoh', zh: '神奥' },
-  { key: 'unova', zh: '合众' }
-];
+const regionList = computed<{ key: PokedexRegionKey; label: string }[]>(() => [
+  { key: 'all', label: t('全部', 'All') },
+  { key: 'kanto', label: regionName('kanto') },
+  { key: 'johto', label: regionName('johto') },
+  { key: 'hoenn', label: regionName('hoenn') },
+  { key: 'sinnoh', label: regionName('sinnoh') },
+  { key: 'unova', label: regionName('unova') }
+]);
 
-const REGION_ZH: Record<string, string> = {
-  kanto: '关都',
-  johto: '城都',
-  hoenn: '丰缘',
-  sinnoh: '神奥',
-  unova: '合众'
-};
+const catOptions = computed(() => [
+  { key: 'all' as const, label: t('全部', 'All') },
+  { key: 'regular' as const, label: t('常规', 'Regular') },
+  { key: 'legendary' as const, label: t('传说', 'Legendary') },
+  { key: 'mythical' as const, label: t('幻兽', 'Mythical') },
+  { key: 'form' as const, label: t('特殊形态', 'Forms') },
+  { key: 'unown' as const, label: t('未知图腾', 'Unown') }
+]);
 
-const CAT_OPTIONS = [
-  { key: 'all', label: '全部' },
-  { key: 'regular', label: '常规' },
-  { key: 'legendary', label: '传说' },
-  { key: 'mythical', label: '幻兽' },
-  { key: 'form', label: '特殊形态' },
-  { key: 'unown', label: '未知图腾' }
-] as const;
-
-const CAT_LABEL: Record<string, string> = {
+const CAT_LABEL_ZH: Record<string, string> = {
   regular: '常规',
   legendary: '传说',
   mythical: '幻兽',
@@ -93,18 +103,18 @@ const CAT_LABEL: Record<string, string> = {
   special: '特殊'
 };
 
-const STAT_META = [
-  { key: 'hp', label: 'HP' },
-  { key: 'atk', label: '物攻' },
-  { key: 'def', label: '防御' },
-  { key: 'spa', label: '特攻' },
-  { key: 'spd', label: '特防' },
-  { key: 'spe', label: '速度' }
-] as const;
+const CAT_LABEL_EN: Record<string, string> = {
+  regular: 'Regular',
+  legendary: 'Legendary',
+  mythical: 'Mythical',
+  form: 'Form',
+  unown: 'Unown',
+  special: 'Special'
+};
 
 const allList = (pokedexFull as { list: DexEntry[] }).list || [];
 const byIdMap = new Map<number, DexEntry>(allList.map((p) => [p.id, p]));
-const typeMap = metaData.types as Record<string, { key: string; zh: string; color: string }>;
+const typeMap = metaData.types as Record<string, { key: string; zh: string; en?: string; color: string }>;
 const typeList = Object.values(typeMap);
 
 const regionFilter = pokedexRegion;
@@ -123,10 +133,10 @@ function baseCatOf(p: DexEntry): DexEntry['cat'] {
 function catDisplayLabel(p: DexEntry): string {
   if (p.cat === 'form') {
     const bc = baseCatOf(p);
-    if (bc === 'legendary') return '传说·形态';
-    if (bc === 'mythical') return '幻兽·形态';
+    if (bc === 'legendary') return t('传说·形态', 'Legendary Form');
+    if (bc === 'mythical') return t('幻兽·形态', 'Mythical Form');
   }
-  return CAT_LABEL[p.cat] || p.cat;
+  return isEn.value ? CAT_LABEL_EN[p.cat] || p.cat : CAT_LABEL_ZH[p.cat] || p.cat;
 }
 
 function matchesCat(p: DexEntry, cat: typeof catFilter.value): boolean {
@@ -195,12 +205,19 @@ const filteredList = computed(() => {
       p.nameEn.toLowerCase().includes(q) ||
       numTag.includes(q) ||
       String(p.num) === q ||
-      Boolean(p.legendInfo && (p.legendInfo.place.toLowerCase().includes(q) || p.legendInfo.cond.toLowerCase().includes(q))) ||
-      Boolean(p.formNote && p.formNote.toLowerCase().includes(q)) ||
+      Boolean(
+        p.legendInfo &&
+          (p.legendInfo.place.toLowerCase().includes(q) ||
+            (p.legendInfo.placeEn || '').toLowerCase().includes(q) ||
+            p.legendInfo.cond.toLowerCase().includes(q) ||
+            (p.legendInfo.condEn || '').toLowerCase().includes(q))
+      ) ||
+      Boolean(p.formNote && (p.formNote.toLowerCase().includes(q) || (p.formNoteEn || '').toLowerCase().includes(q))) ||
       p.habitats.some((h) => h.toLowerCase().includes(q)) ||
-      p.topMoves.some((m) => m.nameZh.toLowerCase().includes(q)) ||
-      Boolean(p.evoFrom && p.evoFrom.cond.toLowerCase().includes(q)) ||
-      p.evoTo.some((e) => e.cond.toLowerCase().includes(q))
+      (p.habitatsEn || []).some((h) => h.toLowerCase().includes(q)) ||
+      p.topMoves.some((m) => m.nameZh.toLowerCase().includes(q) || (m.nameEn || '').toLowerCase().includes(q)) ||
+      Boolean(p.evoFrom && (p.evoFrom.cond.toLowerCase().includes(q) || (p.evoFrom.condEn || '').toLowerCase().includes(q))) ||
+      p.evoTo.some((e) => e.cond.toLowerCase().includes(q) || (e.condEn || '').toLowerCase().includes(q))
     );
   });
 
@@ -230,10 +247,10 @@ function getTypeColor(key: string) {
 }
 
 function catchLabel(p: DexEntry) {
-  if (p.catchKind === 'roaming') return `游走 ${p.catchPct}%`;
-  if (p.catchKind === 'legend') return `传说 ${p.catchPct}%`;
-  if (p.catchKind === 'evo') return `进化（基准 ${p.catchPct}%）`;
-  return `捕获 ${p.catchPct}%`;
+  if (p.catchKind === 'roaming') return tf('游走 {n}%', 'Roaming {n}%', { n: p.catchPct });
+  if (p.catchKind === 'legend') return tf('传说 {n}%', 'Legendary {n}%', { n: p.catchPct });
+  if (p.catchKind === 'evo') return tf('进化（基准 {n}%）', 'Evo (Base {n}%)', { n: p.catchPct });
+  return tf('捕获 {n}%', 'Catch {n}%', { n: p.catchPct });
 }
 
 function catchBadgeClass(p: DexEntry) {
@@ -242,13 +259,38 @@ function catchBadgeClass(p: DexEntry) {
   return 'pc-badge-neutral';
 }
 
+function displayMonName(p: DexEntry): string {
+  return isEn.value ? p.nameEn || pokeName(p.id, p.nameZh) : p.nameZh;
+}
+
 function briefSummary(p: DexEntry) {
-  if (p.legendInfo) return `${p.legendInfo.place} · ${p.legendInfo.cond}`;
-  if (p.formNote) return p.formNote;
-  if (p.evoFrom) return `由 ${p.evoFrom.nameZh}（${p.evoFrom.cond}）进化`;
-  if (p.evoTo.length) return `可进化为 ${p.evoTo.map((e) => `${e.nameZh}(${e.cond})`).join(' / ')}`;
-  if (p.habitats.length) return `出没：${p.habitats.join('、')}`;
-  return p.genusZh || `${REGION_ZH[p.region] || p.region}地区`;
+  if (p.legendInfo) {
+    const place = isEn.value ? p.legendInfo.placeEn || p.legendInfo.place : p.legendInfo.place;
+    const cond = isEn.value ? p.legendInfo.condEn || p.legendInfo.cond : p.legendInfo.cond;
+    return `${place} · ${cond}`;
+  }
+  if (p.formNote) return isEn.value ? p.formNoteEn || p.formNote : p.formNote;
+  if (p.evoFrom) {
+    const fromName = isEn.value ? p.evoFrom.nameEn || pokeName(p.evoFrom.id, p.evoFrom.nameZh) : p.evoFrom.nameZh;
+    const cond = isEn.value ? p.evoFrom.condEn || p.evoFrom.cond : p.evoFrom.cond;
+    return tf('由 {name}（{cond}）进化', 'Evolves from {name} ({cond})', { name: fromName, cond });
+  }
+  if (p.evoTo.length) {
+    const targets = p.evoTo
+      .map((e) => {
+        const name = isEn.value ? e.nameEn || pokeName(e.id, e.nameZh) : e.nameZh;
+        const cond = isEn.value ? e.condEn || e.cond : e.cond;
+        return `${name} (${cond})`;
+      })
+      .join(' / ');
+    return tf('可进化为 {targets}', 'Evolves into {targets}', { targets });
+  }
+  if (p.habitats.length) {
+    const list = isEn.value && p.habitatsEn?.length ? p.habitatsEn : p.habitats;
+    return tf('出没：{list}', 'Found in: {list}', { list: list.join(isEn.value ? ', ' : '、') });
+  }
+  if (isEn.value) return p.genusEn || `${regionName(p.region)} Region`;
+  return p.genusZh || `${regionName(p.region)}地区`;
 }
 
 function clearFilters() {
@@ -261,9 +303,9 @@ function clearFilters() {
 <template>
   <div class="dex-wrap">
     <!-- 移动端地区切换（桌面端由顶栏直接切换） -->
-    <div class="pc-tabs pc-mobile-only" role="tablist" aria-label="按地区筛选图鉴" style="margin-bottom: 12px;">
+    <div class="pc-tabs pc-mobile-only" role="tablist" :aria-label="t('按地区筛选图鉴', 'Filter Pokédex by region')" style="margin-bottom: 12px;">
       <button
-        v-for="r in REGION_LIST"
+        v-for="r in regionList"
         :key="r.key"
         type="button"
         role="tab"
@@ -272,16 +314,16 @@ function clearFilters() {
         :class="{ active: regionFilter === r.key }"
         @click="regionFilter = r.key"
       >
-        {{ r.zh }}
+        {{ r.label }}
       </button>
     </div>
 
     <!-- 分类、属性、排序与搜索控制面板 -->
     <div class="pc-panel">
       <div class="dex-controls">
-        <div class="pc-seg" role="group" aria-label="按宝可梦类别筛选">
+        <div class="pc-seg" role="group" :aria-label="t('按宝可梦类别筛选', 'Filter by category')">
           <button
-            v-for="c in CAT_OPTIONS"
+            v-for="c in catOptions"
             :key="c.key"
             type="button"
             class="pc-seg-btn"
@@ -292,26 +334,26 @@ function clearFilters() {
           </button>
         </div>
 
-        <select v-model="typeFilter" class="pc-select" aria-label="按属性筛选">
-          <option value="all">全部属性</option>
-          <option v-for="t in typeList" :key="t.key" :value="t.key">
-            {{ t.zh }}系
+        <select v-model="typeFilter" class="pc-select" :aria-label="t('按属性筛选', 'Filter by type')">
+          <option value="all">{{ t('全部属性', 'All Types') }}</option>
+          <option v-for="tp in typeList" :key="tp.key" :value="tp.key">
+            {{ isEn ? typeName(tp.key, tp.zh) : `${tp.zh}系` }}
           </option>
         </select>
 
-        <select v-model="sortBy" class="pc-select" aria-label="排序方式">
-          <option value="num">按图鉴编号</option>
-          <option value="catch-asc">捕获率 低 → 高</option>
-          <option value="catch-desc">捕获率 高 → 低</option>
-          <option value="bst-desc">种族值 高 → 低</option>
+        <select v-model="sortBy" class="pc-select" :aria-label="t('排序方式', 'Sort by')">
+          <option value="num">{{ t('按图鉴编号', 'By Dex #') }}</option>
+          <option value="catch-asc">{{ t('捕获率 低 → 高', 'Catch Rate Low → High') }}</option>
+          <option value="catch-desc">{{ t('捕获率 高 → 低', 'Catch Rate High → Low') }}</option>
+          <option value="bst-desc">{{ t('种族值 高 → 低', 'Base Stat Total High → Low') }}</option>
         </select>
 
         <input
           v-model="query"
           class="pc-input"
           type="search"
-          placeholder="搜索宝可梦、#编号、招式、道具或地点"
-          aria-label="搜索宝可梦、编号、招式、道具或地点"
+          :placeholder="t('搜索宝可梦、#编号、招式、道具或地点', 'Search Pokémon, #num, move, item, or location')"
+          :aria-label="t('搜索宝可梦、编号、招式、道具或地点', 'Search Pokémon, number, move, item, or location')"
         />
 
         <button
@@ -320,23 +362,28 @@ function clearFilters() {
           class="pc-btn pc-btn-sm"
           @click="clearFilters"
         >
-          清空
+          {{ t('清空', 'Clear') }}
         </button>
       </div>
 
       <div class="dex-status-bar">
         <span class="pc-meta">
-          共匹配 <strong>{{ filteredList.length }}</strong> 只（点击卡片查看六维、进化链与招式）
+          <template v-if="!isEn">
+            共匹配 <strong>{{ filteredList.length }}</strong> 只（点击卡片查看六维、进化链与招式）
+          </template>
+          <template v-else>
+            <strong>{{ filteredList.length }}</strong> matches (click any card for stats, evolutions & moves)
+          </template>
         </span>
         <span class="pc-meta">
-          捕获率按单球基础公式换算（野生上限 60% · 传说 1.18% · 游走 4.0%）
+          {{ t('捕获率按单球基础公式换算（野生上限 60% · 传说 1.18% · 游走 4.0%）', 'Catch rates use base 1-ball formula (Wild cap 60% · Legend 1.18% · Roam 4.0%)') }}
         </span>
       </div>
     </div>
 
     <!-- 图鉴卡片网格 -->
     <div v-if="!visibleList.length" class="pc-empty">
-      没有匹配的宝可梦。清空筛选条件后可查看全部图鉴。
+      {{ t('没有匹配的宝可梦。清空筛选条件后可查看全部图鉴。', 'No matching Pokémon. Clear filters to view full Pokédex.') }}
     </div>
 
     <div v-else class="dex-grid">
@@ -350,7 +397,7 @@ function clearFilters() {
         <div class="dc-top">
           <img
             :src="spriteUrl(p)"
-            :alt="p.nameZh"
+            :alt="displayMonName(p)"
             width="54"
             height="54"
             class="dc-sprite"
@@ -360,20 +407,20 @@ function clearFilters() {
           <div class="dc-info">
             <div class="dc-head">
               <span class="dc-num">#{{ String(p.num).padStart(3, '0') }}</span>
-              <span class="dc-name">{{ p.nameZh }}</span>
+              <span class="dc-name">{{ displayMonName(p) }}</span>
               <span v-if="p.cat !== 'regular'" class="pc-tag dc-cat">{{ catDisplayLabel(p) }}</span>
             </div>
             <div class="dc-types">
               <span
-                v-for="(t, i) in p.types"
-                :key="t"
+                v-for="(tp, i) in p.types"
+                :key="tp"
                 class="pc-type-pill"
-                :data-type="t"
-                :style="{ backgroundColor: getTypeColor(t), color: getTypeTextColor(t) }"
+                :data-type="tp"
+                :style="{ backgroundColor: getTypeColor(tp), color: getTypeTextColor(tp) }"
               >
-                {{ p.typesZh[i] || t }}
+                {{ isEn ? p.typesEn?.[i] || typeName(tp, p.typesZh[i]) : p.typesZh[i] || tp }}
               </span>
-              <span class="pc-meta">{{ REGION_ZH[p.region] }}</span>
+              <span class="pc-meta">{{ regionName(p.region) }}</span>
             </div>
           </div>
         </div>
@@ -383,7 +430,7 @@ function clearFilters() {
             {{ catchLabel(p) }}
           </span>
           <span class="pc-meta">BST <strong>{{ p.bst }}</strong></span>
-          <span class="pc-meta">攻 {{ Math.max(p.stats.atk, p.stats.spa) }} · 速 {{ p.stats.spe }}</span>
+          <span class="pc-meta">{{ t('攻', 'Atk/SpA') }} {{ Math.max(p.stats.atk, p.stats.spa) }} · {{ t('速', 'Spe') }} {{ p.stats.spe }}</span>
         </div>
 
         <div class="dc-summary">{{ briefSummary(p) }}</div>
@@ -392,7 +439,7 @@ function clearFilters() {
 
     <div v-if="hasMore" class="dex-more">
       <button type="button" class="pc-btn" @click="visibleLimit += pageSize">
-        加载更多（已显示 {{ visibleList.length }} / {{ filteredList.length }}）
+        {{ tf('加载更多（已显示 {shown} / {total}）', 'Load more (showing {shown} / {total})', { shown: visibleList.length, total: filteredList.length }) }}
       </button>
     </div>
   </div>

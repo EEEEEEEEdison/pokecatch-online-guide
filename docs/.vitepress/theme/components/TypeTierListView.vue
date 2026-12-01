@@ -11,7 +11,10 @@ import {
 } from '../utils/pageContext';
 import { openQuickDex } from '../utils/quickDex';
 import { getTypeTextColor } from '../utils/typeColor';
+import { useLocale } from '../utils/i18n';
 import PokemonSlot from './PokemonSlot.vue';
+
+const { t, isEn, pokeName, typeName } = useLocale();
 
 interface BucketStats {
   cnt: number[];
@@ -73,25 +76,25 @@ const rawData = typeTiersData as unknown as {
 
 const typeMap = metaData.types as Record<string, { key: string; zh: string; color: string }>;
 
-const BUILD_OPTIONS: { key: TypeBuildKey; label: string }[] = [
-  { key: 'r0', label: '裸 R0' },
-  { key: 'max', label: '满配 R5' }
-];
+const buildOptions = computed<{ key: TypeBuildKey; label: string }[]>(() => [
+  { key: 'r0', label: t('裸 R0', 'Base R0') },
+  { key: 'max', label: t('满配 R5', 'Maxed R5') }
+]);
 
-const CATEGORY_OPTIONS: { key: 'all' | 'regular' | 'legend'; label: string }[] = [
-  { key: 'all', label: '全部' },
-  { key: 'regular', label: '仅常规' },
-  { key: 'legend', label: '仅传说' }
-];
+const categoryOptions = computed<{ key: 'all' | 'regular' | 'legend'; label: string }[]>(() => [
+  { key: 'all', label: t('全部', 'All') },
+  { key: 'regular', label: t('仅常规', 'Regular') },
+  { key: 'legend', label: t('仅传说', 'Legendary') }
+]);
 
-const DIM_OPTIONS: { key: TypeDimKey; label: string }[] = [
-  { key: 'combo', label: '二维综合' },
-  { key: 'dpr', label: '只看输出' },
-  { key: 'surv', label: '只看生存' }
-];
+const dimOptions = computed<{ key: TypeDimKey; label: string }[]>(() => [
+  { key: 'combo', label: t('二维综合', '2D Combo') },
+  { key: 'dpr', label: t('只看输出', 'DPR Only') },
+  { key: 'surv', label: t('只看生存', 'Survival Only') }
+]);
 
-const OFF_LABELS = ['4×', '2×', '1×', '抗'];
-const DEF_LABELS = ['被克', '1×', '抗'];
+const offLabels = computed(() => ['4×', '2×', '1×', t('抗', 'Res')]);
+const defLabels = computed(() => [t('被克', 'Weak'), '1×', t('抗', 'Res')]);
 
 const selectedType = ref<string>(rawData.types?.[0]?.key || 'fire');
 const zoomMode = ref<'full' | 'focus'>('full');
@@ -291,9 +294,9 @@ function onSpriteError(e: Event, mon: TypePokemon) {
 
 function formatTooltip(n: { item: EnrichedItem; rank: number }): string {
   const { mon, profile } = n.item;
-  const offTxt = OFF_LABELS.map((l, i) => `${l}:${profile.off.val[i] ?? '-'}`).join(' / ');
-  const defTxt = DEF_LABELS.map((l, i) => `${l}:${profile.def.val[i] != null ? `${profile.def.val[i]}t` : '-'}`).join(' / ');
-  return `#${n.rank} ${mon.nameZh} · DPR ${profile.dpr} (${offTxt}) · 生存 ${profile.surv}t (${defTxt})`;
+  const offTxt = offLabels.value.map((l, i) => `${l}:${profile.off.val[i] ?? '-'}`).join(' / ');
+  const defTxt = defLabels.value.map((l, i) => `${l}:${profile.def.val[i] != null ? `${profile.def.val[i]}t` : '-'}`).join(' / ');
+  return `#${n.rank} ${pokeName(mon.id, mon.nameZh)} · DPR ${profile.dpr} (${offTxt}) · ${t('生存', 'Surv')} ${profile.surv}t (${defTxt})`;
 }
 
 const maxListDpr = computed(() => Math.max(1, ...activeList.value.map((i) => i.profile.dpr)));
@@ -304,25 +307,25 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
   <div class="tt-wrap">
     <!-- 18 属性选择条 -->
     <div class="pc-panel tt-type-panel">
-      <div class="tt-type-grid" role="tablist" aria-label="切换宝可梦属性">
+      <div class="tt-type-grid" role="tablist" :aria-label="t('切换宝可梦属性', 'Select Pokémon type')">
         <button
-          v-for="t in rawData.types"
-          :key="t.key"
+          v-for="tg in rawData.types"
+          :key="tg.key"
           type="button"
           role="tab"
-          :aria-selected="selectedType === t.key"
+          :aria-selected="selectedType === tg.key"
           class="tt-type-btn"
-          :class="{ active: selectedType === t.key }"
+          :class="{ active: selectedType === tg.key }"
           :style="
-            selectedType === t.key
-              ? { backgroundColor: t.color, borderColor: t.color, color: getTypeTextColor(t.key) }
-              : { '--type-color': t.color }
+            selectedType === tg.key
+              ? { backgroundColor: tg.color, borderColor: tg.color, color: getTypeTextColor(tg.key) }
+              : { '--type-color': tg.color }
           "
-          @click="selectedType = t.key"
+          @click="selectedType = tg.key"
         >
-          <span class="tt-type-dot" :style="{ backgroundColor: selectedType === t.key ? 'currentColor' : t.color }" />
-          <span>{{ t.zh }}</span>
-          <span class="tt-type-cnt">{{ typeBadgeCount(t) }}</span>
+          <span class="tt-type-dot" :style="{ backgroundColor: selectedType === tg.key ? 'currentColor' : tg.color }" />
+          <span>{{ typeName(tg.key, tg.zh) }}</span>
+          <span class="tt-type-cnt">{{ typeBadgeCount(tg) }}</span>
         </button>
       </div>
     </div>
@@ -331,9 +334,9 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
     <div class="pc-panel tt-bar-panel">
       <div class="tt-toolbar">
         <div class="tt-ctrl-group pc-mobile-only">
-          <div class="pc-tabs" role="tablist" aria-label="切换维度视角">
+          <div class="pc-tabs" role="tablist" :aria-label="t('切换维度视角', 'Switch view')">
             <button
-              v-for="opt in DIM_OPTIONS"
+              v-for="opt in dimOptions"
               :key="opt.key"
               type="button"
               class="pc-tab"
@@ -346,9 +349,9 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
         </div>
 
         <div class="tt-ctrl-group pc-mobile-only">
-          <div class="pc-tabs" role="tablist" aria-label="切换养成档位">
+          <div class="pc-tabs" role="tablist" :aria-label="t('切换养成档位', 'Switch build tier')">
             <button
-              v-for="b in BUILD_OPTIONS"
+              v-for="b in buildOptions"
               :key="b.key"
               type="button"
               class="pc-tab"
@@ -361,9 +364,9 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
         </div>
 
         <div class="tt-ctrl-group pc-mobile-only">
-          <div class="pc-tabs" role="tablist" aria-label="按常规或传说筛选">
+          <div class="pc-tabs" role="tablist" :aria-label="t('按常规或传说筛选', 'Filter regular vs legendary')">
             <button
-              v-for="c in CATEGORY_OPTIONS"
+              v-for="c in categoryOptions"
               :key="c.key"
               type="button"
               class="pc-tab"
@@ -376,26 +379,26 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
         </div>
 
         <div v-if="dim === 'combo'" class="tt-ctrl-group">
-          <div class="pc-tabs" role="tablist" aria-label="切换坐标范围">
+          <div class="pc-tabs" role="tablist" :aria-label="t('切换坐标范围', 'Switch plot range')">
             <button type="button" class="pc-tab" :class="{ active: zoomMode === 'full' }" @click="zoomMode = 'full'">
-              全图分布
+              {{ t('全图分布', 'Full Range') }}
             </button>
             <button type="button" class="pc-tab" :class="{ active: zoomMode === 'focus' }" @click="zoomMode = 'focus'">
-              聚焦分布区
+              {{ t('聚焦分布区', 'Zoom Cluster') }}
             </button>
           </div>
         </div>
 
         <div class="tt-legend">
-          <span class="tt-leg-item"><i class="tt-dot ring-leg" />传说 / 幻兽</span>
-          <span class="tt-leg-item"><i class="tt-dot ring-nonleg" />非传说</span>
-          <span class="tt-leg-meta">{{ build === 'max' ? '非传说异色+单味+R5 / 传说单味+R5' : '裸 R0 · Lv.100' }}</span>
+          <span class="tt-leg-item"><i class="tt-dot ring-leg" />{{ t('传说 / 幻兽', 'Legendary / Mythical') }}</span>
+          <span class="tt-leg-item"><i class="tt-dot ring-nonleg" />{{ t('非传说', 'Non-Legendary') }}</span>
+          <span class="tt-leg-meta">{{ build === 'max' ? t('非传说异色+单味+R5 / 传说单味+R5', 'Non-Leg: Shiny+Flavor+R5 / Leg: Flavor+R5') : t('裸 R0 · Lv.100', 'Base R0 · Lv.100') }}</span>
         </div>
       </div>
     </div>
 
     <!-- 1. 二维纯图标散点图（X=输出 DPR, Y=生存回合，点击图标直接跳转图鉴） -->
-    <section v-if="dim === 'combo' && activeList.length" class="pc-panel tt-chart-panel" aria-label="输出与生存二维分布图">
+    <section v-if="dim === 'combo' && activeList.length" class="pc-panel tt-chart-panel" :aria-label="t('输出与生存二维分布图', 'DPR vs Survival 2D plot')">
       <div class="tt-plot-shell">
         <div class="tt-plot-canvas" :style="{ aspectRatio: `${PLOT_W} / ${PLOT_H}` }">
           <svg
@@ -455,16 +458,16 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
             />
 
             <text :x="PLOT_W - PAD_R - 10" :y="PAD_T + 16" text-anchor="end" class="tt-quad-label tt-quad-core-txt">
-              攻守双强
+              {{ t('攻守双强', 'Balanced Powerhouse') }}
             </text>
-            <text :x="PAD_L + 10" :y="PAD_T + 16" text-anchor="start" class="tt-quad-label">高耐偏守</text>
+            <text :x="PAD_L + 10" :y="PAD_T + 16" text-anchor="start" class="tt-quad-label">{{ t('高耐偏守', 'Bulky Tank') }}</text>
             <text :x="PLOT_W - PAD_R - 10" :y="PLOT_H - PAD_B - 10" text-anchor="end" class="tt-quad-label">
-              高攻脆皮
+              {{ t('高攻脆皮', 'Glass Cannon') }}
             </text>
-            <text :x="PAD_L + 10" :y="PLOT_H - PAD_B - 10" text-anchor="start" class="tt-quad-label">双低过渡</text>
+            <text :x="PAD_L + 10" :y="PLOT_H - PAD_B - 10" text-anchor="start" class="tt-quad-label">{{ t('双低过渡', 'Early Transitional') }}</text>
 
             <text :x="(PAD_L + PLOT_W - PAD_R) / 2" :y="PLOT_H - 6" text-anchor="middle" class="tt-axis-title">
-              输出 DPR（每回合加权伤害）→
+              {{ t('输出 DPR（每回合加权伤害）→', 'Output DPR (Weighted Damage / Turn) →') }}
             </text>
             <text
               x="16"
@@ -473,7 +476,7 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
               :transform="`rotate(-90 16 ${(PAD_T + PLOT_H - PAD_B) / 2})`"
               class="tt-axis-title"
             >
-              ↑ 生存能力（等效回合）
+              {{ t('↑ 生存能力（等效回合）', '↑ Survivability (Effective Turns)') }}
             </text>
           </svg>
 
@@ -493,12 +496,12 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
                 zIndex: Math.max(1, activeList.length + 10 - n.rank)
               }"
               :title="formatTooltip(n)"
-              :aria-label="`${n.item.mon.nameZh} 图鉴`"
+              :aria-label="`${pokeName(n.item.mon.id, n.item.mon.nameZh)} ${t('图鉴', 'Dex')}`"
               @click="openQuickDex(n.item.mon.id)"
             >
               <img
                 :src="spriteSrc(n.item.mon)"
-                :alt="n.item.mon.nameZh"
+                :alt="pokeName(n.item.mon.id, n.item.mon.nameZh)"
                 loading="lazy"
                 @error="onSpriteError($event, n.item.mon)"
               />
@@ -509,8 +512,8 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
     </section>
 
     <!-- 2. 榜单列表 -->
-    <section class="pc-panel tt-list-panel" aria-label="属性强度排行榜">
-      <div v-if="!activeList.length" class="tt-empty">当前筛选暂无收录宝可梦</div>
+    <section class="pc-panel tt-list-panel" :aria-label="t('属性强度排行榜', 'Type Strength Leaderboard')">
+      <div v-if="!activeList.length" class="tt-empty">{{ t('当前筛选暂无收录宝可梦', 'No Pokémon match current filter') }}</div>
       <div v-else class="tt-rows">
         <div
           v-for="(item, idx) in activeList"
@@ -523,7 +526,7 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
             <PokemonSlot :id="item.mon.id" :name="item.mon.nameZh" size="sm" variant="avatar" />
             <div class="tt-row-ident">
               <div class="tt-row-name-line">
-                <strong class="tt-name-txt">{{ item.mon.nameZh }}</strong>
+                <strong class="tt-name-txt">{{ pokeName(item.mon.id, item.mon.nameZh) }}</strong>
                 <span
                   v-for="(tz, ti) in item.mon.typesZh"
                   :key="tz"
@@ -533,14 +536,14 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
                     color: getTypeTextColor(typeMap[item.mon.types[ti]]?.color || '#64748b')
                   }"
                 >
-                  {{ tz }}
+                  {{ typeName(item.mon.types[ti], tz) }}
                 </span>
               </div>
               <div class="tt-row-sub">
                 <span>HP {{ item.stats100.maxHp }}</span> ·
-                <span>攻 {{ item.stats100.atk }}</span> ·
-                <span>特攻 {{ item.stats100.spa }}</span> ·
-                <span>速 {{ item.stats100.spe }}</span>
+                <span>{{ t('攻', 'Atk') }} {{ item.stats100.atk }}</span> ·
+                <span>{{ t('特攻', 'SpA') }} {{ item.stats100.spa }}</span> ·
+                <span>{{ t('速', 'Spe') }} {{ item.stats100.spe }}</span>
               </div>
             </div>
           </div>
@@ -550,7 +553,7 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
               <div class="tt-combo-pair">
                 <div class="tt-metric-box">
                   <div class="tt-metric-head">
-                    <span>输出 DPR</span>
+                    <span>{{ t('输出 DPR', 'DPR') }}</span>
                     <b>{{ item.profile.dpr }}</b>
                   </div>
                   <div class="tt-bar-track">
@@ -562,7 +565,7 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
                 </div>
                 <div class="tt-metric-box">
                   <div class="tt-metric-head">
-                    <span>生存回合</span>
+                    <span>{{ t('生存回合', 'Survival') }}</span>
                     <b>{{ item.profile.surv }}t</b>
                   </div>
                   <div class="tt-bar-track">
@@ -577,11 +580,11 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
 
             <template v-else-if="dim === 'dpr'">
               <div class="tt-main-val">
-                <span class="tt-score-lbl">输出 DPR</span>
+                <span class="tt-score-lbl">{{ t('输出 DPR', 'DPR') }}</span>
                 <strong class="tt-score-num">{{ item.profile.dpr }}</strong>
               </div>
               <div class="tt-sub-chips">
-                <span v-for="(lbl, bi) in OFF_LABELS" :key="lbl" class="tt-bd-chip">
+                <span v-for="(lbl, bi) in offLabels" :key="lbl" class="tt-bd-chip">
                   {{ lbl }}
                   <b>{{ item.profile.off.val[bi] ?? '-' }}</b>
                   <i>({{ item.profile.off.cnt[bi] }})</i>
@@ -591,11 +594,11 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
 
             <template v-else>
               <div class="tt-main-val">
-                <span class="tt-score-lbl">生存回合</span>
+                <span class="tt-score-lbl">{{ t('生存回合', 'Survival') }}</span>
                 <strong class="tt-score-num">{{ item.profile.surv }}t</strong>
               </div>
               <div class="tt-sub-chips">
-                <span v-for="(lbl, bi) in DEF_LABELS" :key="lbl" class="tt-bd-chip">
+                <span v-for="(lbl, bi) in defLabels" :key="lbl" class="tt-bd-chip">
                   {{ lbl }}
                   <b>{{ item.profile.def.val[bi] != null ? `${item.profile.def.val[bi]}t` : '-' }}</b>
                   <i>({{ item.profile.def.cnt[bi] }})</i>

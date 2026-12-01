@@ -3,9 +3,6 @@ import { defineConfig } from 'vitepress';
 const base = process.env.SITE_BASE || '/';
 
 export default defineConfig({
-  lang: 'zh-CN',
-  title: 'PokeCatch Online 攻略站',
-  description: 'PokeCatch Online 开荒配队、挂机刷图、全神兽路线与完整图鉴检索',
   base,
   lastUpdated: true,
   cleanUrls: true,
@@ -14,45 +11,140 @@ export default defineConfig({
     ['meta', { name: 'theme-color', content: '#e14d3a' }]
   ],
 
-  themeConfig: {
-    siteTitle: 'PokeCatch 攻略站',
+  locales: {
+    root: {
+      label: '简体中文',
+      lang: 'zh-CN',
+      title: 'PokeCatch Online 攻略站',
+      description: 'PokeCatch Online 开荒配队、挂机刷图、全神兽路线与完整图鉴检索',
+      themeConfig: {
+        siteTitle: 'PokeCatch 攻略站',
+        langMenuLabel: '切换语言',
 
-    nav: [
-      { text: '首页', link: '/' }
-    ],
+        nav: [
+          { text: '首页', link: '/' }
+        ],
 
-    sidebar: [
-      {
-        text: '阵容配队',
-        items: [
-          { text: '地区开荒', link: '/guide/progression-teams' },
-          { text: '挂机资源', link: '/guide/farming' },
-          { text: '从零神兽', link: '/guide/legendary-route' },
-          { text: '神兽挑战', link: '/guide/legendary-challenges' },
-          { text: '宝可方块首领', link: '/guide/bloc-boss' },
-          { text: '地下通道', link: '/guide/underground' },
-          { text: '糖果工厂', link: '/guide/candy-factory' }
-        ]
-      },
-      {
-        text: '优先养成',
-        items: [
-          { text: '异色推荐', link: '/guide/shiny-priority' },
-          { text: '口味优先', link: '/guide/taste-priority' },
-          { text: '进阶优先', link: '/guide/rank-priority' },
-          { text: '属性强度', link: '/guide/type-tier-list' }
-        ]
-      },
-      {
-        text: '数据资料',
-        items: [
-          { text: '图鉴大全', link: '/reference/pokedex' },
-          { text: '游戏城', link: '/reference/casino' },
-          { text: '解密方法', link: '/reference/secrets' }
-        ]
+        sidebar: [
+          {
+            text: '阵容配队',
+            items: [
+              { text: '地区开荒', link: '/guide/progression-teams' },
+              { text: '挂机资源', link: '/guide/farming' },
+              { text: '从零神兽', link: '/guide/legendary-route' },
+              { text: '神兽挑战', link: '/guide/legendary-challenges' },
+              { text: '宝可方块首领', link: '/guide/bloc-boss' },
+              { text: '地下通道', link: '/guide/underground' },
+              { text: '糖果工厂', link: '/guide/candy-factory' }
+            ]
+          },
+          {
+            text: '优先养成',
+            items: [
+              { text: '异色推荐', link: '/guide/shiny-priority' },
+              { text: '口味优先', link: '/guide/taste-priority' },
+              { text: '进阶优先', link: '/guide/rank-priority' },
+              { text: '属性强度', link: '/guide/type-tier-list' }
+            ]
+          },
+          {
+            text: '数据资料',
+            items: [
+              { text: '图鉴大全', link: '/reference/pokedex' },
+              { text: '游戏城', link: '/reference/casino' },
+              { text: '解密方法', link: '/reference/secrets' }
+            ]
+          }
+        ],
+
+        outline: {
+          level: [2, 3],
+          label: '本页目录'
+        },
+
+        docFooter: {
+          prev: '上一篇',
+          next: '下一篇'
+        },
+
+        lastUpdated: {
+          text: '最近更新'
+        },
+
+        returnToTopLabel: '回到顶部',
+        sidebarMenuLabel: '目录',
+        darkModeSwitchLabel: '主题切换'
       }
-    ],
+    },
 
+    en: {
+      label: 'English',
+      lang: 'en-US',
+      link: '/en/',
+      title: 'PokeCatch Online Guide',
+      description: 'PokeCatch Online progression teams, AFK farming, full legendary route, and complete Pokédex search',
+      themeConfig: {
+        siteTitle: 'PokeCatch Guide',
+        langMenuLabel: 'Language',
+
+        nav: [
+          { text: 'Home', link: '/en/' }
+        ],
+
+        sidebar: [
+          {
+            text: 'Team Guides',
+            items: [
+              { text: 'Progression', link: '/en/guide/progression-teams' },
+              { text: 'AFK Farming', link: '/en/guide/farming' },
+              { text: 'Zero-to-All Route', link: '/en/guide/legendary-route' },
+              { text: 'Legendary Bosses', link: '/en/guide/legendary-challenges' },
+              { text: 'Pokéblock Boss', link: '/en/guide/bloc-boss' },
+              { text: 'Underground', link: '/en/guide/underground' },
+              { text: 'Candy Factory', link: '/en/guide/candy-factory' }
+            ]
+          },
+          {
+            text: 'Priority & Tiers',
+            items: [
+              { text: 'Shiny Priority', link: '/en/guide/shiny-priority' },
+              { text: 'Taste Priority', link: '/en/guide/taste-priority' },
+              { text: 'Rank Priority', link: '/en/guide/rank-priority' },
+              { text: 'Type Tier List', link: '/en/guide/type-tier-list' }
+            ]
+          },
+          {
+            text: 'Reference',
+            items: [
+              { text: 'Pokédex', link: '/en/reference/pokedex' },
+              { text: 'Game Corner', link: '/en/reference/casino' },
+              { text: 'Secrets & Puzzles', link: '/en/reference/secrets' }
+            ]
+          }
+        ],
+
+        outline: {
+          level: [2, 3],
+          label: 'On this page'
+        },
+
+        docFooter: {
+          prev: 'Previous page',
+          next: 'Next page'
+        },
+
+        lastUpdated: {
+          text: 'Last updated'
+        },
+
+        returnToTopLabel: 'Back to top',
+        sidebarMenuLabel: 'Menu',
+        darkModeSwitchLabel: 'Appearance'
+      }
+    }
+  },
+
+  themeConfig: {
     search: {
       provider: 'local',
       options: {
@@ -81,40 +173,43 @@ export default defineConfig({
             }
           }
         },
-        translations: {
-          button: {
-            buttonText: '搜索攻略',
-            buttonAriaLabel: '搜索攻略'
+        locales: {
+          root: {
+            translations: {
+              button: {
+                buttonText: '搜索攻略',
+                buttonAriaLabel: '搜索攻略'
+              },
+              modal: {
+                noResultsText: '没有找到相关内容',
+                resetButtonTitle: '清空搜索',
+                footer: {
+                  selectText: '选择',
+                  navigateText: '切换',
+                  closeText: '关闭'
+                }
+              }
+            }
           },
-          modal: {
-            noResultsText: '没有找到相关内容',
-            resetButtonTitle: '清空搜索',
-            footer: {
-              selectText: '选择',
-              navigateText: '切换',
-              closeText: '关闭'
+          en: {
+            translations: {
+              button: {
+                buttonText: 'Search Guide',
+                buttonAriaLabel: 'Search Guide'
+              },
+              modal: {
+                noResultsText: 'No results found',
+                resetButtonTitle: 'Reset search',
+                footer: {
+                  selectText: 'to select',
+                  navigateText: 'to navigate',
+                  closeText: 'to close'
+                }
+              }
             }
           }
         }
       }
-    },
-
-    outline: {
-      level: [2, 3],
-      label: '本页目录'
-    },
-
-    docFooter: {
-      prev: '上一篇',
-      next: '下一篇'
-    },
-
-    lastUpdated: {
-      text: '最近更新'
-    },
-
-    returnToTopLabel: '回到顶部',
-    sidebarMenuLabel: '目录',
-    darkModeSwitchLabel: '主题切换'
+    }
   }
 });

@@ -6,14 +6,23 @@ import pokedexFull from '../../data/pokedex-full.json';
 import challengesData from '../../data/legend-challenges.json';
 import { initTeamIconSize, teamIconSize, type TeamIconSizeKey } from '../utils/pageContext';
 import { openQuickDex } from '../utils/quickDex';
+import { useLocale } from '../utils/i18n';
+import { useDomainI18n } from '../utils/domainI18n';
 import PokemonSlot from './PokemonSlot.vue';
 import TeamAvatarStrip from './TeamAvatarStrip.vue';
 
+const { isEn, t, tf, localePath, pokeName, regionName } = useLocale();
+const { trCostText } = useDomainI18n();
+
 type LegendSpawnInfo = {
   place: string;
+  placeEn?: string;
   roamChapters?: string;
+  roamChaptersEn?: string;
   env: string;
+  envEn?: string;
   cond: string;
+  condEn?: string;
   elite: string;
 };
 
@@ -26,6 +35,19 @@ for (const entry of (pokedexFull as { list?: { id: number; legendInfo?: LegendSp
 
 function getSpawnInfo(foeId: number): LegendSpawnInfo | null {
   return legendInfoMap.get(foeId) || null;
+}
+
+function spawnPlace(info: LegendSpawnInfo) {
+  return isEn.value ? info.placeEn || info.place : info.place;
+}
+function spawnRoam(info: LegendSpawnInfo) {
+  return isEn.value ? info.roamChaptersEn || info.roamChapters : info.roamChapters;
+}
+function spawnEnv(info: LegendSpawnInfo) {
+  return isEn.value ? info.envEn || info.env : info.env;
+}
+function spawnCond(info: LegendSpawnInfo) {
+  return isEn.value ? info.condEn || info.cond : info.cond;
 }
 
 function hasEnvLimit(info: LegendSpawnInfo | null): boolean {
@@ -41,16 +63,14 @@ function hasExtraSpawnRule(info: LegendSpawnInfo | null): boolean {
 }
 
 function showRoamChapters(info: LegendSpawnInfo | null): boolean {
-  return Boolean(info?.roamChapters && !info.place.includes(info.roamChapters));
-}
-
-function dexHref(id: number): string {
-  return withBase(`/reference/pokedex?id=${id}`);
+  const roam = info ? spawnRoam(info) : undefined;
+  const place = info ? spawnPlace(info) : '';
+  return Boolean(roam && !place.includes(roam));
 }
 
 function challengeHref(id: number, diff?: string): string {
   const qs = diff ? `boss=${id}&diff=${diff}` : `boss=${id}`;
-  return withBase(`/guide/legendary-challenges?${qs}`);
+  return withBase(localePath(`/guide/legendary-challenges?${qs}`));
 }
 
 type ChallengeMonBuild = { lbl: string };
@@ -73,62 +93,78 @@ type ChallengeBossEntry = {
 };
 
 const ELITE_PREREQ_SPECS = [
-  { key: 'elite_487_1', foeId: 487, diff: '1', diffLabel: '精英 I', bossName: '骑拉帝纳', unlockName: '起源骑拉帝纳' },
-  { key: 'elite_644_1', foeId: 644, diff: '1', diffLabel: '精英 I', bossName: '捷克罗姆', unlockName: '暗黑酋雷姆' },
-  { key: 'elite_643_1', foeId: 643, diff: '1', diffLabel: '精英 I', bossName: '莱希拉姆', unlockName: '焰白酋雷姆' },
-  { key: 'elite_649_1', foeId: 649, diff: '1', diffLabel: '精英 I', bossName: '盖诺赛克特', unlockName: '火焰卡带' },
-  { key: 'elite_649_2', foeId: 649, diff: '2', diffLabel: '精英 II', bossName: '盖诺赛克特', unlockName: '水流卡带' },
-  { key: 'elite_649_3', foeId: 649, diff: '3', diffLabel: '精英 III', bossName: '盖诺赛克特', unlockName: '闪电卡带' },
-  { key: 'elite_649_4', foeId: 649, diff: '4', diffLabel: '精英 IV', bossName: '盖诺赛克特', unlockName: '冰冻卡带' }
+  { key: 'elite_487_1', foeId: 487, diff: '1', diffLabelZh: '精英 I', diffLabelEn: 'Elite I', bossNameZh: '骑拉帝纳', unlockNameZh: '起源骑拉帝纳', unlockId: 48701, unlockItemEn: '' },
+  { key: 'elite_644_1', foeId: 644, diff: '1', diffLabelZh: '精英 I', diffLabelEn: 'Elite I', bossNameZh: '捷克罗姆', unlockNameZh: '暗黑酋雷姆', unlockId: 64601, unlockItemEn: '' },
+  { key: 'elite_643_1', foeId: 643, diff: '1', diffLabelZh: '精英 I', diffLabelEn: 'Elite I', bossNameZh: '莱希拉姆', unlockNameZh: '焰白酋雷姆', unlockId: 64602, unlockItemEn: '' },
+  { key: 'elite_649_1', foeId: 649, diff: '1', diffLabelZh: '精英 I', diffLabelEn: 'Elite I', bossNameZh: '盖诺赛克特', unlockNameZh: '火焰卡带', unlockId: 64903, unlockItemEn: 'Burn Drive' },
+  { key: 'elite_649_2', foeId: 649, diff: '2', diffLabelZh: '精英 II', diffLabelEn: 'Elite II', bossNameZh: '盖诺赛克特', unlockNameZh: '水流卡带', unlockId: 64901, unlockItemEn: 'Douse Drive' },
+  { key: 'elite_649_3', foeId: 649, diff: '3', diffLabelZh: '精英 III', diffLabelEn: 'Elite III', bossNameZh: '盖诺赛克特', unlockNameZh: '闪电卡带', unlockId: 64902, unlockItemEn: 'Shock Drive' },
+  { key: 'elite_649_4', foeId: 649, diff: '4', diffLabelZh: '精英 IV', diffLabelEn: 'Elite IV', bossNameZh: '盖诺赛克特', unlockNameZh: '冰冻卡带', unlockId: 64904, unlockItemEn: 'Chill Drive' }
 ] as const;
 
 const challengeBossMap = new Map<number, ChallengeBossEntry>(
   ((challengesData as unknown as { bosses?: ChallengeBossEntry[] }).bosses || []).map((b) => [b.foeId, b])
 );
 
-const liveElitePrereqs = ELITE_PREREQ_SPECS.map((spec) => {
-  const bucket = challengeBossMap.get(spec.foeId)?.elites?.[spec.diff];
-  const top = bucket?.top10?.[0];
-  return {
-    ...spec,
-    minCost: bucket?.minCostSummary || bucket?.minTierLabel || '-',
-    winRate: top?.winRate ?? 0,
-    avgTurns: top?.avgTurns ?? 0,
-    isZeroLegend: Boolean(top?.isZeroLegend),
-    ids: top?.ids ?? [],
-    namesZh: top?.namesZh ?? [],
-    captions: top?.monBuilds?.map((b) => b.lbl) ?? []
-  };
-});
+const liveElitePrereqs = computed(() =>
+  ELITE_PREREQ_SPECS.map((spec) => {
+    const bucket = challengeBossMap.get(spec.foeId)?.elites?.[spec.diff];
+    const top = bucket?.top10?.[0];
+    const rawCost = bucket?.minCostSummary || bucket?.minTierLabel || '-';
+    return {
+      ...spec,
+      diffLabel: isEn.value ? spec.diffLabelEn : spec.diffLabelZh,
+      bossName: pokeName(spec.foeId, spec.bossNameZh),
+      unlockName: isEn.value ? spec.unlockItemEn || pokeName(spec.unlockId) : spec.unlockNameZh,
+      minCost: trCostText(rawCost),
+      winRate: top?.winRate ?? 0,
+      avgTurns: top?.avgTurns ?? 0,
+      isZeroLegend: Boolean(top?.isZeroLegend),
+      ids: top?.ids ?? [],
+      namesZh: top?.namesZh ?? [],
+      captions: (top?.monBuilds?.map((b) => trCostText(b.lbl)) ?? [])
+    };
+  })
+);
 
-const ICON_SIZES: { key: TeamIconSizeKey; label: string }[] = [
-  { key: 'sm', label: '小' },
-  { key: 'md', label: '中' },
-  { key: 'lg', label: '大' }
+const ICON_SIZES: { key: TeamIconSizeKey; zh: string; en: string }[] = [
+  { key: 'sm', zh: '小', en: 'S' },
+  { key: 'md', zh: '中', en: 'M' },
+  { key: 'lg', zh: '大', en: 'L' }
 ];
 
 const STORAGE_KEY = 'pc-snowball-caught-v1';
+const REGION_KEYS = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova'] as const;
 
-const REGION_ZH: Record<string, string> = {
-  kanto: '关都',
-  johto: '城都',
-  hoenn: '丰缘',
-  sinnoh: '神奥',
-  unova: '合众'
-};
-
-const STARTER_NOTES: Record<number, string> = {
-  212: '飞天螳螂（关都狩猎地带全季节常驻）金属膜进化；同为虫/钢，完美无季节平替骑士蜗牛',
-  589: '季节限定虫/钢高爆发（仅秋季盖盖虫）；普通季节请直接用全季节常驻方案',
-  625: '第 1 波破冰核心：恶系免疫超能，稳压超能游走与湖神',
-  248: '前期破冰 + 凤王主力，后期复用精英 I 骑拉帝纳 / 莱希拉姆',
-  464: '把凤王与雷电系胜率拉满，后期复用精英 I 捷克罗姆 / 莱希拉姆'
+const STARTER_NOTES: Record<number, { zh: string; en: string }> = {
+  212: {
+    zh: '飞天螳螂（关都狩猎地带全季节常驻）金属膜进化；同为虫/钢，完美无季节平替骑士蜗牛',
+    en: 'Scyther (Kanto Safari Zone year-round) + Metal Coat; year-round Bug/Steel swap for Escavalier'
+  },
+  589: {
+    zh: '季节限定虫/钢高爆发（仅秋季盖盖虫）；普通季节请直接用全季节常驻方案',
+    en: 'Seasonal Bug/Steel burst (Autumn-only Karrablast); use All-Season plan otherwise'
+  },
+  625: {
+    zh: '第 1 波破冰核心：恶系免疫超能，稳压超能游走与湖神',
+    en: 'Wave 1 icebreaker: Dark immunity shuts down Psychic roamers and Lake Trio'
+  },
+  248: {
+    zh: '前期破冰 + 凤王主力，后期复用精英 I 骑拉帝纳 / 莱希拉姆',
+    en: 'Early icebreaker + Ho-Oh carry; reused for Elite I Giratina / Reshiram'
+  },
+  464: {
+    zh: '把凤王与雷电系胜率拉满，后期复用精英 I 捷克罗姆 / 莱希拉姆',
+    en: 'Locks Ho-Oh & Electric bosses at high win rate; reused for Elite I Zekrom / Reshiram'
+  }
 };
 
 type PlanEntry = {
   id: string;
   label: string;
+  labelEn?: string;
   note: string;
+  noteEn?: string;
   starters: { ids: number[]; namesZh: string[]; minStepWinRate: number };
   mainSteps: typeof snowballData.mainSteps;
   specialSteps: typeof snowballData.specialSteps;
@@ -261,8 +297,8 @@ const filteredMainSteps = computed(() => {
     }
     if (normalizedQuery.value) {
       const q = normalizedQuery.value;
-      const hitTarget = s.nameZh.toLowerCase().includes(q);
-      const hitTeam = s.teamNamesZh.some((n) => n.toLowerCase().includes(q));
+      const hitTarget = s.nameZh.toLowerCase().includes(q) || pokeName(s.foeId).toLowerCase().includes(q);
+      const hitTeam = s.teamIds.some((id, idx) => (s.teamNamesZh[idx] || '').toLowerCase().includes(q) || pokeName(id).toLowerCase().includes(q));
       if (!hitTarget && !hitTeam) return false;
     }
     return true;
@@ -352,8 +388,8 @@ const filteredSpecialSteps = computed(() => {
     if (statusFilter.value === 'uncaught' && caughtSet.value.has(s.foeId)) return false;
     if (normalizedQuery.value) {
       const q = normalizedQuery.value;
-      const hitTarget = s.nameZh.toLowerCase().includes(q);
-      const hitTeam = s.teamNamesZh.some((n) => n.toLowerCase().includes(q));
+      const hitTarget = s.nameZh.toLowerCase().includes(q) || pokeName(s.foeId).toLowerCase().includes(q);
+      const hitTeam = s.teamIds.some((id, idx) => (s.teamNamesZh[idx] || '').toLowerCase().includes(q) || pokeName(id).toLowerCase().includes(q));
       if (!hitTarget && !hitTeam) return false;
     }
     return true;
@@ -386,7 +422,7 @@ function resetProgress() {
     <!-- 第一阶段：方案切换 + 4 只核心起步非传说 -->
     <div class="pc-panel">
       <div v-if="plans.length > 1" class="plan-switcher">
-        <div class="pc-seg" role="tablist" aria-label="选择起步方案">
+        <div class="pc-seg" role="tablist" :aria-label="t('选择起步方案', 'Select Starter Plan')">
           <button
             v-for="p in plans"
             :key="p.id"
@@ -397,28 +433,32 @@ function resetProgress() {
             :class="{ active: selectedPlanId === p.id }"
             @click="selectedPlanId = p.id"
           >
-            {{ p.label }}
+            {{ isEn ? p.labelEn || p.label : p.label }}
           </button>
         </div>
-        <span v-if="currentPlan.note" class="pc-meta">{{ currentPlan.note }}</span>
+        <span v-if="currentPlan.note" class="pc-meta">{{ isEn ? currentPlan.noteEn || currentPlan.note : currentPlan.note }}</span>
       </div>
 
       <div class="pc-hero-banner" style="margin-bottom: 14px;">
         <div>
-          <div class="pc-meta">第 1 阶段 · 零传说起步（共 {{ allWaveNumbers.length }} 波推平 53 只）</div>
-          <h3 class="banner-title">先练满这 {{ currentPlan.starters.ids.length }} 只非传说，即可滚通 53 只无精英锁神兽</h3>
+          <div class="pc-meta">
+            {{ tf('第 1 阶段 · 零传说起步（共 {w} 波推平 53 只）', 'Stage 1 · 0-Legendary Start ({w} waves for 53 bosses)', { w: allWaveNumbers.length }) }}
+          </div>
+          <h3 class="banner-title">
+            {{ tf('先练满这 {n} 只非传说，即可滚通 53 只无精英锁神兽', 'Train these {n} regular Pokémon to snowball all 53 un-gated Legendaries', { n: currentPlan.starters.ids.length }) }}
+          </h3>
         </div>
         <div class="pc-kpi-row">
           <div class="pc-kpi">
-            <div class="pc-kpi-label">起步非传说</div>
-            <div class="pc-kpi-val">{{ currentPlan.starters.ids.length }} 只</div>
+            <div class="pc-kpi-label">{{ t('起步非传说', 'Starters') }}</div>
+            <div class="pc-kpi-val">{{ tf('{n} 只', '{n}', { n: currentPlan.starters.ids.length }) }}</div>
           </div>
           <div class="pc-kpi">
-            <div class="pc-kpi-label">总波次</div>
-            <div class="pc-kpi-val">{{ allWaveNumbers.length }} 波</div>
+            <div class="pc-kpi-label">{{ t('总波次', 'Total Waves') }}</div>
+            <div class="pc-kpi-val">{{ tf('{w} 波', '{w}', { w: allWaveNumbers.length }) }}</div>
           </div>
           <div class="pc-kpi">
-            <div class="pc-kpi-label">53 步最低胜率</div>
+            <div class="pc-kpi-label">{{ t('53 步最低胜率', 'Min Win Rate (53)') }}</div>
             <div class="pc-kpi-val ok">{{ currentPlan.starters.minStepWinRate }}%</div>
           </div>
         </div>
@@ -429,11 +469,11 @@ function resetProgress() {
           v-for="(id, idx) in currentPlan.starters.ids"
           :key="`${currentPlan.id}-${id}`"
           :id="id"
-          :name="currentPlan.starters.namesZh[idx]"
+          :name="pokeName(id, currentPlan.starters.namesZh[idx])"
           :slot-no="idx + 1"
-          badge-text="起步必练"
+          :badge-text="t('起步必练', 'Core')"
           badge-tone="ok"
-          :sub-text="STARTER_NOTES[id]"
+          :sub-text="STARTER_NOTES[id] ? (isEn ? STARTER_NOTES[id].en : STARTER_NOTES[id].zh) : ''"
           variant="card"
         />
       </div>
@@ -443,8 +483,10 @@ function resetProgress() {
     <div class="pc-panel">
       <div class="progress-head">
         <div class="progress-kpi">
-          <span class="progress-main">捕获进度 {{ caughtCount }} / {{ totalTargets }}（{{ progressPct }}%）</span>
-          <span class="pc-badge pc-badge-ok">当前可打 {{ readyNowCount }} 只</span>
+          <span class="progress-main">
+            {{ tf('捕获进度 {c} / {tot}（{pct}%）', 'Caught {c} / {tot} ({pct}%)', { c: caughtCount, tot: totalTargets, pct: progressPct }) }}
+          </span>
+          <span class="pc-badge pc-badge-ok">{{ tf('当前可打 {n} 只', '{n} Ready Now', { n: readyNowCount }) }}</span>
         </div>
 
         <div class="reset-box">
@@ -455,16 +497,16 @@ function resetProgress() {
               :disabled="caughtCount === 0"
               @click="confirmReset = true"
             >
-              重置进度
+              {{ t('重置进度', 'Reset Progress') }}
             </button>
           </template>
           <template v-else>
-            <span class="reset-warn">清空本地捕获记录，无法恢复</span>
+            <span class="reset-warn">{{ t('清空本地捕获记录，无法恢复', 'Clears local progress — cannot undo') }}</span>
             <button type="button" class="pc-btn pc-btn-sm pc-btn-danger" @click="resetProgress">
-              确认重置
+              {{ t('确认重置', 'Confirm Reset') }}
             </button>
             <button type="button" class="pc-btn pc-btn-sm" @click="confirmReset = false">
-              取消
+              {{ t('取消', 'Cancel') }}
             </button>
           </template>
         </div>
@@ -475,7 +517,7 @@ function resetProgress() {
       </div>
 
       <div class="filter-bar">
-        <div class="pc-seg" role="tablist" aria-label="按捕获状态筛选">
+        <div class="pc-seg" role="tablist" :aria-label="t('按捕获状态筛选', 'Filter by Catch Status')">
           <button
             type="button"
             role="tab"
@@ -484,7 +526,7 @@ function resetProgress() {
             :class="{ active: statusFilter === 'all' }"
             @click="statusFilter = 'all'"
           >
-            全部 60
+            {{ t('全部 60', 'All 60') }}
           </button>
           <button
             type="button"
@@ -494,7 +536,7 @@ function resetProgress() {
             :class="{ active: statusFilter === 'ready' }"
             @click="statusFilter = 'ready'"
           >
-            阵容已齐（{{ readyNowCount }}）
+            {{ tf('阵容已齐（{n}）', 'Ready ({n})', { n: readyNowCount }) }}
           </button>
           <button
             type="button"
@@ -504,22 +546,22 @@ function resetProgress() {
             :class="{ active: statusFilter === 'uncaught' }"
             @click="statusFilter = 'uncaught'"
           >
-            未捕获（{{ totalTargets - caughtCount }}）
+            {{ tf('未捕获（{n}）', 'Uncaught ({n})', { n: totalTargets - caughtCount }) }}
           </button>
         </div>
 
-        <select v-model="waveFilter" class="pc-select" aria-label="按波次筛选">
-          <option value="all">全部波次（#1~#60）</option>
+        <select v-model="waveFilter" class="pc-select" :aria-label="t('按波次筛选', 'Filter by Wave')">
+          <option value="all">{{ t('全部波次（#1~#60）', 'All Waves (#1–#60)') }}</option>
           <option v-for="w in allWaveNumbers" :key="w" :value="`w-${w}`">
-            第 {{ w }} 波
+            {{ tf('第 {w} 波', 'Wave {w}', { w }) }}
           </option>
-          <option value="stage-3">第 3 阶段（#54~#60 特殊形态）</option>
+          <option value="stage-3">{{ t('第 3 阶段（#54~#60 特殊形态）', 'Stage 3 (#54–#60 Special Forms)') }}</option>
         </select>
 
-        <select v-model="regionFilter" class="pc-select" aria-label="按地区筛选">
-          <option value="all">全部地区</option>
-          <option v-for="(zh, key) in REGION_ZH" :key="key" :value="key">
-            {{ zh }}
+        <select v-model="regionFilter" class="pc-select" :aria-label="t('按地区筛选', 'Filter by Region')">
+          <option value="all">{{ t('全部地区', 'All Regions') }}</option>
+          <option v-for="key in REGION_KEYS" :key="key" :value="key">
+            {{ regionName(key) }}
           </option>
         </select>
 
@@ -527,12 +569,12 @@ function resetProgress() {
           v-model="query"
           class="pc-input"
           type="search"
-          placeholder="筛选路线中的神兽或队员名"
-          aria-label="筛选路线中的神兽或队员名"
+          :placeholder="t('筛选路线中的神兽或队员名', 'Search boss or team member')"
+          :aria-label="t('筛选路线中的神兽或队员名', 'Search boss or team member')"
         />
 
         <button v-if="isFiltering" type="button" class="pc-btn" @click="clearFilters">
-          清空筛选
+          {{ t('清空筛选', 'Clear') }}
         </button>
 
         <button
@@ -541,7 +583,7 @@ function resetProgress() {
           class="pc-btn"
           @click="toggleExpandAll"
         >
-          {{ expandAllOverride ? '仅展开阵容已齐波次' : '展开全部波次' }}
+          {{ expandAllOverride ? t('仅展开阵容已齐波次', 'Expand Ready Waves Only') : t('展开全部波次', 'Expand All Waves') }}
         </button>
       </div>
 
@@ -549,12 +591,12 @@ function resetProgress() {
       <div v-if="waveFilter !== 'stage-3'" class="stage-block">
         <div class="stage-head">
           <div class="stage-head-left">
-            <span class="stage-title">第二阶段：53 只无精英锁神兽分波路线</span>
-            <span class="pc-meta">显示 {{ filteredMainSteps.length }} 步</span>
+            <span class="stage-title">{{ t('第二阶段：53 只无精英锁神兽分波路线', 'Stage 2: 53 Un-gated Legendaries by Wave') }}</span>
+            <span class="pc-meta">{{ tf('显示 {n} 步', 'Showing {n}', { n: filteredMainSteps.length }) }}</span>
           </div>
           <div class="size-control">
-            <span class="pc-meta">图标</span>
-            <div class="pc-seg" role="group" aria-label="配队图标尺寸">
+            <span class="pc-meta">{{ t('图标', 'Size') }}</span>
+            <div class="pc-seg" role="group" :aria-label="t('配队图标尺寸', 'Team icon size')">
               <button
                 v-for="sz in ICON_SIZES"
                 :key="sz.key"
@@ -563,14 +605,14 @@ function resetProgress() {
                 :class="{ active: teamIconSize === sz.key }"
                 @click="teamIconSize = sz.key"
               >
-                {{ sz.label }}
+                {{ isEn ? sz.en : sz.zh }}
               </button>
             </div>
           </div>
         </div>
 
         <div v-if="!waveGroups.length" class="pc-empty">
-          没有符合条件的神兽步骤。清空筛选条件后可查看全部 53 步路线。
+          {{ t('没有符合条件的神兽步骤。清空筛选条件后可查看全部 53 步路线。', 'No matching steps. Clear filters to view all 53 steps.') }}
         </div>
 
         <div v-else class="wave-list">
@@ -582,10 +624,10 @@ function resetProgress() {
               @click="toggleWave(grp.key)"
             >
               <span class="wave-caret" :class="{ open: isWaveOpen(grp.key) }">▸</span>
-              <span class="wave-name">第 {{ grp.wave }} 波</span>
-              <span class="pc-meta">{{ grp.caught }} / {{ grp.steps.length }} 已捕获</span>
-              <span v-if="grp.allDone" class="pc-badge pc-badge-ok">本波完成</span>
-              <span v-else-if="grp.ready > 0" class="pc-badge pc-badge-ok">阵容已齐 {{ grp.ready }} 只</span>
+              <span class="wave-name">{{ tf('第 {w} 波', 'Wave {w}', { w: grp.wave }) }}</span>
+              <span class="pc-meta">{{ tf('{c} / {tot} 已捕获', '{c} / {tot} caught', { c: grp.caught, tot: grp.steps.length }) }}</span>
+              <span v-if="grp.allDone" class="pc-badge pc-badge-ok">{{ t('本波完成', 'Complete') }}</span>
+              <span v-else-if="grp.ready > 0" class="pc-badge pc-badge-ok">{{ tf('阵容已齐 {n} 只', '{n} Ready', { n: grp.ready }) }}</span>
             </button>
 
             <div v-if="isWaveOpen(grp.key)" class="wave-rows">
@@ -608,10 +650,10 @@ function resetProgress() {
                       :checked="true"
                       @change="toggleCaught(s.foeId)"
                     />
-                    <span class="caught-name">#{{ s.step }} {{ s.nameZh }}</span>
-                    <span class="pc-badge pc-badge-ok">已捕获</span>
+                    <span class="caught-name">#{{ s.step }} {{ pokeName(s.foeId, s.nameZh) }}</span>
+                    <span class="pc-badge pc-badge-ok">{{ t('已捕获', 'Caught') }}</span>
                     <span class="pc-meta">
-                      {{ REGION_ZH[s.region] || s.region }}{{ s.kind === 'roam' ? ' · 游走' : '' }} · 胜率 {{ s.winRate }}%
+                      {{ regionName(s.region) }}{{ s.kind === 'roam' ? t(' · 游走', ' · Roaming') : '' }} · {{ tf('胜率 {r}%', 'Win {r}%', { r: s.winRate }) }}
                     </span>
                   </label>
                 </template>
@@ -623,14 +665,14 @@ function resetProgress() {
                       <input
                         type="checkbox"
                         class="step-checkbox"
-                        :aria-label="`标记 ${s.nameZh} 为已捕获`"
+                        :aria-label="tf('标记 {name} 为已捕获', 'Mark {name} as caught', { name: pokeName(s.foeId, s.nameZh) })"
                         :checked="false"
                         @change="toggleCaught(s.foeId)"
                       />
                       <PokemonSlot
                         :id="s.foeId"
-                        :name="s.nameZh"
-                        :sub-text="`#${s.step} · ${REGION_ZH[s.region] || s.region}${s.kind === 'roam' ? ' · 游走' : ''}`"
+                        :name="pokeName(s.foeId, s.nameZh)"
+                        :sub-text="`#${s.step} · ${regionName(s.region)}${s.kind === 'roam' ? t(' · 游走', ' · Roaming') : ''}`"
                         variant="inline"
                       />
                     </div>
@@ -640,9 +682,9 @@ function resetProgress() {
                         class="pc-badge"
                         :class="s.winRate >= 90 ? 'pc-badge-ok' : 'pc-badge-warn'"
                       >
-                        胜率 {{ s.winRate }}%
+                        {{ tf('胜率 {r}%', 'Win {r}%', { r: s.winRate }) }}
                       </span>
-                      <span class="pc-meta">{{ s.avgTurns }} 回合</span>
+                      <span class="pc-meta">{{ tf('{n} 回合', '{n} turns', { n: s.avgTurns }) }}</span>
                     </div>
 
                     <div
@@ -651,29 +693,29 @@ function resetProgress() {
                       :class="{ 'has-rule': hasExtraSpawnRule(getSpawnInfo(s.foeId)) }"
                     >
                       <span class="spawn-chip loc">
-                        <span class="spawn-chip-k">地点</span>
-                        <strong>{{ getSpawnInfo(s.foeId)!.place }}</strong>
+                        <span class="spawn-chip-k">{{ t('地点', 'Location') }}</span>
+                        <strong>{{ spawnPlace(getSpawnInfo(s.foeId)!) }}</strong>
                       </span>
                       <span v-if="showRoamChapters(getSpawnInfo(s.foeId))" class="spawn-chip loc">
-                        <span class="spawn-chip-k">游走刷新</span>
-                        <strong>{{ getSpawnInfo(s.foeId)!.roamChapters }}</strong>
+                        <span class="spawn-chip-k">{{ t('游走刷新', 'Roam Ch.') }}</span>
+                        <strong>{{ spawnRoam(getSpawnInfo(s.foeId)!) }}</strong>
                       </span>
                       <span v-if="hasEnvLimit(getSpawnInfo(s.foeId))" class="spawn-chip env">
-                        <span class="spawn-chip-k">天气/时段</span>
-                        <strong>{{ getSpawnInfo(s.foeId)!.env }}</strong>
+                        <span class="spawn-chip-k">{{ t('天气/时段', 'Weather/Time') }}</span>
+                        <strong>{{ spawnEnv(getSpawnInfo(s.foeId)!) }}</strong>
                       </span>
                       <span v-if="hasCondLimit(getSpawnInfo(s.foeId))" class="spawn-chip cond">
-                        <span class="spawn-chip-k">出现条件</span>
-                        <strong>{{ getSpawnInfo(s.foeId)!.cond }}</strong>
+                        <span class="spawn-chip-k">{{ t('出现条件', 'Unlock') }}</span>
+                        <strong>{{ spawnCond(getSpawnInfo(s.foeId)!) }}</strong>
                       </span>
                       <span v-else-if="!hasEnvLimit(getSpawnInfo(s.foeId))" class="spawn-chip open">
-                        到达地点即可遇敌
+                        {{ t('到达地点即可遇敌', 'Available on arrival') }}
                       </span>
                     </div>
 
                     <div class="spawn-links">
-                      <button type="button" class="spawn-link" @click="openQuickDex(s.foeId)">图鉴 ↗</button>
-                      <a :href="challengeHref(s.foeId)" class="spawn-link primary">挑战配队 →</a>
+                      <button type="button" class="spawn-link" @click="openQuickDex(s.foeId)">{{ t('图鉴 ↗', 'Dex ↗') }}</button>
+                      <a :href="challengeHref(s.foeId)" class="spawn-link primary">{{ t('挑战配队 →', 'Teams →') }}</a>
                     </div>
                   </div>
 
@@ -681,8 +723,8 @@ function resetProgress() {
                     <div class="col-team">
                       <TeamAvatarStrip
                         :ids="s.teamIds"
-                        :names="s.teamNamesZh"
-                        :highlights="s.teamNamesZh.map((n) => Boolean(normalizedQuery && n.toLowerCase().includes(normalizedQuery)))"
+                        :names="s.teamIds.map((id, i) => pokeName(id, s.teamNamesZh[i]))"
+                        :highlights="s.teamIds.map((id, i) => Boolean(normalizedQuery && ((s.teamNamesZh[i] || '').toLowerCase().includes(normalizedQuery) || pokeName(id).toLowerCase().includes(normalizedQuery))))"
                         show-order
                       />
                     </div>
@@ -704,15 +746,22 @@ function resetProgress() {
             @click="stage3Open = !stage3Open"
           >
             <span class="wave-caret" :class="{ open: stage3Open || isFiltering || expandAllOverride }">▸</span>
-            <span class="wave-name">第三阶段：精英前置与 7 个特殊形态（#54~#60）</span>
-            <span class="pc-meta">显示 {{ filteredSpecialSteps.length }} 项</span>
+            <span class="wave-name">{{ t('第三阶段：精英前置与 7 个特殊形态（#54~#60）', 'Stage 3: Elite Prereqs & 7 Special Forms (#54–#60)') }}</span>
+            <span class="pc-meta">{{ tf('显示 {n} 项', 'Showing {n}', { n: filteredSpecialSteps.length }) }}</span>
           </button>
 
           <div v-if="stage3Open || isFiltering || expandAllOverride" class="stage3-body">
             <div class="elite-prereq-block">
               <div class="elite-prereq-head">
-                <strong>精英前置战最低实测配置（7 战）</strong>
-                <span class="pc-meta">直接同步自「神兽挑战」最新逐只精确算力 · 限 1 传说 · 传说/幻兽锁非闪</span>
+                <strong>{{ t('精英前置战最低实测配置（7 战）', 'Minimum Verified Elite Prereq Builds (7 Battles)') }}</strong>
+                <span class="pc-meta">
+                  {{
+                    t(
+                      '直接同步自「神兽挑战」最新逐只精确算力 · 限 1 传说 · 传说/幻兽锁非闪',
+                      'Synced from Legendary Bosses solver · Max 1 Legendary · Legend/Myth locked Non-Shiny'
+                    )
+                  }}
+                </span>
               </div>
 
               <div class="elite-prereq-list">
@@ -721,21 +770,21 @@ function resetProgress() {
                     <div class="ep-title">
                       <span class="pc-badge pc-badge-purple">{{ e.diffLabel }}</span>
                       <strong>{{ e.bossName }}</strong>
-                      <span class="pc-meta">→ 解锁 {{ e.unlockName }}</span>
-                      <span v-if="e.isZeroLegend" class="pc-badge pc-badge-ok">0 传说</span>
+                      <span class="pc-meta">→ {{ tf('解锁 {u}', 'Unlocks {u}', { u: e.unlockName }) }}</span>
+                      <span v-if="e.isZeroLegend" class="pc-badge pc-badge-ok">{{ t('0 传说', '0 Legend') }}</span>
                     </div>
                     <div class="ep-meta">
-                      <span class="pc-badge pc-badge-ok">胜率 {{ e.winRate }}%</span>
-                      <span class="pc-meta">{{ e.avgTurns }} 回合</span>
+                      <span class="pc-badge pc-badge-ok">{{ tf('胜率 {r}%', 'Win {r}%', { r: e.winRate }) }}</span>
+                      <span class="pc-meta">{{ tf('{n} 回合', '{n} turns', { n: e.avgTurns }) }}</span>
                       <span class="pc-badge pc-badge-warn ep-cost">{{ e.minCost }}</span>
                       <a :href="challengeHref(e.foeId, e.diff)" class="spawn-link primary">
-                        查看 Top 10 配队 →
+                        {{ t('查看 Top 10 配队 →', 'View Top 10 →') }}
                       </a>
                     </div>
                   </div>
                   <TeamAvatarStrip
                     :ids="e.ids"
-                    :names="e.namesZh"
+                    :names="e.ids.map((id, i) => pokeName(id, e.namesZh[i]))"
                     :captions="e.captions"
                     show-order
                   />
@@ -744,7 +793,7 @@ function resetProgress() {
             </div>
 
             <div v-if="!filteredSpecialSteps.length" class="pc-empty">
-              没有符合条件的第 3 阶段神兽。清空筛选条件后可查看全部 7 个特殊形态。
+              {{ t('没有符合条件的第 3 阶段神兽。清空筛选条件后可查看全部 7 个特殊形态。', 'No matching Stage 3 entries. Clear filters to view all 7 special forms.') }}
             </div>
 
             <div v-else class="wave-rows">
@@ -762,9 +811,9 @@ function resetProgress() {
                       :checked="true"
                       @change="toggleCaught(s.foeId)"
                     />
-                    <span class="caught-name">#{{ s.step }} {{ s.nameZh }}</span>
-                    <span class="pc-badge pc-badge-ok">已捕获</span>
-                    <span class="pc-meta">{{ REGION_ZH[s.region] || s.region }} · 裸面板 {{ s.winRate }}%</span>
+                    <span class="caught-name">#{{ s.step }} {{ pokeName(s.foeId, s.nameZh) }}</span>
+                    <span class="pc-badge pc-badge-ok">{{ t('已捕获', 'Caught') }}</span>
+                    <span class="pc-meta">{{ regionName(s.region) }} · {{ tf('裸面板 {r}%', 'Bare {r}%', { r: s.winRate }) }}</span>
                   </label>
                 </template>
                 <template v-else>
@@ -773,20 +822,20 @@ function resetProgress() {
                       <input
                         type="checkbox"
                         class="step-checkbox"
-                        :aria-label="`标记 ${s.nameZh} 为已捕获`"
+                        :aria-label="tf('标记 {name} 为已捕获', 'Mark {name} as caught', { name: pokeName(s.foeId, s.nameZh) })"
                         :checked="false"
                         @change="toggleCaught(s.foeId)"
                       />
                       <PokemonSlot
                         :id="s.foeId"
-                        :name="s.nameZh"
-                        :sub-text="`#${s.step} · ${REGION_ZH[s.region] || s.region}`"
+                        :name="pokeName(s.foeId, s.nameZh)"
+                        :sub-text="`#${s.step} · ${regionName(s.region)}`"
                         variant="inline"
                       />
                     </div>
                     <div class="col-stat">
-                      <span class="pc-badge pc-badge-ok">裸面板 {{ s.winRate }}%</span>
-                      <span class="pc-meta">{{ s.avgTurns }} 回合</span>
+                      <span class="pc-badge pc-badge-ok">{{ tf('裸面板 {r}%', 'Bare {r}%', { r: s.winRate }) }}</span>
+                      <span class="pc-meta">{{ tf('{n} 回合', '{n} turns', { n: s.avgTurns }) }}</span>
                     </div>
                     <div
                       v-if="getSpawnInfo(s.foeId)"
@@ -794,30 +843,30 @@ function resetProgress() {
                       :class="{ 'has-rule': hasExtraSpawnRule(getSpawnInfo(s.foeId)) }"
                     >
                       <span class="spawn-chip loc">
-                        <span class="spawn-chip-k">地点</span>
-                        <strong>{{ getSpawnInfo(s.foeId)!.place }}</strong>
+                        <span class="spawn-chip-k">{{ t('地点', 'Location') }}</span>
+                        <strong>{{ spawnPlace(getSpawnInfo(s.foeId)!) }}</strong>
                       </span>
                       <span v-if="hasEnvLimit(getSpawnInfo(s.foeId))" class="spawn-chip env">
-                        <span class="spawn-chip-k">天气/时段</span>
-                        <strong>{{ getSpawnInfo(s.foeId)!.env }}</strong>
+                        <span class="spawn-chip-k">{{ t('天气/时段', 'Weather/Time') }}</span>
+                        <strong>{{ spawnEnv(getSpawnInfo(s.foeId)!) }}</strong>
                       </span>
                       <span v-if="hasCondLimit(getSpawnInfo(s.foeId))" class="spawn-chip cond">
-                        <span class="spawn-chip-k">出现条件</span>
-                        <strong>{{ getSpawnInfo(s.foeId)!.cond }}</strong>
+                        <span class="spawn-chip-k">{{ t('出现条件', 'Unlock') }}</span>
+                        <strong>{{ spawnCond(getSpawnInfo(s.foeId)!) }}</strong>
                       </span>
                     </div>
                     <div class="spawn-links">
-                      <button type="button" class="spawn-link" @click="openQuickDex(s.foeId)">图鉴 ↗</button>
-                      <a :href="challengeHref(s.foeId)" class="spawn-link primary">挑战配队 →</a>
+                      <button type="button" class="spawn-link" @click="openQuickDex(s.foeId)">{{ t('图鉴 ↗', 'Dex ↗') }}</button>
+                      <a :href="challengeHref(s.foeId)" class="spawn-link primary">{{ t('挑战配队 →', 'Teams →') }}</a>
                     </div>
                   </div>
 
                   <div class="step-team-row">
                     <div class="col-prereq">
-                      <span class="pc-badge pc-badge-warn">需先过上方精英前置</span>
+                      <span class="pc-badge pc-badge-warn">{{ t('需先过上方精英前置', 'Clear Elite Prereq First') }}</span>
                     </div>
                     <div class="col-team">
-                      <TeamAvatarStrip :ids="s.teamIds" :names="s.teamNamesZh" show-order />
+                      <TeamAvatarStrip :ids="s.teamIds" :names="s.teamIds.map((id, i) => pokeName(id, s.teamNamesZh[i]))" show-order />
                     </div>
                   </div>
                 </template>

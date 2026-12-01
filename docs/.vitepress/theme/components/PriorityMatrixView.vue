@@ -5,7 +5,12 @@ import metaData from '../../data/meta.json';
 import { priorityDim, priorityTopN, type PriorityDimKey, type PriorityTopN } from '../utils/pageContext';
 import { openQuickDex } from '../utils/quickDex';
 import { getTypeTextColor } from '../utils/typeColor';
+import { useLocale } from '../utils/i18n';
+import { useDomainI18n } from '../utils/domainI18n';
 import PokemonSlot from './PokemonSlot.vue';
+
+const { t, tf, pokeName, typeName } = useLocale();
+const { trBreedLabel, trTasteExpr, trGemTier } = useDomainI18n();
 
 export type PrioritySystemKey = 'shiny' | 'taste' | 'rank';
 
@@ -60,16 +65,16 @@ const props = defineProps<{
 }>();
 
 const TOP_N_OPTIONS: PriorityTopN[] = [10, 20, 30, 50, 100];
-const DIM_OPTIONS: { key: PriorityDimKey; label: string }[] = [
-  { key: 'combo', label: '二维综合' },
-  { key: 'end', label: '只看终局' },
-  { key: 'res', label: '只看资源' }
-];
+const dimOptions = computed<{ key: PriorityDimKey; label: string }[]>(() => [
+  { key: 'combo', label: t('二维综合', '2D Combo') },
+  { key: 'end', label: t('只看终局', 'Endgame Only') },
+  { key: 'res', label: t('只看资源', 'Resource Only') }
+]);
 
 const rawData = priority2d as unknown as {
   systems: Record<PrioritySystemKey, SystemPayload>;
 };
-const typeMap = metaData.types as Record<string, { key: string; zh: string; color: string }>;
+const typeMap = metaData.types as Record<string, { key: string; zh: string; en?: string; color: string }>;
 
 const sysData = computed(() => rawData.systems[props.system]);
 const dim = priorityDim;
@@ -189,9 +194,9 @@ function primaryScore(item: PriorityItem): number {
 }
 
 function primaryLabel(): string {
-  if (dim.value === 'end') return '终局';
-  if (dim.value === 'res') return '资源';
-  return '综合';
+  if (dim.value === 'end') return t('终局', 'Endgame');
+  if (dim.value === 'res') return t('资源', 'Resource');
+  return t('综合', 'Combo');
 }
 
 function scoreBarColor(score: number): string {
@@ -208,9 +213,9 @@ function scoreBarColor(score: number): string {
     <div v-if="dim === 'combo'" class="pc-panel pm-bar-panel">
       <div class="pm-toolbar">
         <div class="pm-ctrl-group pc-mobile-only">
-          <div class="pc-tabs" role="tablist" aria-label="切换视角">
+          <div class="pc-tabs" role="tablist" :aria-label="t('切换视角', 'Switch view')">
             <button
-              v-for="opt in DIM_OPTIONS"
+              v-for="opt in dimOptions"
               :key="opt.key"
               type="button"
               class="pc-tab"
@@ -225,7 +230,7 @@ function scoreBarColor(score: number): string {
         </div>
 
         <div class="pm-ctrl-group pc-mobile-only">
-          <div class="pc-tabs" role="tablist" aria-label="切换数量">
+          <div class="pc-tabs" role="tablist" :aria-label="t('切换数量', 'Switch count')">
             <button
               v-for="n in TOP_N_OPTIONS"
               :key="n"
@@ -242,24 +247,24 @@ function scoreBarColor(score: number): string {
         </div>
 
         <div class="pm-ctrl-group">
-          <div class="pc-tabs" role="tablist" aria-label="切换坐标范围">
+          <div class="pc-tabs" role="tablist" :aria-label="t('切换坐标范围', 'Switch plot range')">
             <button type="button" class="pc-tab" :class="{ active: zoomMode === 'full' }" @click="zoomMode = 'full'">
-              0~100 全图
+              {{ t('0~100 全图', '0–100 Full') }}
             </button>
             <button type="button" class="pc-tab" :class="{ active: zoomMode === 'focus' }" @click="zoomMode = 'focus'">
-              聚焦分布区
+              {{ t('聚焦分布区', 'Zoom Cluster') }}
             </button>
           </div>
         </div>
 
         <div class="pm-legend">
           <template v-if="props.system === 'shiny'">
-            <span class="pm-leg-item"><i class="pm-dot ring-nonleg" />可孵蛋</span>
-            <span class="pm-leg-item"><i class="pm-dot ring-warn" />不可生蛋</span>
+            <span class="pm-leg-item"><i class="pm-dot ring-nonleg" />{{ t('可孵蛋', 'Breedable') }}</span>
+            <span class="pm-leg-item"><i class="pm-dot ring-warn" />{{ t('不可生蛋', 'Unbreedable') }}</span>
           </template>
           <template v-else>
-            <span class="pm-leg-item"><i class="pm-dot ring-leg" />传说 / 幻兽</span>
-            <span class="pm-leg-item"><i class="pm-dot ring-nonleg" />非传说</span>
+            <span class="pm-leg-item"><i class="pm-dot ring-leg" />{{ t('传说 / 幻兽', 'Legendary / Mythical') }}</span>
+            <span class="pm-leg-item"><i class="pm-dot ring-nonleg" />{{ t('非传说', 'Non-Legendary') }}</span>
           </template>
         </div>
       </div>
@@ -269,9 +274,9 @@ function scoreBarColor(score: number): string {
     <div v-else class="pc-panel pm-bar-panel pc-mobile-only">
       <div class="pm-toolbar">
         <div class="pm-ctrl-group">
-          <div class="pc-tabs" role="tablist" aria-label="切换视角">
+          <div class="pc-tabs" role="tablist" :aria-label="t('切换视角', 'Switch view')">
             <button
-              v-for="opt in DIM_OPTIONS"
+              v-for="opt in dimOptions"
               :key="opt.key"
               type="button"
               class="pc-tab"
@@ -285,7 +290,7 @@ function scoreBarColor(score: number): string {
           </div>
         </div>
         <div class="pm-ctrl-group">
-          <div class="pc-tabs" role="tablist" aria-label="切换数量">
+          <div class="pc-tabs" role="tablist" :aria-label="t('切换数量', 'Switch count')">
             <button
               v-for="n in TOP_N_OPTIONS"
               :key="n"
@@ -304,7 +309,7 @@ function scoreBarColor(score: number): string {
     </div>
 
     <!-- 1. 二维象限纯图标散点图（点击图标直接跳转图鉴） -->
-    <section v-if="dim === 'combo'" class="pc-panel pm-chart-panel" aria-label="终局与资源二维分布图">
+    <section v-if="dim === 'combo'" class="pc-panel pm-chart-panel" :aria-label="t('终局与资源二维分布图', 'Endgame vs Resource 2D scatter plot')">
       <div class="pm-plot-shell">
         <div class="pm-plot-canvas" :style="{ aspectRatio: `${PLOT_W} / ${PLOT_H}` }">
           <svg
@@ -372,16 +377,16 @@ function scoreBarColor(score: number): string {
               text-anchor="end"
               class="pm-quad-label pm-quad-core-txt"
             >
-              双修核心
+              {{ t('双修核心', 'Dual Core') }}
             </text>
-            <text :x="PAD_L + 10" :y="PAD_T + 16" text-anchor="start" class="pm-quad-label">终局特化</text>
+            <text :x="PAD_L + 10" :y="PAD_T + 16" text-anchor="start" class="pm-quad-label">{{ t('终局特化', 'Endgame Specialist') }}</text>
             <text :x="PLOT_W - PAD_R - 10" :y="PLOT_H - PAD_B - 10" text-anchor="end" class="pm-quad-label">
-              资源性价比
+              {{ t('资源性价比', 'Resource Value') }}
             </text>
-            <text :x="PAD_L + 10" :y="PLOT_H - PAD_B - 10" text-anchor="start" class="pm-quad-label">过渡补位</text>
+            <text :x="PAD_L + 10" :y="PLOT_H - PAD_B - 10" text-anchor="start" class="pm-quad-label">{{ t('过渡补位', 'Early Flex') }}</text>
 
             <text :x="(PAD_L + PLOT_W - PAD_R) / 2" :y="PLOT_H - 6" text-anchor="middle" class="pm-axis-title">
-              资源分 →
+              {{ t('资源分 →', 'Resource Score →') }}
             </text>
             <text
               x="16"
@@ -390,7 +395,7 @@ function scoreBarColor(score: number): string {
               :transform="`rotate(-90 16 ${(PAD_T + PLOT_H - PAD_B) / 2})`"
               class="pm-axis-title"
             >
-              ↑ 终局分
+              {{ t('↑ 终局分', '↑ Endgame Score') }}
             </text>
           </svg>
 
@@ -409,13 +414,19 @@ function scoreBarColor(score: number): string {
                 height: `${avatarPx}px`,
                 zIndex: Math.max(1, topN + 10 - n.rank)
               }"
-              :title="`#${n.rank} ${n.item.nameZh} · 综合 ${Math.round(n.item.combo)} / 终局 ${Math.round(n.item.end)} / 资源 ${Math.round(n.item.res)}`"
-              :aria-label="`${n.item.nameZh} 图鉴`"
+              :title="tf('#{rank} {name} · 综合 {combo} / 终局 {end} / 资源 {res}', '#{rank} {name} · Combo {combo} / Endgame {end} / Resource {res}', {
+                rank: n.rank,
+                name: pokeName(n.item.id, n.item.nameZh),
+                combo: Math.round(n.item.combo),
+                end: Math.round(n.item.end),
+                res: Math.round(n.item.res)
+              })"
+              :aria-label="`${pokeName(n.item.id, n.item.nameZh)} ${t('图鉴', 'Dex')}`"
               @click="openQuickDex(n.item.id)"
             >
               <img
                 :src="spriteSrc(n.item)"
-                :alt="n.item.nameZh"
+                :alt="pokeName(n.item.id, n.item.nameZh)"
                 loading="lazy"
                 @error="onSpriteError($event, n.item)"
               />
@@ -426,7 +437,7 @@ function scoreBarColor(score: number): string {
     </section>
 
     <!-- 2. 榜单列表（选什么维度就按什么维度排序并展示对应分数） -->
-    <section class="pc-panel pm-list-panel" aria-label="优先养成排行榜">
+    <section class="pc-panel pm-list-panel" :aria-label="t('优先养成排行榜', 'Priority Leaderboard')">
       <div class="pm-rows">
         <div
           v-for="(item, idx) in topSlice"
@@ -439,7 +450,7 @@ function scoreBarColor(score: number): string {
             <PokemonSlot :id="item.id" :name="item.nameZh" size="sm" variant="avatar" />
             <div class="pm-row-ident">
               <div class="pm-row-name-line">
-                <strong class="pm-name-txt">{{ item.nameZh }}</strong>
+                <strong class="pm-name-txt">{{ pokeName(item.id, item.nameZh) }}</strong>
                 <span
                   v-for="(tz, ti) in item.typesZh"
                   :key="tz"
@@ -449,18 +460,18 @@ function scoreBarColor(score: number): string {
                     color: getTypeTextColor(typeMap[item.types[ti]]?.color || '#64748b')
                   }"
                 >
-                  {{ tz }}
+                  {{ typeName(item.types[ti], tz) }}
                 </span>
               </div>
               <div class="pm-row-sub">
                 <template v-if="props.system === 'shiny'">
-                  <span>{{ item.breedLabel }}</span> · <span>{{ item.tasteMain }}</span>
+                  <span>{{ trBreedLabel(item.breedLabel || '') }}</span> · <span>{{ trTasteExpr(item.tasteMain) }}</span>
                 </template>
                 <template v-else-if="props.system === 'taste'">
-                  <span>{{ item.tasteMain }}</span>
+                  <span>{{ trTasteExpr(item.tasteMain) }}</span>
                 </template>
                 <template v-else>
-                  <span>{{ item.gemTierZh }}档({{ item.shardPrice }}碎片)</span> · <span>R5约{{ item.days15 }}天</span>
+                  <span>{{ tf('{tier}档({price}碎片)', 'Tier {tier} ({price} Shards)', { tier: trGemTier(item.gemTierZh || ''), price: item.shardPrice ?? 0 }) }}</span> · <span>{{ tf('R5约{d}天', 'R5 ~{d}d', { d: item.days15 ?? 0 }) }}</span>
                 </template>
               </div>
             </div>
@@ -480,30 +491,30 @@ function scoreBarColor(score: number): string {
 
             <div v-if="dim === 'combo'" class="pm-sub-metrics">
               <div class="pm-mini-metric">
-                <span>终局 <b>{{ Math.round(item.end) }}</b></span>
+                <span>{{ t('终局', 'End') }} <b>{{ Math.round(item.end) }}</b></span>
                 <div class="pm-mini-track"><div class="pm-mini-fill" :style="{ width: `${item.end}%` }" /></div>
               </div>
               <div class="pm-mini-metric">
-                <span>资源 <b>{{ Math.round(item.res) }}</b></span>
+                <span>{{ t('资源', 'Res') }} <b>{{ Math.round(item.res) }}</b></span>
                 <div class="pm-mini-track"><div class="pm-mini-fill res" :style="{ width: `${item.res}%` }" /></div>
               </div>
             </div>
 
             <div v-else-if="dim === 'end'" class="pm-sub-chips">
-              <span class="pm-bd-chip">精英 <b>{{ Math.round(item.endDetail.elite) }}</b> <i>({{ item.hits.elite }}场)</i></span>
-              <span class="pm-bd-chip">方块 <b>{{ Math.round(item.endDetail.bloc) }}</b> <i>({{ item.hits.bloc }}/16)</i></span>
-              <span class="pm-bd-chip">糖果 <b>{{ Math.round(item.endDetail.candy) }}</b> <i>({{ item.hits.candy }}/18)</i></span>
-              <span class="pm-bd-chip">地下 <b>{{ Math.round(item.endDetail.ug) }}</b> <i>({{ item.hits.ug }}/6)</i></span>
+              <span class="pm-bd-chip">{{ t('精英', 'Elite') }} <b>{{ Math.round(item.endDetail.elite) }}</b> <i>({{ tf('{n}场', '{n}', { n: item.hits.elite }) }})</i></span>
+              <span class="pm-bd-chip">{{ t('方块', 'Cubes') }} <b>{{ Math.round(item.endDetail.bloc) }}</b> <i>({{ item.hits.bloc }}/16)</i></span>
+              <span class="pm-bd-chip">{{ t('糖果', 'Candy') }} <b>{{ Math.round(item.endDetail.candy) }}</b> <i>({{ item.hits.candy }}/18)</i></span>
+              <span class="pm-bd-chip">{{ t('地下', 'UG') }} <b>{{ Math.round(item.endDetail.ug) }}</b> <i>({{ item.hits.ug }}/6)</i></span>
             </div>
 
             <div v-else class="pm-sub-chips">
               <template v-if="props.system === 'rank'">
-                <span class="pm-bd-chip highlight">产出 <b>{{ Math.round(item.resDetail.gen) }}</b></span>
-                <span class="pm-bd-chip highlight">省时 <b>{{ Math.round(item.resDetail.costScore ?? 0) }}</b></span>
+                <span class="pm-bd-chip highlight">{{ t('产出', 'Yield') }} <b>{{ Math.round(item.resDetail.gen) }}</b></span>
+                <span class="pm-bd-chip highlight">{{ t('省时', 'Speed') }} <b>{{ Math.round(item.resDetail.costScore ?? 0) }}</b></span>
               </template>
-              <span class="pm-bd-chip">地下 <b>{{ Math.round(item.resDetail.ug) }}</b></span>
-              <span class="pm-bd-chip">方块 <b>{{ Math.round(item.resDetail.bloc) }}</b></span>
-              <span class="pm-bd-chip">糖果 <b>{{ Math.round(item.resDetail.candy) }}</b></span>
+              <span class="pm-bd-chip">{{ t('地下', 'UG') }} <b>{{ Math.round(item.resDetail.ug) }}</b></span>
+              <span class="pm-bd-chip">{{ t('方块', 'Cubes') }} <b>{{ Math.round(item.resDetail.bloc) }}</b></span>
+              <span class="pm-bd-chip">{{ t('糖果', 'Candy') }} <b>{{ Math.round(item.resDetail.candy) }}</b></span>
             </div>
           </div>
         </div>

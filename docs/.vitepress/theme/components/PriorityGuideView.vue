@@ -2,7 +2,59 @@
 import { computed, ref } from 'vue';
 import priorityData from '../../data/priority.json';
 import { priorityTier } from '../utils/pageContext';
+import { useLocale } from '../utils/i18n';
+import { useDomainI18n } from '../utils/domainI18n';
 import PokemonSlot from './PokemonSlot.vue';
+
+const { t, tf, isEn, pokeName } = useLocale();
+const { trTerm, trSceneTag, trTargetBuild } = useDomainI18n();
+
+const GROWTH_ITEM_EN: Record<string, string> = {
+  '异色（闪光）': 'Shiny',
+  '满口味性格（Taste）': 'Max Flavor (Taste)',
+  '地下宝石 Rank 1': 'Underground Gem Rank 1',
+  '地下宝石 Rank 2': 'Underground Gem Rank 2',
+  '地下宝石 Rank 3': 'Underground Gem Rank 3',
+  '地下宝石 Rank 4': 'Underground Gem Rank 4',
+  '地下宝石 Rank 5（满阶）': 'Underground Gem Rank 5 (Max)'
+};
+
+const GROWTH_EXTRA_EN: Record<string, string> = {
+  '培育屋产糖果效率 ×10；普通宠孵蛋易获取': '×10 Daycare Candy generation; easy to breed Shiny on non-Legendaries.',
+  '对战塔商店 20 BP 换口味糖，性价比极高': '20 BP Pokéblocks in Battle Tower Shop; highest early cost-efficiency.',
+  '突破精英 I 骑拉帝纳/捷克罗姆硬门槛关键档': 'Key threshold for Elite I Giratina / Zekrom prerequisites.',
+  '突破精英 III/IV 盖诺赛克特硬门槛，解锁全卡带': 'Required for Elite III/IV Genesect drives & late-stage unlocks.',
+  '终局高层对战塔 / 地下大洞窟深层冲榜': 'High-floor Battle Tower & deep Underground pushing.',
+  '高难精英 IV/V 速刷与世界 Boss 冲分': 'Elite IV/V farming & World Boss leaderboard pushing.',
+  '全属性直接翻倍；每阶升级经验需求 ×1.5': 'Doubles all base stats (EXP requirement scales ×1.5 per rank).'
+};
+
+function trGrowthItem(s: string): string {
+  return isEn.value ? GROWTH_ITEM_EN[s] || trTerm(s) : s;
+}
+
+function trGrowthExtra(s: string): string {
+  return isEn.value ? GROWTH_EXTRA_EN[s] || trTerm(s) : s;
+}
+
+function trStatMult(s: string): string {
+  if (!isEn.value) return s;
+  return s
+    .replace('全属性直接翻倍；每阶升级经验需求 ×1.5', 'All stats ×2.01 (EXP ×1.5/rank)')
+    .replace('主攻或速度单项最高', 'Atk/SpA/Spe up to')
+    .replace('全属性', 'All stats');
+}
+
+function trBreedNoteText(note: string): string {
+  if (!isEn.value || !note) return note;
+  const fixed: Record<string, string> = {
+    '培育屋可孵蛋（异色亲代 1/16，配靛莓果 1/8）': 'Breedable in Daycare (1/16 Shiny parent, 1/8 with Belue Berry)',
+    '传说不可孵蛋（优先宝石升阶）': 'Legendaries cannot breed (prioritize Gem Rank upgrades)',
+    '仅产霏欧纳蛋，无法通过孵蛋产出玛纳霏本体': 'Produces Phione Eggs only; cannot breed Manaphy itself',
+    '无法生蛋（只能野生或活动/系统直接刷闪）': 'Cannot breed (wild/event/system Shiny only)'
+  };
+  return fixed[note] || trTerm(note);
+}
 
 const props = withDefaults(
   defineProps<{
@@ -52,8 +104,10 @@ const currentList = computed(() => {
     if (!q) return true;
     return (
       item.nameZh.toLowerCase().includes(q) ||
-      item.reasons.some((r) => r.toLowerCase().includes(q)) ||
-      item.targetBuild.toLowerCase().includes(q)
+      pokeName(item.id, item.nameZh).toLowerCase().includes(q) ||
+      item.reasons.some((r) => r.toLowerCase().includes(q) || trSceneTag(r).toLowerCase().includes(q)) ||
+      item.targetBuild.toLowerCase().includes(q) ||
+      trTargetBuild(item.targetBuild).toLowerCase().includes(q)
     );
   });
 });
@@ -71,38 +125,38 @@ function clearFilters() {
       <div class="pc-hero-banner" style="margin-bottom: 0;">
         <div class="banner-copy">
           <template v-if="mode === 'shiny'">
-            <div class="pc-meta">异色推荐 · 非传说孵蛋与培育排序</div>
-            <h3 class="banner-title">核心非传说同步孵蛋刷闪（+10% 全属性），搭配满口味（+20%）见效最快</h3>
+            <div class="pc-meta">{{ t('异色推荐 · 非传说孵蛋与培育排序', 'Shiny Priority · Non-Legendary Breeding & Hatching') }}</div>
+            <h3 class="banner-title">{{ t('核心非传说同步孵蛋刷闪（+10% 全属性），搭配满口味（+20%）见效最快', 'Breed core non-Legendaries for Shiny (+10% all stats) alongside Max Flavor (+20%) for fastest gains') }}</h3>
             <div class="banner-sub">
-              培育屋异色亲代出闪率 1/16（6.25%），给百变怪喂靛莓果翻倍至 1/8（12.5%）；优先投入精英前置与通池高复用非传说。
+              {{ t('培育屋异色亲代出闪率 1/16（6.25%），给百变怪喂靛莓果翻倍至 1/8（12.5%）；优先投入精英前置与通池高复用非传说。', 'Daycare shiny-parent rate is 1/16 (6.25%), doubled to 1/8 (12.5%) by feeding Belue Berry to Ditto. Prioritize Elite-prereq and versatile non-Legendaries.') }}
             </div>
           </template>
           <template v-else-if="mode === 'rank'">
-            <div class="pc-meta">进阶优先 · 传说 / 幻兽宝石升阶排序</div>
-            <h3 class="banner-title">传说无法孵蛋，优先投入地下宝石 Rank 1~2（×1.15~1.32），核心输出拉至 R3~R5</h3>
+            <div class="pc-meta">{{ t('进阶优先 · 传说 / 幻兽宝石升阶排序', 'Rank-Up Priority · Legendary & Mythical Gem Upgrades') }}</div>
+            <h3 class="banner-title">{{ t('传说无法孵蛋，优先投入地下宝石 Rank 1~2（×1.15~1.32），核心输出拉至 R3~R5', 'Legendaries cannot breed — invest Underground Gems to R1–R2 (×1.15–×1.32) first, then push core carries to R3–R5') }}</h3>
             <div class="banner-sub">
-              宝石每阶乘算 ×1.15，R5 满阶达 ×2.01（面板翻倍）；单价按稀有度分层，优先投资神兽通池与刷图双栖主力。
+              {{ t('宝石每阶乘算 ×1.15，R5 满阶达 ×2.01（面板翻倍）；单价按稀有度分层，优先投资神兽通池与刷图双栖主力。', 'Each Rank multiplies stats by ×1.15 up to ×2.01 at R5. Shard cost scales by gem tier — prioritize versatile dual-mode carries.') }}
             </div>
           </template>
           <template v-else>
-            <div class="pc-meta">养成收益排序</div>
-            <h3 class="banner-title">满口味（+20% 单项）与宝石 Rank 1~2（×1.15~1.32）见效最快，核心非传说同步孵蛋刷闪</h3>
+            <div class="pc-meta">{{ t('养成收益排序', 'Progression Upgrade Priority') }}</div>
+            <h3 class="banner-title">{{ t('满口味（+20% 单项）与宝石 Rank 1~2（×1.15~1.32）见效最快，核心非传说同步孵蛋刷闪', 'Max Flavor (+20%) and Gem R1–R2 (×1.15–×1.32) deliver the quickest power spikes while breeding non-Legendaries for Shiny') }}</h3>
             <div class="banner-sub">
-              培育屋异色亲代出闪率 1/16（6.25%），给百变怪喂靛莓果翻倍至 1/8（12.5%）；传说无法孵蛋，优先投入地下宝石升阶。
+              {{ t('培育屋异色亲代出闪率 1/16（6.25%），给百变怪喂靛莓果翻倍至 1/8（12.5%）；传说无法孵蛋，优先投入地下宝石升阶。', 'Daycare shiny-parent rate is 1/16 (6.25%), or 1/8 (12.5%) with Ditto + Belue Berry. Legendaries cannot breed — invest Underground Gems instead.') }}
             </div>
           </template>
         </div>
         <div class="pc-kpi-row">
           <div class="pc-kpi">
-            <div class="pc-kpi-label">异色全属性</div>
+            <div class="pc-kpi-label">{{ t('异色全属性', 'Shiny Stats') }}</div>
             <div class="pc-kpi-val">+10%</div>
           </div>
           <div class="pc-kpi">
-            <div class="pc-kpi-label">满口味单项</div>
+            <div class="pc-kpi-label">{{ t('满口味单项', 'Max Flavor') }}</div>
             <div class="pc-kpi-val">+20%</div>
           </div>
           <div class="pc-kpi">
-            <div class="pc-kpi-label">宝石满阶 R5</div>
+            <div class="pc-kpi-label">{{ t('宝石满阶 R5', 'Gem Max R5') }}</div>
             <div class="pc-kpi-val">×2.01</div>
           </div>
         </div>
@@ -111,7 +165,7 @@ function clearFilters() {
 
     <div class="pc-panel">
       <!-- 仅旧汇总页显示 3 个 Tab -->
-      <div v-if="mode === 'all'" class="pc-tabs" role="tablist" aria-label="养成优先级榜单切换">
+      <div v-if="mode === 'all'" class="pc-tabs" role="tablist" :aria-label="t('养成优先级榜单切换', 'Switch priority tab')">
         <button
           type="button"
           role="tab"
@@ -120,7 +174,7 @@ function clearFilters() {
           :class="{ active: activeTab === 'regular' }"
           @click="activeTab = 'regular'"
         >
-          非传说培育与升阶榜（{{ priorityData.regularPriority.length }}）
+          {{ tf('非传说培育与升阶榜（{n}）', 'Non-Legendary List ({n})', { n: priorityData.regularPriority.length }) }}
         </button>
         <button
           type="button"
@@ -130,7 +184,7 @@ function clearFilters() {
           :class="{ active: activeTab === 'legend' }"
           @click="activeTab = 'legend'"
         >
-          传说 / 幻兽升阶榜（{{ priorityData.legendPriority.length }}）
+          {{ tf('传说 / 幻兽升阶榜（{n}）', 'Legendary / Mythical List ({n})', { n: priorityData.legendPriority.length }) }}
         </button>
         <button
           type="button"
@@ -140,23 +194,23 @@ function clearFilters() {
           :class="{ active: activeTab === 'growth' }"
           @click="activeTab = 'growth'"
         >
-          数值收益表 & 地下洞窟刷宝石队
+          {{ t('数值收益表 & 地下洞窟刷宝石队', 'Stat Multiplier Table & Daycare Mechanics') }}
         </button>
       </div>
 
       <!-- 优先级榜单 -->
       <template v-if="effectiveListType !== 'growth'">
         <div class="pc-controls">
-          <div class="pc-seg pc-mobile-only" role="group" aria-label="按梯度筛选">
+          <div class="pc-seg pc-mobile-only" role="group" :aria-label="t('按梯度筛选', 'Filter by tier')">
             <button
-              v-for="t in (['all', 'T0', 'T1', 'T2'] as const)"
-              :key="t"
+              v-for="tierKey in (['all', 'T0', 'T1', 'T2'] as const)"
+              :key="tierKey"
               type="button"
               class="pc-seg-btn"
-              :class="{ active: tierFilter === t }"
-              @click="tierFilter = t"
+              :class="{ active: tierFilter === tierKey }"
+              @click="tierFilter = tierKey"
             >
-              {{ t === 'all' ? '全部梯度' : t }}
+              {{ tierKey === 'all' ? t('全部梯度', 'All Tiers') : tierKey }}
             </button>
           </div>
 
@@ -164,25 +218,25 @@ function clearFilters() {
             v-model="query"
             class="pc-input"
             type="search"
-            placeholder="搜索宝可梦或用途，例如：精英"
-            aria-label="搜索宝可梦或用途"
+            :placeholder="t('搜索宝可梦或用途，例如：精英', 'Search Pokémon or role, e.g. Elite')"
+            :aria-label="t('搜索宝可梦或用途', 'Search Pokémon or role')"
           />
 
           <span class="pc-meta">
-            当前显示 {{ currentList.length }} 只{{ tierFilter !== 'all' ? `（${tierFilter}）` : '' }}
+            {{ tf('当前显示 {n} 只', 'Showing {n}', { n: currentList.length }) }}{{ tierFilter !== 'all' ? ` (${tierFilter})` : '' }}
           </span>
 
           <button v-if="tierFilter !== 'all' || query" type="button" class="pc-btn pc-btn-sm" @click="clearFilters">
-            清空筛选
+            {{ t('清空筛选', 'Clear Filters') }}
           </button>
         </div>
 
         <div v-if="sharedBreedNote" class="shared-note">
-          通用说明：本榜条目默认{{ sharedBreedNote }}；特殊例外将在对应条目下方单独注明。
+          {{ tf('通用说明：本榜条目默认{note}；特殊例外将在对应条目下方单独注明。', 'Note: Entries default to: {note}. Exceptions are noted below individual cards.', { note: trBreedNoteText(sharedBreedNote) }) }}
         </div>
 
         <div v-if="!currentList.length" class="pc-empty">
-          没有匹配的推荐对象。清空筛选条件后可查看全部优先级榜单。
+          {{ t('没有匹配的推荐对象。清空筛选条件后可查看全部优先级榜单。', 'No matching entries. Clear filters to show all.') }}
         </div>
 
         <div v-else class="prio-list">
@@ -197,23 +251,23 @@ function clearFilters() {
               <PokemonSlot
                 :id="item.id"
                 :name="item.nameZh"
-                :sub-text="item.typesZh.join(' / ')"
+                :sub-text="item.typesZh.map((tz) => trTerm(tz)).join(' / ')"
                 variant="inline"
               />
             </div>
 
             <div class="prio-mid">
               <div class="build-line">
-                <span class="build-label">目标练度：</span>
-                <strong>{{ item.targetBuild }}</strong>
+                <span class="build-label">{{ t('目标练度：', 'Target Build: ') }}</span>
+                <strong>{{ trTargetBuild(item.targetBuild) }}</strong>
               </div>
               <div class="reason-tags">
                 <span v-for="r in item.reasons" :key="r" class="pc-tag">
-                  {{ r }}
+                  {{ trSceneTag(r) }}
                 </span>
               </div>
               <div v-if="item.breedNote && item.breedNote !== sharedBreedNote" class="breed-note">
-                {{ item.breedNote }}
+                {{ trBreedNoteText(item.breedNote) }}
               </div>
             </div>
           </div>
@@ -223,37 +277,45 @@ function clearFilters() {
       <!-- 异色推荐专属补充：培育屋机制 -->
       <div v-if="mode === 'shiny' || effectiveListType === 'growth'" class="pc-section-box">
         <div class="pc-section-title">
-          <span>培育屋刷异色核心机制</span>
+          <span>{{ t('培育屋刷异色核心机制', 'Daycare Shiny Breeding Mechanics') }}</span>
         </div>
         <ul class="mech-list">
-          <li><strong>解锁条件</strong>：{{ priorityData.pensionMechanics.unlock }}。</li>
-          <li><strong>闪光概率跃升</strong>：野生 {{ priorityData.pensionMechanics.wildShinyRate }} → 培育屋基础孵蛋 {{ priorityData.pensionMechanics.eggBaseShinyRate }} → <strong>异色亲代 {{ priorityData.pensionMechanics.eggShinyParentRate }}</strong> → <strong>异色亲代 + 靛莓果 {{ priorityData.pensionMechanics.eggShinyParentWithBerry }}</strong>。</li>
-          <li><strong>靛莓果来源</strong>：{{ priorityData.pensionMechanics.belueBerrySource }}。</li>
-          <li><strong>孵蛋周期与等待队列（v0.5.191）</strong>：产蛋 {{ priorityData.pensionMechanics.eggTimeHours }} 小时 + 孵化 {{ priorityData.pensionMechanics.hatchTimeHours }} 小时（配合异色亲代产糖果效率 ×10）。孵化器已满时，剧情/刷图掉蛋（含第 70 章大晴天首访必掉的燃烧虫蛋）会自动进入等待队列，空出蛋位后自动开始孵化。</li>
-          <li><strong>糖果与经验产出</strong>：产出周期 <code>CANDY_MIN</code> 已由 10 分钟缩短至 {{ priorityData.pensionMechanics.candyIntervalMin }} 分钟，家族经验与糖果产出速度翻倍。</li>
-          <li><strong>禁止产蛋名单</strong>：{{ priorityData.pensionMechanics.noEggNames.join('、') }}（以及常规传说/幻兽；玛纳霏可产霏欧纳蛋）。</li>
+          <li><strong>{{ t('解锁条件', 'Unlock') }}</strong>{{ t('：', ': ') }}{{ t(priorityData.pensionMechanics.unlock, 'Unlocks in Chapter 2') }}.</li>
+          <li><strong>{{ t('闪光概率跃升', 'Shiny Rate Progression') }}</strong>{{ t('：', ': ') }}{{ tf('野生 {w} → 培育屋基础孵蛋 {b} → 异色亲代 {s} → 异色亲代 + 靛莓果 {sb}', 'Wild {w} → Daycare Base {b} → Shiny Parent {s} → Shiny Parent + Belue Berry {sb}', {
+            w: isEn ? '1 / 2048 (0.049%)' : priorityData.pensionMechanics.wildShinyRate,
+            b: isEn ? '1 / 512 (0.195%, 4× Wild)' : priorityData.pensionMechanics.eggBaseShinyRate,
+            s: isEn ? '1 / 16 (6.25%, Shiny Parent)' : priorityData.pensionMechanics.eggShinyParentRate,
+            sb: isEn ? '1 / 8 (12.5%, Shiny Parent + Belue Berry on Ditto ×2)' : priorityData.pensionMechanics.eggShinyParentWithBerry
+          }) }}</li>
+          <li><strong>{{ t('靛莓果来源', 'Belue Berry Source') }}</strong>{{ t('：', ': ') }}{{ t(priorityData.pensionMechanics.belueBerrySource, 'Bought in Shard Shop or farmed from Underground chests / drops') }}</li>
+          <li><strong>{{ t('孵蛋周期与等待队列（v0.5.191）', 'Egg Cycle & Waiting Queue (v0.5.191)') }}</strong>{{ t('：', ': ') }}{{ tf('产蛋 {e} 小时 + 孵化 {h} 小时（配合异色亲代产糖果效率 ×10）。孵化器已满时，剧情/刷图掉蛋（含第 70 章大晴天首访必掉的燃烧虫蛋）会自动进入等待队列，空出蛋位后自动开始孵化。', 'Egg laying {e}h + Hatching {h}h (Shiny parents yield ×10 Candy rate). When incubators are full, story/zone Egg drops (including Ch.70 Sunny first-visit Larvesta Egg) enter a waiting queue automatically.', {
+            e: priorityData.pensionMechanics.eggTimeHours,
+            h: priorityData.pensionMechanics.hatchTimeHours
+          }) }}</li>
+          <li><strong>{{ t('糖果与经验产出', 'Candy & EXP Output') }}</strong>{{ t('：', ': ') }}{{ tf('产出周期 CANDY_MIN 已由 10 分钟缩短至 {m} 分钟，家族经验与糖果产出速度翻倍。', 'CANDY_MIN interval shortened from 10 min to {m} min, doubling family EXP and Candy yield.', { m: priorityData.pensionMechanics.candyIntervalMin }) }}</li>
+          <li><strong>{{ t('禁止产蛋名单', 'Unbreedable List') }}</strong>{{ t('：', ': ') }}{{ isEn ? priorityData.pensionMechanics.noEggNames.map((n) => trTerm(n)).join(', ') + ' (plus standard Legendaries & Mythicals; Manaphy produces Phione Eggs).' : priorityData.pensionMechanics.noEggNames.join('、') + '（以及常规传说/幻兽；玛纳霏可产霏欧纳蛋）。' }}</li>
         </ul>
       </div>
 
       <!-- 进阶优先专属补充：全养成数值收益表 -->
       <div v-if="mode === 'rank' || effectiveListType === 'growth'" class="pc-section-box">
         <div class="pc-section-title">
-          <span>全养成系统数值收益对照</span>
+          <span>{{ t('全养成系统数值收益对照', 'Progression Multiplier Reference') }}</span>
         </div>
         <div class="pc-table-wrap">
           <table class="pc-table growth-table">
             <thead>
               <tr>
-                <th>养成项目</th>
-                <th>面板增益</th>
-                <th>实战定位与说明</th>
+                <th>{{ t('养成项目', 'System') }}</th>
+                <th>{{ t('面板增益', 'Stat Gain') }}</th>
+                <th>{{ t('实战定位与说明', 'Role & Notes') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="g in priorityData.growthTable" :key="g.item">
-                <td><strong>{{ g.item }}</strong></td>
-                <td><span class="pc-badge pc-badge-ok">{{ g.statMult }}</span></td>
-                <td>{{ g.extra }}</td>
+                <td><strong>{{ trGrowthItem(g.item) }}</strong></td>
+                <td><span class="pc-badge pc-badge-ok">{{ trStatMult(g.statMult) }}</span></td>
+                <td>{{ trGrowthExtra(g.extra) }}</td>
               </tr>
             </tbody>
           </table>

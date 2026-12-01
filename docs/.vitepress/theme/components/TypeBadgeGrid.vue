@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import metaData from '../../data/meta.json';
 import pokemonIndex from '../../data/pokemon-index.json';
 import { getTypeTextColor } from '../utils/typeColor';
+import { useLocale } from '../utils/i18n';
 
 type PokeInfo = {
   id: number;
@@ -11,9 +12,10 @@ type PokeInfo = {
   mythical: boolean;
 };
 
+const { tf, typeName } = useLocale();
 const pokedex = Object.values(pokemonIndex as Record<string, PokeInfo>);
 const typeEntries = Object.values(
-  metaData.types as Record<string, { key: string; zh: string; color: string }>
+  metaData.types as Record<string, { key: string; zh: string; en?: string; color: string }>
 );
 
 const typeStats = computed(() => {
@@ -32,19 +34,19 @@ const typeStats = computed(() => {
 
 <template>
   <div class="type-grid">
-    <div v-for="t in typeStats" :key="t.key" class="type-card">
+    <div v-for="tp in typeStats" :key="tp.key" class="type-card">
       <div class="type-card-head">
         <span
           class="pc-type-pill"
-          :data-type="t.key"
-          :style="{ backgroundColor: t.color, color: getTypeTextColor(t.key) }"
+          :data-type="tp.key"
+          :style="{ backgroundColor: tp.color, color: getTypeTextColor(tp.key) }"
         >
-          {{ t.zh }}
+          {{ typeName(tp.key, tp.zh) }}
         </span>
-        <span class="type-total">{{ t.total }} 种</span>
+        <span class="type-total">{{ tf('{n} 种', '{n}', { n: tp.total }) }}</span>
       </div>
       <div class="type-meta">
-        常规 {{ t.regular }} · 传说/幻兽 {{ t.legends }}
+        {{ tf('常规 {r} · 传说/幻兽 {l}', 'Regular {r} · Legend/Myth {l}', { r: tp.regular, l: tp.legends }) }}
       </div>
     </div>
   </div>

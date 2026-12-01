@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useLocale } from '../utils/i18n';
+
+const { t, tf } = useLocale();
 
 const props = withDefaults(
   defineProps<{
@@ -7,10 +10,12 @@ const props = withDefaults(
     presets?: string[];
   }>(),
   {
-    placeholder: '搜索表格内容',
+    placeholder: '',
     presets: () => []
   }
 );
+
+const effectivePlaceholder = computed(() => props.placeholder || t('搜索表格内容', 'Search table'));
 
 const rootEl = ref<HTMLElement | null>(null);
 const query = ref('');
@@ -100,11 +105,11 @@ onBeforeUnmount(() => {
         v-model="query"
         class="pc-input tqf-input"
         type="search"
-        :placeholder="placeholder"
-        :aria-label="placeholder"
+        :placeholder="effectivePlaceholder"
+        :aria-label="effectivePlaceholder"
       />
       <span v-if="totalCount > 0" class="pc-meta tqf-count">
-        显示 {{ visibleCount }} / {{ totalCount }} 条
+        {{ tf('显示 {v} / {tot} 条', 'Showing {v} / {tot}', { v: visibleCount, tot: totalCount }) }}
       </span>
       <button
         v-if="query || activePreset"
@@ -112,7 +117,7 @@ onBeforeUnmount(() => {
         class="pc-btn pc-btn-sm"
         @click="clearFilter"
       >
-        清空筛选
+        {{ t('清空筛选', 'Clear') }}
       </button>
     </div>
 
@@ -130,7 +135,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="(query || activePreset) && visibleCount === 0" class="pc-empty tqf-empty">
-      没有匹配的记录。清空筛选条件后可查看全部条目。
+      {{ t('没有匹配的记录。清空筛选条件后可查看全部条目。', 'No matching rows. Clear filters to view all entries.') }}
     </div>
   </div>
 </template>

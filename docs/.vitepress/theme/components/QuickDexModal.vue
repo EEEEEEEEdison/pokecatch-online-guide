@@ -6,10 +6,22 @@ import challengesData from '../../data/legend-challenges.json';
 import metaData from '../../data/meta.json';
 import { getTypeTextColor } from '../utils/typeColor';
 import { backQuickDex, closeQuickDex, openQuickDex, quickDexHistory, quickDexId } from '../utils/quickDex';
+import { useLocale } from '../utils/i18n';
 
-type EvoLink = { id: number; nameZh: string; cond: string };
-type MoveBrief = { lv: number; nameZh: string; type: string; typeZh: string; power: number };
-type LegendInfo = { place: string; roamChapters?: string; env: string; cond: string; elite: string };
+type EvoLink = { id: number; nameZh: string; nameEn?: string; cond: string; condEn?: string };
+type MoveBrief = { lv: number; nameZh: string; nameEn?: string; type: string; typeZh: string; typeEn?: string; power: number };
+type LegendInfo = {
+  place: string;
+  placeEn?: string;
+  roamChapters?: string;
+  roamChaptersEn?: string;
+  env: string;
+  envEn?: string;
+  cond: string;
+  condEn?: string;
+  elite: string;
+  eliteEn?: string;
+};
 type TasteRec = { role: string; main: string; sub: string; hate: string };
 
 type DexEntry = {
@@ -21,6 +33,7 @@ type DexEntry = {
   cat: 'regular' | 'legendary' | 'mythical' | 'form' | 'unown' | 'special';
   types: string[];
   typesZh: string[];
+  typesEn?: string[];
   stats: { hp: number; atk: number; def: number; spa: number; spd: number; spe: number };
   bst: number;
   baseExp: number;
@@ -30,12 +43,17 @@ type DexEntry = {
   evoFrom: EvoLink | null;
   evoTo: EvoLink[];
   habitats: string[];
+  habitatsEn?: string[];
   legendInfo: LegendInfo | null;
   formNote: string | null;
+  formNoteEn?: string | null;
   topMoves: MoveBrief[];
   tasteRec?: TasteRec;
+  tasteRecEn?: TasteRec;
   genusZh: string;
+  genusEn?: string;
   flavorZh: string;
+  flavorEn?: string;
   height: number;
   weight: number;
 };
@@ -59,31 +77,32 @@ const FORM_SPRITE_ID: Record<number, number> = {
   64602: 10023
 };
 
-const REGION_ZH: Record<string, string> = {
-  kanto: '关都',
-  johto: '城都',
-  hoenn: '丰缘',
-  sinnoh: '神奥',
-  unova: '合众'
-};
+const { isEn, t, tf, localePath, typeName, regionName } = useLocale();
 
-const CAT_LABEL: Record<string, string> = {
-  regular: '常规',
-  legendary: '传说',
-  mythical: '幻兽',
-  form: '形态',
-  unown: '图腾',
-  special: '特殊'
+const CAT_LABEL: Record<string, { zh: string; en: string }> = {
+  regular: { zh: '常规', en: 'Regular' },
+  legendary: { zh: '传说', en: 'Legendary' },
+  mythical: { zh: '幻兽', en: 'Mythical' },
+  form: { zh: '形态', en: 'Form' },
+  unown: { zh: '图腾', en: 'Unown' },
+  special: { zh: '特殊', en: 'Special' }
 };
 
 const STAT_META = [
-  { key: 'hp', label: 'HP' },
-  { key: 'atk', label: '物攻' },
-  { key: 'def', label: '防御' },
-  { key: 'spa', label: '特攻' },
-  { key: 'spd', label: '特防' },
-  { key: 'spe', label: '速度' }
+  { key: 'hp', zh: 'HP', en: 'HP' },
+  { key: 'atk', zh: '物攻', en: 'Atk' },
+  { key: 'def', zh: '防御', en: 'Def' },
+  { key: 'spa', zh: '特攻', en: 'SpA' },
+  { key: 'spd', zh: '特防', en: 'SpD' },
+  { key: 'spe', zh: '速度', en: 'Spe' }
 ] as const;
+
+const monName = (p: { nameZh: string; nameEn?: string }) => (isEn.value ? p.nameEn || p.nameZh : p.nameZh);
+const monGenus = (p: DexEntry) => (isEn.value ? p.genusEn || '' : p.genusZh || '');
+const monFlavor = (p: DexEntry) => (isEn.value ? p.flavorEn || p.flavorZh : p.flavorZh);
+const monTaste = (p: DexEntry) => (isEn.value ? p.tasteRecEn || p.tasteRec : p.tasteRec);
+const monFormNote = (p: DexEntry) => (isEn.value ? p.formNoteEn ?? p.formNote : p.formNote);
+const monHabitats = (p: DexEntry) => (isEn.value ? (p.habitatsEn?.length ? p.habitatsEn : p.habitats) : p.habitats);
 
 const allList = (pokedexFull as { list: DexEntry[] }).list || [];
 const byIdMap = new Map<number, DexEntry>(allList.map((p) => [p.id, p]));
@@ -127,10 +146,11 @@ function baseCatOf(p: DexEntry): DexEntry['cat'] {
 function catDisplayLabel(p: DexEntry): string {
   if (p.cat === 'form') {
     const bc = baseCatOf(p);
-    if (bc === 'legendary') return '传说·形态';
-    if (bc === 'mythical') return '幻兽·形态';
+    if (bc === 'legendary') return t('传说·形态', 'Legendary Form');
+    if (bc === 'mythical') return t('幻兽·形态', 'Mythical Form');
   }
-  return CAT_LABEL[p.cat] || p.cat;
+  const c = CAT_LABEL[p.cat];
+  return c ? (isEn.value ? c.en : c.zh) : p.cat;
 }
 
 function spriteUrl(p: DexEntry) {
@@ -147,11 +167,11 @@ function hasChallengeGuide(id: number): boolean {
 }
 
 function challengeHref(id: number): string {
-  return withBase(`/guide/legendary-challenges?boss=${id}`);
+  return withBase(localePath(`/guide/legendary-challenges?boss=${id}`));
 }
 
 function fullDexHref(id: number): string {
-  return withBase(`/reference/pokedex?id=${id}`);
+  return withBase(localePath(`/reference/pokedex?id=${id}`));
 }
 
 function switchInModal(id: number) {
@@ -194,30 +214,30 @@ onUnmounted(() => {
       class="qd-modal-mask"
       role="dialog"
       aria-modal="true"
-      :aria-label="`${selectedMon.nameZh} 临时图鉴`"
+      :aria-label="tf('{name} 临时图鉴', '{name} Quick Pokédex', { name: monName(selectedMon) })"
       @click.self="closeQuickDex"
     >
       <div class="qd-modal">
         <div class="qd-header">
           <div class="qd-title-row">
-            <img :src="spriteUrl(selectedMon)" :alt="selectedMon.nameZh" width="68" height="68" class="qd-sprite" />
+            <img :src="spriteUrl(selectedMon)" :alt="monName(selectedMon)" width="68" height="68" class="qd-sprite" />
             <div class="qd-title-meta">
               <div class="pc-meta">
-                #{{ String(selectedMon.num).padStart(3, '0') }} · {{ selectedMon.nameEn }} · {{ REGION_ZH[selectedMon.region] }}
+                #{{ String(selectedMon.num).padStart(3, '0') }} · {{ !isEn ? `${selectedMon.nameEn} · ` : '' }}{{ regionName(selectedMon.region) }}
               </div>
-              <h3 class="qd-name">{{ selectedMon.nameZh }}</h3>
+              <h3 class="qd-name">{{ monName(selectedMon) }}</h3>
               <div class="qd-types">
                 <span
-                  v-for="(t, i) in selectedMon.types"
-                  :key="t"
+                  v-for="(tp, i) in selectedMon.types"
+                  :key="tp"
                   class="pc-type-pill"
-                  :data-type="t"
-                  :style="{ backgroundColor: getTypeColor(t), color: getTypeTextColor(t) }"
+                  :data-type="tp"
+                  :style="{ backgroundColor: getTypeColor(tp), color: getTypeTextColor(tp) }"
                 >
-                  {{ selectedMon.typesZh[i] || t }}
+                  {{ typeName(tp, selectedMon.typesZh[i]) }}
                 </span>
                 <span v-if="selectedMon.cat !== 'regular'" class="pc-tag">{{ catDisplayLabel(selectedMon) }}</span>
-                <span v-if="selectedMon.genusZh" class="pc-meta">{{ selectedMon.genusZh }}</span>
+                <span v-if="monGenus(selectedMon)" class="pc-meta">{{ monGenus(selectedMon) }}</span>
               </div>
             </div>
           </div>
@@ -229,7 +249,7 @@ onUnmounted(() => {
               class="pc-btn pc-btn-sm"
               @click="backQuickDex"
             >
-              ← 返回
+              {{ t('← 返回', '← Back') }}
             </button>
             <a
               v-if="hasChallengeGuide(selectedMon.id)"
@@ -237,25 +257,27 @@ onUnmounted(() => {
               class="pc-btn pc-btn-sm qd-challenge-btn"
               @click="closeQuickDex"
             >
-              查看打法配队 →
+              {{ t('查看打法配队 →', 'Boss Guide →') }}
             </a>
             <a
               v-if="!isOnPokedexPage"
               :href="fullDexHref(selectedMon.id)"
               class="pc-btn pc-btn-sm"
-              title="前往完整图鉴大全页面"
+              :title="t('前往完整图鉴大全页面', 'Open Full Pokédex page')"
               @click="closeQuickDex"
             >
-              完整图鉴 ↗
+              {{ t('完整图鉴 ↗', 'Full Pokédex ↗') }}
             </a>
-            <button type="button" class="pc-btn pc-btn-sm" @click="closeQuickDex">关闭</button>
+            <button type="button" class="pc-btn pc-btn-sm" @click="closeQuickDex">{{ t('关闭', 'Close') }}</button>
           </div>
         </div>
 
         <div class="qd-body">
           <!-- 关联形态切换 -->
           <div v-if="relatedForms.length > 1" class="qd-section qd-forms-box">
-            <div class="qd-sec-title">关联形态切换（共 {{ relatedForms.length }} 种形态，弹窗内即时切换）</div>
+            <div class="qd-sec-title">
+              {{ tf('关联形态切换（共 {n} 种形态，弹窗内即时切换）', 'Related Forms ({n} forms — click to switch)', { n: relatedForms.length }) }}
+            </div>
             <div class="qd-forms-list">
               <button
                 v-for="f in relatedForms"
@@ -265,8 +287,8 @@ onUnmounted(() => {
                 :class="{ active: f.id === selectedMon.id }"
                 @click="switchInModal(f.id)"
               >
-                <img :src="spriteUrl(f)" :alt="f.nameZh" width="26" height="26" class="qd-form-spr" loading="lazy" />
-                <span>{{ f.nameZh }}</span>
+                <img :src="spriteUrl(f)" :alt="monName(f)" width="26" height="26" class="qd-form-spr" loading="lazy" />
+                <span>{{ monName(f) }}</span>
               </button>
             </div>
           </div>
@@ -274,29 +296,29 @@ onUnmounted(() => {
           <!-- 核心捕捉与基础信息 -->
           <div class="qd-kpis">
             <div class="pc-kpi">
-              <div class="pc-kpi-label">单球基础捕获率</div>
+              <div class="pc-kpi-label">{{ t('单球基础捕获率', 'Base Catch Rate') }}</div>
               <div class="pc-kpi-val">{{ selectedMon.catchPct }}%</div>
             </div>
             <div class="pc-kpi">
-              <div class="pc-kpi-label">原版捕获度</div>
+              <div class="pc-kpi-label">{{ t('原版捕获度', 'Capture Value') }}</div>
               <div class="pc-kpi-val">{{ selectedMon.captureRate }}</div>
             </div>
             <div class="pc-kpi">
-              <div class="pc-kpi-label">种族值总和</div>
+              <div class="pc-kpi-label">{{ t('种族值总和', 'Base Stat Total') }}</div>
               <div class="pc-kpi-val">{{ selectedMon.bst }}</div>
             </div>
             <div class="pc-kpi">
-              <div class="pc-kpi-label">基础经验</div>
+              <div class="pc-kpi-label">{{ t('基础经验', 'Base Exp') }}</div>
               <div class="pc-kpi-val">{{ selectedMon.baseExp }}</div>
             </div>
           </div>
 
           <!-- 六维种族值 -->
           <div class="qd-section">
-            <div class="qd-sec-title">种族值分布</div>
+            <div class="qd-sec-title">{{ t('种族值分布', 'Base Stats') }}</div>
             <div class="qd-stat-bars">
               <div v-for="st in STAT_META" :key="st.key" class="qd-stat-row">
-                <span class="qd-sb-lbl">{{ st.label }}</span>
+                <span class="qd-sb-lbl">{{ isEn ? st.en : st.zh }}</span>
                 <span class="qd-sb-num">{{ selectedMon.stats[st.key] }}</span>
                 <div class="qd-sb-track">
                   <div
@@ -309,30 +331,37 @@ onUnmounted(() => {
           </div>
 
           <!-- 口味推荐 -->
-          <div v-if="selectedMon.tasteRec" class="qd-section">
-            <div class="qd-sec-title">口味推荐（正向合计封顶 +20%，最多双味分摊）</div>
+          <div v-if="monTaste(selectedMon)" class="qd-section">
+            <div class="qd-sec-title">{{ t('口味推荐（正向合计封顶 +20%，最多双味分摊）', 'Recommended Taste (+20% cap, up to 2 tastes)') }}</div>
             <div class="qd-taste-box">
-              <span class="pc-badge pc-badge-ok">{{ selectedMon.tasteRec.role }}</span>
+              <span class="pc-badge pc-badge-ok">{{ monTaste(selectedMon)!.role }}</span>
               <span>
-                <strong>首选单满</strong> {{ selectedMon.tasteRec.main }} · <strong>备选/分摊</strong> {{ selectedMon.tasteRec.sub }} · <strong>建议嫌弃</strong> {{ selectedMon.tasteRec.hate }}
+                <strong>{{ t('首选单满', 'Primary') }}</strong> {{ monTaste(selectedMon)!.main }} ·
+                <strong>{{ t('备选/分摊', 'Secondary') }}</strong> {{ monTaste(selectedMon)!.sub }} ·
+                <strong>{{ t('建议嫌弃', 'Disliked') }}</strong> {{ monTaste(selectedMon)!.hate }}
               </span>
             </div>
             <div class="qd-taste-note">
-              规则：用彩虹能量方块开口味必带 1 项天然喜欢（+10.0%）与 1 项嫌弃（-20.0%）。同味起步再喂 1 颗为 +10.9%、6 颗 +14.9%、16 颗封顶 +20.0%（若从其他天然味改喂主攻需 10 颗起至 25 颗封顶）；最多双味且正向合计 ≤ +20%，将嫌弃洗到废攻即零副作用。
+              {{
+                t(
+                  '规则：用彩虹能量方块开口味必带 1 项天然喜欢（+10.0%）与 1 项嫌弃（-20.0%）。同味起步再喂 1 颗为 +10.9%、6 颗 +14.9%、16 颗封顶 +20.0%（若从其他天然味改喂主攻需 10 颗起至 25 颗封顶）；最多双味且正向合计 ≤ +20%，将嫌弃洗到废攻即零副作用。',
+                  'Rule: Rainbow Pokéblock rolls 1 natural Favorite (+10.0%) and 1 Disliked (-20.0%) stat. Feeding matching blocks gives +10.9% (1), +14.9% (6), up to +20.0% cap (16 cubes, or 10–25 cubes if switching off natural favorite). Keep Disliked on the unused attack stat for zero penalty.'
+                )
+              }}
             </div>
           </div>
 
           <!-- 神兽获取方式 -->
           <div v-if="selectedMon.legendInfo" class="qd-section">
-            <div class="qd-sec-title">神兽获取方式</div>
+            <div class="qd-sec-title">{{ t('神兽获取方式', 'Legendary Location & Unlock') }}</div>
             <div class="qd-kv-list">
-              <div><span class="pc-meta">地点：</span><strong>{{ selectedMon.legendInfo.place }}</strong></div>
+              <div><span class="pc-meta">{{ t('地点：', 'Location: ') }}</span><strong>{{ isEn ? selectedMon.legendInfo.placeEn || selectedMon.legendInfo.place : selectedMon.legendInfo.place }}</strong></div>
               <div v-if="selectedMon.legendInfo.roamChapters && !selectedMon.legendInfo.place.includes(selectedMon.legendInfo.roamChapters)">
-                <span class="pc-meta">游走刷新章节：</span><strong>{{ selectedMon.legendInfo.roamChapters }}</strong>
+                <span class="pc-meta">{{ t('游走刷新章节：', 'Roaming Chapters: ') }}</span><strong>{{ isEn ? selectedMon.legendInfo.roamChaptersEn || selectedMon.legendInfo.roamChapters : selectedMon.legendInfo.roamChapters }}</strong>
               </div>
-              <div><span class="pc-meta">天气 / 时段：</span>{{ selectedMon.legendInfo.env }}</div>
-              <div><span class="pc-meta">解锁条件：</span>{{ selectedMon.legendInfo.cond }}</div>
-              <div v-if="selectedMon.legendInfo.elite !== '-'"><span class="pc-meta">精英强度系数：</span>{{ selectedMon.legendInfo.elite }}</div>
+              <div><span class="pc-meta">{{ t('天气 / 时段：', 'Weather / Time: ') }}</span>{{ isEn ? selectedMon.legendInfo.envEn || selectedMon.legendInfo.env : selectedMon.legendInfo.env }}</div>
+              <div><span class="pc-meta">{{ t('解锁条件：', 'Unlock: ') }}</span>{{ isEn ? selectedMon.legendInfo.condEn || selectedMon.legendInfo.cond : selectedMon.legendInfo.cond }}</div>
+              <div v-if="selectedMon.legendInfo.elite !== '-'"><span class="pc-meta">{{ t('精英强度系数：', 'Elite Mult: ') }}</span>{{ isEn ? selectedMon.legendInfo.eliteEn || selectedMon.legendInfo.elite : selectedMon.legendInfo.elite }}</div>
             </div>
             <div v-if="hasChallengeGuide(selectedMon.id)" class="qd-legend-cta">
               <a
@@ -340,26 +369,26 @@ onUnmounted(() => {
                 class="pc-btn pc-btn-sm qd-challenge-btn"
                 @click="closeQuickDex"
               >
-                前往神兽挑战查看 {{ selectedMon.nameZh }} 打法配队 →
+                {{ tf('前往神兽挑战查看 {name} 打法配队 →', 'View {name} Teams in Legendary Bosses →', { name: monName(selectedMon) }) }}
               </a>
             </div>
           </div>
 
-          <div v-if="selectedMon.formNote" class="qd-section">
-            <div class="qd-sec-title">特殊形态说明</div>
-            <div class="qd-text">{{ selectedMon.formNote }}</div>
+          <div v-if="monFormNote(selectedMon)" class="qd-section">
+            <div class="qd-sec-title">{{ t('特殊形态说明', 'Form Notes') }}</div>
+            <div class="qd-text">{{ monFormNote(selectedMon) }}</div>
           </div>
 
-          <div v-if="selectedMon.habitats.length" class="qd-section">
-            <div class="qd-sec-title">获取与出没地点</div>
+          <div v-if="monHabitats(selectedMon).length" class="qd-section">
+            <div class="qd-sec-title">{{ t('获取与出没地点', 'Habitats & Sources') }}</div>
             <div class="qd-chips">
-              <span v-for="h in selectedMon.habitats" :key="h" class="pc-tag">{{ h }}</span>
+              <span v-for="h in monHabitats(selectedMon)" :key="h" class="pc-tag">{{ h }}</span>
             </div>
           </div>
 
           <!-- 进化链（弹窗内直接切换） -->
           <div v-if="selectedMon.evoFrom || selectedMon.evoTo.length" class="qd-section">
-            <div class="qd-sec-title">进化关系（点击可在弹窗内切换查看）</div>
+            <div class="qd-sec-title">{{ t('进化关系（点击可在弹窗内切换查看）', 'Evolution Chain (click to inspect)') }}</div>
             <div class="qd-evo-links">
               <button
                 v-if="selectedMon.evoFrom"
@@ -367,7 +396,7 @@ onUnmounted(() => {
                 class="pc-chip"
                 @click="switchInModal(selectedMon.evoFrom.id)"
               >
-                ← {{ selectedMon.evoFrom.nameZh }}（{{ selectedMon.evoFrom.cond }}）
+                ← {{ monName(selectedMon.evoFrom) }} ({{ isEn ? selectedMon.evoFrom.condEn || selectedMon.evoFrom.cond : selectedMon.evoFrom.cond }})
               </button>
               <button
                 v-for="e in selectedMon.evoTo"
@@ -376,26 +405,28 @@ onUnmounted(() => {
                 class="pc-chip"
                 @click="switchInModal(e.id)"
               >
-                → {{ e.nameZh }}（{{ e.cond }}）
+                → {{ monName(e) }} ({{ isEn ? e.condEn || e.cond : e.cond }})
               </button>
             </div>
           </div>
 
           <!-- 代表高威力招式 -->
           <div v-if="selectedMon.topMoves.length" class="qd-section">
-            <div class="qd-sec-title">代表高威力招式</div>
+            <div class="qd-sec-title">{{ t('代表高威力招式', 'Top High-Power Moves') }}</div>
             <div class="qd-chips">
               <span v-for="m in selectedMon.topMoves" :key="m.nameZh" class="pc-tag">
-                Lv.{{ m.lv }} {{ m.nameZh }} · {{ m.typeZh }} {{ m.power }}
+                Lv.{{ m.lv }} {{ isEn ? m.nameEn || m.nameZh : m.nameZh }} · {{ typeName(m.type, m.typeZh) }} {{ m.power }}
               </span>
             </div>
           </div>
 
-          <div v-if="selectedMon.flavorZh" class="qd-section">
-            <div class="qd-sec-title">图鉴简介</div>
+          <div v-if="monFlavor(selectedMon)" class="qd-section">
+            <div class="qd-sec-title">{{ t('图鉴简介', 'Pokédex Entry') }}</div>
             <p class="qd-flavor">
-              {{ selectedMon.flavorZh }}
-              <span v-if="selectedMon.height" class="pc-meta">（身高 {{ selectedMon.height }}m · 体重 {{ selectedMon.weight }}kg）</span>
+              {{ monFlavor(selectedMon) }}
+              <span v-if="selectedMon.height" class="pc-meta">
+                {{ tf('（身高 {h}m · 体重 {w}kg）', ' (Height {h}m · Weight {w}kg)', { h: selectedMon.height, w: selectedMon.weight }) }}
+              </span>
             </p>
           </div>
         </div>

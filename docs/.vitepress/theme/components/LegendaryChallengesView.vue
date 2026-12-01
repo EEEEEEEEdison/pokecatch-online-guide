@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { withBase } from 'vitepress';
 import challengesData from '../../data/legend-challenges.json';
 import {
   challengeRegion,
@@ -12,6 +11,11 @@ import {
 import PokemonSlot from './PokemonSlot.vue';
 import TeamAvatarStrip from './TeamAvatarStrip.vue';
 import { openQuickDex } from '../utils/quickDex';
+import { useLocale } from '../utils/i18n';
+import { useDomainI18n } from '../utils/domainI18n';
+
+const { isEn, t, tf, pokeName, regionName } = useLocale();
+const { trCostText: trCostStr } = useDomainI18n();
 
 const FORM_SPRITE_ID: Record<number, number> = {
   38601: 10001,
@@ -27,44 +31,44 @@ const FORM_SPRITE_ID: Record<number, number> = {
   64602: 10023
 };
 
-const WEATHER_ZH: Record<string, string> = {
-  clear: '晴朗',
-  sun: '大晴天',
-  rain: '下雨',
-  storm: '雷暴',
-  snow: '下雪',
-  sand: '沙暴',
-  fog: '浓雾',
-  breeze: '微风',
-  gale: '强风',
-  ash: '火山灰'
+const WEATHER_LABEL: Record<string, { zh: string; en: string }> = {
+  clear: { zh: '晴朗', en: 'Clear' },
+  sun: { zh: '大晴天', en: 'Sunny' },
+  rain: { zh: '下雨', en: 'Rain' },
+  storm: { zh: '雷暴', en: 'Storm' },
+  snow: { zh: '下雪', en: 'Snow' },
+  sand: { zh: '沙暴', en: 'Sandstorm' },
+  fog: { zh: '浓雾', en: 'Fog' },
+  breeze: { zh: '微风', en: 'Breeze' },
+  gale: { zh: '强风', en: 'Gale' },
+  ash: { zh: '火山灰', en: 'Volcanic Ash' }
 };
 
-const REGIONS: { key: PokedexRegionKey; zh: string }[] = [
-  { key: 'all', zh: '全部' },
-  { key: 'kanto', zh: '关都' },
-  { key: 'johto', zh: '城都' },
-  { key: 'hoenn', zh: '丰缘' },
-  { key: 'sinnoh', zh: '神奥' },
-  { key: 'unova', zh: '合众' }
-];
+const REGIONS: PokedexRegionKey[] = ['all', 'kanto', 'johto', 'hoenn', 'sinnoh', 'unova'];
 
-const ICON_SIZES: { key: TeamIconSizeKey; label: string }[] = [
-  { key: 'sm', label: '小' },
-  { key: 'md', label: '中' },
-  { key: 'lg', label: '大' }
+const ICON_SIZES: { key: TeamIconSizeKey; zh: string; en: string }[] = [
+  { key: 'sm', zh: '小', en: 'S' },
+  { key: 'md', zh: '中', en: 'M' },
+  { key: 'lg', zh: '大', en: 'L' }
 ];
 
 type DiffKey = '0' | '1' | '2' | '3' | '4' | '5';
 
-const DIFF_META: { key: DiffKey; label: string; reward: string }[] = [
-  { key: '0', label: '普通', reward: '捕获本体 · 不限传说' },
-  { key: '1', label: '精英 I', reward: '宝石奖励 · 限 1 传说' },
-  { key: '2', label: '精英 II', reward: '宝石奖励 · 限 1 传说' },
-  { key: '3', label: '精英 III', reward: '专属边框 · 限 1 传说' },
-  { key: '4', label: '精英 IV', reward: '宝石奖励 · 限 1 传说' },
-  { key: '5', label: '精英 V', reward: '终极边框 · 限 1 传说' }
+const DIFF_META: { key: DiffKey; zh: string; en: string; rewardZh: string; rewardEn: string }[] = [
+  { key: '0', zh: '普通', en: 'Normal', rewardZh: '捕获本体 · 不限传说', rewardEn: 'Catch Boss · Unlimited Legendaries' },
+  { key: '1', zh: '精英 I', en: 'Elite I', rewardZh: '宝石奖励 · 限 1 传说', rewardEn: 'Gem Reward · Max 1 Legendary' },
+  { key: '2', zh: '精英 II', en: 'Elite II', rewardZh: '宝石奖励 · 限 1 传说', rewardEn: 'Gem Reward · Max 1 Legendary' },
+  { key: '3', zh: '精英 III', en: 'Elite III', rewardZh: '专属边框 · 限 1 传说', rewardEn: 'Frame Unlock · Max 1 Legendary' },
+  { key: '4', zh: '精英 IV', en: 'Elite IV', rewardZh: '宝石奖励 · 限 1 传说', rewardEn: 'Gem Reward · Max 1 Legendary' },
+  { key: '5', zh: '精英 V', en: 'Elite V', rewardZh: '终极边框 · 限 1 传说', rewardEn: 'Final Frame · Max 1 Legendary' }
 ];
+
+function trNoEliteReason(r?: string | null): string {
+  if (!r || !isEn.value) return r || '';
+  if (r.includes('代欧奇希斯')) return 'Elite mode always fights Normal Forme Deoxys (#386)';
+  if (r.includes('卡带形态')) return 'Drive formes have no separate Elite mode (clear base Genesect Elite first)';
+  return r;
+}
 
 interface MonBuild {
   s: number;
@@ -163,12 +167,15 @@ const filteredBosses = computed(() => {
     if (eliteFilter.value === 'elite' && !b.hasElite) return false;
     if (eliteFilter.value === 'normal-only' && b.hasElite) return false;
     if (q) {
-      const hitName = b.nameZh.toLowerCase().includes(q) || String(b.foeId).includes(q);
-      const hitReg = b.regionZh.toLowerCase().includes(q);
+      const hitName =
+        b.nameZh.toLowerCase().includes(q) ||
+        pokeName(b.foeId, b.nameZh).toLowerCase().includes(q) ||
+        String(b.foeId).includes(q);
+      const hitReg = b.regionZh.toLowerCase().includes(q) || regionName(b.region).toLowerCase().includes(q);
       const hitTeam =
-        b.normal.top10.some((t) => t.namesZh.some((n) => n.toLowerCase().includes(q))) ||
+        b.normal.top10.some((tm) => tm.ids.some((id, idx) => (tm.namesZh[idx] || '').toLowerCase().includes(q) || pokeName(id).toLowerCase().includes(q))) ||
         Object.values(b.elites || {}).some((eb) =>
-          eb.top10.some((t) => t.namesZh.some((n) => n.toLowerCase().includes(q)))
+          eb.top10.some((tm) => tm.ids.some((id, idx) => (tm.namesZh[idx] || '').toLowerCase().includes(q) || pokeName(id).toLowerCase().includes(q)))
         );
       if (!hitName && !hitReg && !hitTeam) return false;
     }
@@ -264,12 +271,15 @@ function costBadgeClass(t: ChallengeTeam) {
   return 'pc-badge-purple';
 }
 
-function formatWeatherZh(w?: string) {
-  if (!w) return '晴朗';
-  if (WEATHER_ZH[w]) return WEATHER_ZH[w];
+function formatWeather(w?: string) {
+  if (!w) return t('晴朗', 'Clear');
+  const entry = WEATHER_LABEL[w];
+  if (entry) return isEn.value ? entry.en : entry.zh;
   const m = w.match(/^([a-z]+)(\(.*\))$/i);
-  if (m && WEATHER_ZH[m[1].toLowerCase()]) {
-    return `${WEATHER_ZH[m[1].toLowerCase()]}${m[2]}`;
+  if (m && WEATHER_LABEL[m[1].toLowerCase()]) {
+    const e = WEATHER_LABEL[m[1].toLowerCase()];
+    const suffix = isEn.value ? m[2].replace('(动态)', ' (Dynamic)') : m[2];
+    return `${isEn.value ? e.en : e.zh}${suffix}`;
   }
   return w;
 }
@@ -282,13 +292,20 @@ function compactBucketCost(bucket?: DiffBucket | null): string {
     const shinies = top.monBuilds.filter((b) => b.s === 1).length;
     const opened = top.monBuilds.filter((b) => (b.t || 0) > 0).length;
     const blocs = top.monBuilds.reduce((acc, b) => acc + Math.max(0, (b.t || 0) - 1), 0);
+    if (isEn.value) {
+      if (ranks === 0 && shinies === 0 && opened === 0) return 'All Bare R0';
+      if (ranks > 0) return shinies > 0 ? `${ranks}R · ${shinies}S` : `${ranks}R · 0S`;
+      if (shinies > 0) return blocs > 0 ? `R0 · ${shinies}S · ${blocs}c` : opened > 0 ? `R0 · ${shinies}S · Nat.` : `R0 · ${shinies}S`;
+      if (blocs === 0) return `R0 · ${opened} Nat.`;
+      return `R0 · ${opened}T (${blocs}c)`;
+    }
     if (ranks === 0 && shinies === 0 && opened === 0) return '全员裸 R0';
     if (ranks > 0) return shinies > 0 ? `共${ranks}阶·${shinies}闪` : `共${ranks}阶·0闪`;
     if (shinies > 0) return blocs > 0 ? `0阶·${shinies}闪·${blocs}颗` : opened > 0 ? `0阶·${shinies}闪·天然味` : `0阶·${shinies}闪`;
     if (blocs === 0) return `0阶·${opened}天然味`;
     return `0阶·${opened}味(${blocs}颗)`;
   }
-  return (bucket.minTierLabel || '-').replace('闪+满口味 ', '闪味');
+  return trCostStr(bucket.minTierLabel || '-');
 }
 
 function selectBoss(foeId: number) {
@@ -306,13 +323,17 @@ function jumpToBaseBoss(foeId: number) {
 }
 
 async function copyTeam(key: string, team: ChallengeTeam) {
-  const bossName = currentBoss.value?.nameZh || '';
-  const diffLabel = DIFF_META.find((d) => d.key === selectedDiff.value)?.label || '';
-  const summary = team.costSummary || team.tierLabel;
-  const members = team.namesZh
-    .map((n, i) => (team.monBuilds?.[i] ? `${n}(${team.monBuilds[i].lbl})` : n))
+  const bossName = currentBoss.value ? pokeName(currentBoss.value.foeId, currentBoss.value.nameZh) : '';
+  const diffMeta = DIFF_META.find((d) => d.key === selectedDiff.value);
+  const diffLabel = diffMeta ? (isEn.value ? diffMeta.en : diffMeta.zh) : '';
+  const summary = trCostStr(team.costSummary || team.tierLabel);
+  const members = team.ids
+    .map((id, i) => {
+      const n = pokeName(id, team.namesZh[i]);
+      return team.monBuilds?.[i] ? `${n}(${trCostStr(team.monBuilds[i].lbl)})` : n;
+    })
     .join(' / ');
-  const text = `${bossName}（${diffLabel} · ${summary} · 胜率 ${team.winRate}%）：${members}`;
+  const text = `${bossName} (${diffLabel} · ${summary} · ${tf('胜率 {r}%', 'Win {r}%', { r: team.winRate })}): ${members}`;
   try {
     await navigator.clipboard.writeText(text);
     copiedKey.value = key;
@@ -324,29 +345,29 @@ async function copyTeam(key: string, team: ChallengeTeam) {
   }
 }
 
-const UNIVERSAL_GROUPS = [
-  { key: 'johtoRoamTop5', title: '城都三圣兽通刷（雷公 / 炎帝 / 水君）' },
-  { key: 'allRoamTop5', title: '全 8 只游走神兽单队通刷' },
-  { key: 'allRoamNonLegendTop3', title: '纯非传说通刷全 8 只游走神兽' },
-  { key: 'universal60Top5', title: '全 60 神兽普通难度单队通刷参考' }
-];
+const UNIVERSAL_GROUPS = computed(() => [
+  { key: 'johtoRoamTop5', title: t('城都三圣兽通刷（雷公 / 炎帝 / 水君）', 'Johto Beasts Sweep (Raikou / Entei / Suicune)') },
+  { key: 'allRoamTop5', title: t('全 8 只游走神兽单队通刷', 'All 8 Roamers Single-Team Sweep') },
+  { key: 'allRoamNonLegendTop3', title: t('纯非传说通刷全 8 只游走神兽', '0-Legendary Sweep for All 8 Roamers') },
+  { key: 'universal60Top5', title: t('全 60 神兽普通难度单队通刷参考', 'All 60 Normal Bosses Universal Teams') }
+]);
 </script>
 
 <template>
   <div class="lc-wrap">
     <!-- 移动端地区切换（桌面端由顶栏切换） -->
-    <div class="pc-tabs pc-mobile-only" role="tablist" aria-label="按地区筛选神兽" style="margin-bottom: 12px;">
+    <div class="pc-tabs pc-mobile-only" role="tablist" :aria-label="t('按地区筛选神兽', 'Filter by Region')" style="margin-bottom: 12px;">
       <button
         v-for="r in REGIONS"
-        :key="r.key"
+        :key="r"
         type="button"
         role="tab"
-        :aria-selected="regionFilter === r.key"
+        :aria-selected="regionFilter === r"
         class="pc-tab"
-        :class="{ active: regionFilter === r.key }"
-        @click="regionFilter = r.key"
+        :class="{ active: regionFilter === r }"
+        @click="regionFilter = r"
       >
-        {{ r.zh }}
+        {{ regionName(r) }}
       </button>
     </div>
 
@@ -360,18 +381,18 @@ const UNIVERSAL_GROUPS = [
           :aria-expanded="bossListOpen"
           @click="bossListOpen = !bossListOpen"
         >
-          <img :src="spriteUrl(currentBoss.foeId)" :alt="currentBoss.nameZh" width="44" height="44" class="bt-sprite" />
+          <img :src="spriteUrl(currentBoss.foeId)" :alt="pokeName(currentBoss.foeId, currentBoss.nameZh)" width="44" height="44" class="bt-sprite" />
           <div class="bt-main">
-            <strong>{{ currentBoss.nameZh }}</strong>
+            <strong>{{ pokeName(currentBoss.foeId, currentBoss.nameZh) }}</strong>
             <span class="pc-meta">
-              {{ currentBoss.regionZh }} · {{ formatWeatherZh(currentBoss.weather) }}
-              <template v-if="currentBoss.kind === 'roam'"> · 游走</template>
+              {{ regionName(currentBoss.region) }} · {{ formatWeather(currentBoss.weather) }}
+              <template v-if="currentBoss.kind === 'roam'"> · {{ t('游走', 'Roaming') }}</template>
               <template v-if="currentBoss.hasElite">
-                · 精英 {{ compactBucketCost(currentBoss.elites?.['1']) }} → {{ compactBucketCost(currentBoss.elites?.['5']) }}
+                · {{ t('精英', 'Elite') }} {{ compactBucketCost(currentBoss.elites?.['1']) }} → {{ compactBucketCost(currentBoss.elites?.['5']) }}
               </template>
             </span>
           </div>
-          <span class="bt-caret">{{ bossListOpen ? '收起列表 ▴' : `切换神兽（${filteredBosses.length} 只）▾` }}</span>
+          <span class="bt-caret">{{ bossListOpen ? t('收起列表 ▴', 'Hide List ▴') : tf('切换神兽（{n} 只）▾', 'Switch Boss ({n}) ▾', { n: filteredBosses.length }) }}</span>
         </button>
 
         <div class="picker-controls">
@@ -379,18 +400,18 @@ const UNIVERSAL_GROUPS = [
             v-model="searchQuery"
             type="search"
             class="pc-input picker-search"
-            placeholder="搜索神兽或队员名"
-            aria-label="搜索神兽或队员名"
+            :placeholder="t('搜索神兽或队员名', 'Search boss or member')"
+            :aria-label="t('搜索神兽或队员名', 'Search boss or member')"
           />
 
-          <div class="pc-seg" role="group" aria-label="按精英开放筛选">
+          <div class="pc-seg" role="group" :aria-label="t('按精英开放筛选', 'Filter by Elite Availability')">
             <button
               type="button"
               class="pc-seg-btn"
               :class="{ active: eliteFilter === 'all' }"
               @click="eliteFilter = 'all'"
             >
-              全部
+              {{ t('全部', 'All') }}
             </button>
             <button
               type="button"
@@ -398,7 +419,7 @@ const UNIVERSAL_GROUPS = [
               :class="{ active: eliteFilter === 'elite' }"
               @click="eliteFilter = 'elite'"
             >
-              含精英 I~V
+              {{ t('含精英 I~V', 'Has Elite I–V') }}
             </button>
           </div>
 
@@ -409,7 +430,7 @@ const UNIVERSAL_GROUPS = [
               :disabled="!prevBoss"
               @click="prevBoss && selectBoss(prevBoss.foeId)"
             >
-              上一只
+              {{ t('上一只', 'Prev') }}
             </button>
             <button
               type="button"
@@ -417,7 +438,7 @@ const UNIVERSAL_GROUPS = [
               :disabled="!nextBoss"
               @click="nextBoss && selectBoss(nextBoss.foeId)"
             >
-              下一只
+              {{ t('下一只', 'Next') }}
             </button>
           </div>
         </div>
@@ -425,7 +446,7 @@ const UNIVERSAL_GROUPS = [
 
       <!-- 折叠展开的神兽选择网格 -->
       <div v-if="bossListOpen" class="boss-grid-drop">
-        <div v-if="!filteredBosses.length" class="pc-empty">没有匹配的神兽。</div>
+        <div v-if="!filteredBosses.length" class="pc-empty">{{ t('没有匹配的神兽。', 'No matching bosses.') }}</div>
         <div v-else class="boss-grid">
           <button
             v-for="b in filteredBosses"
@@ -435,15 +456,15 @@ const UNIVERSAL_GROUPS = [
             :class="{ active: currentBoss?.foeId === b.foeId }"
             @click="selectBoss(b.foeId)"
           >
-            <img :src="spriteUrl(b.foeId)" :alt="b.nameZh" width="40" height="40" class="bg-sprite" loading="lazy" />
+            <img :src="spriteUrl(b.foeId)" :alt="pokeName(b.foeId, b.nameZh)" width="40" height="40" class="bg-sprite" loading="lazy" />
             <div class="bg-info">
-              <strong class="bg-name">{{ b.nameZh }}</strong>
+              <strong class="bg-name">{{ pokeName(b.foeId, b.nameZh) }}</strong>
               <span class="pc-meta">
-                {{ b.regionZh }}
+                {{ regionName(b.region) }}
                 <template v-if="b.hasElite">
                   · E1 {{ compactBucketCost(b.elites?.['1']) }}
                 </template>
-                <template v-else>· 仅普通</template>
+                <template v-else>· {{ t('仅普通', 'Normal Only') }}</template>
               </span>
             </div>
           </button>
@@ -454,7 +475,7 @@ const UNIVERSAL_GROUPS = [
     <!-- 当前神兽 6 档难度切换 + 最低配置 Top 10 -->
     <div v-if="currentBoss" class="pc-panel">
       <!-- 难度切换 6 格（普通 + 精英 I~V，直接展示各阶最低稳过配置） -->
-      <div class="diff-tabs" role="tablist" aria-label="切换挑战难度">
+      <div class="diff-tabs" role="tablist" :aria-label="t('切换挑战难度', 'Select Difficulty')">
         <button
           v-for="d in DIFF_META"
           :key="d.key"
@@ -466,22 +487,22 @@ const UNIVERSAL_GROUPS = [
           :class="{ active: selectedDiff === d.key, disabled: d.key !== '0' && !currentBoss.hasElite }"
           @click="selectedDiff = d.key"
         >
-          <span class="dt-name">{{ d.label }}</span>
+          <span class="dt-name">{{ isEn ? d.en : d.zh }}</span>
           <span class="dt-tier">
-            <template v-if="d.key === '0'">全员裸 R0</template>
+            <template v-if="d.key === '0'">{{ t('全员裸 R0', 'All Bare R0') }}</template>
             <template v-else-if="currentBoss.hasElite">
               {{ compactBucketCost(currentBoss.elites?.[d.key]) }}
             </template>
-            <template v-else>无独立精英</template>
+            <template v-else>{{ t('无独立精英', 'No Separate Elite') }}</template>
           </span>
         </button>
       </div>
 
       <!-- 若为无独立精英的特殊形态提示 -->
       <div v-if="!currentBoss.hasElite && currentBoss.noEliteReason" class="no-elite-note">
-        <span>{{ currentBoss.noEliteReason }}</span>
+        <span>{{ trNoEliteReason(currentBoss.noEliteReason) }}</span>
         <button type="button" class="pc-btn pc-btn-sm" @click="jumpToBaseBoss(currentBoss.foeId)">
-          查看本体精英 I~V →
+          {{ t('查看本体精英 I~V →', 'View Base Forme Elite I–V →') }}
         </button>
       </div>
 
@@ -491,32 +512,32 @@ const UNIVERSAL_GROUPS = [
           <button
             type="button"
             class="bh-sprite-link"
-            :title="`点击打开 ${currentBoss.nameZh} 临时图鉴`"
-            :aria-label="`查看 ${currentBoss.nameZh} 临时图鉴`"
+            :title="tf('点击打开 {name} 临时图鉴', 'Open {name} quick Pokédex', { name: pokeName(currentBoss.foeId, currentBoss.nameZh) })"
+            :aria-label="tf('查看 {name} 临时图鉴', 'View {name} quick Pokédex', { name: pokeName(currentBoss.foeId, currentBoss.nameZh) })"
             @click="openQuickDex(currentBoss.foeId)"
           >
-            <img :src="spriteUrl(currentBoss.foeId)" :alt="currentBoss.nameZh" width="68" height="68" class="bh-sprite" />
+            <img :src="spriteUrl(currentBoss.foeId)" :alt="pokeName(currentBoss.foeId, currentBoss.nameZh)" width="68" height="68" class="bh-sprite" />
             <span class="bh-dex-dot" aria-hidden="true">↗</span>
           </button>
           <div class="bh-meta">
             <div class="bh-title-row">
-              <strong class="bh-name">{{ currentBoss.nameZh }}</strong>
+              <strong class="bh-name">{{ pokeName(currentBoss.foeId, currentBoss.nameZh) }}</strong>
               <span class="pc-badge" :class="selectedDiff === '0' ? 'pc-badge-ok' : 'pc-badge-purple'">
-                {{ DIFF_META.find((x) => x.key === selectedDiff)?.label }}
+                {{ isEn ? DIFF_META.find((x) => x.key === selectedDiff)?.en : DIFF_META.find((x) => x.key === selectedDiff)?.zh }}
               </span>
-              <span class="pc-tag">{{ DIFF_META.find((x) => x.key === selectedDiff)?.reward }}</span>
+              <span class="pc-tag">{{ isEn ? DIFF_META.find((x) => x.key === selectedDiff)?.rewardEn : DIFF_META.find((x) => x.key === selectedDiff)?.rewardZh }}</span>
               <button
                 type="button"
                 class="bh-dex-pill"
-                :title="`打开 ${currentBoss.nameZh} 临时图鉴查看出现条件与种族值`"
+                :title="tf('打开 {name} 临时图鉴查看出现条件与种族值', 'Open {name} Pokédex for unlock rules & stats', { name: pokeName(currentBoss.foeId, currentBoss.nameZh) })"
                 @click="openQuickDex(currentBoss.foeId)"
               >
-                图鉴 ↗
+                {{ t('图鉴 ↗', 'Dex ↗') }}
               </button>
             </div>
             <div class="pc-meta">
-              {{ currentBoss.regionZh }} · 天气：{{ formatWeatherZh(currentBoss.weather) }}
-              <template v-if="currentBoss.when"> · {{ currentBoss.when === 'day' ? '白天' : '夜晚' }}</template>
+              {{ regionName(currentBoss.region) }} · {{ t('天气：', 'Weather: ') }}{{ formatWeather(currentBoss.weather) }}
+              <template v-if="currentBoss.when"> · {{ currentBoss.when === 'day' ? t('白天', 'Day') : t('夜晚', 'Night') }}</template>
               <template v-if="currentBucket.bossHp"> · Boss HP {{ currentBucket.bossHp.toLocaleString() }}</template>
             </div>
           </div>
@@ -524,11 +545,11 @@ const UNIVERSAL_GROUPS = [
 
         <div class="pc-kpi-row">
           <div class="pc-kpi">
-            <div class="pc-kpi-label">最低实测配置</div>
-            <div class="pc-kpi-val ok bh-cost-val">{{ currentBucket.minCostSummary || currentBucket.minTierLabel }}</div>
+            <div class="pc-kpi-label">{{ t('最低实测配置', 'Min Verified Build') }}</div>
+            <div class="pc-kpi-val ok bh-cost-val">{{ trCostStr(currentBucket.minCostSummary || currentBucket.minTierLabel) }}</div>
           </div>
           <div class="pc-kpi">
-            <div class="pc-kpi-label">Top 1 实测胜率</div>
+            <div class="pc-kpi-label">{{ t('Top 1 实测胜率', 'Top 1 Win Rate') }}</div>
             <div class="pc-kpi-val">{{ currentBucket.top10[0]?.winRate ?? '-' }}%</div>
           </div>
         </div>
@@ -537,21 +558,25 @@ const UNIVERSAL_GROUPS = [
       <!-- Top 10 列表控制栏 -->
       <div v-if="currentBucket" class="list-toolbar">
         <div class="lt-left">
-          <strong>最低配置 Top {{ displayedTeams.length }} 配队</strong>
+          <strong>{{ tf('最低配置 Top {n} 配队', 'Lowest-Cost Top {n} Teams', { n: displayedTeams.length }) }}</strong>
           <span class="pc-meta">
-            {{ selectedDiff === '0' ? '不限传说 · 全员裸面板 R0 实测' : '限 1 传说 + 5 非传说 · 逐只削减至最低培养，按整队成本排序' }}
+            {{
+              selectedDiff === '0'
+                ? t('不限传说 · 全员裸面板 R0 实测', 'Unlimited Legendaries · All Bare R0')
+                : t('限 1 传说 + 5 非传说 · 逐只削减至最低培养，按整队成本排序', 'Max 1 Legendary + 5 Regular · Minimized investment sorted by team cost')
+            }}
           </span>
         </div>
 
         <div class="lt-right">
           <label v-if="zeroLegendCount > 0" class="zero-leg-toggle">
             <input v-model="onlyZeroLegend" type="checkbox" />
-            <span>仅看 0 传说（{{ zeroLegendCount }}）</span>
+            <span>{{ tf('仅看 0 传说（{n}）', '0-Legendary Only ({n})', { n: zeroLegendCount }) }}</span>
           </label>
 
           <div class="size-control">
-            <span class="pc-meta">图标</span>
-            <div class="pc-seg" role="group" aria-label="配队图标尺寸">
+            <span class="pc-meta">{{ t('图标', 'Size') }}</span>
+            <div class="pc-seg" role="group" :aria-label="t('配队图标尺寸', 'Team icon size')">
               <button
                 v-for="sz in ICON_SIZES"
                 :key="sz.key"
@@ -560,7 +585,7 @@ const UNIVERSAL_GROUPS = [
                 :class="{ active: teamIconSize === sz.key }"
                 @click="teamIconSize = sz.key"
               >
-                {{ sz.label }}
+                {{ isEn ? sz.en : sz.zh }}
               </button>
             </div>
           </div>
@@ -568,47 +593,56 @@ const UNIVERSAL_GROUPS = [
       </div>
 
       <div v-if="currentBucket && selectedDiff !== '0'" class="build-legend">
-        <div>
+        <div v-if="!isEn">
           每只下方标注该位实测最低要求：<strong>裸R0</strong> = 未开口味无闪 0 宝石 · <strong>辣/涩+10%~+20%</strong> = 按图鉴推荐口味开启（天然 <code>+10%</code> 起步，逐颗喂 <code>0~16</code> 颗单色方块至 <code>+20%</code>） · <strong>闪</strong> = 非传说异色（传说/幻兽锁非闪） · <strong>R1~R5</strong> = 宝石阶数
         </div>
+        <div v-else>
+          Minimum per-slot investment: <strong>Bare R0</strong> = neutral taste, non-Shiny, 0 gems · <strong>Spicy/Dry +10%–+20%</strong> = rolled primary Taste (starts at <code>+10%</code>, feed <code>0–16</code> matching cubes up to <code>+20%</code>) · <strong>Shiny</strong> = non-Legendary Shiny · <strong>R1–R5</strong> = Underground Gem Rank
+        </div>
         <details class="taste-detail">
-          <summary>查看口味数值与「+10% / -20% 嫌弃 · 0~16 颗方块」完整对照说明</summary>
-          <ul class="taste-detail-list">
+          <summary>{{ t('查看口味数值与「+10% / -20% 嫌弃 · 0~16 颗方块」完整对照说明', 'View full Taste scaling (+10% / -20% Disliked · 0–16 cubes)') }}</summary>
+          <ul v-if="!isEn" class="taste-detail-list">
             <li><strong>默认口味方向</strong>：与图鉴「口味推荐」一致（辣 = 物攻、酸 = 物防、涩 = 特攻、苦 = 特防、甜 = 速度；不影响 HP）。</li>
             <li><strong>开启口味最低档（+10.0% / -20.0%）</strong>：使用彩虹能量方块开启口味时，固定抽 1 项天然喜欢（<code>+10.0%</code>，0 颗单色方块）与 1 项嫌弃（<code>-20.0%</code>）。表内所有带口味配置均按「喜欢主攻 + 嫌弃废攻 <code>-20.0%</code>」实算（物攻手嫌弃涩/特攻、特攻手嫌弃辣/物攻），零副作用。</li>
             <li><strong>同味起步逐颗递减表（0~16 颗封顶 +20.0%）</strong>：<code>0颗 +10.0%</code> · <code>1颗 +10.9%</code> · <code>2颗 +11.8%</code> · <code>3颗 +12.6%</code> · <code>4颗 +13.4%</code> · <code>5颗 +14.2%</code> · <code>6颗 +14.9%</code> · <code>7颗 +15.6%</code> · <code>8颗 +16.2%</code> · <code>9颗 +16.8%</code> · <code>10颗 +17.4%</code> · <code>11颗 +17.9%</code> · <code>12颗 +18.4%</code> · <code>13颗 +18.9%</code> · <code>14颗 +19.3%</code> · <code>15颗 +19.7%</code> · <code>16颗 +20.0%</code>。</li>
             <li><strong>改味起步与双味封顶</strong>：若初始天然喜欢抽到了别的属性、强行改喂主攻，需先喂 <code>10</code> 颗清零原味（此时主攻 <code>+10.9%</code>），共喂 <code>25</code> 颗封顶 <code>+20.0%</code>；最多同时保留 2 项正向加成，且两项之和永久 <code>≤ +20.0%</code>（混喂第 2 味会衰减第 1 味）。</li>
+          </ul>
+          <ul v-else class="taste-detail-list">
+            <li><strong>Taste Mapping</strong>: Spicy = Atk, Sour = Def, Dry = SpA, Bitter = SpD, Sweet = Spe (HP is unaffected).</li>
+            <li><strong>Opening Roll (+10.0% / -20.0%)</strong>: Rolling with a Rainbow Pokéblock grants 1 Favorite stat (<code>+10.0%</code>, 0 cubes) and 1 Disliked stat (<code>-20.0%</code>). Place Disliked on the unused attack stat for zero penalty.</li>
+            <li><strong>Matching Cube Scaling (0–16 cubes to +20.0%)</strong>: <code>0: +10.0%</code> · <code>1: +10.9%</code> · <code>2: +11.8%</code> · <code>4: +13.4%</code> · <code>6: +14.9%</code> · <code>8: +16.2%</code> · <code>10: +17.4%</code> · <code>12: +18.4%</code> · <code>14: +19.3%</code> · <code>16: +20.0%</code>.</li>
+            <li><strong>Switching & Dual-Taste Cap</strong>: Switching from a different natural Favorite takes <code>10</code> cubes to reach <code>+10.9%</code> and <code>25</code> cubes total for <code>+20.0%</code>. Total positive bonus across up to 2 tastes is capped at <code>+20.0%</code>.</li>
           </ul>
         </details>
       </div>
 
       <!-- Top 10 配队卡片 -->
       <div v-if="displayedTeams.length" class="teams-list">
-        <div v-for="t in displayedTeams" :key="`${selectedDiff}-${t.rank}-${t.ids.join('-')}`" class="team-row">
+        <div v-for="tm in displayedTeams" :key="`${selectedDiff}-${tm.rank}-${tm.ids.join('-')}`" class="team-row">
           <div class="tr-head">
             <div class="tr-meta">
-              <span class="tr-rank">#{{ t.rank }}</span>
-              <span class="pc-badge" :class="costBadgeClass(t)">{{ t.costSummary || t.tierLabel }}</span>
-              <span class="pc-badge" :class="t.winRate >= 90 ? 'pc-badge-ok' : t.winRate >= 80 ? 'pc-badge-warn' : 'pc-badge-danger'">
-                胜率 {{ t.winRate }}%
+              <span class="tr-rank">#{{ tm.rank }}</span>
+              <span class="pc-badge" :class="costBadgeClass(tm)">{{ trCostStr(tm.costSummary || tm.tierLabel) }}</span>
+              <span class="pc-badge" :class="tm.winRate >= 90 ? 'pc-badge-ok' : tm.winRate >= 80 ? 'pc-badge-warn' : 'pc-badge-danger'">
+                {{ tf('胜率 {r}%', 'Win {r}%', { r: tm.winRate }) }}
               </span>
-              <span v-if="t.isZeroLegend" class="pc-tag">纯非传说</span>
-              <span class="pc-meta">均倒 {{ t.avgKo }} · {{ t.avgTurns }} 回合</span>
+              <span v-if="tm.isZeroLegend" class="pc-tag">{{ t('纯非传说', '0-Legend') }}</span>
+              <span class="pc-meta">{{ tf('均倒 {k} · {n} 回合', 'Avg KO {k} · {n} turns', { k: tm.avgKo, n: tm.avgTurns }) }}</span>
             </div>
             <button
               type="button"
               class="pc-btn pc-btn-sm"
-              @click="copyTeam(`${currentBoss.foeId}-${selectedDiff}-${t.rank}`, t)"
+              @click="copyTeam(`${currentBoss.foeId}-${selectedDiff}-${tm.rank}`, tm)"
             >
-              {{ copiedKey === `${currentBoss.foeId}-${selectedDiff}-${t.rank}` ? '已复制' : '复制' }}
+              {{ copiedKey === `${currentBoss.foeId}-${selectedDiff}-${tm.rank}` ? t('已复制', 'Copied') : t('复制', 'Copy') }}
             </button>
           </div>
 
           <TeamAvatarStrip
-            :ids="t.ids"
-            :names="t.namesZh"
-            :captions="t.monBuilds?.map((b) => b.lbl)"
-            :highlights="t.monBuilds?.map((b) => b.r > 0 || b.s === 1)"
+            :ids="tm.ids"
+            :names="tm.ids.map((id, i) => pokeName(id, tm.namesZh[i]))"
+            :captions="tm.monBuilds?.map((b) => trCostStr(b.lbl))"
+            :highlights="tm.monBuilds?.map((b) => b.r > 0 || b.s === 1)"
             show-order
           />
         </div>
@@ -617,7 +651,7 @@ const UNIVERSAL_GROUPS = [
 
     <!-- 折叠保留：普通难度单队通刷参考 -->
     <details class="pc-details">
-      <summary>普通难度单队通刷参考（城都三圣兽 / 全 8 游走 / 60 神兽通用）</summary>
+      <summary>{{ t('普通难度单队通刷参考（城都三圣兽 / 全 8 游走 / 60 神兽通用）', 'Normal Difficulty Single-Team Sweep Reference (Beasts / 8 Roamers / All 60)') }}</summary>
       <div class="univ-stack">
         <div v-for="grp in UNIVERSAL_GROUPS" :key="grp.key" class="univ-group">
           <div class="univ-title">{{ grp.title }}</div>
@@ -626,11 +660,11 @@ const UNIVERSAL_GROUPS = [
               <div class="tr-head">
                 <div class="tr-meta">
                   <span class="tr-rank">#{{ u.rank }}</span>
-                  <span class="pc-badge pc-badge-ok">最低 {{ u.minWinRate }}% · 均 {{ u.avgWinRate }}%</span>
-                  <span class="pc-meta">满分 {{ u.perfectCount }}/{{ u.bossCount }} · 均倒 {{ u.avgKo }}</span>
+                  <span class="pc-badge pc-badge-ok">{{ tf('最低 {m}% · 均 {a}%', 'Min {m}% · Avg {a}%', { m: u.minWinRate, a: u.avgWinRate }) }}</span>
+                  <span class="pc-meta">{{ tf('满分 {p}/{tot} · 均倒 {k}', '100% {p}/{tot} · Avg KO {k}', { p: u.perfectCount, tot: u.bossCount, k: u.avgKo }) }}</span>
                 </div>
               </div>
-              <TeamAvatarStrip :ids="u.ids" :names="u.namesZh" show-order />
+              <TeamAvatarStrip :ids="u.ids" :names="u.ids.map((id: number, i: number) => pokeName(id, u.namesZh[i]))" show-order />
             </div>
           </div>
         </div>

@@ -3,6 +3,11 @@ import { computed, ref } from 'vue';
 import blocData from '../../data/bloc-boss.json';
 import PokemonSlot from './PokemonSlot.vue';
 import { openQuickDex } from '../utils/quickDex';
+import { useLocale } from '../utils/i18n';
+import { useDomainI18n } from '../utils/domainI18n';
+
+const { isEn, t, tf, pokeName, typeName } = useLocale();
+const { trMove, trFlavor, trCat, trTierLabel, trTerm } = useDomainI18n();
 
 interface TierStat {
   step: number;
@@ -89,17 +94,17 @@ function shortName(name: string) {
 }
 
 function monCaption(team: BossTeam, idx: number) {
-  const fl = team.flavors[idx] || '辣';
+  const fl = trFlavor(team.flavors[idx] || '辣');
   const isLeg = team.isLegendFlags[idx];
-  if (tierKey.value === 'r0') return '裸R0';
+  if (tierKey.value === 'r0') return t('裸R0', 'Bare R0');
   if (tierKey.value === 't20') return `${fl}+20%·R0`;
   const r = tierKey.value === 'r5' ? 'R5' : 'R2';
-  return isLeg ? `${fl}+20%·${r}` : `闪·${fl}+20%·${r}`;
+  return isLeg ? `${fl}+20%·${r}` : `${t('闪·', 'Shiny·')}${fl}+20%·${r}`;
 }
 
-async function copyNames(key: string, label: string, names: string[]) {
+async function copyNames(key: string, label: string, ids: number[], names: string[]) {
   try {
-    await navigator.clipboard.writeText(`${label}：${names.map(shortName).join(' / ')}`);
+    await navigator.clipboard.writeText(`${label}: ${ids.map((id, i) => pokeName(id, shortName(names[i]))).join(' / ')}`);
     copiedKey.value = key;
     setTimeout(() => {
       if (copiedKey.value === key) copiedKey.value = '';
@@ -116,54 +121,63 @@ async function copyNames(key: string, label: string, names: string[]) {
     <div class="pc-panel bb-mech-panel">
       <div class="bb-mech-grid">
         <div class="pc-kpi">
-          <div class="pc-kpi-label">解锁与节奏</div>
-          <div class="pc-kpi-val">每日 1 次 · 150 秒</div>
-          <div class="pc-meta">{{ data.mechanics.unlock }}</div>
+          <div class="pc-kpi-label">{{ t('解锁与节奏', 'Unlock & Format') }}</div>
+          <div class="pc-kpi-val">{{ t('每日 1 次 · 150 秒', '1× Daily · 150s') }}</div>
+          <div class="pc-meta">{{ t(data.mechanics.unlock, 'Unlocked after Unova League') }}</div>
         </div>
         <div class="pc-kpi">
-          <div class="pc-kpi-label">出战人数</div>
-          <div class="pc-kpi-val ok">10 只同时输出</div>
-          <div class="pc-meta">不限传说 · 严守同族唯一</div>
+          <div class="pc-kpi-label">{{ t('出战人数', 'Party Size') }}</div>
+          <div class="pc-kpi-val ok">{{ t('10 只同时输出', '10 Active Slots') }}</div>
+          <div class="pc-meta">{{ t('不限传说 · 严守同族唯一', 'Unlimited Legendaries · Unique species') }}</div>
         </div>
         <div class="pc-kpi">
-          <div class="pc-kpi-label">平日单色上限</div>
-          <div class="pc-kpi-val">{{ data.mechanics.weekdayTotalBlocs }} 方块 / {{ data.mechanics.weekdayMaxRainbow }} 彩虹</div>
-          <div class="pc-meta">共 {{ data.mechanics.weekdaySteps }} 阶（第 8 阶 3 彩虹）</div>
+          <div class="pc-kpi-label">{{ t('平日单色上限', 'Weekday Mono Cap') }}</div>
+          <div class="pc-kpi-val">
+            {{ tf('{b} 方块 / {r} 彩虹', '{b} Blocks / {r} Rainbow', { b: data.mechanics.weekdayTotalBlocs, r: data.mechanics.weekdayMaxRainbow }) }}
+          </div>
+          <div class="pc-meta">{{ tf('共 {s} 阶（第 8 阶 3 彩虹）', '{s} stages (Stage 8 grants 3 Rainbow)', { s: data.mechanics.weekdaySteps }) }}</div>
         </div>
         <div class="pc-kpi">
-          <div class="pc-kpi-label">周末全色上限</div>
-          <div class="pc-kpi-val warn">{{ data.mechanics.weekendTotalBlocs }} 方块 / {{ data.mechanics.weekendMaxRainbow }} 彩虹</div>
-          <div class="pc-meta">周六/周日共 {{ data.mechanics.weekendSteps }} 阶</div>
+          <div class="pc-kpi-label">{{ t('周末全色上限', 'Weekend All-Color Cap') }}</div>
+          <div class="pc-kpi-val warn">
+            {{ tf('{b} 方块 / {r} 彩虹', '{b} Blocks / {r} Rainbow', { b: data.mechanics.weekendTotalBlocs, r: data.mechanics.weekendMaxRainbow }) }}
+          </div>
+          <div class="pc-meta">{{ tf('周六/周日共 {s} 阶', 'Sat/Sun · {s} stages', { s: data.mechanics.weekendSteps }) }}</div>
         </div>
       </div>
       <div class="bb-speed-note">
-        <strong>选人铁律</strong>：{{ data.mechanics.speedNote }}传说与幻兽原版锁闪均按非闪实测，口味按图鉴推荐单味 +20%（嫌弃废攻 -20%）。
+        <strong>{{ t('选人铁律', 'Core Rule') }}</strong>{{ t('：', ': ') }}{{
+          t(
+            data.mechanics.speedNote + '传说与幻兽原版锁闪均按非闪实测，口味按图鉴推荐单味 +20%（嫌弃废攻 -20%）。',
+            'Attack intervals are fixed (1.1s basic / 12s ×3 Ult) — Speed is ignored; pick purely by Atk/SpA, bulk, and resistances. Legendaries/Mythicals are tested Non-Shiny with +20% primary Taste.'
+          )
+        }}
       </div>
     </div>
 
     <!-- 16 只首领快速选择网格 -->
     <div class="pc-panel">
       <div class="pc-section-title">
-        <span>选择今日宝可方块首领（共 {{ data.bosses.length }} 只轮换）</span>
+        <span>{{ tf('选择今日宝可方块首领（共 {n} 只轮换）', 'Select Daily Pokéblock Boss ({n} rotating)', { n: data.bosses.length }) }}</span>
         <div class="bb-controls">
-          <div class="pc-seg" role="group" aria-label="切换平日或周末模式">
+          <div class="pc-seg" role="group" :aria-label="t('切换平日或周末模式', 'Weekday / Weekend')">
             <button type="button" class="pc-seg-btn" :class="{ active: dayMode === 'weekday' }" @click="dayMode = 'weekday'">
-              平日单色
+              {{ t('平日单色', 'Weekday') }}
             </button>
             <button type="button" class="pc-seg-btn" :class="{ active: dayMode === 'weekend' }" @click="dayMode = 'weekend'">
-              周末全色
+              {{ t('周末全色', 'Weekend') }}
             </button>
           </div>
-          <div class="pc-seg" role="group" aria-label="切换参考练度">
+          <div class="pc-seg" role="group" :aria-label="t('切换参考练度', 'Build Tier')">
             <button
-              v-for="t in data.tierLabels"
-              :key="t.key"
+              v-for="tl in data.tierLabels"
+              :key="tl.key"
               type="button"
               class="pc-seg-btn"
-              :class="{ active: tierKey === t.key }"
-              @click="tierKey = t.key as any"
+              :class="{ active: tierKey === tl.key }"
+              @click="tierKey = tl.key as any"
             >
-              {{ t.label }}
+              {{ trTierLabel(tl.label) }}
             </button>
           </div>
         </div>
@@ -178,12 +192,12 @@ async function copyNames(key: string, label: string, names: string[]) {
           :class="{ active: selectedBossId === b.bossId }"
           @click="selectedBossId = b.bossId"
         >
-          <img :src="spriteUrl(b.bossId)" :alt="b.nameZh" width="38" height="38" class="bb-boss-spr" loading="lazy" />
+          <img :src="spriteUrl(b.bossId)" :alt="pokeName(b.bossId, b.nameZh)" width="38" height="38" class="bb-boss-spr" loading="lazy" />
           <div class="bb-boss-info">
-            <strong class="bb-boss-name">{{ b.nameZh }}</strong>
+            <strong class="bb-boss-name">{{ pokeName(b.bossId, b.nameZh) }}</strong>
             <span class="pc-meta">
-              {{ b.typesZh.join('/') }}
-              <template v-if="b.hasSpread"> · 含AOE</template>
+              {{ b.types.map((tp, i) => typeName(tp, b.typesZh[i])).join('/') }}
+              <template v-if="b.hasSpread"> · {{ t('含AOE', 'AOE') }}</template>
             </span>
           </div>
         </button>
@@ -197,39 +211,39 @@ async function copyNames(key: string, label: string, names: string[]) {
           <button
             type="button"
             class="bb-hero-spr-link"
-            :title="`点击打开 ${currentBoss.nameZh} 临时图鉴`"
-            :aria-label="`查看 ${currentBoss.nameZh} 临时图鉴`"
+            :title="tf('点击打开 {name} 临时图鉴', 'Open {name} quick Pokédex', { name: pokeName(currentBoss.bossId, currentBoss.nameZh) })"
+            :aria-label="tf('查看 {name} 临时图鉴', 'View {name} quick Pokédex', { name: pokeName(currentBoss.bossId, currentBoss.nameZh) })"
             @click="openQuickDex(currentBoss.bossId)"
           >
-            <img :src="spriteUrl(currentBoss.bossId)" :alt="currentBoss.nameZh" width="68" height="68" class="bb-hero-spr" />
+            <img :src="spriteUrl(currentBoss.bossId)" :alt="pokeName(currentBoss.bossId, currentBoss.nameZh)" width="68" height="68" class="bb-hero-spr" />
             <span class="bb-dex-dot" aria-hidden="true">↗</span>
           </button>
           <div class="bb-hero-meta">
             <div class="bb-hero-title">
-              <strong>{{ currentBoss.nameZh }}</strong>
-              <span v-for="tz in currentBoss.typesZh" :key="tz" class="pc-tag">{{ tz }}</span>
-              <span v-if="currentBoss.hasSpread" class="pc-badge pc-badge-warn">含全队 AOE</span>
-              <span v-else class="pc-badge pc-badge-ok">纯单体点名</span>
+              <strong>{{ pokeName(currentBoss.bossId, currentBoss.nameZh) }}</strong>
+              <span v-for="(tp, ti) in currentBoss.types" :key="tp" class="pc-tag">{{ typeName(tp, currentBoss.typesZh[ti]) }}</span>
+              <span v-if="currentBoss.hasSpread" class="pc-badge pc-badge-warn">{{ t('含全队 AOE', 'Has Party AOE') }}</span>
+              <span v-else class="pc-badge pc-badge-ok">{{ t('纯单体点名', 'Single-Target Only') }}</span>
               <button
                 type="button"
                 class="bb-dex-pill"
                 @click="openQuickDex(currentBoss.bossId)"
               >
-                图鉴 ↗
+                {{ t('图鉴 ↗', 'Dex ↗') }}
               </button>
             </div>
             <div class="bb-moves-line">
-              <span class="pc-meta">固定 3 招：</span>
+              <span class="pc-meta">{{ t('固定 3 招：', 'Moves: ') }}</span>
               <span v-for="m in currentBoss.moves" :key="m.key" class="bb-move-chip" :class="{ spread: m.isSpread }">
-                {{ m.nameZh }}（{{ m.typeZh }}·{{ m.cat }}{{ m.isSpread ? '·AOE' : '' }}）
+                {{ trMove(m.nameZh) }} ({{ typeName(m.type, m.typeZh) }} · {{ trCat(m.cat) }}{{ m.isSpread ? ' · AOE' : '' }})
               </span>
             </div>
             <div class="pc-meta">
               <template v-if="currentBoss.weak4x.length">
-                <strong>4× 弱点</strong>：{{ currentBoss.weak4x.join('、') }} ·
+                <strong>{{ t('4× 弱点', '4× Weak') }}</strong>: {{ currentBoss.weak4x.map((w) => trTerm(w)).join(isEn ? ', ' : '、') }} ·
               </template>
               <template v-if="currentBoss.weak2x.length">
-                <strong>2× 弱点</strong>：{{ currentBoss.weak2x.join('、') }}
+                <strong>{{ t('2× 弱点', '2× Weak') }}</strong>: {{ currentBoss.weak2x.map((w) => trTerm(w)).join(isEn ? ', ' : '、') }}
               </template>
             </div>
           </div>
@@ -237,15 +251,15 @@ async function copyNames(key: string, label: string, names: string[]) {
 
         <div class="pc-kpi-row">
           <div class="pc-kpi">
-            <div class="pc-kpi-label">{{ dayMode === 'weekday' ? '平日' : '周末' }}推进阶段</div>
-            <div class="pc-kpi-val ok">第 {{ activeStat.step }} 阶</div>
+            <div class="pc-kpi-label">{{ dayMode === 'weekday' ? t('平日推进阶段', 'Weekday Stage') : t('周末推进阶段', 'Weekend Stage') }}</div>
+            <div class="pc-kpi-val ok">{{ tf('第 {s} 阶', 'Stage {s}', { s: activeStat.step }) }}</div>
           </div>
           <div class="pc-kpi">
-            <div class="pc-kpi-label">单色 / 彩虹方块</div>
-            <div class="pc-kpi-val">{{ activeStat.got }} 颗 / {{ activeStat.rb }} 彩虹</div>
+            <div class="pc-kpi-label">{{ t('单色 / 彩虹方块', 'Blocks / Rainbow') }}</div>
+            <div class="pc-kpi-val">{{ tf('{g} 颗 / {r} 彩虹', '{g} / {r} Rainbow', { g: activeStat.got, r: activeStat.rb }) }}</div>
           </div>
           <div class="pc-kpi">
-            <div class="pc-kpi-label">150s 总伤害</div>
+            <div class="pc-kpi-label">{{ t('150s 总伤害', '150s Total Damage') }}</div>
             <div class="pc-kpi-val">{{ activeStat.dmg.toLocaleString() }}</div>
           </div>
         </div>
@@ -253,21 +267,21 @@ async function copyNames(key: string, label: string, names: string[]) {
 
       <!-- 含传说顶配 vs 纯非传说切换 -->
       <div class="bb-team-bar">
-        <div class="pc-seg" role="group" aria-label="切换含传说或纯非传说 10 人队">
+        <div class="pc-seg" role="group" :aria-label="t('切换含传说或纯非传说 10 人队', 'Toggle Legendary / 0-Legend 10-Mon Team')">
           <button type="button" class="pc-seg-btn" :class="{ active: teamKind === 'legend' }" @click="teamKind = 'legend'">
-            含传说 10 人顶配
+            {{ t('含传说 10 人顶配', 'With Legendaries (10)') }}
           </button>
           <button type="button" class="pc-seg-btn" :class="{ active: teamKind === 'nonLegend' }" @click="teamKind = 'nonLegend'">
-            纯非传说 10 人队
+            {{ t('纯非传说 10 人队', '0-Legendary (10)') }}
           </button>
         </div>
 
         <button
           type="button"
           class="pc-btn pc-btn-sm"
-          @click="copyNames(`${currentBoss.bossId}-${teamKind}`, `${currentBoss.nameZh} ${teamKind === 'legend' ? '10人顶配' : '纯非传说10人'}`, activeTeam.namesZh)"
+          @click="copyNames(`${currentBoss.bossId}-${teamKind}`, `${pokeName(currentBoss.bossId, currentBoss.nameZh)} ${teamKind === 'legend' ? t('10人顶配', 'Legend 10') : t('纯非传说10人', '0-Legend 10')}`, activeTeam.ids, activeTeam.namesZh)"
         >
-          {{ copiedKey === `${currentBoss.bossId}-${teamKind}` ? '已复制 10 人队' : '复制 10 人队' }}
+          {{ copiedKey === `${currentBoss.bossId}-${teamKind}` ? t('已复制 10 人队', 'Copied') : t('复制 10 人队', 'Copy 10-Mon Team') }}
         </button>
       </div>
 
@@ -276,7 +290,7 @@ async function copyNames(key: string, label: string, names: string[]) {
           v-for="(id, idx) in activeTeam.ids"
           :key="`bb-${currentBoss.bossId}-${teamKind}-${id}`"
           :id="id"
-          :name="shortName(activeTeam.namesZh[idx])"
+          :name="pokeName(id, shortName(activeTeam.namesZh[idx]))"
           :caption="monCaption(activeTeam, idx)"
           :slot-no="idx + 1"
           :highlight="tierKey !== 'r0' && !activeTeam.isLegendFlags[idx] && tierKey !== 't20'"
@@ -290,22 +304,22 @@ async function copyNames(key: string, label: string, names: string[]) {
         <table class="pc-table">
           <thead>
             <tr>
-              <th>练度档位</th>
-              <th>平日均阶段</th>
-              <th>平日单色 / 彩虹</th>
-              <th>周末均阶段</th>
-              <th>周末全色 / 彩虹</th>
-              <th>平均存活</th>
+              <th>{{ t('练度档位', 'Build Tier') }}</th>
+              <th>{{ t('平日均阶段', 'Weekday Stage') }}</th>
+              <th>{{ t('平日单色 / 彩虹', 'Weekday Yield') }}</th>
+              <th>{{ t('周末均阶段', 'Weekend Stage') }}</th>
+              <th>{{ t('周末全色 / 彩虹', 'Weekend Yield') }}</th>
+              <th>{{ t('平均存活', 'Avg Survival') }}</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="t in data.tierLabels" :key="t.key" :class="{ 'bb-row-active': tierKey === t.key }">
-              <td><strong>{{ t.label }}</strong></td>
-              <td>第 {{ activeTeam.tiers[t.key].weekday.step }} 阶</td>
-              <td>{{ activeTeam.tiers[t.key].weekday.got }} 颗 / <strong>{{ activeTeam.tiers[t.key].weekday.rb }} 彩虹</strong></td>
-              <td>第 {{ activeTeam.tiers[t.key].weekend.step }} 阶</td>
-              <td>{{ activeTeam.tiers[t.key].weekend.got }} 颗 / <strong>{{ activeTeam.tiers[t.key].weekend.rb }} 彩虹</strong></td>
-              <td>{{ activeTeam.tiers[t.key][dayMode].durSec }} 秒</td>
+            <tr v-for="tl in data.tierLabels" :key="tl.key" :class="{ 'bb-row-active': tierKey === tl.key }">
+              <td><strong>{{ trTierLabel(tl.label) }}</strong></td>
+              <td>{{ tf('第 {s} 阶', 'Stage {s}', { s: activeTeam.tiers[tl.key].weekday.step }) }}</td>
+              <td>{{ activeTeam.tiers[tl.key].weekday.got }} / <strong>{{ activeTeam.tiers[tl.key].weekday.rb }} {{ t('彩虹', 'Rainbow') }}</strong></td>
+              <td>{{ tf('第 {s} 阶', 'Stage {s}', { s: activeTeam.tiers[tl.key].weekend.step }) }}</td>
+              <td>{{ activeTeam.tiers[tl.key].weekend.got }} / <strong>{{ activeTeam.tiers[tl.key].weekend.rb }} {{ t('彩虹', 'Rainbow') }}</strong></td>
+              <td>{{ activeTeam.tiers[tl.key][dayMode].durSec }}s</td>
             </tr>
           </tbody>
         </table>
@@ -315,32 +329,46 @@ async function copyNames(key: string, label: string, names: string[]) {
     <!-- 全 16 首领通用 10 人懒人队 -->
     <div class="pc-panel">
       <div class="pc-section-title">
-        <span>全 16 首领通用 10 人懒人通刷队（不想每天换队可常驻）</span>
+        <span>{{ t('全 16 首领通用 10 人懒人通刷队（不想每天换队可常驻）', 'Universal 10-Mon Team for All 16 Bosses (No Daily Swap)') }}</span>
         <div class="bb-controls">
-          <div class="pc-seg" role="group" aria-label="切换通用队类型">
+          <div class="pc-seg" role="group" :aria-label="t('切换通用队类型', 'Universal Team Type')">
             <button type="button" class="pc-seg-btn" :class="{ active: univKind === 'legend' }" @click="univKind = 'legend'">
-              含传说通用
+              {{ t('含传说通用', 'With Legendaries') }}
             </button>
             <button type="button" class="pc-seg-btn" :class="{ active: univKind === 'nonLegend' }" @click="univKind = 'nonLegend'">
-              纯非传说通用
+              {{ t('纯非传说通用', '0-Legendary') }}
             </button>
           </div>
           <button
             type="button"
             class="pc-btn pc-btn-sm"
-            @click="copyNames(`univ-${univKind}`, `全16方块首领通用10人(${univKind === 'legend' ? '含传说' : '纯非传说'})`, activeUniv.namesZh)"
+            @click="copyNames(`univ-${univKind}`, t(`全16方块首领通用10人(${univKind === 'legend' ? '含传说' : '纯非传说'})`, `Universal 10 (${univKind === 'legend' ? 'With Legendaries' : '0-Legend'})`), activeUniv.ids, activeUniv.namesZh)"
           >
-            {{ copiedKey === `univ-${univKind}` ? '已复制' : '复制通用队' }}
+            {{ copiedKey === `univ-${univKind}` ? t('已复制', 'Copied') : t('复制通用队', 'Copy Universal Team') }}
           </button>
         </div>
       </div>
 
       <div class="bb-univ-summary">
         <span class="pc-badge pc-badge-ok">
-          {{ data.tierLabels.find((x) => x.key === tierKey)?.label }} · 平日均 {{ activeUniv.tiers[tierKey].weekday.avgStep }} 阶（最低 {{ activeUniv.tiers[tierKey].weekday.minStep }} 阶 · 均 {{ activeUniv.tiers[tierKey].weekday.avgGot }} 方块 / {{ activeUniv.tiers[tierKey].weekday.avgRb }} 彩虹）
+          {{ trTierLabel(data.tierLabels.find((x) => x.key === tierKey)?.label || '') }} ·
+          {{
+            tf('平日均 {avg} 阶（最低 {min} 阶 · 均 {got} 方块 / {rb} 彩虹）', 'Weekday avg {avg} (min {min} · {got} blocks / {rb} Rainbow)', {
+              avg: activeUniv.tiers[tierKey].weekday.avgStep,
+              min: activeUniv.tiers[tierKey].weekday.minStep,
+              got: activeUniv.tiers[tierKey].weekday.avgGot,
+              rb: activeUniv.tiers[tierKey].weekday.avgRb
+            })
+          }}
         </span>
         <span class="pc-badge pc-badge-purple">
-          周末均 {{ activeUniv.tiers[tierKey].weekend.avgStep }} 阶（均 {{ activeUniv.tiers[tierKey].weekend.avgGot }} 方块 / {{ activeUniv.tiers[tierKey].weekend.avgRb }} 彩虹）
+          {{
+            tf('周末均 {avg} 阶（均 {got} 方块 / {rb} 彩虹）', 'Weekend avg {avg} ({got} blocks / {rb} Rainbow)', {
+              avg: activeUniv.tiers[tierKey].weekend.avgStep,
+              got: activeUniv.tiers[tierKey].weekend.avgGot,
+              rb: activeUniv.tiers[tierKey].weekend.avgRb
+            })
+          }}
         </span>
       </div>
 
@@ -349,7 +377,7 @@ async function copyNames(key: string, label: string, names: string[]) {
           v-for="(id, idx) in activeUniv.ids"
           :key="`bb-u-${univKind}-${id}`"
           :id="id"
-          :name="shortName(activeUniv.namesZh[idx])"
+          :name="pokeName(id, shortName(activeUniv.namesZh[idx]))"
           :caption="monCaption(activeUniv, idx)"
           :slot-no="idx + 1"
           variant="avatar"

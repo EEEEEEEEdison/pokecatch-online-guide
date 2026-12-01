@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useRoute, withBase } from 'vitepress';
 import chaptersData from '../../data/chapters.json';
+import { useLocale } from '../utils/i18n';
 import {
   candyGoal,
   casinoTab,
@@ -28,27 +29,18 @@ import {
 } from '../utils/pageContext';
 
 const route = useRoute();
+const { t, localePath, regionName } = useLocale();
 
-const REGIONS: { key: RegionKey; zh: string }[] = [
-  { key: 'kanto', zh: '关都' },
-  { key: 'johto', zh: '城都' },
-  { key: 'hoenn', zh: '丰缘' },
-  { key: 'sinnoh', zh: '神奥' },
-  { key: 'unova', zh: '合众' }
-];
+const REGIONS: RegionKey[] = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova'];
+const DEX_REGIONS: PokedexRegionKey[] = ['all', ...REGIONS];
 
-const DEX_REGIONS: { key: PokedexRegionKey; zh: string }[] = [
-  { key: 'all', zh: '全部' },
-  ...REGIONS
-];
-
-const UNDERGROUND_THEMES: { key: UndergroundThemeKey; zh: string }[] = [
-  { key: 'flooded', zh: '淹没洞窟' },
-  { key: 'volcanic', zh: '熔岩洞窟' },
-  { key: 'crystal', zh: '结晶洞窟' },
-  { key: 'dark', zh: '幽暗洞窟' },
-  { key: 'ancient', zh: '远古洞窟' },
-  { key: 'galleries', zh: '普通坑道' }
+const UNDERGROUND_THEMES: { key: UndergroundThemeKey; zh: string; en: string }[] = [
+  { key: 'flooded', zh: '淹没洞窟', en: 'Flooded' },
+  { key: 'volcanic', zh: '熔岩洞窟', en: 'Volcanic' },
+  { key: 'crystal', zh: '结晶洞窟', en: 'Crystal' },
+  { key: 'dark', zh: '幽暗洞窟', en: 'Dark' },
+  { key: 'ancient', zh: '远古洞窟', en: 'Ancient' },
+  { key: 'galleries', zh: '普通坑道', en: 'Galleries' }
 ];
 
 const regionCounts = computed(() => {
@@ -58,7 +50,7 @@ const regionCounts = computed(() => {
   return counts;
 });
 
-const path = computed(() => route.path.replace(/\.html$/, ''));
+const path = computed(() => route.path.replace(/\.html$/, '').replace(/\/$/, '') || '/');
 
 const pageKind = computed(() => {
   const p = path.value;
@@ -81,7 +73,7 @@ const pageKind = computed(() => {
   if (p.endsWith('/reference/pokedex')) return 'pokedex';
   if (p.endsWith('/reference/casino')) return 'casino';
   if (p.endsWith('/reference/secrets')) return 'secrets';
-  if (p === '/' || p.endsWith('/pokecatch-online-guide') || p.endsWith('/pokecatch-online-guide/')) {
+  if (p === '/' || p === '/en' || p.endsWith('/pokecatch-online-guide') || p.endsWith('/pokecatch-online-guide/en')) {
     return 'home';
   }
   return 'other';
@@ -89,38 +81,38 @@ const pageKind = computed(() => {
 </script>
 
 <template>
-  <div v-if="pageKind !== 'other'" class="top-ctx-bar" aria-label="当前页面快捷切换">
+  <div v-if="pageKind !== 'other'" class="top-ctx-bar" :aria-label="t('当前页面快捷切换', 'Page Quick Controls')">
     <!-- 首页：展示 3 个一级分类直达（与下方卡片左缘齐平） -->
     <template v-if="pageKind === 'home'">
-      <div class="ctx-group" role="navigation" aria-label="快捷入口">
-        <a class="ctx-link" :href="withBase('/guide/progression-teams')">阵容配队</a>
-        <a class="ctx-link" :href="withBase('/guide/shiny-priority')">优先养成</a>
-        <a class="ctx-link" :href="withBase('/reference/pokedex')">数据资料</a>
+      <div class="ctx-group" role="navigation" :aria-label="t('快捷入口', 'Quick Links')">
+        <a class="ctx-link" :href="withBase(localePath('/guide/progression-teams'))">{{ t('阵容配队', 'Teams') }}</a>
+        <a class="ctx-link" :href="withBase(localePath('/guide/shiny-priority'))">{{ t('优先养成', 'Priority') }}</a>
+        <a class="ctx-link" :href="withBase(localePath('/reference/pokedex'))">{{ t('数据资料', 'Reference') }}</a>
       </div>
     </template>
 
     <!-- 地区开荒：顶栏切换 5 大地区 -->
     <template v-else-if="pageKind === 'progression'">
-      <div class="ctx-group" role="tablist" aria-label="切换冒险地区">
+      <div class="ctx-group" role="tablist" :aria-label="t('切换冒险地区', 'Select Region')">
         <button
           v-for="r in REGIONS"
-          :key="r.key"
+          :key="r"
           type="button"
           role="tab"
-          :aria-selected="progressionRegion === r.key"
+          :aria-selected="progressionRegion === r"
           class="ctx-btn"
-          :class="{ active: progressionRegion === r.key }"
-          @click="progressionRegion = r.key"
+          :class="{ active: progressionRegion === r }"
+          @click="progressionRegion = r"
         >
-          <span>{{ r.zh }}</span>
-          <span class="ctx-cnt">{{ regionCounts[r.key] || 0 }}</span>
+          <span>{{ regionName(r) }}</span>
+          <span class="ctx-cnt">{{ regionCounts[r] || 0 }}</span>
         </button>
       </div>
     </template>
 
     <!-- 挂机资源：顶栏切换 刷经验 / 刷金币 -->
     <template v-else-if="pageKind === 'farming'">
-      <div class="ctx-group" role="tablist" aria-label="切换挂机目标">
+      <div class="ctx-group" role="tablist" :aria-label="t('切换挂机目标', 'Select Farming Goal')">
         <button
           type="button"
           role="tab"
@@ -129,7 +121,7 @@ const pageKind = computed(() => {
           :class="{ active: farmingTab === 'exp' }"
           @click="farmingTab = 'exp'"
         >
-          刷经验
+          {{ t('刷经验', 'Exp Farming') }}
         </button>
         <button
           type="button"
@@ -139,14 +131,14 @@ const pageKind = computed(() => {
           :class="{ active: farmingTab === 'gold' }"
           @click="farmingTab = 'gold'"
         >
-          刷金币
+          {{ t('刷金币', 'Gold Farming') }}
         </button>
       </div>
     </template>
 
     <!-- 糖果工厂：顶栏切换 50 层低保 / 冲击高层 -->
     <template v-else-if="pageKind === 'candy'">
-      <div class="ctx-group" role="tablist" aria-label="切换糖果工厂攻略目标">
+      <div class="ctx-group" role="tablist" :aria-label="t('切换糖果工厂攻略目标', 'Select Candy Factory Goal')">
         <button
           type="button"
           role="tab"
@@ -155,7 +147,7 @@ const pageKind = computed(() => {
           :class="{ active: candyGoal === 'baseline' }"
           @click="candyGoal = 'baseline'"
         >
-          50 层低保
+          {{ t('50 层低保', '50F Safe Clear') }}
         </button>
         <button
           type="button"
@@ -165,32 +157,32 @@ const pageKind = computed(() => {
           :class="{ active: candyGoal === 'high' }"
           @click="candyGoal = 'high'"
         >
-          冲击高层
+          {{ t('冲击高层', 'High-Floor Push') }}
         </button>
       </div>
     </template>
 
     <!-- 神兽挑战：顶栏按 5 大地区筛选 -->
     <template v-else-if="pageKind === 'challenges'">
-      <div class="ctx-group" role="tablist" aria-label="按地区筛选神兽挑战">
+      <div class="ctx-group" role="tablist" :aria-label="t('按地区筛选神兽挑战', 'Filter Bosses by Region')">
         <button
           v-for="r in DEX_REGIONS"
-          :key="r.key"
+          :key="r"
           type="button"
           role="tab"
-          :aria-selected="challengeRegion === r.key"
+          :aria-selected="challengeRegion === r"
           class="ctx-btn"
-          :class="{ active: challengeRegion === r.key }"
-          @click="challengeRegion = r.key"
+          :class="{ active: challengeRegion === r }"
+          @click="challengeRegion = r"
         >
-          {{ r.zh }}
+          {{ regionName(r) }}
         </button>
       </div>
     </template>
 
     <!-- 地下通道：顶栏切换 6 大副本 -->
     <template v-else-if="pageKind === 'underground'">
-      <div class="ctx-group" role="tablist" aria-label="选择地下通道副本">
+      <div class="ctx-group" role="tablist" :aria-label="t('选择地下通道副本', 'Select Underground Theme')">
         <button
           v-for="th in UNDERGROUND_THEMES"
           :key="th.key"
@@ -201,20 +193,20 @@ const pageKind = computed(() => {
           :class="{ active: undergroundTheme === th.key }"
           @click="undergroundTheme = th.key"
         >
-          {{ th.zh }}
+          {{ t(th.zh, th.en) }}
         </button>
       </div>
     </template>
 
     <!-- 新版二维优先养成：视角切换与 Top N 选择 -->
     <template v-else-if="pageKind === 'priority-2d'">
-      <div class="ctx-group" role="tablist" aria-label="切换优先养成视角">
+      <div class="ctx-group" role="tablist" :aria-label="t('切换优先养成视角', 'Select Priority View')">
         <button
           v-for="d in ([
-            { key: 'combo', zh: '二维综合' },
-            { key: 'end', zh: '只看终局' },
-            { key: 'res', zh: '只看资源' }
-          ] as { key: PriorityDimKey; zh: string }[])"
+            { key: 'combo', zh: '二维综合', en: '2D Combined' },
+            { key: 'end', zh: '只看终局', en: 'Endgame Only' },
+            { key: 'res', zh: '只看资源', en: 'Resource Only' }
+          ] as { key: PriorityDimKey; zh: string; en: string }[])"
           :key="d.key"
           type="button"
           role="tab"
@@ -223,10 +215,10 @@ const pageKind = computed(() => {
           :class="{ active: priorityDim === d.key }"
           @click="priorityDim = d.key"
         >
-          {{ d.zh }}
+          {{ t(d.zh, d.en) }}
         </button>
       </div>
-      <div class="ctx-group" role="tablist" aria-label="切换展示数量">
+      <div class="ctx-group" role="tablist" :aria-label="t('切换展示数量', 'Select Top N')">
         <button
           v-for="n in ([10, 20, 30, 50, 100] as PriorityTopN[])"
           :key="n"
@@ -244,29 +236,29 @@ const pageKind = computed(() => {
 
     <!-- 异色与进阶汇总（旧页）：顶栏梯度快筛 -->
     <template v-else-if="pageKind === 'priority'">
-      <div class="ctx-group" role="group" aria-label="按梯度快速筛选">
+      <div class="ctx-group" role="group" :aria-label="t('按梯度快速筛选', 'Filter by Tier')">
         <button
-          v-for="t in (['all', 'T0', 'T1', 'T2'] as const)"
-          :key="t"
+          v-for="tr in (['all', 'T0', 'T1', 'T2'] as const)"
+          :key="tr"
           type="button"
           class="ctx-btn"
-          :class="{ active: priorityTier === t }"
-          @click="priorityTier = t"
+          :class="{ active: priorityTier === tr }"
+          @click="priorityTier = tr"
         >
-          {{ t === 'all' ? '全部梯度' : t }}
+          {{ tr === 'all' ? t('全部梯度', 'All Tiers') : tr }}
         </button>
       </div>
     </template>
 
     <!-- 属性强度：顶栏视角 / 养成档位 / 常规传说筛选 -->
     <template v-else-if="pageKind === 'type-tier'">
-      <div class="ctx-group" role="tablist" aria-label="切换属性强度视角">
+      <div class="ctx-group" role="tablist" :aria-label="t('切换属性强度视角', 'Select Type Tier View')">
         <button
           v-for="d in ([
-            { key: 'combo', zh: '二维综合' },
-            { key: 'dpr', zh: '只看输出' },
-            { key: 'surv', zh: '只看生存' }
-          ] as { key: TypeDimKey; zh: string }[])"
+            { key: 'combo', zh: '二维综合', en: '2D Combined' },
+            { key: 'dpr', zh: '只看输出', en: 'DPR Only' },
+            { key: 'surv', zh: '只看生存', en: 'Survival Only' }
+          ] as { key: TypeDimKey; zh: string; en: string }[])"
           :key="d.key"
           type="button"
           role="tab"
@@ -275,15 +267,15 @@ const pageKind = computed(() => {
           :class="{ active: typeDim === d.key }"
           @click="typeDim = d.key"
         >
-          {{ d.zh }}
+          {{ t(d.zh, d.en) }}
         </button>
       </div>
-      <div class="ctx-group" role="tablist" aria-label="切换养成档位">
+      <div class="ctx-group" role="tablist" :aria-label="t('切换养成档位', 'Select Build Tier')">
         <button
           v-for="b in ([
-            { key: 'r0', zh: '裸 R0' },
-            { key: 'max', zh: '满配 R5' }
-          ] as { key: TypeBuildKey; zh: string }[])"
+            { key: 'r0', zh: '裸 R0', en: 'Bare R0' },
+            { key: 'max', zh: '满配 R5', en: 'Maxed R5' }
+          ] as { key: TypeBuildKey; zh: string; en: string }[])"
           :key="b.key"
           type="button"
           role="tab"
@@ -292,17 +284,17 @@ const pageKind = computed(() => {
           :class="{ active: typeBuild === b.key }"
           @click="typeBuild = b.key"
         >
-          {{ b.zh }}
+          {{ t(b.zh, b.en) }}
         </button>
       </div>
-      <div class="ctx-group" role="group" aria-label="按常规或传说筛选">
+      <div class="ctx-group" role="group" :aria-label="t('按常规或传说筛选', 'Filter Regular / Legendary')">
         <button
           type="button"
           class="ctx-btn"
           :class="{ active: typeCategory === 'all' }"
           @click="typeCategory = 'all'"
         >
-          全部
+          {{ t('全部', 'All') }}
         </button>
         <button
           type="button"
@@ -310,7 +302,7 @@ const pageKind = computed(() => {
           :class="{ active: typeCategory === 'regular' }"
           @click="typeCategory = 'regular'"
         >
-          仅常规
+          {{ t('仅常规', 'Regular') }}
         </button>
         <button
           type="button"
@@ -318,32 +310,32 @@ const pageKind = computed(() => {
           :class="{ active: typeCategory === 'legend' }"
           @click="typeCategory = 'legend'"
         >
-          仅传说
+          {{ t('仅传说', 'Legendary') }}
         </button>
       </div>
     </template>
 
     <!-- 图鉴大全：顶栏按地区快速切换 -->
     <template v-else-if="pageKind === 'pokedex'">
-      <div class="ctx-group" role="tablist" aria-label="按地区筛选图鉴">
+      <div class="ctx-group" role="tablist" :aria-label="t('按地区筛选图鉴', 'Filter Pokédex by Region')">
         <button
           v-for="r in DEX_REGIONS"
-          :key="r.key"
+          :key="r"
           type="button"
           role="tab"
-          :aria-selected="pokedexRegion === r.key"
+          :aria-selected="pokedexRegion === r"
           class="ctx-btn"
-          :class="{ active: pokedexRegion === r.key }"
-          @click="pokedexRegion = r.key"
+          :class="{ active: pokedexRegion === r }"
+          @click="pokedexRegion = r"
         >
-          {{ r.zh }}
+          {{ regionName(r) }}
         </button>
       </div>
     </template>
 
     <!-- 游戏城：顶栏切换 老虎机省钱 / 5 区奖品避坑 / 弹珠机保底 -->
     <template v-else-if="pageKind === 'casino'">
-      <div class="ctx-group" role="tablist" aria-label="切换游戏城板块">
+      <div class="ctx-group" role="tablist" :aria-label="t('切换游戏城板块', 'Select Game Corner Section')">
         <button
           type="button"
           role="tab"
@@ -352,7 +344,7 @@ const pageKind = computed(() => {
           :class="{ active: casinoTab === 'slots' }"
           @click="casinoTab = 'slots'"
         >
-          老虎机省钱
+          {{ t('老虎机省钱', 'Slot EV') }}
         </button>
         <button
           type="button"
@@ -362,7 +354,7 @@ const pageKind = computed(() => {
           :class="{ active: casinoTab === 'prizes' }"
           @click="casinoTab = 'prizes'"
         >
-          5 区奖品避坑
+          {{ t('5 区奖品避坑', 'Prize Guide') }}
         </button>
         <button
           type="button"
@@ -372,22 +364,22 @@ const pageKind = computed(() => {
           :class="{ active: casinoTab === 'pachi' }"
           @click="casinoTab = 'pachi'"
         >
-          弹珠机保底
+          {{ t('弹珠机保底', 'Pachinko Pity') }}
         </button>
       </div>
     </template>
 
     <!-- 解密方法：顶栏按解密类型筛选 -->
     <template v-else-if="pageKind === 'secrets'">
-      <div class="ctx-group" role="tablist" aria-label="按解密类型筛选">
+      <div class="ctx-group" role="tablist" :aria-label="t('按解密类型筛选', 'Filter Secret Category')">
         <button
           v-for="c in ([
-            { key: 'all', zh: '全部' },
-            { key: 'riddles', zh: '石碑谜题' },
-            { key: 'mechanics', zh: '隐藏机关' },
-            { key: 'collection', zh: '特殊收集' },
-            { key: 'easter', zh: '彩蛋机制' }
-          ] as { key: SecretCategoryKey; zh: string }[])"
+            { key: 'all', zh: '全部', en: 'All' },
+            { key: 'riddles', zh: '石碑谜题', en: 'Tablets' },
+            { key: 'mechanics', zh: '隐藏机关', en: 'Mechanics' },
+            { key: 'collection', zh: '特殊收集', en: 'Collections' },
+            { key: 'easter', zh: '彩蛋机制', en: 'Easter Eggs' }
+          ] as { key: SecretCategoryKey; zh: string; en: string }[])"
           :key="c.key"
           type="button"
           role="tab"
@@ -396,7 +388,7 @@ const pageKind = computed(() => {
           :class="{ active: secretCategory === c.key }"
           @click="secretCategory = c.key"
         >
-          {{ c.zh }}
+          {{ t(c.zh, c.en) }}
         </button>
       </div>
     </template>

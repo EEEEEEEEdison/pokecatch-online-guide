@@ -4,6 +4,9 @@ import pokemonIndex from '../../data/pokemon-index.json';
 import metaData from '../../data/meta.json';
 import { getTypeTextColor } from '../utils/typeColor';
 import { openQuickDex } from '../utils/quickDex';
+import { useLocale } from '../utils/i18n';
+
+const { isEn, t, tf, typeName } = useLocale();
 
 const FORM_SPRITE_ID: Record<number, number> = {
   38601: 10001,
@@ -28,6 +31,7 @@ type PokeInfo = {
   id: number;
   num: number;
   nameZh: string;
+  nameEn?: string;
   baseNameZh?: string;
   types: string[];
   typesZh: string[];
@@ -73,7 +77,7 @@ const buddyCircled = computed(() =>
 );
 
 const pokedex = pokemonIndex as Record<string, PokeInfo>;
-const typeMap = metaData.types as Record<string, { zh: string; color: string }>;
+const typeMap = metaData.types as Record<string, { zh: string; en?: string; color: string }>;
 const imgStage = ref(0);
 
 watch(
@@ -84,7 +88,12 @@ watch(
 );
 
 const info = computed(() => pokedex[String(props.id)]);
-const displayName = computed(() => props.name || info.value?.nameZh || `#${props.id}`);
+const displayName = computed(() => {
+  if (isEn.value && info.value?.nameEn && (!props.name || /[\u4e00-\u9fff]/.test(props.name))) {
+    return info.value.nameEn;
+  }
+  return props.name || info.value?.nameZh || `#${props.id}`;
+});
 const dexNum = computed(() => info.value?.num ?? props.id);
 const mappedFormSpriteId = computed(() => FORM_SPRITE_ID[props.id] ?? null);
 const imgFailed = computed(() => imgStage.value >= 2);
@@ -92,11 +101,11 @@ const imgFailed = computed(() => imgStage.value >= 2);
 const types = computed(() => {
   const p = info.value;
   if (!p) return [];
-  return p.types.map((t, i) => ({
-    key: t,
-    zh: p.typesZh[i] || typeMap[t]?.zh || t,
-    color: typeMap[t]?.color || '#7c8696',
-    textColor: getTypeTextColor(t)
+  return p.types.map((tp, i) => ({
+    key: tp,
+    label: typeName(tp, p.typesZh[i]),
+    color: typeMap[tp]?.color || '#7c8696',
+    textColor: getTypeTextColor(tp)
   }));
 });
 
@@ -139,8 +148,8 @@ function onDexClick() {
       v-if="!disableDexLink && spriteLink"
       type="button"
       class="ps-avatar-box ps-dex-hit"
-      :title="`点击打开 ${displayName} 临时图鉴`"
-      :aria-label="`查看 ${displayName} 临时图鉴`"
+      :title="tf('点击打开 {name} 临时图鉴', 'Open {name} quick Pokédex', { name: displayName })"
+      :aria-label="tf('查看 {name} 临时图鉴', 'View {name} quick Pokédex', { name: displayName })"
       @click.stop="onDexClick"
     >
       <img
@@ -180,13 +189,13 @@ function onDexClick() {
 
     <div class="ps-types">
       <span
-        v-for="t in types"
-        :key="t.key"
+        v-for="tp in types"
+        :key="tp.key"
         class="pc-type-pill"
-        :data-type="t.key"
-        :style="{ backgroundColor: t.color, color: t.textColor }"
+        :data-type="tp.key"
+        :style="{ backgroundColor: tp.color, color: tp.textColor }"
       >
-        {{ t.zh }}
+        {{ tp.label }}
       </span>
     </div>
 
@@ -194,16 +203,16 @@ function onDexClick() {
       v-if="buddyRank"
       class="ps-buddy-pill"
       :class="buddyRank === 1 ? 'b-first' : buddyRank <= 3 ? 'b-high' : 'b-normal'"
-      :title="buddyTip || `第 ${buddyRank} 顺位设为伙伴`"
+      :title="buddyTip || tf('第 {rank} 顺位设为伙伴', 'Buddy priority #{rank}', { rank: buddyRank })"
     >
-      ♥ 伙伴{{ buddyCircled }}
+      {{ t('♥ 伙伴', '♥ Buddy ') }}{{ buddyCircled }}
     </div>
     <div
       v-else-if="showBuddySkip"
       class="ps-buddy-pill b-skip"
-      :title="buddyTip || 'Lv.5 挂件位无需设伙伴'"
+      :title="buddyTip || t('Lv.5 挂件位无需设伙伴', 'Lv.5 filler slot — no Buddy needed')"
     >
-      免设伙伴
+      {{ t('免设伙伴', 'Skip Buddy') }}
     </div>
 
     <div v-if="subText" class="ps-sub" :title="subText">{{ subText }}</div>
@@ -216,8 +225,8 @@ function onDexClick() {
       v-if="!disableDexLink && spriteLink"
       type="button"
       class="ps-sprite-link"
-      :title="`点击打开 ${displayName} 临时图鉴`"
-      :aria-label="`查看 ${displayName} 临时图鉴`"
+      :title="tf('点击打开 {name} 临时图鉴', 'Open {name} quick Pokédex', { name: displayName })"
+      :aria-label="tf('查看 {name} 临时图鉴', 'View {name} quick Pokédex', { name: displayName })"
       @click.stop="onDexClick"
     >
       <img
@@ -275,8 +284,8 @@ function onDexClick() {
       v-if="!disableDexLink && spriteLink"
       type="button"
       class="ps-sprite-link"
-      :title="`点击打开 ${displayName} 临时图鉴`"
-      :aria-label="`查看 ${displayName} 临时图鉴`"
+      :title="tf('点击打开 {name} 临时图鉴', 'Open {name} quick Pokédex', { name: displayName })"
+      :aria-label="tf('查看 {name} 临时图鉴', 'View {name} quick Pokédex', { name: displayName })"
       @click.stop="onDexClick"
     >
       <img
@@ -334,7 +343,7 @@ function onDexClick() {
       v-if="buddyRank"
       class="ps-avatar-buddy"
       :class="buddyRank === 1 ? 'b-first' : buddyRank <= 3 ? 'b-high' : 'b-normal'"
-      :title="buddyTip || `第 ${buddyRank} 顺位设为伙伴`"
+      :title="buddyTip || tf('第 {rank} 顺位设为伙伴', 'Buddy priority #{rank}', { rank: buddyRank })"
     >
       ♥{{ buddyRank }}
     </span>
@@ -343,8 +352,8 @@ function onDexClick() {
       type="button"
       class="ps-avatar-dex-btn"
       :class="{ 'below-buddy': Boolean(buddyRank) }"
-      :title="`点击打开 ${displayName} 临时图鉴`"
-      :aria-label="`查看 ${displayName} 临时图鉴`"
+      :title="tf('点击打开 {name} 临时图鉴', 'Open {name} quick Pokédex', { name: displayName })"
+      :aria-label="tf('查看 {name} 临时图鉴', 'View {name} quick Pokédex', { name: displayName })"
       @click.stop="onDexClick"
     >
       ↗
@@ -353,8 +362,8 @@ function onDexClick() {
       v-if="!disableDexLink && spriteLink"
       type="button"
       class="ps-avatar-sprite-link"
-      :title="`点击打开 ${displayName} 临时图鉴`"
-      :aria-label="`查看 ${displayName} 临时图鉴`"
+      :title="tf('点击打开 {name} 临时图鉴', 'Open {name} quick Pokédex', { name: displayName })"
+      :aria-label="tf('查看 {name} 临时图鉴', 'View {name} quick Pokédex', { name: displayName })"
       @click.stop="onDexClick"
     >
       <img
@@ -406,8 +415,8 @@ function onDexClick() {
       v-if="!disableDexLink && spriteLink"
       type="button"
       class="ps-mini-sprite-link"
-      :title="`点击打开 ${displayName} 临时图鉴`"
-      :aria-label="`查看 ${displayName} 临时图鉴`"
+      :title="tf('点击打开 {name} 临时图鉴', 'Open {name} quick Pokédex', { name: displayName })"
+      :aria-label="tf('查看 {name} 临时图鉴', 'View {name} quick Pokédex', { name: displayName })"
       @click.stop="onDexClick"
     >
       <img
@@ -446,8 +455,8 @@ function onDexClick() {
       v-if="!disableDexLink"
       type="button"
       class="ps-mini-dex-btn"
-      :title="`点击打开 ${displayName} 临时图鉴`"
-      :aria-label="`查看 ${displayName} 临时图鉴`"
+      :title="tf('点击打开 {name} 临时图鉴', 'Open {name} quick Pokédex', { name: displayName })"
+      :aria-label="tf('查看 {name} 临时图鉴', 'View {name} quick Pokédex', { name: displayName })"
       @click.stop="onDexClick"
     >
       ↗

@@ -2,34 +2,47 @@
 import { computed, ref } from 'vue';
 import PokemonSlot from './PokemonSlot.vue';
 import { secretCategory, type SecretCategoryKey } from '../utils/pageContext';
+import { useLocale } from '../utils/i18n';
+
+const { t, tf, isEn } = useLocale();
 
 type CategoryMeta = {
   key: Exclude<SecretCategoryKey, 'all'>;
   title: string;
+  titleEn: string;
   badge: string;
+  badgeEn: string;
 };
 
 interface SecretItem {
   id: string;
   category: Exclude<SecretCategoryKey, 'all'>;
   title: string;
+  titleEn: string;
   region: string;
+  regionEn: string;
   location: string;
+  locationEn: string;
   cipherType?: string;
+  cipherTypeEn?: string;
   cipherText?: string;
   cipherMeaning?: string;
+  cipherMeaningEn?: string;
   prereq: string;
+  prereqEn: string;
   method: string[];
+  methodEn: string[];
   note?: string;
-  statusTag?: { label: string; tone: 'ok' | 'warn' | 'neutral' | 'purple' };
+  noteEn?: string;
+  statusTag?: { label: string; labelEn: string; tone: 'ok' | 'warn' | 'neutral' | 'purple' };
   pokemonIds: number[];
 }
 
 const CATEGORIES: CategoryMeta[] = [
-  { key: 'riddles', title: '石碑门扉谜题（6 处）', badge: '密文破译' },
-  { key: 'mechanics', title: '隐藏机关与遮蔽剧情（5 项）', badge: '机关 / 道具' },
-  { key: 'collection', title: '特殊条件收集与形态（9 项）', badge: '限定条件' },
-  { key: 'easter', title: '隐藏成就、机制与彩蛋（4 项）', badge: '机制 / 彩蛋' }
+  { key: 'riddles', title: '石碑门扉谜题（6 处）', titleEn: 'Tablet Door Riddles (6)', badge: '密文破译', badgeEn: 'Cipher Puzzle' },
+  { key: 'mechanics', title: '隐藏机关与遮蔽剧情（5 项）', titleEn: 'Hidden Mechanisms & Veiled Events (5)', badge: '机关 / 道具', badgeEn: 'Mechanism / Key Item' },
+  { key: 'collection', title: '特殊条件收集与形态（9 项）', titleEn: 'Special Collections & Forms (9)', badge: '限定条件', badgeEn: 'Special Condition' },
+  { key: 'easter', title: '隐藏成就、机制与彩蛋（4 项）', titleEn: 'Hidden Achievements & Easter Eggs (4)', badge: '机制 / 彩蛋', badgeEn: 'Mechanics / Easter Egg' }
 ];
 
 const BRAILLE_MAP: { ch: string; br: string }[] = [
@@ -48,52 +61,87 @@ const SECRETS: SecretItem[] = [
     id: 'riddle-regirock',
     category: 'riddles',
     title: '雷吉洛克（#377）石碑门',
+    titleEn: 'Regirock (#377) Tablet Door',
     region: '丰缘',
+    regionEn: 'Hoenn',
     location: '沙漠遗迹（Ch.37 111号道路附近）',
+    locationEn: 'Desert Ruins (near Ch.37 Route 111)',
     cipherType: '盲文',
+    cipherTypeEn: 'Braille',
     cipherText: '⠁ ⠋⠊⠛⠓⠞⠊⠝⠛ ⠏⠕⠅⠑⠍⠕⠝',
     cipherMeaning: 'A Fighting Pokémon（一只格斗属性宝可梦）',
+    cipherMeaningEn: 'A Fighting Pokémon',
     prereq: '获得丰缘平衡徽章',
+    prereqEn: 'Earn the Hoenn Balance Badge',
     method: [
       '将任意一只格斗属性宝可梦放入冒险队伍。',
       '进入沙漠遗迹石碑房间，点击「展示宝可梦」并选择该格斗属性宝可梦。',
       '门永久开启，即可挑战雷吉洛克。'
     ],
+    methodEn: [
+      'Put any Fighting-type Pokémon in your adventure party.',
+      'Enter the Desert Ruins tablet room, click "Show Pokémon", and select that Fighting-type Pokémon.',
+      'The door opens permanently, unlocking the Regirock encounter.'
+    ],
     note: '选错宝可梦无惩罚，可重复尝试。',
+    noteEn: 'No penalty for picking the wrong Pokémon; you may retry freely.',
     pokemonIds: [377]
   },
   {
     id: 'riddle-regice',
     category: 'riddles',
     title: '雷吉艾斯（#378）石碑门',
+    titleEn: 'Regice (#378) Tablet Door',
     region: '丰缘',
+    regionEn: 'Hoenn',
     location: '小岛横穴（105-106号水路附近）',
+    locationEn: 'Island Cave (near Routes 105–106)',
     cipherType: '盲文',
+    cipherTypeEn: 'Braille',
     cipherText: '⠺⠁⠊⠞',
     cipherMeaning: 'Wait（等待）',
+    cipherMeaningEn: 'Wait',
     prereq: '获得丰缘拳击徽章',
+    prereqEn: 'Earn the Hoenn Knuckle Badge',
     method: [
       '进入小岛横穴石碑房间，不要选择展示宝可梦。',
       '点击「等待」按钮，保持在房间内等待满 120 秒（2 分钟）。',
       '倒计时结束后门会自动开启。'
     ],
+    methodEn: [
+      'Enter the Island Cave tablet room without showing any Pokémon.',
+      'Click the "Wait" button and stay in the room for 120 seconds (2 minutes).',
+      'Once the timer completes, the door opens automatically.'
+    ],
     note: '源码计时常量 RIDDLE_WAIT 为 120,000 毫秒（2 分钟）。',
+    noteEn: 'Source timer constant RIDDLE_WAIT is 120,000 ms (2 minutes).',
     pokemonIds: [378]
   },
   {
     id: 'riddle-registeel',
     category: 'riddles',
     title: '雷吉斯奇鲁（#379）石碑门',
+    titleEn: 'Registeel (#379) Tablet Door',
     region: '丰缘',
+    regionEn: 'Hoenn',
     location: '古代墓穴（120号道路附近）',
+    locationEn: 'Ancient Tomb (near Route 120)',
     cipherType: '盲文',
+    cipherTypeEn: 'Braille',
     cipherText: '⠁ ⠋⠇⠽⠊⠝⠛ ⠏⠕⠅⠑⠍⠕⠝',
     cipherMeaning: 'A Flying Pokémon（一只飞行属性宝可梦）',
+    cipherMeaningEn: 'A Flying Pokémon',
     prereq: '获得丰缘羽毛徽章',
+    prereqEn: 'Earn the Hoenn Feather Badge',
     method: [
       '将任意一只飞行属性宝可梦放入冒险队伍。',
       '进入古代墓穴石碑房间，点击「展示宝可梦」并选择该飞行属性宝可梦。',
       '门永久开启，即可挑战雷吉斯奇鲁。'
+    ],
+    methodEn: [
+      'Put any Flying-type Pokémon in your adventure party.',
+      'Enter the Ancient Tomb tablet room, click "Show Pokémon", and select that Flying-type Pokémon.',
+      'The door opens permanently, unlocking the Registeel encounter.'
     ],
     pokemonIds: [379]
   },
@@ -101,16 +149,27 @@ const SECRETS: SecretItem[] = [
     id: 'riddle-regigigas',
     category: 'riddles',
     title: '雷吉奇卡斯（#486）神殿门',
+    titleEn: 'Regigigas (#486) Temple Door',
     region: '神奥',
+    regionEn: 'Sinnoh',
     location: '雪峰神殿（冰河徽章附近）',
+    locationEn: 'Snowpoint Temple (near Icicle Badge)',
     cipherType: '盲文',
+    cipherTypeEn: 'Braille',
     cipherText: '⠞⠓⠑ ⠞⠓⠗⠑⠑ ⠛⠊⠁⠝⠞⠎',
     cipherMeaning: 'The three giants（三尊巨人）',
+    cipherMeaningEn: 'The three giants',
     prereq: '通关神奥联盟，且已捕获丰缘三神柱',
+    prereqEn: 'Clear Sinnoh League & catch Regirock, Regice, and Registeel',
     method: [
       '在冒险队伍中同时携带雷吉洛克（#377）、雷吉艾斯（#378）与雷吉斯奇鲁（#379）。',
       '进入雪峰神殿石碑房间，点击「展示宝可梦」并选择三者中任意一只。',
       '系统校验全队集齐三神柱后开启神殿大门。'
+    ],
+    methodEn: [
+      'Carry Regirock (#377), Regice (#378), and Registeel (#379) together in your adventure party.',
+      'Enter the Snowpoint Temple tablet room, click "Show Pokémon", and select any of the three.',
+      'Once the game verifies all three giants in your party, the temple door opens.'
     ],
     pokemonIds: [486, 377, 378, 379]
   },
@@ -118,34 +177,57 @@ const SECRETS: SecretItem[] = [
     id: 'riddle-keldeo',
     category: 'riddles',
     title: '凯路迪欧（#647）石碑门',
+    titleEn: 'Keldeo (#647) Tablet Door',
     region: '合众',
+    regionEn: 'Unova',
     location: '雪花湿地',
+    locationEn: 'Moor of Icirrus',
     cipherType: '未知图腾文字',
+    cipherTypeEn: 'Unown Script',
     cipherText: 'THE THREE SWORDS',
     cipherMeaning: 'The three swords（三把圣剑）',
+    cipherMeaningEn: 'The three swords',
     prereq: '通关合众联盟，且已捕获三圣剑',
+    prereqEn: 'Clear Unova League & catch the Three Swords of Justice',
     method: [
       '在冒险队伍中同时携带勾帕路翁（#638）、代拉基翁（#639）与毕力吉翁（#640）。',
       '进入雪花湿地石碑房间，点击「展示宝可梦」并选择三者中任意一只。',
       '系统校验全队集齐三圣剑后开启门扉。'
     ],
+    methodEn: [
+      'Carry Cobalion (#638), Terrakion (#639), and Virizion (#640) together in your party.',
+      'Enter the Moor of Icirrus tablet room, click "Show Pokémon", and select any of the three.',
+      'The door opens once all three Swords of Justice are verified in your party.'
+    ],
     note: '石碑以像素风未知图腾字母图形显示英文。',
+    noteEn: 'The tablet renders English text using pixel-art Unown glyph sprites.',
     pokemonIds: [647, 638, 639, 640]
   },
   {
     id: 'riddle-landorus',
     category: 'riddles',
     title: '土地云（#645）祠堂门',
+    titleEn: 'Landorus (#645) Shrine Door',
     region: '合众',
+    regionEn: 'Unova',
     location: '丰饶之祠',
+    locationEn: 'Abundant Shrine',
     cipherType: '未知图腾文字',
+    cipherTypeEn: 'Unown Script',
     cipherText: 'THE WIND AND THE LIGHTNING',
     cipherMeaning: 'The wind and the lightning（风与雷电）',
+    cipherMeaningEn: 'The wind and the lightning',
     prereq: '通关合众联盟，且已捕获龙卷云与雷电云',
+    prereqEn: 'Clear Unova League & catch Tornadus and Thundurus',
     method: [
       '在冒险队伍中同时携带龙卷云（#641）与雷电云（#642）。',
       '进入丰饶之祠石碑房间，点击「展示宝可梦」并选择其中任意一只。',
       '门开启后可挑战土地云，并解锁后续 14 号道路现形镜掉落。'
+    ],
+    methodEn: [
+      'Carry Tornadus (#641) and Thundurus (#642) together in your party.',
+      'Enter the Abundant Shrine tablet room, click "Show Pokémon", and select either one.',
+      'Opening the door unlocks Landorus and subsequent Reveal Glass drops on Route 14.'
     ],
     pokemonIds: [645, 641, 642]
   },
@@ -155,29 +237,48 @@ const SECRETS: SecretItem[] = [
     id: 'mech-black-market',
     category: 'mechanics',
     title: '火箭队黑市（游戏城海报机关）',
+    titleEn: 'Team Rocket Black Market (Poster Switch)',
     region: '全地区',
+    regionEn: 'All Regions',
     location: '活动 › 游戏城背景墙',
+    locationEn: 'Activities › Game Corner Back Wall',
     prereq: '解锁游戏城且处于官方开放期',
-    statusTag: { label: '当前版本已关闭', tone: 'warn' },
+    prereqEn: 'Unlock Game Corner while Black Market is enabled',
+    statusTag: { label: '当前版本已关闭', labelEn: 'Disabled in Current Build', tone: 'warn' },
     method: [
       '进入「游戏城」，观察舞台上方写有“大奖：柜台兑换多边兽”的海报（每隔 7 秒轻微晃动）。',
       '点击海报将其掀起，此时提示“咦？海报没贴牢……后面有个按钮！”。',
       '在 5 秒内点击海报背后的红色开关按钮，触发火箭队手下对话后即解锁「社交 › 黑市」。'
     ],
+    methodEn: [
+      'Inside the Game Corner, watch the Porygon prize poster above the stage (it subtly shakes every 7 seconds).',
+      'Click the poster to peel it back and reveal a hidden button behind it.',
+      'Click the red switch within 5 seconds to trigger the Rocket Grunt scene and unlock "Social › Black Market".'
+    ],
     note: '当前游戏配置 MARKET.OPEN 为 false，游戏内会提示“海报后面的通道被砌死了 / 黑市关门了”。',
+    noteEn: 'Currently MARKET.OPEN is set to false, so the game reports the passage behind the poster is bricked shut.',
     pokemonIds: [137]
   },
   {
     id: 'mech-silph-scope',
     category: 'mechanics',
     title: '宝可梦塔幽灵与嘎啦嘎啦显形',
+    titleEn: 'Pokémon Tower Ghosts & Marowak Reveal',
     region: '关都',
+    regionEn: 'Kanto',
     location: 'Ch.5 宝可梦塔 ↔ Ch.6 火箭队基地',
+    locationEn: 'Ch.5 Pokémon Tower ↔ Ch.6 Team Rocket Hideout',
     prereq: '推进主线至 Ch.5 宝可梦塔',
+    prereqEn: 'Reach Ch.5 Pokémon Tower',
     method: [
       '初次进入 Ch.5 宝可梦塔时，幽灵系野生宝可梦与山顶的 Lv.45 嘎啦嘎啦处于隐蔽遮蔽状态（veil）。',
       '前往 Ch.6 金黄市击败火箭队基地，自动取得关键道具「西尔佛检视镜」（silph-scope）。',
       '返回 Ch.5 宝可梦塔即可显形并捕获幽灵系与嘎啦嘎啦，完成后获赠 Lv.30 卡拉卡拉。'
+    ],
+    methodEn: [
+      'On your first visit to Ch.5 Pokémon Tower, wild Ghost-types and the summit Lv.45 Marowak are veiled.',
+      'Clear Ch.6 Team Rocket Hideout in Saffron City to obtain the Silph Scope.',
+      'Return to Pokémon Tower to unveil and catch Ghost-types and Marowak, receiving a Lv.30 Cubone afterward.'
     ],
     pokemonIds: [105, 104]
   },
@@ -185,13 +286,22 @@ const SECRETS: SecretItem[] = [
     id: 'mech-devon-scope',
     category: 'mechanics',
     title: '119 / 120 / 123 号道路隐形变隐龙',
+    titleEn: 'Hidden Kecleon on Routes 119 / 120 / 123',
     region: '丰缘',
+    regionEn: 'Hoenn',
     location: 'Ch.38 119号 / 120号 / 123号道路',
+    locationEn: 'Ch.38 Routes 119 / 120 / 123',
     prereq: '推进主线至 Ch.38 羽毛徽章',
+    prereqEn: 'Reach Ch.38 (Feather Badge)',
     method: [
       '变隐龙（#352）在上述三条道路默认隐形，不会出现在常规遇敌中。',
       '推进 Ch.38 剧情与大吾交互，触发“大吾给你看了他的得文侦测镜”（devon-scope）。',
       '解锁后即可在 119、120、123 号道路正常遇到并捕获变隐龙。'
+    ],
+    methodEn: [
+      'Kecleon (#352) stays invisible on Routes 119, 120, and 123 and does not spawn normally.',
+      'Advance the Ch.38 story with Steven to receive/trigger the Devon Scope.',
+      'Once unlocked, Kecleon can be encountered and caught normally on those three routes.'
     ],
     pokemonIds: [352]
   },
@@ -199,13 +309,22 @@ const SECRETS: SecretItem[] = [
     id: 'mech-shoal-tide',
     category: 'mechanics',
     title: '浅滩洞窟潮汐与「冰之间」',
+    titleEn: 'Shoal Cave Tides & Ice Room',
     region: '丰缘',
+    regionEn: 'Hoenn',
     location: 'Ch.40 浅滩洞窟 · 冰之间',
+    locationEn: 'Ch.40 Shoal Cave · Ice Room',
     prereq: '推进至 Ch.40 心灵徽章',
+    prereqEn: 'Reach Ch.40 (Mind Badge)',
     method: [
       '浅滩洞窟的潮汐每 3 小时在涨潮与退潮之间切换一次（地图和顶部状态栏会显示下次退潮时间）。',
       '仅在「退潮」时段可进入隐藏区域「冰之间」。',
       '退潮进入冰之间可遇到冰系宝可梦，并有 10% 概率掉落丑丑鱼的进化道具「美丽鳞片」（prism-scale）。'
+    ],
+    methodEn: [
+      'Shoal Cave tides alternate between High Tide and Low Tide every 3 hours (countdown shown on map/HUD).',
+      'The hidden Ice Room is only accessible during Low Tide.',
+      'Inside the Ice Room you can encounter Ice-types and farm Prism Scale (10% drop) to evolve Feebas.'
     ],
     pokemonIds: [361, 363, 349, 350]
   },
@@ -213,13 +332,22 @@ const SECRETS: SecretItem[] = [
     id: 'mech-roadblock',
     category: 'mechanics',
     title: '挡路机关与暴鲤龙静态剧情',
+    titleEn: 'Roadblock Encounters & Red Gyarados',
     region: '关都 / 城都',
+    regionEn: 'Kanto / Johto',
     location: 'Ch.5 12号道路、Ch.18 36号道路、Ch.21 愤怒之湖',
+    locationEn: 'Ch.5 Route 12, Ch.18 Route 36, Ch.21 Lake of Rage',
     prereq: '推进至对应主线章节',
+    prereqEn: 'Reach the corresponding story chapters',
     method: [
       '卡比兽（#143）：关都 Ch.5 12号道路（与 16 号道路）触发静态对战后捕获。',
       '树才怪（#185）：城都 Ch.18 36号道路挡路的“奇怪的树”，触发战斗后捕获。',
       '红色暴鲤龙（#130）：城都 Ch.21 愤怒之湖在暴雨天气下触发，必定为异色（Lv.58）。'
+    ],
+    methodEn: [
+      'Snorlax (#143): Static roadblock battle on Kanto Ch.5 Route 12 (and Route 16).',
+      'Sudowoodo (#185): Static "weird tree" encounter on Johto Ch.18 Route 36.',
+      'Red Gyarados (#130): Guaranteed Shiny static encounter (Lv.58) at Ch.21 Lake of Rage during Storm weather.'
     ],
     pokemonIds: [143, 185, 130]
   },
@@ -229,24 +357,38 @@ const SECRETS: SecretItem[] = [
     id: 'col-spiritomb',
     category: 'collection',
     title: '花岩怪（#442）108 个灵魂封印',
+    titleEn: 'Spiritomb (#442) & 108 Spirits',
     region: '神奥',
+    regionEn: 'Sinnoh',
     location: 'Ch.52 209号道路 · 灵魂之塔',
+    locationEn: 'Ch.52 Route 209 · Hallowed Tower',
     prereq: '抵达神奥 Ch.52，收集 108 个灵魂',
+    prereqEn: 'Reach Sinnoh Ch.52 & collect 108 Souls',
     method: [
       '在神奥地区任意野外路线击败野生「幽灵」属性宝可梦，每次有 20% 概率掉落 1 个「灵魂」（soul）。',
       '累计集齐 108 个灵魂后，在「夜晚」时段前往 Ch.52 灵魂之塔。',
       '触发“108个灵魂苏醒”事件并挑战 Lv.30 花岩怪；首次完成任务后，209号道路也会解锁花岩怪野生池（1%）。'
     ],
+    methodEn: [
+      'Defeat wild Ghost-type Pokémon on any Sinnoh route for a 20% chance to drop 1 Soul.',
+      'After collecting 108 Souls, visit Hallowed Tower on Route 209 (Ch.52) at Night.',
+      'Clear the static Lv.30 Spiritomb battle to permanently unlock 1% wild Spiritomb spawns on Route 209.'
+    ],
     note: '未满 108 个灵魂或白天时段均无法触发灵魂之塔静态战。',
+    noteEn: 'Cannot be triggered during Day or before reaching 108 Souls.',
     pokemonIds: [442]
   },
   {
     id: 'col-rotom',
     category: 'collection',
     title: '洛托姆（#479）及 5 种电器形态',
+    titleEn: 'Rotom (#479) & 5 Appliance Forms',
     region: '神奥',
+    regionEn: 'Sinnoh',
     location: 'Ch.50 森之洋馆 + 5 处神奥特定地点',
+    locationEn: 'Ch.50 Old Chateau + 5 Sinnoh Locations',
     prereq: '需先在森之洋馆捕获基础洛托姆',
+    prereqEn: 'Catch base Rotom in Old Chateau first',
     method: [
       '第 1 步（本体）：在「夜晚」前往 Ch.50 森之洋馆，触发电视机静态遭遇捕获 Lv.20 洛托姆（#479）。',
       '第 2 步（5 形态）：持有 #479 后，按下列地点+天气/时段有 25% 概率触发对应电器形态：',
@@ -256,15 +398,28 @@ const SECRETS: SecretItem[] = [
       '• 结冰（冰箱 #47903）：Ch.56 217号道路 + 夜晚 + 暴风雪。',
       '• 加热（微波炉 #47901）：Ch.66 227号道路 + 大晴天或火山灰。'
     ],
+    methodEn: [
+      'Step 1 (Base): Visit Ch.50 Old Chateau at Night to battle & catch Lv.20 Rotom (#479).',
+      'Step 2 (5 Forms): While owning #479, each location + condition gives a 25% chance to encounter its appliance form:',
+      '• Fan (#47904): Ch.50 Valley Windworks + Storm.',
+      '• Wash (#47902): Ch.53 Route 213 + Rain or Storm.',
+      '• Mow (#47905): Ch.53 Trophy Garden + Day.',
+      '• Frost (#47903): Ch.56 Route 217 + Night + Blizzard/Snow.',
+      '• Heat (#47901): Ch.66 Route 227 + Sunny or Volcanic Ash.'
+    ],
     pokemonIds: [479, 47901, 47902, 47903, 47904, 47905]
   },
   {
     id: 'col-unown',
     category: 'collection',
     title: '未知图腾（#201）全 28 形态刷新规律',
+    titleEn: 'Unown (#201) — All 28 Form Spawn Rules',
     region: '城都 / 神奥',
+    regionEn: 'Johto / Sinnoh',
     location: '城都 · 阿露福遗迹 / 神奥 · 随意遗迹',
+    locationEn: 'Johto · Ruins of Alph / Sinnoh · Solaceon Ruins',
     prereq: '解锁任意一座遗迹路线',
+    prereqEn: 'Unlock either Ruins zone',
     method: [
       '28 种字母与符号并非全天随机，而是按时段与天气分组解锁：',
       '• 全天基础（15 种）：A ~ O（其中 K ~ O 仅在白天出现，夜间会被 P ~ T 替代）。',
@@ -272,20 +427,37 @@ const SECRETS: SecretItem[] = [
       '• 下雨 / 雷暴天气（4 种）：U ~ X。',
       '• 雷暴天气专属（4 种）：Y、Z、!、?（随意遗迹白天明确屏蔽 ! 与 ?）。'
     ],
+    methodEn: [
+      'All 28 forms follow strict Time-of-Day and Weather pools:',
+      '• Base Pool (15): A–O (K–O spawn during Day only; replaced by P–T at Night).',
+      '• Night Exclusive (5): P–T.',
+      '• Rain / Storm Weather (4): U–X.',
+      '• Storm Exclusive (4): Y, Z, !, ? (! and ? are blocked at Day in Solaceon Ruins).'
+    ],
     note: '集齐全部 28 种形态可解锁城都成就边框「未知图腾」。',
+    noteEn: 'Collecting all 28 forms unlocks the Johto achievement border.',
     pokemonIds: [201]
   },
   {
     id: 'col-manaphy',
     category: 'collection',
     title: '玛纳霏（#490）与霏欧纳（#489）',
+    titleEn: 'Manaphy (#490) & Phione (#489)',
     region: '神奥',
+    regionEn: 'Sinnoh',
     location: 'Ch.59 220号 / Ch.60 223号 / Ch.66 226号水路',
+    locationEn: 'Ch.59 Route 220 / Ch.60 Route 223 / Ch.66 Route 226',
     prereq: '通关神奥联盟 + 培育屋累计孵蛋 20 颗',
+    prereqEn: 'Clear Sinnoh League + hatch 20 Eggs in Daycare',
     method: [
       '完成神奥联盟（获得神奥冠军徽章）并在培育屋累计孵化满 20 颗蛋。',
       '前往 220号、223号或 226号水路，宝可梦巡护员会赠送一颗蓝色半透明的「玛纳霏的蛋」（100% 触发一次）。',
       '将孵出的玛纳霏（或霏欧纳）放进培育屋与百变怪配对，下出的蛋必定为霏欧纳（#489）。'
+    ],
+    methodEn: [
+      'Clear the Sinnoh League and reach 20 total Eggs hatched in the Daycare.',
+      'Visit Route 220, 223, or 226 to receive a one-time Manaphy Egg (100% trigger).',
+      'Breeding Manaphy (or Phione) with Ditto always produces Phione (#489) Eggs.'
     ],
     pokemonIds: [490, 489]
   },
@@ -293,13 +465,22 @@ const SECRETS: SecretItem[] = [
     id: 'col-larvesta',
     category: 'collection',
     title: '燃烧虫（#636）沙海太阳蛋',
+    titleEn: 'Larvesta (#636) Desert Sun Egg',
     region: '合众',
+    regionEn: 'Unova',
     location: 'Ch.70 荒野名胜区',
+    locationEn: 'Ch.70 Desert Resort',
     prereq: '通关合众联盟',
+    prereqEn: 'Clear Unova League',
     method: [
       '击败合众联盟冠军后，在「大晴天」（sun）天气下前往 Ch.70 荒野名胜区。',
       '首次大晴天访问必定发现一颗炙热的燃烧虫蛋（自动送入培育屋或队列等待）。',
       '此外，大晴天时荒野名胜区野生池也有 1% 概率直接遇到燃烧虫。'
+    ],
+    methodEn: [
+      'After beating the Unova League, visit Ch.70 Desert Resort during Harsh Sunlight.',
+      'Your first sunny visit guarantees a fiery Larvesta Egg (sent to Incubator or waiting queue).',
+      'Larvesta also has a 1% wild encounter rate in Desert Resort during Sunny weather.'
     ],
     pokemonIds: [636]
   },
@@ -307,12 +488,20 @@ const SECRETS: SecretItem[] = [
     id: 'col-axew',
     category: 'collection',
     title: '牙牙（#610）10 颗断牙巢穴',
+    titleEn: 'Axew (#610) — 10 Broken Fangs Lair',
     region: '合众',
+    regionEn: 'Unova',
     location: 'Ch.73 吹寄洞穴',
+    locationEn: 'Ch.73 Mistralton Cave',
     prereq: '抵达合众 Ch.73 喷射徽章',
+    prereqEn: 'Reach Unova Ch.73 (Jet Badge)',
     method: [
       '在 Ch.73 吹寄洞穴刷图探险，每次前进有 10% 概率拾取 1 颗「断牙」（axew-fang）。',
       '累计拾取 10 颗断牙后，在洞穴深处触发牙牙（#610）巢穴静态遭遇战。'
+    ],
+    methodEn: [
+      'Explore Ch.73 Mistralton Cave — each step has a 10% chance to drop 1 Broken Fang (axew-fang).',
+      'After collecting 10 Broken Fangs, trigger the static Axew (#610) lair battle.'
     ],
     pokemonIds: [610]
   },
@@ -320,24 +509,38 @@ const SECRETS: SecretItem[] = [
     id: 'col-arceus',
     category: 'collection',
     title: '阿尔宙斯（#493）与 16 块石板形态',
+    titleEn: 'Arceus (#493) & 16 Plate Forms',
     region: '神奥',
+    regionEn: 'Sinnoh',
     location: '世界 Boss（创世神殿）+ 地下通道',
+    locationEn: 'World Boss (Hall of Origin) + Underground',
     prereq: '抵达神奥地区解锁世界 Boss',
+    prereqEn: 'Reach Sinnoh to unlock World Boss',
     method: [
       '阿尔宙斯作为限时「世界 Boss」于每周五 18:00（巴黎时间）开启：前 3 天由全服玩家共同击破 4 条血条护盾，破盾后开启 24 小时捕获窗口。',
       '16 种属性石板仅在「地下通道」挖掘或击败守卫时随机掉落（已拥有的石板不会重复掉落）。',
       '在阿尔宙斯的资料卡中点击「给予石板」，会消耗石板并将该阿尔宙斯永久变为对应属性形态（每种形态限拥有 1 只）。'
     ],
+    methodEn: [
+      'Arceus appears as a timed World Boss starting Fridays 18:00 Paris time: 3 days server-wide 4-bar shield break, followed by a 24h catch window.',
+      'All 16 Type Plates drop exclusively in the Underground from mining or guardians (no duplicates once owned).',
+      'Giving a Plate to Arceus on its summary card consumes the Plate and permanently changes that Arceus to the Plate type (1 per form).'
+    ],
     note: '集齐全部 17 种形态可解锁隐藏成就边框（见到阿尔宙斯前该边框条目隐藏）。',
+    noteEn: 'Collecting all 17 forms unlocks a hidden achievement border.',
     pokemonIds: [493]
   },
   {
     id: 'col-phenomena',
     category: 'collection',
     title: '合众「现象」独占与索罗亚「幻觉」',
+    titleEn: 'Unova Phenomena Exclusives & Zorua Illusion',
     region: '合众',
+    regionEn: 'Unova',
     location: '合众各常规探索路线 / 迷幻森林',
+    locationEn: 'Unova Standard Routes / Lostlorn Forest',
     prereq: '进入合众地区',
+    prereqEn: 'Enter Unova',
     method: [
       '合众普通路线每次遇敌有 5%~10% 概率触发地形「现象」，出现常规表以外的稀有宝可梦：',
       '• 草丛晃动（草原/森林/城镇）：差不多娃娃（#531）、电飞鼠（#587）。',
@@ -346,19 +549,36 @@ const SECRETS: SecretItem[] = [
       '• 水面波纹（湖泊/海滩）：保姆曼波（#594）。',
       '• 幻觉伪装：野生索罗亚（#570）与索罗亚克（#571）入场会伪装成同路线其他非传说宝可梦，攻击或触发特效后解除幻觉现出真身。'
     ],
+    methodEn: [
+      'Each encounter on standard Unova routes has a 5%–10% chance to trigger a terrain Phenomenon:',
+      '• Rustling Grass (Plains/Forest/Town): Audino (#531), Emolga (#587).',
+      '• Swirling Dust (Cave/Mountain): Drilbur (#529), Excadrill (#530).',
+      '• Wing Shadows (Dock/Bridge): Ducklett (#580), Swanna (#581).',
+      '• Rippling Water (Lake/Beach): Alomomola (#594).',
+      '• Illusion: Wild Zorua (#570) & Zoroark (#571) disguise themselves as another local non-Legendary until hit.'
+    ],
     pokemonIds: [531, 587, 529, 530, 580, 581, 594, 570, 571]
   },
   {
     id: 'col-moon-season',
     category: 'collection',
     title: '月相双岛与四季轮换形态',
+    titleEn: 'Lunar Twin Islands & Seasonal Forms',
     region: '神奥 / 合众',
+    regionEn: 'Sinnoh / Unova',
     location: '满月岛 / 新月岛 / 合众各户外路线',
+    locationEn: 'Fullmoon Island / Newmoon Island / Unova Routes',
     prereq: '通关神奥联盟 / 进入合众地区',
+    prereqEn: 'Clear Sinnoh League / Enter Unova',
     method: [
       '克雷色利亚（#488）：通关神奥联盟后，仅在「满月」夜晚开放满月岛。',
       '达克莱伊（#491）：需先拥有克雷色利亚，且仅在「新月」夜晚开放新月岛。',
       '四季鹿（#585）与萌芽鹿（#586）：随游戏内春、夏、秋、冬四季轮换对应形态；部分合众野生池也会按季节切换。'
+    ],
+    methodEn: [
+      'Cresselia (#488): After clearing Sinnoh League, Fullmoon Island opens only during a Full Moon night.',
+      'Darkrai (#491): Requires owning Cresselia; Newmoon Island opens only during a New Moon night.',
+      'Deerling (#585) & Sawsbuck (#586): Rotate Spring/Summer/Autumn/Winter forms with in-game seasons.'
     ],
     pokemonIds: [488, 491, 585, 586]
   },
@@ -368,14 +588,23 @@ const SECRETS: SecretItem[] = [
     id: 'east-badge-polish',
     category: 'easter',
     title: '擦拭徽章隐藏边框「擦得锃亮」',
+    titleEn: 'Badge Polishing Hidden Border ("Sparkling Clean")',
     region: '全地区',
+    regionEn: 'All Regions',
     location: '训练家卡 › 徽章盒',
+    locationEn: 'Trainer Card › Badge Case',
     prereq: '任意地区集齐 8 枚徽章',
-    statusTag: { label: '隐藏边框', tone: 'purple' },
+    prereqEn: 'Collect all 8 Badges in any region',
+    statusTag: { label: '隐藏边框', labelEn: 'Hidden Border', tone: 'purple' },
     method: [
       '打开个人「训练家卡」，点击任意已集齐 8 枚徽章的地区徽章盒，进入擦拭界面。',
       '徽章共有 4 档光泽度：暗淡 → 普通 → 闪亮 → 闪闪发光（不擦每周会下降 1 档）。',
       '用鼠标或手指反复擦拭同地区的全部 8 枚徽章，使 8 枚同时达到「闪闪发光」，即自动解锁隐藏边框「擦得锃亮」（Faut que ça biche）。'
+    ],
+    methodEn: [
+      'Open your Trainer Card and click any completed 8-badge case to enter Badge Polishing.',
+      'Badges have 4 shine tiers: Dull → Normal → Shiny → Sparkling (decays 1 tier per week).',
+      'Polish all 8 badges in one region to "Sparkling" simultaneously to unlock the hidden border ("Faut que ça biche").'
     ],
     pokemonIds: [25]
   },
@@ -383,45 +612,74 @@ const SECRETS: SecretItem[] = [
     id: 'east-tastes',
     category: 'easter',
     title: '宝可方块隐藏口味解密（???）',
+    titleEn: 'Pokéblock Hidden Flavor Mechanics (???)',
     region: '合众',
+    regionEn: 'Unova',
     location: '宝可梦资料卡 › 口味',
+    locationEn: 'Pokémon Card › Taste',
     prereq: '抵达合众地区解锁口味系统',
+    prereqEn: 'Reach Unova to unlock Flavor system',
     method: [
       '每只宝可梦固定有 1 个喜欢的口味（对应能力 +10%）和 1 个讨厌的口味（对应能力 -20%），初始全部显示为「???」。',
       '喂食 1 颗「彩虹宝可方块」（mystery-candy）即可揭晓其喜恶口味；再次喂彩虹方块可重新随机抽取。',
       '喂食对应颜色的宝可方块可将对应能力继续提升至最多 +20%（最多提升 2 项能力）。'
     ],
+    methodEn: [
+      'Each Pokémon has 1 Favorite flavor (+10% stat) and 1 Disliked flavor (-20% stat), initially hidden as "???".',
+      'Feed 1 Rainbow Pokéblock (mystery-candy) to reveal them; feeding another rerolls them.',
+      'Feed matching-color Pokéblocks to boost up to 2 stats by up to +20% each.'
+    ],
     note: '一旦把宝可梦与其他玩家在线交易，接收方的口味记录会重置回「???」。',
+    noteEn: 'Trading a Pokémon online resets its discovered Taste record back to "???" for the recipient.',
     pokemonIds: [384]
   },
   {
     id: 'east-shuckle-bidoof',
     category: 'easter',
     title: '壶壶与大牙狸 Lv.101 隐藏神技彩蛋',
+    titleEn: 'Shuckle & Bidoof Lv.101 Easter Egg Moves',
     region: '城都 / 神奥',
+    regionEn: 'Johto / Sinnoh',
     location: '图鉴 / 宝可梦资料卡 › 招式表',
+    locationEn: 'Pokédex / Summary › Moves',
     prereq: 'v0.5.13 更新日志埋入的彩蛋',
-    statusTag: { label: '暂不可学（上限 Lv.100）', tone: 'neutral' },
+    prereqEn: 'Changelog v0.5.13 Easter Egg',
+    statusTag: { label: '暂不可学（上限 Lv.100）', labelEn: 'Unobtainable (Cap Lv.100)', tone: 'neutral' },
     method: [
       'v0.5.13 更新日志提示“A secret awaits Shuckle and Bidoof…”。在游戏源码技能学习表 learnAll 中，两者在 Lv.101 各有 1 个专属彩蛋技能：',
       '• 壶壶（#213）：Lv.101 学会「剧毒」（toxic）。',
       '• 大牙狸（#399）：Lv.101 学会专属招式「成为神」（become-god）—— 一般属性物理招式，威力 999、命中 100。'
     ],
+    methodEn: [
+      'Changelog v0.5.13 hinted "A secret awaits Shuckle and Bidoof…". Both have a secret Lv.101 entry in learnAll:',
+      '• Shuckle (#213): Learns Toxic at Lv.101.',
+      '• Bidoof (#399): Learns "become-god" at Lv.101 — 999 Power, 100% Accuracy Normal physical move.'
+    ],
     note: '目前游戏等级上限 CONFIG.MAX_LEVEL 锁定为 100 级，正常流程暂时无法升到 101 级学会这两招，可在招式表预览。',
+    noteEn: 'CONFIG.MAX_LEVEL is capped at 100, so neither move can be unlocked in normal play (visible in Dex only).',
     pokemonIds: [213, 399]
   },
   {
     id: 'east-pikasquette',
     category: 'easter',
     title: "独一无二稀有度：Pika'Squette（#90025）",
+    titleEn: "Unique Rarity: Pika'Squette (#90025)",
     region: '特殊',
+    regionEn: 'Special',
     location: '全图鉴特殊编号 #90025',
+    locationEn: 'Pokédex Special Entry #90025',
     prereq: '非正常捕获流程获取',
-    statusTag: { label: 'Unique 稀有度', tone: 'purple' },
+    prereqEn: 'Not obtainable through normal gameplay',
+    statusTag: { label: 'Unique 稀有度', labelEn: 'Unique Rarity', tone: 'purple' },
     method: [
       '在游戏常量 a.SPECIALS 中注册的唯一特殊个体，名为 Pika\'Squette（#90025），基于皮卡丘（#025）。',
       '拥有全游戏独有的粉色「独一无二」（unique）稀有度标记，具有独立立绘与异色立绘资源。',
       '源码中限制 unique 宝可梦无法在野外刷新、不可放入培育屋繁殖，也无法在黑市或交换板交易。'
+    ],
+    methodEn: [
+      'Registered under a.SPECIALS as a one-of-a-kind special Pokémon (#90025), based on Pikachu (#025).',
+      'Features a unique pink "unique" rarity tag and custom regular + shiny artwork.',
+      'Source restricts unique Pokémon from wild spawns, Daycare breeding, Black Market, and trading.'
     ],
     pokemonIds: [90025]
   }
@@ -454,14 +712,22 @@ const visibleGroups = computed(() => {
         if (!q) return true;
         const haystack = [
           item.title,
+          item.titleEn,
           item.region,
+          item.regionEn,
           item.location,
+          item.locationEn,
           item.cipherType || '',
+          item.cipherTypeEn || '',
           item.cipherText || '',
           item.cipherMeaning || '',
+          item.cipherMeaningEn || '',
           item.prereq,
+          item.prereqEn,
           item.note || '',
-          ...item.method
+          item.noteEn || '',
+          ...item.method,
+          ...item.methodEn
         ]
           .join(' ')
           .toLowerCase();
@@ -481,7 +747,7 @@ function clearSearch() {
 <template>
   <div class="secrets-wrap">
     <!-- 移动端分类切换（桌面端由顶栏切换） -->
-    <div class="pc-tabs pc-mobile-only" role="tablist" aria-label="解密分类切换" style="margin-bottom: 12px;">
+    <div class="pc-tabs pc-mobile-only" role="tablist" :aria-label="t('解密分类切换', 'Switch secrets category')" style="margin-bottom: 12px;">
       <button
         type="button"
         role="tab"
@@ -490,7 +756,7 @@ function clearSearch() {
         :class="{ active: activeCategory === 'all' }"
         @click="activeCategory = 'all'"
       >
-        全部 ({{ categoryCounts.all }})
+        {{ t('全部', 'All') }} ({{ categoryCounts.all }})
       </button>
       <button
         v-for="cat in CATEGORIES"
@@ -502,7 +768,7 @@ function clearSearch() {
         :class="{ active: activeCategory === cat.key }"
         @click="activeCategory = cat.key"
       >
-        {{ cat.title.replace(/（.*）/, '') }} ({{ categoryCounts[cat.key] }})
+        {{ isEn ? cat.titleEn.replace(/\s*\(.*\)/, '') : cat.title.replace(/（.*）/, '') }} ({{ categoryCounts[cat.key] }})
       </button>
     </div>
 
@@ -513,25 +779,25 @@ function clearSearch() {
           v-model="query"
           type="search"
           class="pc-input secrets-search"
-          placeholder="搜索宝可梦、地区、石碑密文、道具或机关名称"
-          aria-label="搜索解密方法"
+          :placeholder="t('搜索宝可梦、地区、石碑密文、道具或机关名称', 'Search Pokémon, region, cipher text, item, or mechanism')"
+          :aria-label="t('搜索解密方法', 'Search secrets & puzzles')"
         />
         <button v-if="query || activeCategory !== 'all'" type="button" class="secrets-reset-btn" @click="clearSearch">
-          重置
+          {{ t('重置', 'Reset') }}
         </button>
       </div>
       <div class="secrets-stats">
-        <span>共收录 {{ SECRETS.length }} 项游戏解密、隐藏机关与彩蛋机制</span>
+        <span>{{ tf('共收录 {n} 项游戏解密、隐藏机关与彩蛋机制', '{n} puzzles, hidden mechanisms & Easter eggs documented', { n: SECRETS.length }) }}</span>
         <button type="button" class="braille-toggle-btn" @click="showBrailleTable = !showBrailleTable">
-          {{ showBrailleTable ? '收起盲文对照表' : '查看盲文 A–Z 对照表' }}
+          {{ showBrailleTable ? t('收起盲文对照表', 'Hide Braille Table') : t('查看盲文 A–Z 对照表', 'View Braille A–Z Table') }}
         </button>
       </div>
 
       <!-- 盲文速查对照表 -->
       <div v-if="showBrailleTable" class="braille-ref-box">
         <div class="braille-ref-head">
-          <strong>游戏石碑盲文对照表（A–Z）</strong>
-          <span class="pc-meta">简体中文界面石碑默认按英文拼写转码</span>
+          <strong>{{ t('游戏石碑盲文对照表（A–Z）', 'In-Game Tablet Braille Reference (A–Z)') }}</strong>
+          <span class="pc-meta">{{ t('简体中文界面石碑默认按英文拼写转码', 'Stone tablets always encode English spelling') }}</span>
         </div>
         <div class="braille-grid">
           <div v-for="b in BRAILLE_MAP" :key="b.ch" class="braille-cell">
@@ -544,15 +810,15 @@ function clearSearch() {
 
     <!-- 空状态 -->
     <div v-if="visibleGroups.length === 0" class="pc-panel secrets-empty">
-      <p>没有匹配的解密内容。清空搜索词或切换全部分类后重试。</p>
-      <button type="button" class="secrets-reset-btn" @click="clearSearch">查看全部 {{ SECRETS.length }} 项</button>
+      <p>{{ t('没有匹配的解密内容。清空搜索词或切换全部分类后重试。', 'No matching secrets found. Clear search or switch to All.') }}</p>
+      <button type="button" class="secrets-reset-btn" @click="clearSearch">{{ tf('查看全部 {n} 项', 'View all {n} entries', { n: SECRETS.length }) }}</button>
     </div>
 
     <!-- 分类内容区 -->
     <section v-for="group in visibleGroups" :key="group.key" class="secrets-group">
       <div class="pc-section-title">
-        <span>{{ group.title }}</span>
-        <span class="pc-meta">{{ group.items.length }} 项 · {{ group.badge }}</span>
+        <span>{{ isEn ? group.titleEn : group.title }}</span>
+        <span class="pc-meta">{{ tf('{n} 项', '{n} entries', { n: group.items.length }) }} · {{ isEn ? group.badgeEn : group.badge }}</span>
       </div>
 
       <div class="secrets-grid">
@@ -560,14 +826,14 @@ function clearSearch() {
           <header class="sc-head">
             <div class="sc-title-col">
               <div class="sc-badges">
-                <span class="sc-tag region">{{ item.region }}</span>
-                <span v-if="item.cipherType" class="sc-tag cipher">{{ item.cipherType }}</span>
+                <span class="sc-tag region">{{ isEn ? item.regionEn : item.region }}</span>
+                <span v-if="item.cipherType" class="sc-tag cipher">{{ isEn ? item.cipherTypeEn || item.cipherType : item.cipherType }}</span>
                 <span v-if="item.statusTag" class="sc-tag" :class="item.statusTag.tone">
-                  {{ item.statusTag.label }}
+                  {{ isEn ? item.statusTag.labelEn : item.statusTag.label }}
                 </span>
               </div>
-              <h2 class="sc-title">{{ item.title }}</h2>
-              <div class="sc-loc">{{ item.location }}</div>
+              <h2 class="sc-title">{{ isEn ? item.titleEn : item.title }}</h2>
+              <div class="sc-loc">{{ isEn ? item.locationEn : item.location }}</div>
             </div>
             <div class="sc-mons">
               <PokemonSlot
@@ -583,20 +849,20 @@ function clearSearch() {
           <!-- 密文区块（仅石碑谜题） -->
           <div v-if="item.cipherText" class="sc-cipher-box">
             <div class="sc-cipher-raw">{{ item.cipherText }}</div>
-            <div class="sc-cipher-meaning">释义：{{ item.cipherMeaning }}</div>
+            <div class="sc-cipher-meaning">{{ t('释义：', 'Decoded: ') }}{{ isEn ? item.cipherMeaningEn || item.cipherMeaning : item.cipherMeaning }}</div>
           </div>
 
           <div class="sc-prereq">
-            <span class="sc-label">前置条件</span>
-            <span>{{ item.prereq }}</span>
+            <span class="sc-label">{{ t('前置条件', 'Prereq') }}</span>
+            <span>{{ isEn ? item.prereqEn : item.prereq }}</span>
           </div>
 
           <ol class="sc-steps">
-            <li v-for="(step, idx) in item.method" :key="idx">{{ step }}</li>
+            <li v-for="(step, idx) in (isEn ? item.methodEn : item.method)" :key="idx">{{ step }}</li>
           </ol>
 
           <div v-if="item.note" class="sc-note">
-            <strong>说明：</strong>{{ item.note }}
+            <strong>{{ t('说明：', 'Note: ') }}</strong>{{ isEn ? item.noteEn || item.note : item.note }}
           </div>
         </article>
       </div>

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import chaptersData from '../../data/chapters.json';
-import metaData from '../../data/meta.json';
-import pokemonIndex from '../../data/pokemon-index.json';
 import { getTypeTextColor } from '../utils/typeColor';
+import { useLocale } from '../utils/i18n';
+import { useDomainI18n } from '../utils/domainI18n';
 import {
   initTeamIconSize,
   progressionRegion,
@@ -13,6 +13,9 @@ import {
 } from '../utils/pageContext';
 import PokemonSlot from './PokemonSlot.vue';
 import TeamAvatarStrip from './TeamAvatarStrip.vue';
+
+const { isEn, t, tf, pokeName, typeName, regionName } = useLocale();
+const { trTerm } = useDomainI18n();
 
 type CompactDiff = {
   k: number;
@@ -41,16 +44,18 @@ type TeamEntry = {
   hasSeasonOrWeather?: boolean;
   isEasyObtain?: boolean;
   restrictedTags?: string[];
+  restrictedTagsEn?: string[];
   bIdx?: number;
   diff?: CompactDiff;
 };
 
 type BranchData = {
   leaderZh: string;
+  leaderEn?: string;
   leaderType: string;
   chapterCap?: number;
   enemyMaxLv: number;
-  enemyTeam: { id: number; nameZh: string; level: number }[];
+  enemyTeam: { id: number; nameZh: string; nameEn?: string; level: number }[];
   weaknesses: { type: string; weakCount: number; quadCount: number; avgMult: number }[];
   legalPoolSize: number;
   recommendedLevel: number;
@@ -64,11 +69,15 @@ type ChapterEntry = {
   chapterCap?: number;
   region: string;
   regionZh: string;
+  regionEn?: string;
   nameZh: string;
+  nameEn?: string;
   routeSummaryZh: string;
+  routeSummaryEn?: string;
   isLeague: boolean;
   isPostLeague: boolean;
   badgeZh: string;
+  badgeEn?: string | null;
   branchPool: BranchData[];
   branchRef: Record<string, number>;
 };
@@ -112,37 +121,38 @@ type RegionMetaEntry = {
 
 const STORAGE_KEY = 'pc-progression-choices-v4';
 
-const REGIONS: { key: RegionKey; zh: string }[] = [
-  { key: 'kanto', zh: '关都' },
-  { key: 'johto', zh: '城都' },
-  { key: 'hoenn', zh: '丰缘' },
-  { key: 'sinnoh', zh: '神奥' },
-  { key: 'unova', zh: '合众' }
-];
+const REGIONS: RegionKey[] = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova'];
 
-const ICON_SIZES: { key: TeamIconSizeKey; label: string }[] = [
-  { key: 'sm', label: '小' },
-  { key: 'md', label: '中' },
-  { key: 'lg', label: '大' }
+const ICON_SIZES: { key: TeamIconSizeKey; zh: string; en: string }[] = [
+  { key: 'sm', zh: '小', en: 'S' },
+  { key: 'md', zh: '中', en: 'M' },
+  { key: 'lg', zh: '大', en: 'L' }
 ];
 
 const chapters = (chaptersData as { chapters: ChapterEntry[] }).chapters || [];
 const sourceDict = (chaptersData as { sourceDict?: string[] }).sourceDict || [];
+const sourceDictEn = (chaptersData as { sourceDictEn?: string[] }).sourceDictEn || [];
 const regionMeta = ((chaptersData as { regionMeta?: Record<string, RegionMetaEntry> }).regionMeta || {}) as Record<
   string,
   RegionMetaEntry
 >;
-const pokedex = pokemonIndex as Record<string, { nameZh: string }>;
-const typeMap = metaData.types as Record<string, { zh: string; color: string }>;
 
 function monName(id: number) {
-  return pokedex[String(id)]?.nameZh || `#${id}`;
+  return pokeName(id);
 }
 
 function monSource(t: TeamEntry, idx: number) {
   const sIdx = t.srcIdx?.[idx];
-  return (sIdx != null ? sourceDict[sIdx] : '') || '当前阶段合法获得';
+  const dict = isEn.value && sourceDictEn.length ? sourceDictEn : sourceDict;
+  return (sIdx != null ? dict[sIdx] : '') || t('当前阶段合法获得', 'Legal in current stage');
 }
+
+const chName = (ch: ChapterEntry) => (isEn.value ? ch.nameEn || ch.nameZh : ch.nameZh);
+const chRoute = (ch: ChapterEntry) => (isEn.value ? ch.routeSummaryEn || ch.routeSummaryZh : ch.routeSummaryZh);
+const chLeader = (br?: BranchData | null) =>
+  br ? (isEn.value ? br.leaderEn || trTerm(br.leaderZh) : br.leaderZh) : '';
+const teamRestrictedTags = (tm: TeamEntry) =>
+  isEn.value && tm.restrictedTagsEn?.length ? tm.restrictedTagsEn : tm.restrictedTags || [];
 
 const activeRegion = progressionRegion;
 const searchQuery = ref('');
@@ -163,13 +173,13 @@ const selectedFossils = ref<Record<string, string>>({});
 
 function initDefaultChoices() {
   for (const r of REGIONS) {
-    const rm = regionMeta[r.key];
+    const rm = regionMeta[r];
     if (!rm) continue;
-    if (!selectedStarters.value[r.key] && rm.starters.length) {
-      selectedStarters.value[r.key] = rm.starters[0].id;
+    if (!selectedStarters.value[r] && rm.starters.length) {
+      selectedStarters.value[r] = rm.starters[0].id;
     }
-    if (rm.fossil && !selectedFossils.value[r.key] && rm.fossil.choices.length) {
-      selectedFossils.value[r.key] = rm.fossil.choices[0].item;
+    if (rm.fossil && !selectedFossils.value[r] && rm.fossil.choices.length) {
+      selectedFossils.value[r] = rm.fossil.choices[0].item;
     }
   }
 }
@@ -263,7 +273,7 @@ const regionChapters = computed(() => {
     .map((ch) => ({ ch, br: getChapterBranch(ch) }))
     .filter(({ ch, br }) => {
       if (!q) return true;
-      const tag = `ch.${ch.chapterNo} 第${ch.chapterNo}章 ${ch.nameZh} ${br?.leaderZh || ''} ${ch.routeSummaryZh}`.toLowerCase();
+      const tag = `ch.${ch.chapterNo} 第${ch.chapterNo}章 ${ch.nameZh} ${ch.nameEn || ''} ${br?.leaderZh || ''} ${br?.leaderEn || ''} ${ch.routeSummaryZh} ${ch.routeSummaryEn || ''}`.toLowerCase();
       return tag.includes(q);
     });
 });
@@ -304,7 +314,9 @@ const showLeaderSuffix = computed(() => {
   const ch = currentItem.value?.ch;
   const br = currentItem.value?.br;
   if (!ch || !br?.leaderZh) return false;
-  return !ch.nameZh.includes(br.leaderZh);
+  const name = chName(ch);
+  const leader = chLeader(br);
+  return !name.includes(leader) && !ch.nameZh.includes(br.leaderZh);
 });
 
 const rawTeams = computed<TeamEntry[]>(() => currentItem.value?.br?.teams || []);
@@ -398,11 +410,32 @@ const fossilContext = computed(() => {
 });
 
 function getTypeColor(typeKey: string) {
-  return typeMap[typeKey]?.color || '#64748b';
+  return typeColorMap[typeKey] || '#64748b';
 }
 
-function getTypeZh(typeKey: string) {
-  return typeMap[typeKey]?.zh || typeKey;
+const typeColorMap: Record<string, string> = {
+  normal: '#A8A77A',
+  fire: '#EE8130',
+  water: '#6390F0',
+  grass: '#7AC74C',
+  electric: '#F7D02C',
+  ice: '#96D9D6',
+  fighting: '#C22E28',
+  poison: '#A33EA1',
+  ground: '#E2BF65',
+  flying: '#A98FF3',
+  psychic: '#F95587',
+  bug: '#A6B91A',
+  rock: '#B6A136',
+  ghost: '#735797',
+  dragon: '#6F35FC',
+  dark: '#705746',
+  steel: '#B7B7CE',
+  fairy: '#D685AD'
+};
+
+function getTypeLabel(typeKey: string) {
+  return typeName(typeKey);
 }
 
 function spriteUrl(dexId: number) {
@@ -435,44 +468,53 @@ const futureReuseMap = computed(() => {
   return counts;
 });
 
-function buddyPlanForTeam(t: TeamEntry) {
+function buddyPlanForTeam(tm: TeamEntry) {
   // 优先使用原版战斗引擎多核实测的「推得更远」伙伴效率顺位
   const pool = (chaptersData as unknown as { buddyPool?: { r: (number | null)[]; t: string[] }[] }).buddyPool;
-  const entry = t.bIdx != null ? pool?.[t.bIdx] : null;
-  if (entry?.r?.length === t.ids.length) {
-    return { ranks: entry.r, tips: entry.t || t.ids.map(() => '') };
+  const entry = tm.bIdx != null ? pool?.[tm.bIdx] : null;
+  if (entry?.r?.length === tm.ids.length) {
+    if (!isEn.value) return { ranks: entry.r, tips: entry.t || tm.ids.map(() => '') };
+    const tipsEn = entry.r.map((rk, i) =>
+      rk
+        ? tf('Buddy #{rank} (Lv.{lv}, +30% Exp & candy drops)', 'Buddy #{rank} (Lv.{lv}, +30% Exp & candy drops)', {
+            rank: rk,
+            lv: memberLevel(tm, i)
+          })
+        : t('Lv.5 挂件位，无需设为伙伴', 'Lv.5 filler slot — no Buddy needed')
+    );
+    return { ranks: entry.r, tips: tipsEn };
   }
 
   const chNo = currentItem.value?.ch.chapterNo ?? 1;
   const reuse = futureReuseMap.value;
-  const ranks: (number | null)[] = t.ids.map(() => null);
-  const tips: string[] = t.ids.map(() => '');
+  const ranks: (number | null)[] = tm.ids.map(() => null);
+  const tips: string[] = tm.ids.map(() => '');
 
   const scored: { idx: number; score: number; reasonParts: string[] }[] = [];
-  t.ids.forEach((pid, idx) => {
-    const lv = memberLevel(t, idx);
+  tm.ids.forEach((pid, idx) => {
+    const lv = memberLevel(tm, idx);
     if (lv <= 5) {
-      tips[idx] = 'Lv.5 挂件位，无需设为伙伴';
+      tips[idx] = t('Lv.5 挂件位，无需设为伙伴', 'Lv.5 filler slot — no Buddy needed');
       return;
     }
-    const status = t.diff?.s?.[idx];
+    const status = tm.diff?.s?.[idx];
     const future = reuse.get(pid) || 0;
     let score = lv * 2 + future * 14 + (6 - idx) * 0.5;
     const reasonParts: string[] = [];
 
     if (status === 'new' && chNo > 1) {
       score += 35;
-      reasonParts.push(`新入队急需补级至 Lv.${lv}`);
+      reasonParts.push(tf('新入队急需补级至 Lv.{lv}', 'New slot needs Lv.{lv}', { lv }));
     } else if (status === 'evolved' || status === 'starter-evolved') {
       score += 20;
-      reasonParts.push(`需升至 Lv.${lv} 完成进化`);
+      reasonParts.push(tf('需升至 Lv.{lv} 完成进化', 'Evolves by Lv.{lv}', { lv }));
     } else if (status === 'starter') {
       score += 15;
-      reasonParts.push(`御三家核心需升至 Lv.${lv}`);
+      reasonParts.push(tf('御三家核心需升至 Lv.{lv}', 'Starter core Lv.{lv}', { lv }));
     } else {
-      reasonParts.push(`目标 Lv.${lv}`);
+      reasonParts.push(tf('目标 Lv.{lv}', 'Target Lv.{lv}', { lv }));
     }
-    if (future > 0) reasonParts.push(`后续同区沿用 ${future} 章`);
+    if (future > 0) reasonParts.push(tf('后续同区沿用 {n} 章', 'Reused {n} more ch.', { n: future }));
 
     scored.push({ idx, score, reasonParts });
   });
@@ -481,7 +523,11 @@ function buddyPlanForTeam(t: TeamEntry) {
   scored.forEach((item, orderIdx) => {
     const rank = orderIdx + 1;
     ranks[item.idx] = rank;
-    tips[item.idx] = `第 ${rank} 顺位设伙伴（${item.reasonParts.join(' · ')}；伙伴享 +30% 经验与定期送糖）`;
+    tips[item.idx] = tf(
+      '第 {rank} 顺位设伙伴（{reasons}；伙伴享 +30% 经验与定期送糖）',
+      'Buddy #{rank} ({reasons}; +30% Exp & candy drops)',
+      { rank, reasons: item.reasonParts.join(' · ') }
+    );
   });
 
   return { ranks, tips };
@@ -489,17 +535,21 @@ function buddyPlanForTeam(t: TeamEntry) {
 
 const activeBuddyPlan = computed(() => (activeTeam.value ? buddyPlanForTeam(activeTeam.value) : { ranks: [], tips: [] }));
 
-function levelRangeText(t: TeamEntry) {
-  if (!t.levels?.length) return `Lv.${t.level}`;
-  const lo = Math.min(...t.levels);
-  const hi = Math.max(...t.levels);
-  return lo === hi ? `全员 Lv.${hi}` : `Lv.${lo}~${hi}`;
+function levelRangeText(tm: TeamEntry) {
+  if (!tm.levels?.length) return `Lv.${tm.level}`;
+  const lo = Math.min(...tm.levels);
+  const hi = Math.max(...tm.levels);
+  return lo === hi ? tf('全员 Lv.{lv}', 'All Lv.{lv}', { lv: hi }) : `Lv.${lo}~${hi}`;
 }
 
-function rankLabel(t: TeamEntry) {
-  if (t.isLeagueDefault) return `联盟连打默认（全 ${t.leagueChapterCount || 5} 章同队）`;
-  const r = t.displayRank ?? t.rank;
-  return t.isTied ? `并列 #${r}` : `#${r}`;
+function rankLabel(tm: TeamEntry) {
+  if (tm.isLeagueDefault) {
+    return tf('联盟连打默认（全 {n} 章同队）', 'League Default ({n}-ch. no-swap)', {
+      n: tm.leagueChapterCount || 5
+    });
+  }
+  const r = tm.displayRank ?? tm.rank;
+  return tm.isTied ? tf('并列 #{r}', 'Tied #{r}', { r }) : `#${r}`;
 }
 
 function selectRegion(key: RegionKey) {
@@ -522,20 +572,20 @@ function clearSearch() {
   searchQuery.value = '';
 }
 
-function slotBadgeText(t: TeamEntry, idx: number, isPostLeague: boolean) {
-  const lvTag = `Lv.${memberLevel(t, idx)}`;
+function slotBadgeText(tm: TeamEntry, idx: number, isPostLeague: boolean) {
+  const lvTag = `Lv.${memberLevel(tm, idx)}`;
   if (isPostLeague) return lvTag;
-  const status = t.diff?.s?.[idx];
+  const status = tm.diff?.s?.[idx];
   switch (status) {
     case 'starter':
     case 'starter-evolved':
-      return `${lvTag} 御三家`;
+      return `${lvTag} ${t('御三家', 'Starter')}`;
     case 'evolved':
-      return `${lvTag} 进化`;
+      return `${lvTag} ${t('进化', 'Evo')}`;
     case 'kept':
-      return `${lvTag} 沿用`;
+      return `${lvTag} ${t('沿用', 'Kept')}`;
     case 'new':
-      return `${lvTag} 新入队`;
+      return `${lvTag} ${t('新入队', 'New')}`;
     default:
       return lvTag;
   }
@@ -557,18 +607,26 @@ function slotBadgeTone(status?: string): 'ok' | 'warn' | 'neutral' | 'brand' {
 }
 
 function diffSummaryText(diff?: CompactDiff, isLeague?: boolean, isLeagueDefault?: boolean) {
-  if (!diff || diff.f) return '本地区起步阵容';
+  if (!diff || diff.f) return t('本地区起步阵容', 'Region Starter Team');
   if (isLeagueDefault && diff.c === 0) {
-    return '联盟连打 0 换人';
+    return t('联盟连打 0 换人', '0 Swaps Across League');
   }
-  const prefix = isLeague ? '相对冠军之路：' : '相对上一章：';
+  const prefix = isLeague ? t('相对冠军之路：', 'vs. Victory Road: ') : t('相对上一章：', 'vs. Prev Ch.: ');
   if (diff.c === 0) {
     const evoCnt = diff.s.filter((s) => s === 'evolved' || s === 'starter-evolved').length;
-    return evoCnt > 0 ? `${prefix}0 换人（${evoCnt} 只进化）` : `${prefix}0 换人`;
+    return evoCnt > 0
+      ? `${prefix}${tf('0 换人（{n} 只进化）', '0 swaps ({n} evolved)', { n: evoCnt })}`
+      : `${prefix}${t('0 换人', '0 swaps')}`;
   }
-  const added = diff.a.length ? `+${diff.a.join('、')}` : '';
-  const removed = diff.r.length ? `-${diff.r.join('、')}` : '';
-  return `${prefix}沿用 ${diff.k} 只，换 ${diff.c} 只（${[added, removed].filter(Boolean).join(' / ')}）`;
+  const mapName = (n: string) => (isEn.value ? trTerm(n) : n);
+  const sep = isEn.value ? ', ' : '、';
+  const added = diff.a.length ? `+${diff.a.map(mapName).join(sep)}` : '';
+  const removed = diff.r.length ? `-${diff.r.map(mapName).join(sep)}` : '';
+  return `${prefix}${tf('沿用 {k} 只，换 {c} 只（{chg}）', 'kept {k}, swapped {c} ({chg})', {
+    k: diff.k,
+    c: diff.c,
+    chg: [added, removed].filter(Boolean).join(' / ')
+  })}`;
 }
 
 async function copyTeam(label: string, t: TeamEntry) {
@@ -588,18 +646,18 @@ async function copyTeam(label: string, t: TeamEntry) {
 <template>
   <div class="chap-wrap">
     <!-- 移动端地区切换兜底（桌面端由顶栏直接切换地区） -->
-    <div class="pc-tabs pc-mobile-only" role="tablist" aria-label="选择冒险地区" style="margin-bottom: 12px;">
+    <div class="pc-tabs pc-mobile-only" role="tablist" :aria-label="t('选择冒险地区', 'Select Region')" style="margin-bottom: 12px;">
       <button
         v-for="r in REGIONS"
-        :key="r.key"
+        :key="r"
         type="button"
         role="tab"
         class="pc-tab"
-        :class="{ active: activeRegion === r.key }"
-        :aria-selected="activeRegion === r.key"
-        @click="selectRegion(r.key)"
+        :class="{ active: activeRegion === r }"
+        :aria-selected="activeRegion === r"
+        @click="selectRegion(r)"
       >
-        {{ r.zh }}（{{ regionCounts[r.key] || 0 }}）
+        {{ regionName(r) }} ({{ regionCounts[r] || 0 }})
       </button>
     </div>
 
@@ -608,11 +666,13 @@ async function copyTeam(label: string, t: TeamEntry) {
       <div class="config-block">
         <div class="config-head">
           <div class="config-summary-line">
-            <span class="config-region-title">{{ currentRegionMeta.regionZh }}开荒配置</span>
+            <span class="config-region-title">
+              {{ tf('{reg}开荒配置', '{reg} Progression Setup', { reg: regionName(activeRegion) }) }}
+            </span>
             <span v-if="!configOpen && currentStarterObj" class="pc-meta">
-              御三家：{{ currentStarterObj.nameZh }}
-              <template v-if="currentFossilObj"> · 化石：{{ currentFossilObj.itemZh }}</template>
-              · 高门槛：{{ allowHardMons ? '已启用' : '已停用' }}
+              {{ t('御三家：', 'Starter: ') }}{{ monName(currentStarterObj.id) }}
+              <template v-if="currentFossilObj"> · {{ t('化石：', 'Fossil: ') }}{{ trTerm(currentFossilObj.itemZh) }}</template>
+              · {{ t('高门槛：', 'Strict Pool: ') }}{{ allowHardMons ? t('已启用', 'On') : t('已停用', 'Off') }}
             </span>
           </div>
           <button
@@ -621,7 +681,7 @@ async function copyTeam(label: string, t: TeamEntry) {
             :aria-expanded="configOpen"
             @click="configOpen = !configOpen"
           >
-            {{ configOpen ? '收起配置' : '展开配置' }}
+            {{ configOpen ? t('收起配置', 'Hide Setup') : t('展开配置', 'Show Setup') }}
           </button>
         </div>
 
@@ -635,7 +695,7 @@ async function copyTeam(label: string, t: TeamEntry) {
         >
           <div class="picker-group">
             <div class="picker-label">
-              初始御三家<template v-if="currentRegionMeta.starters.length >= 4">（含 Esc 隐藏皮卡丘）</template>
+              {{ t('初始御三家', 'Starter Choice') }}<template v-if="currentRegionMeta.starters.length >= 4">{{ t('（含 Esc 隐藏皮卡丘）', ' (incl. Esc Pikachu)') }}</template>
             </div>
             <div class="starter-cards-3" :class="{ 'is-4': currentRegionMeta.starters.length >= 4 }">
               <button
@@ -644,24 +704,24 @@ async function copyTeam(label: string, t: TeamEntry) {
                 type="button"
                 class="choice-card"
                 :class="{ active: currentStarterId === st.id }"
-                :title="st.noteZh ? '选御三家界面按 Esc 键触发隐藏领取' : st.nameZh"
+                :title="st.noteZh ? t('选御三家界面按 Esc 键触发隐藏领取', 'Press Esc on starter selection to unlock') : monName(st.id)"
                 @click="selectStarter(st.id)"
               >
-                <img :src="spriteUrl(st.id)" :alt="st.nameZh" width="40" height="40" class="choice-sprite" loading="lazy" />
+                <img :src="spriteUrl(st.id)" :alt="monName(st.id)" width="40" height="40" class="choice-sprite" loading="lazy" />
                 <div class="choice-info">
-                  <div class="choice-name">{{ st.nameZh }}</div>
+                  <div class="choice-name">{{ monName(st.id) }}</div>
                   <div class="choice-sub">
                     <span
-                      v-for="t in st.types"
-                      :key="t"
+                      v-for="tp in st.types"
+                      :key="tp"
                       class="pc-type-pill"
-                      :data-type="t"
-                      :style="{ backgroundColor: getTypeColor(t), color: getTypeTextColor(t) }"
+                      :data-type="tp"
+                      :style="{ backgroundColor: getTypeColor(tp), color: getTypeTextColor(tp) }"
                     >
-                      {{ getTypeZh(t) }}
+                      {{ getTypeLabel(tp) }}
                     </span>
                   </div>
-                  <span v-if="st.noteZh" class="choice-note">{{ st.noteZh }}</span>
+                  <span v-if="st.noteZh" class="choice-note">{{ t(st.noteZh, 'Press Esc') }}</span>
                 </div>
               </button>
             </div>
@@ -669,7 +729,17 @@ async function copyTeam(label: string, t: TeamEntry) {
 
           <div v-if="currentRegionMeta.fossil" class="picker-group">
             <div class="picker-label">
-              本区化石（Ch.{{ currentRegionMeta.fossil.chapterNo }} {{ currentRegionMeta.fossil.locationZh }}<template v-if="currentRegionMeta.fossil.reviveChapterNo"> · Ch.{{ currentRegionMeta.fossil.reviveChapterNo }} {{ currentRegionMeta.fossil.reviveLocationZh }}复活</template>）
+              {{
+                tf('本区化石（Ch.{c} {loc}', 'Region Fossil (Ch.{c} {loc}', {
+                  c: currentRegionMeta.fossil.chapterNo,
+                  loc: trTerm(currentRegionMeta.fossil.locationZh)
+                })
+              }}<template v-if="currentRegionMeta.fossil.reviveChapterNo">{{
+                tf(' · Ch.{c} {loc}复活', ' · Revive Ch.{c} {loc}', {
+                  c: currentRegionMeta.fossil.reviveChapterNo,
+                  loc: trTerm(currentRegionMeta.fossil.reviveLocationZh || '')
+                })
+              }}</template>{{ t('）', ')') }}
             </div>
             <div class="fossil-cards-2">
               <button
@@ -680,13 +750,13 @@ async function copyTeam(label: string, t: TeamEntry) {
                 :class="{ active: currentFossilItem === fc.item }"
                 @click="selectFossil(fc.item)"
               >
-                <img :src="spriteUrl(fc.finalId)" :alt="fc.finalNameZh" width="40" height="40" class="choice-sprite" loading="lazy" />
+                <img :src="spriteUrl(fc.finalId)" :alt="monName(fc.finalId)" width="40" height="40" class="choice-sprite" loading="lazy" />
                 <div class="choice-info">
-                  <div class="choice-name">{{ fc.itemZh }} → {{ fc.finalNameZh }}</div>
+                  <div class="choice-name">{{ trTerm(fc.itemZh) }} → {{ monName(fc.finalId) }}</div>
                   <div class="pc-meta">
                     <template v-if="currentRegionMeta.branchSummary?.[makeBranchKey(currentStarterId, fc.item)]">
-                      联盟 Lv.100 {{ currentRegionMeta.branchSummary[makeBranchKey(currentStarterId, fc.item)].leagueLv100WinRate }}%
-                      · 压力 Lv.{{ currentRegionMeta.branchSummary[makeBranchKey(currentStarterId, fc.item)].leagueStressLevel }}
+                      {{ t('联盟 Lv.100', 'League Lv.100') }} {{ currentRegionMeta.branchSummary[makeBranchKey(currentStarterId, fc.item)].leagueLv100WinRate }}%
+                      · {{ t('压力', 'Stress') }} Lv.{{ currentRegionMeta.branchSummary[makeBranchKey(currentStarterId, fc.item)].leagueStressLevel }}
                       {{ currentRegionMeta.branchSummary[makeBranchKey(currentStarterId, fc.item)].leagueStressWinRate }}%
                     </template>
                   </div>
@@ -696,16 +766,24 @@ async function copyTeam(label: string, t: TeamEntry) {
           </div>
 
           <div class="picker-group">
-            <div class="picker-label">高门槛获取开关</div>
+            <div class="picker-label">{{ t('高门槛获取开关', 'High-Barrier Pool') }}</div>
             <label class="hard-toggle" :class="{ on: allowHardMons }">
               <input v-model="allowHardMons" type="checkbox" class="hard-checkbox" />
               <span class="toggle-track"><span class="toggle-thumb" /></span>
               <span class="toggle-body">
                 <span class="toggle-title">
-                  {{ allowHardMons ? '已启用（含联系绳 / 地下道具 / 游戏城 / 交换）' : '已停用（仅野生 / 赠送 / 游戏币商店）' }}
+                  {{
+                    allowHardMons
+                      ? t('已启用（含联系绳 / 地下道具 / 游戏城 / 交换）', 'Enabled (Link Cord / Underground / Casino / Trade)')
+                      : t('已停用（仅野生 / 赠送 / 游戏币商店）', 'Disabled (Wild / Gift / Gold Shop only)')
+                  }}
                 </span>
                 <span class="pc-meta">
-                  {{ allowHardMons ? '开放联系绳进化（胡地/怪力等）、地下通道道具、游戏城与 NPC 交换' : '保留游戏币可买进化石与主线拾取道具，排除联系绳与游戏城等' }}
+                  {{
+                    allowHardMons
+                      ? t('开放联系绳进化（胡地/怪力等）、地下通道道具、游戏城与 NPC 交换', 'Includes Linking Cord evolutions, Underground items, Game Corner, and NPC trades')
+                      : t('保留游戏币可买进化石与主线拾取道具，排除联系绳与游戏城等', 'Keeps shop evolution stones and story items; excludes Linking Cord and Game Corner')
+                  }}
                 </span>
               </span>
             </label>
@@ -718,17 +796,17 @@ async function copyTeam(label: string, t: TeamEntry) {
     <div class="pc-panel chapter-picker-panel">
       <div class="chapter-panel-head">
         <div class="chapter-panel-title-wrap">
-          <span class="chapter-panel-title">{{ currentRegionMeta?.regionZh || '' }}章节地图</span>
-          <span class="pc-meta">共 {{ regionCounts[activeRegion] || 0 }} 章</span>
+          <span class="chapter-panel-title">{{ tf('{reg}章节地图', '{reg} Chapters', { reg: regionName(activeRegion) }) }}</span>
+          <span class="pc-meta">{{ tf('共 {n} 章', '{n} chapters', { n: regionCounts[activeRegion] || 0 }) }}</span>
           <span v-if="currentItem" class="chapter-current-chip">
             <span
               class="cp-dot"
               :style="{ backgroundColor: getTypeColor(currentItem.br?.leaderType || '') }"
             />
-            <strong>Ch.{{ currentItem.ch.chapterNo }} {{ currentItem.ch.nameZh }}</strong>
+            <strong>Ch.{{ currentItem.ch.chapterNo }} {{ chName(currentItem.ch) }}</strong>
             <span class="pc-meta">
-              <template v-if="showLeaderSuffix">{{ currentItem.br?.leaderZh }} · </template>
-              上限 Lv.{{ currentItem.br?.chapterCap ?? currentItem.ch.chapterCap ?? 100 }}
+              <template v-if="showLeaderSuffix">{{ chLeader(currentItem.br) }} · </template>
+              {{ t('上限', 'Cap') }} Lv.{{ currentItem.br?.chapterCap ?? currentItem.ch.chapterCap ?? 100 }}
             </span>
           </span>
         </div>
@@ -738,11 +816,11 @@ async function copyTeam(label: string, t: TeamEntry) {
             v-model="searchQuery"
             class="pc-input picker-search"
             type="search"
-            placeholder="搜索章号 / 道馆 / 馆主"
-            aria-label="搜索章号、道馆或馆主"
+            :placeholder="t('搜索章号 / 道馆 / 馆主', 'Search chapter / gym / leader')"
+            :aria-label="t('搜索章号、道馆或馆主', 'Search chapter, gym, or leader')"
           />
           <button v-if="searchQuery" type="button" class="pc-btn pc-btn-sm" @click="clearSearch">
-            清空
+            {{ t('清空', 'Clear') }}
           </button>
           <div class="chapter-nav-btns">
             <button
@@ -751,7 +829,7 @@ async function copyTeam(label: string, t: TeamEntry) {
               :disabled="!prevChapter"
               @click="prevChapter && (selectedChapterNo = prevChapter.ch.chapterNo)"
             >
-              ← 上一章
+              {{ t('← 上一章', '← Prev') }}
             </button>
             <button
               type="button"
@@ -759,7 +837,7 @@ async function copyTeam(label: string, t: TeamEntry) {
               :disabled="!nextChapter"
               @click="nextChapter && (selectedChapterNo = nextChapter.ch.chapterNo)"
             >
-              下一章 →
+              {{ t('下一章 →', 'Next →') }}
             </button>
           </div>
           <button
@@ -768,7 +846,7 @@ async function copyTeam(label: string, t: TeamEntry) {
             :aria-expanded="chapterListOpen"
             @click="chapterListOpen = !chapterListOpen"
           >
-            {{ chapterListOpen ? '收起地图' : '展开地图' }}
+            {{ chapterListOpen ? t('收起地图', 'Hide Map') : t('展开地图', 'Show Map') }}
           </button>
         </div>
       </div>
@@ -776,16 +854,16 @@ async function copyTeam(label: string, t: TeamEntry) {
       <!-- 展开后的大卡片章节网格 -->
       <div v-if="chapterListOpen" class="chapter-grid-wrap">
         <div v-if="!regionChapters.length" class="pc-empty">
-          没有匹配的章节。清空搜索词后可查看当前地区全部章节。
+          {{ t('没有匹配的章节。清空搜索词后可查看当前地区全部章节。', 'No matching chapters. Clear search to view all chapters in this region.') }}
         </div>
-        <div v-else class="chapter-grid" role="listbox" aria-label="章节地图列表">
+        <div v-else class="chapter-grid" role="listbox" :aria-label="t('章节地图列表', 'Chapter list')">
           <button
             v-for="{ ch, br } in regionChapters"
             :key="ch.chapterNo"
             type="button"
             role="option"
             :aria-selected="currentItem?.ch.chapterNo === ch.chapterNo"
-            :title="ch.routeSummaryZh || ch.nameZh"
+            :title="chRoute(ch) || chName(ch)"
             class="chapter-card"
             :class="{
               active: currentItem?.ch.chapterNo === ch.chapterNo,
@@ -798,14 +876,14 @@ async function copyTeam(label: string, t: TeamEntry) {
               <span class="cc-top-left">
                 <span class="cp-dot" :style="{ backgroundColor: getTypeColor(br?.leaderType || '') }" />
                 <span class="cc-no">Ch.{{ ch.chapterNo }}</span>
-                <span v-if="ch.isLeague" class="pc-badge pc-badge-purple cc-tag">联盟</span>
-                <span v-else-if="ch.isPostLeague" class="pc-badge pc-badge-warn cc-tag">终局</span>
+                <span v-if="ch.isLeague" class="pc-badge pc-badge-purple cc-tag">{{ t('联盟', 'League') }}</span>
+                <span v-else-if="ch.isPostLeague" class="pc-badge pc-badge-warn cc-tag">{{ t('终局', 'Post') }}</span>
               </span>
               <span class="cc-cap">Lv.{{ br?.chapterCap ?? ch.chapterCap ?? 100 }}</span>
             </div>
-            <div class="cc-name">{{ ch.nameZh }}</div>
+            <div class="cc-name">{{ chName(ch) }}</div>
             <div class="cc-sub">
-              {{ br?.leaderZh || '首领战' }}<template v-if="br?.leaderType"> · {{ getTypeZh(br.leaderType) }}</template>
+              {{ chLeader(br) || t('首领战', 'Boss') }}<template v-if="br?.leaderType"> · {{ getTypeLabel(br.leaderType) }}</template>
             </div>
           </button>
         </div>
@@ -817,24 +895,24 @@ async function copyTeam(label: string, t: TeamEntry) {
       <div class="pc-hero-banner">
         <div class="hero-left">
           <div class="pc-meta">
-            {{ currentItem.ch.regionZh }} · 第 {{ currentItem.ch.chapterNo }} 章
-            <template v-if="currentItem.ch.isLeague"> · 联盟不切队</template>
-            <template v-else-if="currentItem.ch.isPostLeague"> · 联盟后终局章（跨区合池）</template>
-            <template v-else> · 合法池 {{ currentItem.br.legalPoolSize }} 种</template>
+            {{ regionName(currentItem.ch.region) }} · {{ tf('第 {n} 章', 'Chapter {n}', { n: currentItem.ch.chapterNo }) }}
+            <template v-if="currentItem.ch.isLeague"> · {{ t('联盟不切队', 'No-Swap League') }}</template>
+            <template v-else-if="currentItem.ch.isPostLeague"> · {{ t('联盟后终局章（跨区合池）', 'Post-League (Cross-Region Pool)') }}</template>
+            <template v-else> · {{ tf('合法池 {n} 种', 'Legal pool: {n}', { n: currentItem.br.legalPoolSize }) }}</template>
             <template v-if="currentBranchSummary && !currentItem.ch.isPostLeague">
-              · 跨章平均沿用 {{ currentBranchSummary.avgKept }}/6 只
+              · {{ tf('跨章平均沿用 {n}/6 只', 'Avg kept: {n}/6 per ch.', { n: currentBranchSummary.avgKept }) }}
             </template>
           </div>
           <h2 class="hero-title">
-            {{ currentItem.ch.nameZh }}
+            {{ chName(currentItem.ch) }}
             <span v-if="showLeaderSuffix" class="hero-leader">
-              · {{ currentItem.br.leaderZh }}
+              · {{ chLeader(currentItem.br) }}
             </span>
           </h2>
-          <div class="hero-route">{{ currentItem.ch.routeSummaryZh }}</div>
+          <div class="hero-route">{{ chRoute(currentItem.ch) }}</div>
 
           <div v-if="currentItem.br.weaknesses?.length" class="weakness-row">
-            <span class="pc-meta">敌方弱点：</span>
+            <span class="pc-meta">{{ t('敌方弱点：', 'Weaknesses: ') }}</span>
             <span
               v-for="w in currentItem.br.weaknesses"
               :key="w.type"
@@ -842,24 +920,24 @@ async function copyTeam(label: string, t: TeamEntry) {
               :data-type="w.type"
               :style="{ backgroundColor: getTypeColor(w.type), color: getTypeTextColor(w.type) }"
             >
-              {{ getTypeZh(w.type) }} {{ w.weakCount }}/{{ currentItem.br.enemyTeam.length }}
+              {{ getTypeLabel(w.type) }} {{ w.weakCount }}/{{ currentItem.br.enemyTeam.length }}
             </span>
           </div>
         </div>
 
         <div class="pc-kpi-row">
           <div class="pc-kpi">
-            <div class="pc-kpi-label">等级上限</div>
+            <div class="pc-kpi-label">{{ t('等级上限', 'Level Cap') }}</div>
             <div class="pc-kpi-val">Lv.{{ currentItem.br.chapterCap ?? currentItem.ch.chapterCap ?? 100 }}</div>
           </div>
           <div class="pc-kpi">
-            <div class="pc-kpi-label">方案总经验</div>
+            <div class="pc-kpi-label">{{ t('方案总经验', 'Total Exp') }}</div>
             <div class="pc-kpi-val" :title="activeTeam?.totalXp?.toLocaleString()">
               {{ formatXp(activeTeam?.totalXp) }}
             </div>
           </div>
           <div class="pc-kpi">
-            <div class="pc-kpi-label">完整通关率</div>
+            <div class="pc-kpi-label">{{ t('完整通关率', 'Win Rate') }}</div>
             <div class="pc-kpi-val" :class="(activeTeam?.winRate ?? 0) >= 80 ? 'ok' : 'warn'">
               {{ activeTeam ? `${activeTeam.winRate}%` : '-' }}
             </div>
@@ -871,13 +949,36 @@ async function copyTeam(label: string, t: TeamEntry) {
       <div v-if="fossilContext?.shouldShowBanner && !currentItem.ch.isPostLeague" class="fossil-note">
         <span class="fossil-note-text">
           <template v-if="fossilContext.isBeforeFossilChapter">
-            化石分支：当前按「{{ fossilContext.curChoice.itemZh }} → {{ fossilContext.curChoice.finalNameZh }}」（Ch.{{ fossilContext.fossil.chapterNo }} {{ fossilContext.fossil.locationZh }}二选一<template v-if="fossilContext.fossil.reviveChapterNo">，Ch.{{ fossilContext.fossil.reviveChapterNo }} {{ fossilContext.fossil.reviveLocationZh }}复活</template>）规划全段攻略。
+            {{
+              tf('化石分支：当前按「{item} → {mon}」（Ch.{ch} {loc} 二选一', 'Fossil Branch: "{item} → {mon}" (Ch.{ch} {loc} pick', {
+                item: trTerm(fossilContext.curChoice.itemZh),
+                mon: monName(fossilContext.curChoice.finalId),
+                ch: fossilContext.fossil.chapterNo,
+                loc: trTerm(fossilContext.fossil.locationZh)
+              })
+            }}<template v-if="fossilContext.fossil.reviveChapterNo">{{
+              tf('，Ch.{ch} {loc}复活', ', revive at Ch.{ch} {loc}', {
+                ch: fossilContext.fossil.reviveChapterNo,
+                loc: trTerm(fossilContext.fossil.reviveLocationZh || '')
+              })
+            }}</template>{{ t('）规划全段攻略。', ') for this route.') }}
           </template>
           <template v-else-if="fossilContext.inActiveTeam">
-            化石分支：当前阵容包含「{{ fossilContext.curChoice.itemZh }} → {{ fossilContext.curChoice.finalNameZh }}」（Ch.{{ fossilContext.fossil.chapterNo }} 二选一）。
+            {{
+              tf('化石分支：当前阵容包含「{item} → {mon}」（Ch.{ch} 二选一）。', 'Fossil Branch: current team includes "{item} → {mon}" (Ch.{ch} choice).', {
+                item: trTerm(fossilContext.curChoice.itemZh),
+                mon: monName(fossilContext.curChoice.finalId),
+                ch: fossilContext.fossil.chapterNo
+              })
+            }}
           </template>
           <template v-else>
-            化石分支：当前基于「{{ fossilContext.curChoice.itemZh }} → {{ fossilContext.curChoice.finalNameZh }}」合法池生成。
+            {{
+              tf('化石分支：当前基于「{item} → {mon}」合法池生成。', 'Fossil Branch: built on "{item} → {mon}" pool.', {
+                item: trTerm(fossilContext.curChoice.itemZh),
+                mon: monName(fossilContext.curChoice.finalId)
+              })
+            }}
           </template>
         </span>
         <button
@@ -886,7 +987,7 @@ async function copyTeam(label: string, t: TeamEntry) {
           class="pc-btn pc-btn-sm"
           @click="selectFossil(fossilContext.altChoice.item)"
         >
-          切换为{{ fossilContext.altChoice.itemZh }}
+          {{ tf('切换为{item}', 'Switch to {item}', { item: trTerm(fossilContext.altChoice.itemZh) }) }}
         </button>
       </div>
 
@@ -895,16 +996,16 @@ async function copyTeam(label: string, t: TeamEntry) {
         <div class="pc-section-title">
           <div class="section-title-left">
             <span class="team-heading">
-              {{ rankLabel(activeTeam) }}（{{ levelRangeText(activeTeam) }}）
+              {{ rankLabel(activeTeam) }} ({{ levelRangeText(activeTeam) }})
             </span>
             <span v-if="activeTeam.diff && !currentItem.ch.isPostLeague" class="pc-meta">
               {{ diffSummaryText(activeTeam.diff, currentItem.ch.isLeague, activeTeam.isLeagueDefault) }}
             </span>
             <span
               class="buddy-legend-chip"
-              title="按原版伙伴公式（+30% 经验 + 稀有度送糖）逐位实测推图深度排序：优先将 ♥伙伴① 设为伙伴，能让队伍以最高效率推进更远关卡"
+              :title="t('按原版伙伴公式（+30% 经验 + 稀有度送糖）逐位实测推图深度排序：优先将 ♥伙伴① 设为伙伴，能让队伍以最高效率推进更远关卡', 'Tested per slot with Buddy (+30% Exp & rarity candy drops): set ♥ Buddy ① first for maximum stage push efficiency')"
             >
-              ♥ 伙伴①→⑥ 推图伙伴顺位
+              {{ t('♥ 伙伴①→⑥ 推图伙伴顺位', '♥ Buddy ①→⑥ Priority') }}
             </span>
           </div>
           <button
@@ -912,7 +1013,7 @@ async function copyTeam(label: string, t: TeamEntry) {
             class="pc-btn pc-btn-sm"
             @click="copyTeam(`ch-${currentItem.ch.chapterNo}-${activeTeam.rank}`, activeTeam)"
           >
-            {{ copiedKey === `ch-${currentItem.ch.chapterNo}-${activeTeam.rank}` ? '已复制' : '复制阵容' }}
+            {{ copiedKey === `ch-${currentItem.ch.chapterNo}-${activeTeam.rank}` ? t('已复制', 'Copied') : t('复制阵容', 'Copy Team') }}
           </button>
         </div>
 
@@ -939,20 +1040,22 @@ async function copyTeam(label: string, t: TeamEntry) {
       <div v-if="rawTeams.length || leagueDefaultTeam" class="pc-section-box">
         <div class="pc-section-title">
           <div class="section-title-left">
-            <span>本阶段配队 Top {{ rawTeams.length }}</span>
+            <span>{{ tf('本阶段配队 Top {n}', 'Top {n} Teams', { n: rawTeams.length }) }}</span>
             <span class="pc-meta">
               {{
                 leagueDefaultTeam
-                  ? `默认全 ${leagueDefaultTeam.leagueChapterCount || 5} 章同队，单章可任选`
-                  : '通关率 ≥ 80% 最低总经验排序'
-              }}<template v-if="onlyEasyObtain"> · 已筛出 {{ allTeams.length }} 套</template>
+                  ? tf('默认全 {n} 章同队，单章可任选', 'Default {n}-ch. no-swap team; single-chapter options below', {
+                      n: leagueDefaultTeam.leagueChapterCount || 5
+                    })
+                  : t('通关率 ≥ 80% 最低总经验排序', 'Sorted by lowest total Exp with ≥ 80% win rate')
+              }}<template v-if="onlyEasyObtain"> · {{ tf('已筛出 {n} 套', '{n} shown', { n: allTeams.length }) }}</template>
             </span>
           </div>
 
           <div class="schemes-controls">
             <div class="size-control">
-              <span class="pc-meta">图标</span>
-              <div class="pc-seg" role="group" aria-label="配队图标尺寸">
+              <span class="pc-meta">{{ t('图标', 'Size') }}</span>
+              <div class="pc-seg" role="group" :aria-label="t('配队图标尺寸', 'Team icon size')">
                 <button
                   v-for="sz in ICON_SIZES"
                   :key="sz.key"
@@ -961,14 +1064,14 @@ async function copyTeam(label: string, t: TeamEntry) {
                   :class="{ active: teamIconSize === sz.key }"
                   @click="teamIconSize = sz.key"
                 >
-                  {{ sz.label }}
+                  {{ isEn ? sz.en : sz.zh }}
                 </button>
               </div>
             </div>
 
             <label class="ease-filter">
               <input v-model="onlyEasyObtain" type="checkbox" />
-              <span>仅无季节/天气限制</span>
+              <span>{{ t('仅无季节/天气限制', 'No season/weather lock') }}</span>
             </label>
           </div>
         </div>
@@ -988,21 +1091,25 @@ async function copyTeam(label: string, t: TeamEntry) {
             <div class="scheme-meta">
               <span class="pc-badge pc-badge-purple">{{ rankLabel(leagueDefaultTeam) }}</span>
               <span class="pc-badge" :class="leagueDefaultTeam.winRate >= 80 ? 'pc-badge-ok' : 'pc-badge-warn'">
-                通关率 {{ leagueDefaultTeam.winRate }}%
+                {{ tf('通关率 {r}%', 'Win {r}%', { r: leagueDefaultTeam.winRate }) }}
               </span>
               <span class="pc-meta" :title="`${leagueDefaultTeam.totalXp?.toLocaleString()} XP`">
-                {{ formatXp(leagueDefaultTeam.totalXp) }} · {{ leagueDefaultTeam.avgTurns }} 回合
+                {{ formatXp(leagueDefaultTeam.totalXp) }} · {{ tf('{n} 回合', '{n} turns', { n: leagueDefaultTeam.avgTurns }) }}
                 <template v-if="leagueDefaultTeam.diff && !leagueDefaultTeam.diff.f">
-                  · {{ leagueDefaultTeam.diff.c === 0 ? '0 换人' : `换 ${leagueDefaultTeam.diff.c} 只` }}
+                  · {{ leagueDefaultTeam.diff.c === 0 ? t('0 换人', '0 swaps') : tf('换 {c} 只', '{c} swaps', { c: leagueDefaultTeam.diff.c }) }}
                 </template>
               </span>
-              <span v-if="leagueDefaultTeam.isEasyObtain" class="pc-tag">随时可抓</span>
+              <span v-if="leagueDefaultTeam.isEasyObtain" class="pc-tag">{{ t('随时可抓', 'Anytime') }}</span>
               <span
-                v-else-if="leagueDefaultTeam.restrictedTags?.length"
+                v-else-if="teamRestrictedTags(leagueDefaultTeam).length"
                 class="pc-tag"
-                :title="leagueDefaultTeam.restrictedTags.join('、')"
+                :title="teamRestrictedTags(leagueDefaultTeam).join(isEn ? ', ' : '、')"
               >
-                {{ leagueDefaultTeam.hasSeasonOrWeather ? `限时：${leagueDefaultTeam.restrictedTags.join('、')}` : leagueDefaultTeam.restrictedTags.join('、') }}
+                {{
+                  leagueDefaultTeam.hasSeasonOrWeather
+                    ? `${t('限时：', 'Timed: ')}${teamRestrictedTags(leagueDefaultTeam).join(isEn ? ', ' : '、')}`
+                    : teamRestrictedTags(leagueDefaultTeam).join(isEn ? ', ' : '、')
+                }}
               </span>
             </div>
             <button
@@ -1010,7 +1117,7 @@ async function copyTeam(label: string, t: TeamEntry) {
               class="pc-btn pc-btn-sm"
               @click.stop="copyTeam(`league-default-${currentItem.ch.chapterNo}`, leagueDefaultTeam)"
             >
-              {{ copiedKey === `league-default-${currentItem.ch.chapterNo}` ? '已复制' : '复制' }}
+              {{ copiedKey === `league-default-${currentItem.ch.chapterNo}` ? t('已复制', 'Copied') : t('复制', 'Copy') }}
             </button>
           </div>
 
@@ -1026,61 +1133,65 @@ async function copyTeam(label: string, t: TeamEntry) {
         </div>
 
         <div v-if="!allTeams.length" class="empty-schemes">
-          <span>当前 {{ rawTeams.length }} 套单章方案均含季节或天气限定宝可梦。</span>
+          <span>{{ tf('当前 {n} 套单章方案均含季节或天气限定宝可梦。', 'All {n} chapter teams use seasonal or weather-locked Pokémon.', { n: rawTeams.length }) }}</span>
           <button type="button" class="pc-btn pc-btn-sm" @click="onlyEasyObtain = false">
-            显示全部方案
+            {{ t('显示全部方案', 'Show All Teams') }}
           </button>
         </div>
 
         <div v-else class="schemes-list">
           <div
-            v-for="t in allTeams"
-            :key="t.rank"
+            v-for="tm in allTeams"
+            :key="tm.rank"
             class="scheme-row"
-            :class="{ active: activeTeamRank === t.rank }"
+            :class="{ active: activeTeamRank === tm.rank }"
             role="button"
             tabindex="0"
-            @click="activeTeamRank = t.rank"
-            @keydown.enter="activeTeamRank = t.rank"
-            @keydown.space.prevent="activeTeamRank = t.rank"
+            @click="activeTeamRank = tm.rank"
+            @keydown.enter="activeTeamRank = tm.rank"
+            @keydown.space.prevent="activeTeamRank = tm.rank"
           >
             <div class="scheme-head">
               <div class="scheme-meta">
-                <span class="scheme-rank">{{ rankLabel(t) }}</span>
-                <span class="pc-badge" :class="t.winRate >= 80 ? 'pc-badge-ok' : 'pc-badge-warn'">
-                  通关率 {{ t.winRate }}%
+                <span class="scheme-rank">{{ rankLabel(tm) }}</span>
+                <span class="pc-badge" :class="tm.winRate >= 80 ? 'pc-badge-ok' : 'pc-badge-warn'">
+                  {{ tf('通关率 {r}%', 'Win {r}%', { r: tm.winRate }) }}
                 </span>
-                <span class="pc-meta" :title="`${t.totalXp?.toLocaleString()} XP`">
-                  {{ formatXp(t.totalXp) }} · {{ t.avgTurns }} 回合
-                  <template v-if="t.diff && !t.diff.f && !currentItem.ch.isPostLeague">
-                    · {{ t.diff.c === 0 ? '0 换人' : `换 ${t.diff.c} 只` }}
+                <span class="pc-meta" :title="`${tm.totalXp?.toLocaleString()} XP`">
+                  {{ formatXp(tm.totalXp) }} · {{ tf('{n} 回合', '{n} turns', { n: tm.avgTurns }) }}
+                  <template v-if="tm.diff && !tm.diff.f && !currentItem.ch.isPostLeague">
+                    · {{ tm.diff.c === 0 ? t('0 换人', '0 swaps') : tf('换 {c} 只', '{c} swaps', { c: tm.diff.c }) }}
                   </template>
                 </span>
-                <span v-if="t.isEasyObtain" class="pc-tag">随时可抓</span>
+                <span v-if="tm.isEasyObtain" class="pc-tag">{{ t('随时可抓', 'Anytime') }}</span>
                 <span
-                  v-else-if="t.restrictedTags?.length"
+                  v-else-if="teamRestrictedTags(tm).length"
                   class="pc-tag"
-                  :title="t.restrictedTags.join('、')"
+                  :title="teamRestrictedTags(tm).join(isEn ? ', ' : '、')"
                 >
-                  {{ t.hasSeasonOrWeather ? `限时：${t.restrictedTags.join('、')}` : t.restrictedTags.join('、') }}
+                  {{
+                    tm.hasSeasonOrWeather
+                      ? `${t('限时：', 'Timed: ')}${teamRestrictedTags(tm).join(isEn ? ', ' : '、')}`
+                      : teamRestrictedTags(tm).join(isEn ? ', ' : '、')
+                  }}
                 </span>
               </div>
               <button
                 type="button"
                 class="pc-btn pc-btn-sm"
-                @click.stop="copyTeam(`row-${currentItem.ch.chapterNo}-${t.rank}`, t)"
+                @click.stop="copyTeam(`row-${currentItem.ch.chapterNo}-${tm.rank}`, tm)"
               >
-                {{ copiedKey === `row-${currentItem.ch.chapterNo}-${t.rank}` ? '已复制' : '复制' }}
+                {{ copiedKey === `row-${currentItem.ch.chapterNo}-${tm.rank}` ? t('已复制', 'Copied') : t('复制', 'Copy') }}
               </button>
             </div>
 
             <TeamAvatarStrip
-              :ids="t.ids"
-              :names="t.ids.map((id) => monName(id))"
-              :captions="t.ids.map((_, i) => `Lv.${memberLevel(t, i)}`)"
-              :highlights="t.ids.map((_, i) => t.diff?.s?.[i] === 'new')"
-              :buddy-ranks="buddyPlanForTeam(t).ranks"
-              :buddy-tips="buddyPlanForTeam(t).tips"
+              :ids="tm.ids"
+              :names="tm.ids.map((id) => monName(id))"
+              :captions="tm.ids.map((_, i) => `Lv.${memberLevel(tm, i)}`)"
+              :highlights="tm.ids.map((_, i) => tm.diff?.s?.[i] === 'new')"
+              :buddy-ranks="buddyPlanForTeam(tm).ranks"
+              :buddy-tips="buddyPlanForTeam(tm).tips"
               show-order
             />
           </div>
@@ -1090,15 +1201,15 @@ async function copyTeam(label: string, t: TeamEntry) {
       <!-- 敌方首领阵容 -->
       <div v-if="currentItem.br.enemyTeam?.length" class="pc-section-box">
         <div class="pc-section-title">
-          <span>敌方首领阵容</span>
-          <span class="pc-meta">{{ currentItem.br.leaderZh || currentItem.ch.nameZh }} · 共 {{ currentItem.br.enemyTeam.length }} 只</span>
+          <span>{{ t('敌方首领阵容', 'Enemy Lineup') }}</span>
+          <span class="pc-meta">{{ chLeader(currentItem.br) || chName(currentItem.ch) }} · {{ tf('共 {n} 只', '{n} Pokémon', { n: currentItem.br.enemyTeam.length }) }}</span>
         </div>
         <div class="enemy-grid">
           <PokemonSlot
             v-for="(foe, idx) in currentItem.br.enemyTeam"
             :key="`${currentItem.ch.chapterNo}-foe-${foe.id}-${idx}`"
             :id="foe.id"
-            :name="foe.nameZh"
+            :name="monName(foe.id)"
             :badge-text="`Lv.${foe.level}`"
             badge-tone="neutral"
             variant="compact"

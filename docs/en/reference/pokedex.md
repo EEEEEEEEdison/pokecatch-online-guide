@@ -1,0 +1,7 @@
+---
+aside: false
+---
+
+# Pokédex
+
+<PokedexView />

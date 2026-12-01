@@ -2,6 +2,9 @@
 import { computed, onMounted } from 'vue';
 import PokemonSlot from './PokemonSlot.vue';
 import { initTeamIconSize, teamIconSize, type TeamIconSizeKey } from '../utils/pageContext';
+import { useLocale } from '../utils/i18n';
+
+const { t } = useLocale();
 
 const props = withDefaults(
   defineProps<{
@@ -31,7 +34,7 @@ const effectiveSize = computed<TeamIconSizeKey>(() => props.size ?? teamIconSize
     class="team-strip"
     :class="`ts-${effectiveSize}`"
     role="list"
-    aria-label="出战阵容顺序"
+    :aria-label="t('出战阵容顺序', 'Battle Team Order')"
   >
     <PokemonSlot
       v-for="(id, idx) in props.ids"

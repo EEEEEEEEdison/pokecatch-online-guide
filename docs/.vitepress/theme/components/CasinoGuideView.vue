@@ -2,29 +2,31 @@
 import { computed, ref } from 'vue';
 import casinoData from '../../data/casino.json';
 import { casinoTab } from '../utils/pageContext';
+import { useLocale } from '../utils/i18n';
 import PokemonSlot from './PokemonSlot.vue';
 
+const { t, tf, isEn, pokeName } = useLocale();
 const activeTab = casinoTab;
 
 // 预算速算器（单位：万金币）
 const budgetWan = ref<number>(500);
 const prizeFilter = ref<'all' | 'exclusive' | 'achieve' | 'wild'>('all');
 
-const BUDGET_PRESETS = [
-  { label: '50 万', wan: 50 },
-  { label: '100 万', wan: 100 },
-  { label: '500 万', wan: 500 },
-  { label: '2,000 万', wan: 2000 },
-  { label: '5,000 万', wan: 5000 },
-  { label: '1.5 亿', wan: 15000 }
-];
+const budgetPresets = computed(() => [
+  { label: t('50 万', '500k'), wan: 50 },
+  { label: t('100 万', '1M'), wan: 100 },
+  { label: t('500 万', '5M'), wan: 500 },
+  { label: t('2,000 万', '20M'), wan: 2000 },
+  { label: t('5,000 万', '50M'), wan: 5000 },
+  { label: t('1.5 亿', '150M'), wan: 15000 }
+]);
 
-const TARGET_COIN_PRESETS = [
-  { label: '多边兽 (600 币)', coins: 600 },
-  { label: '玉虹全兑成就 (1,372 币)', coins: 1372 },
-  { label: '3 只独占全换 (6,400 币)', coins: 6400 },
-  { label: '弹珠机 1 阶闪光 (25,000 币)', coins: 25000 }
-];
+const targetCoinPresets = computed(() => [
+  { label: t('多边兽 (600 币)', 'Porygon (600 Coins)'), coins: 600 },
+  { label: t('玉虹全兑成就 (1,372 币)', 'Celadon Full Exchange (1,372 Coins)'), coins: 1372 },
+  { label: t('3 只独占全换 (6,400 币)', '3 Exclusives (6,400 Coins)'), coins: 6400 },
+  { label: t('弹珠机 1 阶闪光 (25,000 币)', 'Pachinko Shiny Pity #1 (25,000 Coins)'), coins: 25000 }
+]);
 
 const MULTS = [1, 5, 10, 50, 100, 250] as const;
 const SPEED_MAP: Record<number, number> = { 1: 1, 5: 1.5, 10: 2, 50: 3, 100: 4, 250: 5 };
@@ -40,7 +42,9 @@ const calcResult = computed(() => {
   const spins = Math.floor(gold / (2500 * recMult));
   const estCoins = Math.round((gold / 2500) * casinoData.slots.evCoinsPerSpin1x);
   const speed = SPEED_MAP[recMult] || 1;
-  const skipNote = recMult >= 10 ? '自动跳过皮卡丘演出' : '保留基础演出（可连点跳过）';
+  const skipNote = recMult >= 10
+    ? t('自动跳过皮卡丘演出', 'Auto-skips Pikachu intro')
+    : t('保留基础演出（可连点跳过）', 'Base animation (click again to skip)');
   return { gold, recMult, spins, estCoins, speed, skipNote };
 });
 
@@ -49,6 +53,12 @@ function setBudgetByTargetCoins(coins: number) {
 }
 
 function fmtGold(n: number) {
+  if (isEn.value) {
+    if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(2)}B`;
+    if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
+    if (n >= 10_000) return `${Math.round(n / 1_000).toLocaleString()}k`;
+    return n.toLocaleString();
+  }
   if (n >= 100_000_000) return `${(n / 100_000_000).toFixed(2)} 亿`;
   if (n >= 10_000) return `${Math.round(n / 10_000).toLocaleString()} 万`;
   return n.toLocaleString();
@@ -72,30 +82,43 @@ const filteredCasinos = computed(() => {
     .filter((c) => c.prizes.length > 0);
 });
 
-const GOLDEN_RULES = [
+const goldenRules = computed(() => [
   {
-    title: '全倍率期望完全相等',
-    desc: `单注 2,500 ₽、默认全开 5 线。×1 到 ×250 长期单价均为 ${casinoData.slots.goldPerCoin.toLocaleString()} ₽/币（每 100 万 ≈ ${casinoData.slots.coinsPer1MGold} 币），无隐藏爆率差异。`
+    title: t('全倍率期望完全相等', 'Identical EV Across All Multipliers'),
+    desc: tf(
+      '单注 2,500 ₽、默认全开 5 线。×1 到 ×250 长期单价均为 {g} ₽/币（每 100 万 ≈ {c} 币），无隐藏爆率差异。',
+      '2,500 ₽ base bet across 5 fixed paylines. From ×1 to ×250, expected cost is {g} ₽/Coin (~{c} Coins per 1M) with zero hidden rate differences.',
+      { g: casinoData.slots.goldPerCoin.toLocaleString(), c: casinoData.slots.coinsPer1MGold }
+    )
   },
   {
-    title: '预算至少切够 200 转',
-    desc: '7-7-7（1/400）与 BAR（1/200）贡献 38.1% 总代币。小预算强开高倍会因转数太少吃不到大奖，中位数血亏。'
+    title: t('预算至少切够 200 转', 'Budget for At Least 200 Spins'),
+    desc: t(
+      '7-7-7（1/400）与 BAR（1/200）贡献 38.1% 总代币。小预算强开高倍会因转数太少吃不到大奖，中位数血亏。',
+      '7-7-7 (1/400) and BAR (1/200) generate 38.1% of all Coins. Over-betting a small bankroll misses jackpots and crashes your median return.'
+    )
   },
   {
-    title: '够钱优先选 ≥×10 档',
-    desc: '×10 起动画提速 2×~5× 并自动跳过皮卡丘演出；预算 ≥1.5 亿开 ×250，单位时间产币速度是 ×1 的 1,250 倍。'
+    title: t('够钱优先选 ≥×10 档', 'Use ≥×10 Once You Can Afford 200 Spins'),
+    desc: t(
+      '×10 起动画提速 2×~5× 并自动跳过皮卡丘演出；预算 ≥1.5 亿开 ×250，单位时间产币速度是 ×1 的 1,250 倍。',
+      '×10 and above speed up reels 2×–5× and auto-skip the Pikachu intro. At ≥150M Gold, ×250 farms Coins 1,250× faster per second than ×1.'
+    )
   },
   {
-    title: '弹珠机绝不产代币',
-    desc: '弹珠机只消耗代币（5 币/球）永不返币。缺代币只能转老虎机（开自动，或旋转中再点按钮秒跳停轮）。'
+    title: t('弹珠机绝不产代币', 'Pachinko Never Pays Back Coins'),
+    desc: t(
+      '弹珠机只消耗代币（5 币/球）永不返币。缺代币只能转老虎机（开自动，或旋转中再点按钮秒跳停轮）。',
+      'Pachinko strictly spends Coins (5/ball) and never refunds Coins. Farm Coins in Slots first (use Auto or click Spin mid-roll to snap-stop reels).'
+    )
   }
-];
+]);
 </script>
 
 <template>
   <div class="casino-wrap">
     <!-- 移动端板块切换（桌面端由顶栏切换） -->
-    <div class="pc-tabs pc-mobile-only" role="tablist" aria-label="游戏城板块切换" style="margin-bottom: 12px;">
+    <div class="pc-tabs pc-mobile-only" role="tablist" :aria-label="t('游戏城板块切换', 'Switch Game Corner section')" style="margin-bottom: 12px;">
       <button
         type="button"
         role="tab"
@@ -104,7 +127,7 @@ const GOLDEN_RULES = [
         :class="{ active: activeTab === 'slots' }"
         @click="activeTab = 'slots'"
       >
-        老虎机省钱
+        {{ t('老虎机省钱', 'Slot EV Optimizer') }}
       </button>
       <button
         type="button"
@@ -114,7 +137,7 @@ const GOLDEN_RULES = [
         :class="{ active: activeTab === 'prizes' }"
         @click="activeTab = 'prizes'"
       >
-        5 区奖品避坑
+        {{ t('5 区奖品避坑', '5-Region Prizes') }}
       </button>
       <button
         type="button"
@@ -124,7 +147,7 @@ const GOLDEN_RULES = [
         :class="{ active: activeTab === 'pachi' }"
         @click="activeTab = 'pachi'"
       >
-        弹珠机保底
+        {{ t('弹珠机保底', 'Pachinko Pity') }}
       </button>
     </div>
 
@@ -133,14 +156,14 @@ const GOLDEN_RULES = [
       <!-- 交互式预算→最优倍率速算器 -->
       <div class="pc-panel">
         <div class="pc-section-title" style="margin-bottom: 12px;">
-          <span>预算 → 最优倍率速算器</span>
-          <span class="pc-meta">精确期望：{{ casinoData.slots.goldPerCoin.toLocaleString() }} ₽ / 代币 · 100 万 ≈ {{ casinoData.slots.coinsPer1MGold }} 币</span>
+          <span>{{ t('预算 → 最优倍率速算器', 'Bankroll → Optimal Multiplier Calculator') }}</span>
+          <span class="pc-meta">{{ tf('精确期望：{g} ₽ / 代币 · 100 万 ≈ {c} 币', 'Exact EV: {g} ₽/Coin · 1M ≈ {c} Coins', { g: casinoData.slots.goldPerCoin.toLocaleString(), c: casinoData.slots.coinsPer1MGold }) }}</span>
         </div>
 
         <div class="calc-box">
           <div class="calc-input-col">
             <div class="calc-field">
-              <label class="calc-label" for="casino-budget-input">当前准备投入的金币（万 ₽）</label>
+              <label class="calc-label" for="casino-budget-input">{{ t('当前准备投入的金币（万 ₽）', 'Gold Budget (in 10,000 ₽)') }}</label>
               <div class="calc-input-row">
                 <input
                   id="casino-budget-input"
@@ -151,14 +174,14 @@ const GOLDEN_RULES = [
                   step="50"
                   class="pc-input calc-num-input"
                 />
-                <span class="pc-meta">万 ₽（= {{ fmtGold(calcResult.gold) }} ₽）</span>
+                <span class="pc-meta">{{ isEn ? `×10k ₽ (= ${fmtGold(calcResult.gold)} ₽)` : `万 ₽（= ${fmtGold(calcResult.gold)} ₽）` }}</span>
               </div>
             </div>
 
             <div class="calc-presets">
-              <span class="pc-meta">快捷预算：</span>
+              <span class="pc-meta">{{ t('快捷预算：', 'Presets: ') }}</span>
               <button
-                v-for="p in BUDGET_PRESETS"
+                v-for="p in budgetPresets"
                 :key="p.wan"
                 type="button"
                 class="pc-chip"
@@ -170,40 +193,40 @@ const GOLDEN_RULES = [
             </div>
 
             <div class="calc-presets">
-              <span class="pc-meta">按目标反推：</span>
+              <span class="pc-meta">{{ t('按目标反推：', 'By Target Coins: ') }}</span>
               <button
-                v-for="t in TARGET_COIN_PRESETS"
-                :key="t.coins"
+                v-for="tgt in targetCoinPresets"
+                :key="tgt.coins"
                 type="button"
                 class="pc-chip"
-                @click="setBudgetByTargetCoins(t.coins)"
+                @click="setBudgetByTargetCoins(tgt.coins)"
               >
-                {{ t.label }}
+                {{ tgt.label }}
               </button>
             </div>
           </div>
 
           <div class="calc-result-grid">
             <div class="calc-kpi primary">
-              <span class="ck-lbl">推荐最稳倍率</span>
+              <span class="ck-lbl">{{ t('推荐最稳倍率', 'Recommended Bet') }}</span>
               <strong class="ck-val">×{{ calcResult.recMult }}</strong>
-              <span class="ck-sub">单转 {{ fmtGold(2500 * calcResult.recMult) }} ₽</span>
+              <span class="ck-sub">{{ tf('单转 {g} ₽', '{g} ₽ / spin', { g: fmtGold(2500 * calcResult.recMult) }) }}</span>
             </div>
             <div class="calc-kpi">
-              <span class="ck-lbl">可转次数 / 速度</span>
-              <strong class="ck-val">{{ calcResult.spins.toLocaleString() }} 转</strong>
-              <span class="ck-sub">{{ calcResult.speed }}× 动画 · {{ calcResult.skipNote }}</span>
+              <span class="ck-lbl">{{ t('可转次数 / 速度', 'Spins / Speed') }}</span>
+              <strong class="ck-val">{{ tf('{n} 转', '{n} spins', { n: calcResult.spins.toLocaleString() }) }}</strong>
+              <span class="ck-sub">{{ calcResult.speed }}× {{ t('动画', 'speed') }} · {{ calcResult.skipNote }}</span>
             </div>
             <div class="calc-kpi">
-              <span class="ck-lbl">预计到手代币</span>
-              <strong class="ck-val ok">≈ {{ calcResult.estCoins.toLocaleString() }} 币</strong>
-              <span class="ck-sub">{{ calcResult.spins >= 200 ? '转数充足，方差低不易亏' : '转数不足 200，建议多攒钱再转' }}</span>
+              <span class="ck-lbl">{{ t('预计到手代币', 'Expected Coins') }}</span>
+              <strong class="ck-val ok">≈ {{ calcResult.estCoins.toLocaleString() }} {{ t('币', 'Coins') }}</strong>
+              <span class="ck-sub">{{ calcResult.spins >= 200 ? t('转数充足，方差低不易亏', '200+ spins — low variance') : t('转数不足 200，建议多攒钱再转', 'Under 200 spins — save more Gold first') }}</span>
             </div>
           </div>
         </div>
 
         <div class="rules-grid">
-          <div v-for="r in GOLDEN_RULES" :key="r.title" class="rule-card">
+          <div v-for="r in goldenRules" :key="r.title" class="rule-card">
             <strong class="rule-title">{{ r.title }}</strong>
             <span class="rule-desc">{{ r.desc }}</span>
           </div>
@@ -213,38 +236,38 @@ const GOLDEN_RULES = [
       <!-- 100 万金币预算各倍率实测对比表 -->
       <div class="pc-panel">
         <div class="pc-section-title" style="margin-bottom: 12px;">
-          <span>为什么小预算不能开高倍？（100 万金币预算 20,000 次模拟实测）</span>
-          <span class="pc-meta">同样花 100 万，中位数到手从 892 币跌至 0 币</span>
+          <span>{{ t('为什么小预算不能开高倍？（100 万金币预算 20,000 次模拟实测）', 'Why High Multipliers Hurt Small Budgets (20,000-Run Simulation @ 1M Gold)') }}</span>
+          <span class="pc-meta">{{ t('同样花 100 万，中位数到手从 892 币跌至 0 币', 'Same 1M Gold spent — median return drops to 0 at ×250') }}</span>
         </div>
 
         <div class="pc-table-wrap">
           <table class="pc-table casino-table">
             <thead>
               <tr>
-                <th>倍率</th>
-                <th>单转花费</th>
-                <th>100 万可转</th>
-                <th>动画速度</th>
-                <th>期望均值</th>
-                <th>实际中位数 (P50)</th>
-                <th>保底 (P10)</th>
-                <th>颗粒无收率</th>
-                <th>建议起手金币</th>
+                <th>{{ t('倍率', 'Bet') }}</th>
+                <th>{{ t('单转花费', 'Cost / Spin') }}</th>
+                <th>{{ t('100 万可转', 'Spins / 1M') }}</th>
+                <th>{{ t('动画速度', 'Anim Speed') }}</th>
+                <th>{{ t('期望均值', 'Mean EV') }}</th>
+                <th>{{ t('实际中位数 (P50)', 'Median (P50)') }}</th>
+                <th>{{ t('保底 (P10)', 'Floor (P10)') }}</th>
+                <th>{{ t('颗粒无收率', 'Zero Return%') }}</th>
+                <th>{{ t('建议起手金币', 'Safe Bankroll') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="row in casinoData.slots.budgetComparison" :key="row.mult">
                 <td><strong>×{{ row.mult }}</strong></td>
                 <td class="pc-num">{{ fmtGold(row.betGold) }} ₽</td>
-                <td class="pc-num">{{ row.spinsPer1M }} 转</td>
-                <td class="pc-num">{{ row.speedMult }}×{{ row.skipIntro ? '（跳演出）' : '' }}</td>
-                <td class="pc-num">{{ row.avgCoins }} 币</td>
+                <td class="pc-num">{{ row.spinsPer1M }} {{ t('转', 'spins') }}</td>
+                <td class="pc-num">{{ row.speedMult }}×{{ row.skipIntro ? t('（跳演出）', ' (Skip)') : '' }}</td>
+                <td class="pc-num">{{ row.avgCoins }} {{ t('币', 'Coins') }}</td>
                 <td class="pc-num">
                   <strong :class="row.p50Coins >= 700 ? 'text-ok' : row.p50Coins < 400 ? 'text-danger' : ''">
-                    {{ row.p50Coins }} 币
+                    {{ row.p50Coins }} {{ t('币', 'Coins') }}
                   </strong>
                 </td>
-                <td class="pc-num">{{ row.p10Coins }} 币</td>
+                <td class="pc-num">{{ row.p10Coins }} {{ t('币', 'Coins') }}</td>
                 <td class="pc-num">
                   <span
                     class="pc-badge"
@@ -260,22 +283,22 @@ const GOLDEN_RULES = [
         </div>
 
         <details class="pc-details" style="margin-top: 12px;">
-          <summary>老虎机全 8,000 种组合中奖期望明细（单转中奖率 {{ casinoData.slots.hitRatePct }}%）</summary>
+          <summary>{{ tf('老虎机全 8,000 种组合中奖期望明细（单转中奖率 {pct}%）', 'All 8,000 Slot Reel Combos & Payout Breakdown (Hit Rate {pct}%)', { pct: casinoData.slots.hitRatePct }) }}</summary>
           <div class="pc-table-wrap">
             <table class="pc-table">
               <thead>
                 <tr>
-                  <th>中奖图案</th>
-                  <th>1 倍赔付</th>
-                  <th>单转触发期望概率</th>
-                  <th>单转贡献代币</th>
-                  <th>占总产出比例</th>
+                  <th>{{ t('中奖图案', 'Winning Pattern') }}</th>
+                  <th>{{ t('1 倍赔付', '×1 Payout') }}</th>
+                  <th>{{ t('单转触发期望概率', 'Hit Probability') }}</th>
+                  <th>{{ t('单转贡献代币', 'EV Contribution') }}</th>
+                  <th>{{ t('占总产出比例', 'Share of EV') }}</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-for="s in casinoData.slots.symbolBreakdown" :key="s.key">
-                  <td><strong>{{ s.label }}</strong></td>
-                  <td class="pc-num">{{ s.pay }} 币</td>
+                  <td><strong>{{ isEn ? s.labelEn || s.label : s.label }}</strong></td>
+                  <td class="pc-num">{{ s.pay }} {{ t('币', 'Coins') }}</td>
                   <td class="pc-num">{{ s.probPct }}%</td>
                   <td class="pc-num">{{ s.evContrib }}</td>
                   <td class="pc-num">
@@ -296,33 +319,33 @@ const GOLDEN_RULES = [
       <div class="pc-panel">
         <div class="prize-summary-row">
           <div class="pc-kpi">
-            <div class="pc-kpi-label">仅换 3 只真独占（最省钱）</div>
-            <div class="pc-kpi-val ok">{{ casinoData.prizesSummary.totalExclusiveCoins.toLocaleString() }} 币</div>
-            <div class="pc-meta">约 {{ fmtGold(casinoData.prizesSummary.totalExclusiveEstGold) }} ₽（立省超 1,800 万）</div>
+            <div class="pc-kpi-label">{{ t('仅换 3 只真独占（最省钱）', 'True Exclusives Only (Cheapest)') }}</div>
+            <div class="pc-kpi-val ok">{{ casinoData.prizesSummary.totalExclusiveCoins.toLocaleString() }} {{ t('币', 'Coins') }}</div>
+            <div class="pc-meta">{{ tf('约 {g} ₽（立省超 1,800 万）', '~{g} ₽ (saves over 18M Gold)', { g: fmtGold(casinoData.prizesSummary.totalExclusiveEstGold) }) }}</div>
           </div>
           <div class="pc-kpi">
-            <div class="pc-kpi-label">两项全兑成就预算</div>
+            <div class="pc-kpi-label">{{ t('两项全兑成就预算', 'Full-Exchange Achievement Cost') }}</div>
             <div class="pc-kpi-val">
-              玉虹 {{ casinoData.prizesSummary.kantoAchieveCoins.toLocaleString() }} · 雷文 {{ casinoData.prizesSummary.unovaAchieveCoins.toLocaleString() }}
+              {{ tf('玉虹 {k} · 雷文 {u}', 'Celadon {k} · Nimbasa {u}', { k: casinoData.prizesSummary.kantoAchieveCoins.toLocaleString(), u: casinoData.prizesSummary.unovaAchieveCoins.toLocaleString() }) }}
             </div>
-            <div class="pc-meta">仅关都玉虹与合众雷文含全兑换成就</div>
+            <div class="pc-meta">{{ t('仅关都玉虹与合众雷文含全兑换成就', 'Only Celadon (Kanto) & Nimbasa (Unova) have full-buy achievements') }}</div>
           </div>
           <div class="pc-kpi">
-            <div class="pc-kpi-label">5 区 28 只全换总计</div>
-            <div class="pc-kpi-val">{{ casinoData.prizesSummary.totalAllCoins.toLocaleString() }} 币</div>
-            <div class="pc-meta">约 {{ fmtGold(casinoData.prizesSummary.totalAllEstGold) }} ₽（大部分野外可白抓）</div>
+            <div class="pc-kpi-label">{{ t('5 区 28 只全换总计', 'All 28 Prizes Across 5 Regions') }}</div>
+            <div class="pc-kpi-val">{{ casinoData.prizesSummary.totalAllCoins.toLocaleString() }} {{ t('币', 'Coins') }}</div>
+            <div class="pc-meta">{{ tf('约 {g} ₽（大部分野外可白抓）', '~{g} ₽ (most catchable in the wild)', { g: fmtGold(casinoData.prizesSummary.totalAllEstGold) }) }}</div>
           </div>
         </div>
 
         <div class="prize-filter-bar">
-          <div class="pc-seg" role="group" aria-label="按兑换建议筛选">
+          <div class="pc-seg" role="group" :aria-label="t('按兑换建议筛选', 'Filter by recommendation')">
             <button
               type="button"
               class="pc-seg-btn"
               :class="{ active: prizeFilter === 'all' }"
               @click="prizeFilter = 'all'"
             >
-              全部 {{ casinoData.prizesSummary.totalCount }} 只
+              {{ tf('全部 {n} 只', 'All {n}', { n: casinoData.prizesSummary.totalCount }) }}
             </button>
             <button
               type="button"
@@ -330,7 +353,7 @@ const GOLDEN_RULES = [
               :class="{ active: prizeFilter === 'exclusive' }"
               @click="prizeFilter = 'exclusive'"
             >
-              独占 / 仅限定季
+              {{ t('独占 / 仅限定季', 'Exclusive / Seasonal') }}
             </button>
             <button
               type="button"
@@ -338,7 +361,7 @@ const GOLDEN_RULES = [
               :class="{ active: prizeFilter === 'achieve' }"
               @click="prizeFilter = 'achieve'"
             >
-              含全兑成就游戏城
+              {{ t('含全兑成就游戏城', 'Achievement Corners') }}
             </button>
             <button
               type="button"
@@ -346,7 +369,7 @@ const GOLDEN_RULES = [
               :class="{ active: prizeFilter === 'wild' }"
               @click="prizeFilter = 'wild'"
             >
-              可野外/剧情白嫖
+              {{ t('可野外/剧情白嫖', 'Wild / Story Free') }}
             </button>
           </div>
         </div>
@@ -355,12 +378,12 @@ const GOLDEN_RULES = [
           <div v-for="c in filteredCasinos" :key="c.region" class="casino-region-box">
             <div class="cr-head">
               <div class="cr-title-row">
-                <strong>{{ c.regionZh }} · {{ c.nameZh }}</strong>
-                <span class="pc-tag">需 {{ c.badgeZh }}</span>
-                <span v-if="c.hasAchievement" class="pc-badge pc-badge-purple">含全兑成就</span>
+                <strong>{{ isEn ? `${c.regionEn} · ${c.nameEn}` : `${c.regionZh} · ${c.nameZh}` }}</strong>
+                <span class="pc-tag">{{ tf('需 {b}', 'Requires {b}', { b: isEn ? c.badgeEn || c.badgeZh : c.badgeZh }) }}</span>
+                <span v-if="c.hasAchievement" class="pc-badge pc-badge-purple">{{ t('含全兑成就', 'Has Achievement') }}</span>
               </div>
               <span class="pc-meta">
-                全换 {{ c.totalCoins.toLocaleString() }} 币（约 {{ fmtGold(c.totalEstGold) }} ₽）
+                {{ tf('全换 {c} 币（约 {g} ₽）', 'Full buy: {c} Coins (~{g} ₽)', { c: c.totalCoins.toLocaleString(), g: fmtGold(c.totalEstGold) }) }}
               </span>
             </div>
 
@@ -368,11 +391,11 @@ const GOLDEN_RULES = [
               <table class="pc-table">
                 <thead>
                   <tr>
-                    <th>宝可梦</th>
-                    <th>所需代币</th>
-                    <th>期望金币</th>
-                    <th>兑换建议</th>
-                    <th>替代白嫖途径（野生 / 剧情）</th>
+                    <th>{{ t('宝可梦', 'Pokémon') }}</th>
+                    <th>{{ t('所需代币', 'Coins') }}</th>
+                    <th>{{ t('期望金币', 'Est. Gold') }}</th>
+                    <th>{{ t('兑换建议', 'Verdict') }}</th>
+                    <th>{{ t('替代白嫖途径（野生 / 剧情）', 'Free Alternative (Wild / Story)') }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -380,7 +403,7 @@ const GOLDEN_RULES = [
                     <td>
                       <PokemonSlot
                         :id="p.id"
-                        :name="p.nameZh"
+                        :name="isEn ? p.nameEn || p.nameZh : p.nameZh"
                         :sub-text="`Lv.${p.level}`"
                         variant="inline"
                       />
@@ -400,14 +423,14 @@ const GOLDEN_RULES = [
                                 : 'pc-badge-ok'
                         "
                       >
-                        {{ p.tagLabel }}
+                        {{ isEn ? p.tagLabelEn || p.tagLabel : p.tagLabel }}
                       </span>
                     </td>
                     <td class="alt-src-cell">
                       <template v-if="p.altSources.length">
-                        {{ p.altSources.join('；') }}
+                        {{ (isEn && p.altSourcesEn?.length ? p.altSourcesEn : p.altSources).join(isEn ? '; ' : '；') }}
                       </template>
-                      <span v-else class="pc-meta">无野生或剧情获取，仅游戏城可得</span>
+                      <span v-else class="pc-meta">{{ t('无野生或剧情获取，仅游戏城可得', 'Game Corner exclusive (no wild/story source)') }}</span>
                     </td>
                   </tr>
                 </tbody>
@@ -422,27 +445,28 @@ const GOLDEN_RULES = [
     <template v-else>
       <div class="pc-panel">
         <div class="pachi-alert">
-          <strong>重要避坑：弹珠机只消耗代币（固定 5 代币/球），永远不返还代币。</strong>
-          <span>{{ casinoData.pachinko.unlockNote }}；各倍率单价完全相同，直接选 <code>×100</code>（发射间隔仅 20ms）最省时间。</span>
+          <strong>{{ t('重要避坑：弹珠机只消耗代币（固定 5 代币/球），永远不返还代币。', 'Warning: Pachinko only spends Coins (5 Coins/ball) and never refunds Coins.') }}</strong>
+          <span v-if="!isEn">{{ casinoData.pachinko.unlockNote }}；各倍率单价完全相同，直接选 <code>×100</code>（发射间隔仅 20ms）最省时间。</span>
+          <span v-else>{{ casinoData.pachinko.unlockNoteEn }}; cost per ball is identical at all multipliers, so pick <code>×100</code> (20ms interval) to save time.</span>
         </div>
 
         <div class="pc-section-title" style="margin: 14px 0 12px;">
-          <span>累积投币 100% 必出闪光保底（4 阶）</span>
-          <span class="pc-meta">满额自动发放到队伍/PC，进度跨地区保留</span>
+          <span>{{ t('累积投币 100% 必出闪光保底（4 阶）', 'Guaranteed Shiny Milestones (4 Tiers)') }}</span>
+          <span class="pc-meta">{{ t('满额自动发放到队伍/PC，进度跨地区保留', 'Auto-delivered to Party/PC; counter carries across regions') }}</span>
         </div>
 
         <div class="pity-grid">
           <div v-for="(s, idx) in casinoData.pachinko.shinyPity" :key="s.id" class="pity-card">
             <div class="pity-top">
-              <span class="pc-badge pc-badge-purple">第 {{ idx + 1 }} 阶保底</span>
-              <span class="pc-meta">{{ s.unlock }}</span>
+              <span class="pc-badge pc-badge-purple">{{ tf('第 {n} 阶保底', 'Milestone #{n}', { n: idx + 1 }) }}</span>
+              <span class="pc-meta">{{ isEn ? s.unlockEn || s.unlock : s.unlock }}</span>
             </div>
             <div class="pity-main">
-              <img :src="shinySpriteUrl(s.id)" :alt="`${s.nameZh} 闪光`" width="64" height="64" class="pity-sprite" loading="lazy" />
+              <img :src="shinySpriteUrl(s.id)" :alt="`${pokeName(s.id, s.nameZh)} ${t('闪光', 'Shiny')}`" width="64" height="64" class="pity-sprite" loading="lazy" />
               <div class="pity-info">
-                <strong class="pity-name">{{ s.nameZh }} ✨</strong>
-                <div class="pity-cost">{{ s.at.toLocaleString() }} 代币</div>
-                <div class="pc-meta">约 {{ fmtGold(s.estGold) }} ₽（{{ (s.at / 5).toLocaleString() }} 颗弹珠）</div>
+                <strong class="pity-name">{{ isEn ? s.nameEn || pokeName(s.id, s.nameZh) : s.nameZh }} ✨</strong>
+                <div class="pity-cost">{{ s.at.toLocaleString() }} {{ t('代币', 'Coins') }}</div>
+                <div class="pc-meta">{{ tf('约 {g} ₽（{b} 颗弹珠）', '~{g} ₽ ({b} balls)', { g: fmtGold(s.estGold), b: (s.at / 5).toLocaleString() }) }}</div>
               </div>
             </div>
           </div>
@@ -451,22 +475,22 @@ const GOLDEN_RULES = [
 
       <div class="pc-panel">
         <div class="pc-section-title" style="margin-bottom: 12px;">
-          <span>弹珠机底袋与三入洞掉落表</span>
-          <span class="pc-meta">左右碰撞靶攒满另赠经验糖果（S / M / XL / 特大轮换）</span>
+          <span>{{ t('弹珠机底袋与三入洞掉落表', 'Pachinko Bottom Pockets & Target Hole Drops') }}</span>
+          <span class="pc-meta">{{ t('左右碰撞靶攒满另赠经验糖果（S / M / XL / 特大轮换）', 'Charging side bumpers grants bonus Exp. Candy (S / M / XL rotation)') }}</span>
         </div>
 
         <div class="pachi-pockets-row">
           <div class="pocket-chip">
-            <strong>左右金钱袋</strong>
-            <span>每球返还 {{ casinoData.pachinko.sidePocketGold }} ₽</span>
+            <strong>{{ t('左右金钱袋', 'Side Coin Pockets') }}</strong>
+            <span>{{ tf('每球返还 {g} ₽', 'Returns {g} ₽ / ball', { g: casinoData.pachinko.sidePocketGold }) }}</span>
           </div>
           <div class="pocket-chip rare">
-            <strong>正中稀有袋</strong>
-            <span>必得 {{ casinoData.pachinko.centerPocketReward }}</span>
+            <strong>{{ t('正中稀有袋', 'Center Rare Pocket') }}</strong>
+            <span>{{ tf('必得 {r}', 'Guaranteed {r}', { r: isEn ? casinoData.pachinko.centerPocketRewardEn || casinoData.pachinko.centerPocketReward : casinoData.pachinko.centerPocketReward }) }}</span>
           </div>
           <div class="pocket-chip">
-            <strong>失误袋</strong>
-            <span>无奖励</span>
+            <strong>{{ t('失误袋', 'Miss Pocket') }}</strong>
+            <span>{{ t('无奖励', 'No reward') }}</span>
           </div>
         </div>
 
@@ -474,14 +498,14 @@ const GOLDEN_RULES = [
           <table class="pc-table">
             <thead>
               <tr>
-                <th>入洞奖励档位</th>
-                <th>掉落道具与精确权重</th>
+                <th>{{ t('入洞奖励档位', 'Hole Drop Tier') }}</th>
+                <th>{{ t('掉落道具与精确权重', 'Items & Drop Rates') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="d in casinoData.pachinko.holeDrops" :key="d.tier">
-                <td style="white-space: nowrap;"><strong>{{ d.tier }}</strong></td>
-                <td>{{ d.items }}</td>
+                <td style="white-space: nowrap;"><strong>{{ isEn ? d.tierEn || d.tier : d.tier }}</strong></td>
+                <td>{{ isEn ? d.itemsEn || d.items : d.items }}</td>
               </tr>
             </tbody>
           </table>
