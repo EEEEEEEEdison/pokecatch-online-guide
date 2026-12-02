@@ -110,7 +110,7 @@ const pageKind = computed(() => {
       </div>
     </template>
 
-    <!-- 挂机资源：顶栏切换 刷经验 / 刷金币 -->
+    <!-- 挂机资源：顶栏切换 刷经验 / 刷金币 / 刷靛莓果 -->
     <template v-else-if="pageKind === 'farming'">
       <div class="ctx-group" role="tablist" :aria-label="t('切换挂机目标', 'Select Farming Goal')">
         <button
@@ -132,6 +132,16 @@ const pageKind = computed(() => {
           @click="farmingTab = 'gold'"
         >
           {{ t('刷金币', 'Gold Farming') }}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="farmingTab === 'belue'"
+          class="ctx-btn"
+          :class="{ active: farmingTab === 'belue' }"
+          @click="farmingTab = 'belue'"
+        >
+          {{ t('刷靛莓果', 'Belue Berry') }}
         </button>
       </div>
     </template>

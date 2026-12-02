@@ -29,8 +29,10 @@ interface ExpSpotCard {
   expSub: string;
   goldMain: string;
   goldSub: string;
+  belueMain: string;
+  belueSub: string;
+  belueZero: boolean;
   offlineText: string;
-  belueText: string;
   stable: boolean;
 }
 
@@ -68,12 +70,8 @@ const expCards = computed<ExpSpotCard[]>(() =>
     const altIds = 'carryAltIds' in row && Array.isArray(row.carryAltIds) ? row.carryAltIds : [];
     const altNames = 'carryAltNamesZh' in row && Array.isArray(row.carryAltNamesZh) ? row.carryAltNamesZh : [];
     const carryCaption = 'carryCaption' in row && typeof row.carryCaption === 'string' ? row.carryCaption : '';
-    const belueOn = 'belueOnline' in row && typeof row.belueOnline === 'string' ? row.belueOnline.trim() : '0 颗';
-    const belueOff = 'belueOffline' in row && typeof row.belueOffline === 'string' ? row.belueOffline.trim() : '0 颗';
-    const belueText =
-      belueOn.replace(/\s+/g, '') === '0颗' && belueOff.replace(/\s+/g, '') === '0颗'
-        ? '靛莓果：0 颗/h'
-        : `靛莓果：${belueOn} / 离线 ${belueOff}/h`;
+    const belueMain = 'belueOnline' in row && typeof row.belueOnline === 'string' ? row.belueOnline.trim() : '0 颗';
+    const belueSub = 'belueOffline' in row && typeof row.belueOffline === 'string' ? row.belueOffline.trim() : '';
 
     return {
       id: row.id,
@@ -90,8 +88,10 @@ const expCards = computed<ExpSpotCard[]>(() =>
       expSub,
       goldMain: sellGold,
       goldSub: sellGold === directGold ? '纯战斗直钱' : `直钱 ${directGold}`,
+      belueMain,
+      belueSub,
+      belueZero: belueMain.replace(/\s+/g, '') === '0颗',
       offlineText,
-      belueText,
       stable: row.wipeRisk === '0 / 0'
     };
   })
@@ -100,7 +100,7 @@ const expCards = computed<ExpSpotCard[]>(() =>
 
 <template>
   <div class="farm-wrap">
-    <!-- 移动端双栏切换（桌面端由顶栏切换） -->
+    <!-- 移动端三栏切换（桌面端由顶栏切换） -->
     <div class="pc-tabs pc-mobile-only" role="tablist" aria-label="挂机目标切换" style="margin-bottom: 12px;">
       <button
         type="button"
@@ -121,6 +121,16 @@ const expCards = computed<ExpSpotCard[]>(() =>
         @click="activeTab = 'gold'"
       >
         刷金币
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeTab === 'belue'"
+        class="pc-tab"
+        :class="{ active: activeTab === 'belue' }"
+        @click="activeTab = 'belue'"
+      >
+        刷靛莓果
       </button>
     </div>
 
@@ -182,7 +192,7 @@ const expCards = computed<ExpSpotCard[]>(() =>
               </div>
             </div>
 
-            <!-- 底段：干净双指标卡 -->
+            <!-- 底段：三项并列指标卡（经验 / 金币 / 靛莓果） -->
             <div class="ec-kpis">
               <div class="ec-kpi">
                 <span class="ec-kpi-lbl">单只经验 /h</span>
@@ -194,11 +204,15 @@ const expCards = computed<ExpSpotCard[]>(() =>
                 <strong class="ec-kpi-val">{{ c.goldMain }}</strong>
                 <span class="ec-kpi-sub">{{ c.goldSub }}</span>
               </div>
+              <div class="ec-kpi">
+                <span class="ec-kpi-lbl">靛莓果 /h</span>
+                <strong class="ec-kpi-val" :class="c.belueZero ? 'muted' : 'belue'">{{ c.belueMain }}</strong>
+                <span v-if="c.belueSub" class="ec-kpi-sub">{{ c.belueSub }}</span>
+              </div>
             </div>
 
             <div class="ec-foot">
               <span class="pc-meta">{{ c.offlineText }}</span>
-              <span class="pc-meta">{{ c.belueText }}</span>
             </div>
           </article>
         </div>
@@ -206,7 +220,7 @@ const expCards = computed<ExpSpotCard[]>(() =>
     </template>
 
     <!-- Tab 2：刷金币（6 人纯刷金币排行 + 5 项挂机设置） -->
-    <template v-else>
+    <template v-else-if="activeTab === 'gold'">
       <div class="pc-panel">
         <div class="pc-section-title" style="margin-bottom: 12px;">
           <span>6 人纯刷金币小时收益排行</span>
@@ -223,8 +237,6 @@ const expCards = computed<ExpSpotCard[]>(() =>
                 <th>在线含卖 /h</th>
                 <th>离线直钱 /h</th>
                 <th>离线含卖 /h</th>
-                <th>在线靛莓果 /h</th>
-                <th>离线靛莓果 /h</th>
               </tr>
             </thead>
             <tbody>
@@ -236,15 +248,13 @@ const expCards = computed<ExpSpotCard[]>(() =>
                 <td class="pc-num"><strong>{{ row.onlineWithSell }}</strong></td>
                 <td class="pc-num">{{ row.offlineDirect }}</td>
                 <td class="pc-num"><strong>{{ row.offlineWithSell }}</strong></td>
-                <td class="pc-num">{{ row.onlineBelue }}</td>
-                <td class="pc-num">{{ row.offlineBelue }}</td>
               </tr>
             </tbody>
           </table>
         </div>
         <div class="quick-notes">
           <span class="pc-tag">测算基准：6 神兽队（超梦 / 阿尔宙斯 / 焰白酋雷姆 / 烈空坐 / 盖欧卡 / 固拉多），升阶上限为 Rank 5（V 阶）</span>
-          <span class="pc-tag">城镇事件有 2 分钟全局冷却，单局不足 120 秒时隔局触发；#76 双龙馆与 #57 银河队基地仅 7 徽章，城镇不掉特大糖与靛莓果</span>
+          <span class="pc-tag">城镇事件有 2 分钟全局冷却，单局不足 120 秒时隔局触发；#76 双龙馆仅 7 徽章，城镇糖果不含特大糖</span>
           <span class="pc-tag">离线遇已拥有野怪强制转糖果（每只 +4.5 秒），0 野怪图 #57 银河队基地离线直钱追平 #76 双龙道馆</span>
         </div>
       </div>
@@ -255,6 +265,59 @@ const expCards = computed<ExpSpotCard[]>(() =>
         </div>
         <div class="tips-grid">
           <div v-for="tip in SHORT_TIPS" :key="tip.title" class="tip-card">
+            <strong class="tip-title">{{ tip.title }}</strong>
+            <span class="tip-desc">{{ tip.desc }}</span>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- Tab 3：刷靛莓果（主线唯八可掉落地图排行 + 用途与补充来源） -->
+    <template v-else>
+      <div class="pc-panel">
+        <div class="pc-section-title" style="margin-bottom: 12px;">
+          <span>主线挂机刷靛莓果小时产出排行</span>
+          <span class="pc-meta">前置：本区 8 徽章 · 城镇事件 2.82% 掉率（2 分钟冷却）· 离线道具率 0.5×</span>
+        </div>
+        <div class="pc-table-wrap">
+          <table class="pc-table farm-table">
+            <thead>
+              <tr>
+                <th>挂机地图</th>
+                <th>档位</th>
+                <th>城镇数</th>
+                <th>在线触发率</th>
+                <th>在线靛莓果 /h</th>
+                <th>离线靛莓果 /h</th>
+                <th>8h 离线期望</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in farmingData.belueBerryBench" :key="`${row.map}-${row.tier}`">
+                <td><strong>{{ row.map }}</strong></td>
+                <td>{{ row.tier }}</td>
+                <td>{{ row.towns }}</td>
+                <td class="pc-num">{{ row.triggerRate }}</td>
+                <td class="pc-num"><strong>{{ row.onlineBelue }}</strong></td>
+                <td class="pc-num">{{ row.offlineBelue }}</td>
+                <td class="pc-num"><strong>{{ row.offline8h }}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="quick-notes">
+          <span class="pc-tag">全游戏共 84 章，仅这 8 张“8 徽章 + 含城镇事件”的地图掉落靛莓果，路上普通宝箱不掉落</span>
+          <span class="pc-tag">#84 巨人洞窟是唯一 3 城镇地图，单次触发掉率 8.45%，效率约为其余 1 城镇地图（2.82%）的 3 倍</span>
+          <span class="pc-tag">#76 双龙馆、#57 银河队基地（均仅 7 徽章）与 #78–83 合众联盟、#10–14 关都联盟（0 城镇）均不掉靛莓果</span>
+        </div>
+      </div>
+
+      <div class="pc-panel">
+        <div class="pc-section-title" style="margin-bottom: 12px;">
+          <span>靛莓果用途与补充获取途径</span>
+        </div>
+        <div class="belue-tips-grid">
+          <div v-for="tip in farmingData.belueBerryTips" :key="tip.title" class="tip-card">
             <strong class="tip-title">{{ tip.title }}</strong>
             <span class="tip-desc">{{ tip.desc }}</span>
           </div>
@@ -379,18 +442,18 @@ const expCards = computed<ExpSpotCard[]>(() =>
 
 .ec-kpis {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 640px) {
   .ec-kpis {
     grid-template-columns: 1fr;
   }
 }
 
 .ec-kpi {
-  padding: 10px 12px;
+  padding: 10px;
   border-radius: var(--pc-r-sm);
   background: var(--vp-c-bg-soft);
   display: flex;
@@ -405,7 +468,7 @@ const expCards = computed<ExpSpotCard[]>(() =>
 }
 
 .ec-kpi-val {
-  font-size: var(--pc-fs-lg);
+  font-size: 15px;
   font-weight: 800;
   color: var(--vp-c-text-1);
   font-variant-numeric: tabular-nums;
@@ -416,20 +479,27 @@ const expCards = computed<ExpSpotCard[]>(() =>
   color: var(--pc-ok);
 }
 
+.ec-kpi-val.belue {
+  color: var(--vp-c-indigo-1, #5b6ee1);
+}
+
+.ec-kpi-val.muted {
+  color: var(--pc-muted);
+}
+
 .ec-kpi-sub {
   font-size: var(--pc-fs-xs);
   color: var(--pc-muted);
   font-variant-numeric: tabular-nums;
+  line-height: 1.35;
 }
 
 .ec-foot {
   padding-top: 8px;
   border-top: 1px solid var(--pc-border);
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px 12px;
 }
 
 .quick-notes {
@@ -440,7 +510,7 @@ const expCards = computed<ExpSpotCard[]>(() =>
 }
 
 .farm-table {
-  min-width: 880px;
+  min-width: 740px;
 }
 
 .tips-grid {
@@ -449,8 +519,15 @@ const expCards = computed<ExpSpotCard[]>(() =>
   gap: 10px;
 }
 
+.belue-tips-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
 @media (max-width: 1080px) {
-  .tips-grid {
+  .tips-grid,
+  .belue-tips-grid {
     grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
   }
 }

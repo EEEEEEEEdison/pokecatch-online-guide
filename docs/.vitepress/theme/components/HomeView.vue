@@ -34,8 +34,8 @@ const teamCards: HomeCard[] = [
     titleZh: '挂机资源',
     titleEn: 'AFK Farming',
     link: '/guide/farming',
-    descZh: '高效率带练升级地图、纯刷金币排行与挂机必开设置。',
-    descEn: 'Top Exp carry spots, pure Gold farming stages, and recommended AFK settings.'
+    descZh: '高效率带练升级地图、纯刷金币排行、刷靛莓果指南与挂机必开设置。',
+    descEn: 'Top Exp carry spots, pure Gold farming stages, Belue Berry rates, and recommended AFK settings.'
   },
   {
     spriteId: 384,

@@ -2,7 +2,7 @@ import { ref, watch } from 'vue';
 
 export type RegionKey = 'kanto' | 'johto' | 'hoenn' | 'sinnoh' | 'unova';
 export type PokedexRegionKey = 'all' | RegionKey;
-export type FarmingTabKey = 'exp' | 'gold';
+export type FarmingTabKey = 'exp' | 'gold' | 'belue';
 export type CandyGoalKey = 'baseline' | 'high';
 export type CasinoTabKey = 'slots' | 'prizes' | 'pachi';
 export type TierFilterKey = 'all' | 'T0' | 'T1' | 'T2';
