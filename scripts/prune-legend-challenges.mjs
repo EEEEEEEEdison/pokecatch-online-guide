@@ -92,12 +92,13 @@ async function main() {
       : baseSpec;
 
     for (let elite = 1; elite <= 5; elite++) {
-      tasks.push({ boss: b, spec: eliteSpec, elite });
+      const existingTop10 = b.elites?.[String(elite)]?.top10 || [];
+      tasks.push({ boss: b, spec: eliteSpec, elite, existingTop10 });
     }
   }
 
   tasks.sort((a, b) => b.elite - a.elite);
-  console.log(`启动 ${NUM_WORKERS} 核重算全部 ${tasks.length} 项合法口味细分精英挑战（零传说闪 · 口味封顶 +20%）...`);
+  console.log(`启动 ${NUM_WORKERS} 核按一次性首通帕累托梯度重算全部 ${tasks.length} 项精英挑战（最低配置优先 · 17档口味 · 零传说闪）...`);
 
   const pool = new WorkerPool(NUM_WORKERS);
   let done = 0;
@@ -105,12 +106,12 @@ async function main() {
   try {
     await Promise.all(
       tasks.map(async (item) => {
-        const res = await pool.run({ spec: item.spec, elite: item.elite });
+        const res = await pool.run({ spec: item.spec, elite: item.elite, existingTop10: item.existingTop10 });
         item.boss.elites[String(item.elite)] = res.bucket;
         done++;
-        if (done === 1 || done % 20 === 0 || done === tasks.length) {
+        if (done === 1 || done % 10 === 0 || done === tasks.length) {
           console.log(
-            `  进度 ${done}/${tasks.length} · ${item.boss.nameZh} E${item.elite} => ${res.bucket.minCostSummary} (Top1 ${res.bucket.top10[0]?.winRate}%) [${((Date.now() - t0) / 1000).toFixed(1)}s]`
+            `  进度 ${done}/${tasks.length} · ${item.boss.nameZh} E${item.elite} => ${res.bucket.minCostSummary} (Top1 ${res.bucket.top10[0]?.winRate}% · 共${res.bucket.top10.length}档) [${((Date.now() - t0) / 1000).toFixed(1)}s]`
           );
         }
       })
@@ -126,14 +127,14 @@ async function main() {
       for (const t of b.normal.top10) {
         t.costScore = 0;
         t.costSummary = '全员裸面板 R0';
-        t.monBuilds = t.ids.map(() => ({ s: 0, t: 0, r: 0, lbl: '裸R0' }));
+        t.monBuilds = t.ids.map(() => ({ s: 0, t: 0, k: -1, pct: 0, r: 0, lbl: '裸R0' }));
       }
     }
   }
 
   data.prunedAt = new Date().toISOString();
   data.rules.elite =
-    '精英 I~V 阶：严格限 1 传说 + 5 非传说（传说/幻兽原版锁闪均非闪），口味严格遵循原版总额封顶 +20%，按「裸 0% / 天然 +10% / 半喂 +15% / 单满 +20%」逐只剥离实测。';
+    '精英 I~V 阶：严格限 1 传说 + 5 非传说（传说/幻兽锁非闪），口味采用图鉴推荐方向（17 档单颗方块精确二分，含废攻 -20%）。按一次性首通机制取最低可用成本配置（50局 ≥2胜）居首，后续顺位按成本升序且胜率严格递增排列（帕累托前沿）。';
 
   fs.writeFileSync(DATA_PATH, JSON.stringify(data), 'utf8');
   const kb = (fs.statSync(DATA_PATH).size / 1024).toFixed(1);

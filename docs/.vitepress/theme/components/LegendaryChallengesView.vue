@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import challengesData from '../../data/legend-challenges.json';
-import firstClearData from '../../data/elite-first-clear.json';
-import growthRoute from '../../data/growth-route.json';
 import {
   challengeRegion,
   initTeamIconSize,
@@ -239,32 +237,6 @@ const currentBucket = computed<DiffBucket | null>(() => {
   if (!currentBoss.value) return null;
   return getBucket(currentBoss.value, selectedDiff.value);
 });
-
-interface FirstClear {
-  builds: { id: number; r: number; t: number }[];
-  wins: number;
-  trials: number;
-  winRate: number;
-}
-const firstClear = computed(() => {
-  const boss = currentBoss.value;
-  if (!boss || selectedDiff.value === '0') return null;
-  const entry = (firstClearData as Record<string, FirstClear | null>)[`${boss.foeId}/${selectedDiff.value}`];
-  if (!entry || entry.wins * 100 <= entry.trials) return null;
-  if (onlyZeroLegend.value && !boss.elites?.[selectedDiff.value].top10.some(team => team.isZeroLegend && team.ids.join(',') === entry.builds.map(member => member.id).join(','))) return null;
-  return entry;
-});
-const standardFallback = computed(() => {
-  if (!currentBoss.value || selectedDiff.value === '0' || firstClear.value) return null;
-  return displayedTeams.value.find(team => team.winRate > 1) ?? null;
-});
-
-function firstClearCaption(member: FirstClear['builds'][number]) {
-  if (!member.t) return `R${member.r}`;
-  const pair = (growthRoute.tastePairs as Record<string, string[]>)[member.id];
-  const stats: Record<string, string> = { atk: t('物攻','Atk'), spa: t('特攻','SpA'), def: t('物防','Def'), spd: t('特防','SpD'), spe: t('速度','Spe') };
-  return `R${member.r} · +${stats[pair[0]]} ${['','10','13.4','16.2','18.4','20'][member.t]}% / −${stats[pair[1]]}`;
-}
 
 const displayedTeams = computed<ChallengeTeam[]>(() => {
   const list = currentBucket.value?.top10 || [];
@@ -534,17 +506,6 @@ const UNIVERSAL_GROUPS = computed(() => [
         </button>
       </div>
 
-      <section v-if="firstClear" class="team-row">
-        <h3>{{ t('首通优先 · 非闪配置', 'First clear · Non-Shiny squad') }}</h3>
-        <p>{{ tf('实测 {wins}/{total} 胜（{rate}%）。单次胜率超过 1% 即列入首通推荐，区域开放时可重试。', '{wins}/{total} wins ({rate}%). First-clear recommendations require over 1% observed wins. Retry while the zone is open.', { wins: firstClear.wins, total: firstClear.trials, rate: firstClear.winRate }) }}</p>
-        <TeamAvatarStrip :ids="firstClear.builds.map(member => member.id)" :names="firstClear.builds.map(member => pokeName(member.id))" :captions="firstClear.builds.map(firstClearCaption)" show-order />
-      </section>
-      <section v-else-if="standardFallback" class="team-row">
-        <h3>{{ t('首通优先 · 已验证配置', 'First clear · Verified squad') }}</h3>
-        <p>{{ tf('单次胜率 {rate}%。下方标注所用的闪光和口味。', 'Single-attempt win rate {rate}%. Shiny and Taste requirements are listed below.', { rate: standardFallback.winRate }) }}</p>
-        <TeamAvatarStrip :ids="standardFallback.ids" :names="standardFallback.ids.map(id => pokeName(id))" :captions="standardFallback.monBuilds?.map(build => trCostStr(build.lbl))" show-order />
-      </section>
-
       <!-- 当前难度详情头 -->
       <div v-if="currentBucket" class="boss-hero">
         <div class="bh-left">
@@ -584,25 +545,25 @@ const UNIVERSAL_GROUPS = computed(() => [
 
         <div class="pc-kpi-row">
           <div class="pc-kpi">
-            <div class="pc-kpi-label">{{ selectedDiff === '0' ? t('最低实测配置', 'Min Verified Build') : t('常规推荐配置', 'Standard build') }}</div>
+            <div class="pc-kpi-label">{{ selectedDiff === '0' ? t('最低实测配置', 'Min Verified Build') : t('最低首通配置', 'Min Clear Build') }}</div>
             <div class="pc-kpi-val ok bh-cost-val">{{ trCostStr(currentBucket.minCostSummary || currentBucket.minTierLabel) }}</div>
           </div>
           <div class="pc-kpi">
-            <div class="pc-kpi-label">{{ t('Top 1 实测胜率', 'Top 1 Win Rate') }}</div>
+            <div class="pc-kpi-label">{{ t('榜首实测胜率', 'Top 1 Win Rate') }}</div>
             <div class="pc-kpi-val">{{ currentBucket.top10[0]?.winRate ?? '-' }}%</div>
           </div>
         </div>
       </div>
 
-      <!-- Top 10 列表控制栏 -->
+      <!-- 列表控制栏 -->
       <div v-if="currentBucket" class="list-toolbar">
         <div class="lt-left">
-          <strong>{{ tf('常规推荐配队（{n}）', 'Standard squads ({n})', { n: displayedTeams.length }) }}</strong>
+          <strong>{{ tf('首通推荐配队（{n}）', 'Clear Squads ({n})', { n: displayedTeams.length }) }}</strong>
           <span class="pc-meta">
             {{
               selectedDiff === '0'
                 ? t('不限传说 · 全员裸面板 R0 实测', 'Unlimited Legendaries · All Bare R0')
-                : t('限 1 传说 + 5 非传说 · 逐只削减至最低培养，按整队成本排序', 'Max 1 Legendary + 5 Regular · Minimized investment sorted by team cost')
+                : t('限 1 传说 + 5 非传说 · 最低可通配置优先，按整队成本升序且胜率递增', 'Max 1 Legendary + 5 Regular · Lowest clear cost first, ascending cost & win rate')
             }}
           </span>
         </div>
@@ -631,38 +592,14 @@ const UNIVERSAL_GROUPS = computed(() => [
         </div>
       </div>
 
-      <div v-if="currentBucket && selectedDiff !== '0'" class="build-legend">
-        <div v-if="!isEn">
-          每只下方标注该位实测最低要求：<strong>裸R0</strong> = 未开口味无闪 0 宝石 · <strong>辣/涩+10%~+20%</strong> = 按图鉴推荐口味开启（天然 <code>+10%</code> 起步，逐颗喂 <code>0~16</code> 颗单色方块至 <code>+20%</code>） · <strong>闪</strong> = 非传说异色（传说/幻兽锁非闪） · <strong>R1~R5</strong> = 宝石阶数
-        </div>
-        <div v-else>
-          Minimum per-slot investment: <strong>Bare R0</strong> = neutral taste, non-Shiny, 0 gems · <strong>Spicy/Dry +10%–+20%</strong> = rolled primary Taste (starts at <code>+10%</code>, feed <code>0–16</code> matching cubes up to <code>+20%</code>) · <strong>Shiny</strong> = non-Legendary Shiny · <strong>R1–R5</strong> = Underground Gem Rank
-        </div>
-        <details class="taste-detail">
-          <summary>{{ t('查看口味数值与「+10% / -20% 嫌弃 · 0~16 颗方块」完整对照说明', 'View full Taste scaling (+10% / -20% Disliked · 0–16 cubes)') }}</summary>
-          <ul v-if="!isEn" class="taste-detail-list">
-            <li><strong>默认口味方向</strong>：与图鉴「口味推荐」一致（辣 = 物攻、酸 = 物防、涩 = 特攻、苦 = 特防、甜 = 速度；不影响 HP）。</li>
-            <li><strong>开启口味最低档（+10.0% / -20.0%）</strong>：使用彩虹能量方块开启口味时，固定抽 1 项天然喜欢（<code>+10.0%</code>，0 颗单色方块）与 1 项嫌弃（<code>-20.0%</code>）。表内所有带口味配置均按「喜欢主攻 + 嫌弃废攻 <code>-20.0%</code>」实算（物攻手嫌弃涩/特攻、特攻手嫌弃辣/物攻），零副作用。</li>
-            <li><strong>同味起步逐颗递减表（0~16 颗封顶 +20.0%）</strong>：<code>0颗 +10.0%</code> · <code>1颗 +10.9%</code> · <code>2颗 +11.8%</code> · <code>3颗 +12.6%</code> · <code>4颗 +13.4%</code> · <code>5颗 +14.2%</code> · <code>6颗 +14.9%</code> · <code>7颗 +15.6%</code> · <code>8颗 +16.2%</code> · <code>9颗 +16.8%</code> · <code>10颗 +17.4%</code> · <code>11颗 +17.9%</code> · <code>12颗 +18.4%</code> · <code>13颗 +18.9%</code> · <code>14颗 +19.3%</code> · <code>15颗 +19.7%</code> · <code>16颗 +20.0%</code>。</li>
-            <li><strong>改味起步与双味封顶</strong>：若初始天然喜欢抽到了别的属性、强行改喂主攻，需先喂 <code>10</code> 颗清零原味（此时主攻 <code>+10.9%</code>），共喂 <code>25</code> 颗封顶 <code>+20.0%</code>；最多同时保留 2 项正向加成，且两项之和永久 <code>≤ +20.0%</code>（混喂第 2 味会衰减第 1 味）。</li>
-          </ul>
-          <ul v-else class="taste-detail-list">
-            <li><strong>Taste Mapping</strong>: Spicy = Atk, Sour = Def, Dry = SpA, Bitter = SpD, Sweet = Spe (HP is unaffected).</li>
-            <li><strong>Opening Roll (+10.0% / -20.0%)</strong>: Rolling with a Rainbow Pokéblock grants 1 Favorite stat (<code>+10.0%</code>, 0 cubes) and 1 Disliked stat (<code>-20.0%</code>). Place Disliked on the unused attack stat for zero penalty.</li>
-            <li><strong>Matching Cube Scaling (0–16 cubes to +20.0%)</strong>: <code>0: +10.0%</code> · <code>1: +10.9%</code> · <code>2: +11.8%</code> · <code>4: +13.4%</code> · <code>6: +14.9%</code> · <code>8: +16.2%</code> · <code>10: +17.4%</code> · <code>12: +18.4%</code> · <code>14: +19.3%</code> · <code>16: +20.0%</code>.</li>
-            <li><strong>Switching & Dual-Taste Cap</strong>: Switching from a different natural Favorite takes <code>10</code> cubes to reach <code>+10.9%</code> and <code>25</code> cubes total for <code>+20.0%</code>. Total positive bonus across up to 2 tastes is capped at <code>+20.0%</code>.</li>
-          </ul>
-        </details>
-      </div>
-
-      <!-- Top 10 配队卡片 -->
+      <!-- 配队梯度卡片 -->
       <div v-if="displayedTeams.length" class="teams-list">
         <div v-for="tm in displayedTeams" :key="`${selectedDiff}-${tm.rank}-${tm.ids.join('-')}`" class="team-row">
           <div class="tr-head">
             <div class="tr-meta">
               <span class="tr-rank">#{{ tm.rank }}</span>
               <span class="pc-badge" :class="costBadgeClass(tm)">{{ trCostStr(tm.costSummary || tm.tierLabel) }}</span>
-              <span class="pc-badge" :class="tm.winRate >= 90 ? 'pc-badge-ok' : tm.winRate >= 80 ? 'pc-badge-warn' : 'pc-badge-danger'">
+              <span class="pc-badge" :class="tm.winRate >= 80 ? 'pc-badge-ok' : tm.winRate >= 25 ? 'pc-badge-warn' : 'pc-badge-neutral'">
                 {{ tf('胜率 {r}%', 'Win {r}%', { r: tm.winRate }) }}
               </span>
               <span v-if="tm.isZeroLegend" class="pc-tag">{{ t('纯非传说', '0-Legend') }}</span>
@@ -964,51 +901,6 @@ const UNIVERSAL_GROUPS = computed(() => [
 .bh-cost-val {
   font-size: var(--pc-fs-md);
   line-height: 1.35;
-}
-
-.build-legend {
-  font-size: var(--pc-fs-xs);
-  color: var(--pc-muted);
-  line-height: 1.5;
-  padding: 6px 10px;
-  margin-bottom: 10px;
-  border-radius: var(--pc-r-sm);
-  background: var(--vp-c-bg);
-  border: 1px dashed var(--pc-border);
-}
-
-.build-legend strong {
-  color: var(--vp-c-text-1);
-  font-weight: 600;
-}
-
-.taste-detail {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--pc-border);
-}
-
-.taste-detail summary {
-  cursor: pointer;
-  color: var(--vp-c-brand-1);
-  font-weight: 600;
-  user-select: none;
-}
-
-.taste-detail-list {
-  margin: 6px 0 2px;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--vp-c-text-2);
-}
-
-.taste-detail-list code {
-  font-size: 11.5px;
-  padding: 0 4px;
-  border-radius: 4px;
-  background: var(--vp-c-bg-soft);
 }
 
 .list-toolbar {

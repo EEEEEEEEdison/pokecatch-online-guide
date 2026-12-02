@@ -567,27 +567,30 @@ async function handleRefineBucket(task) {
     task.fixSub80 ? repairSub80Team(zone, spec, elite, t) : refineSingleTeam(zone, spec, elite, t)
   );
 
-  refinedList.sort((a, b) => {
-    const aOk = a.winRate >= WIN_THRESHOLD;
-    const bOk = b.winRate >= WIN_THRESHOLD;
-    if (aOk !== bOk) return Number(bOk) - Number(aOk);
-    if (!aOk && !bOk) {
-      return b.winRate - a.winRate || a.costScore - b.costScore || a.avgKo - b.avgKo || a.avgTurns - b.avgTurns;
+  const valid = refinedList.filter((t) => (t.winRate ?? 0) > 0);
+  valid.sort((a, b) => a.costScore - b.costScore || b.winRate - a.winRate || a.avgKo - b.avgKo || a.avgTurns - b.avgTurns);
+  const paretoList = [];
+  let bestWr = -1;
+  for (const item of valid) {
+    if (paretoList.length === 0 || item.winRate > bestWr) {
+      paretoList.push(item);
+      bestWr = item.winRate;
     }
-    return a.costScore - b.costScore || b.winRate - a.winRate || a.avgKo - b.avgKo || a.avgTurns - b.avgTurns;
-  });
-  refinedList.forEach((t, idx) => (t.rank = idx + 1));
+  }
+  paretoList.forEach((t, idx) => (t.rank = idx + 1));
 
-  const best = refinedList[0];
+  const best = paretoList[0];
   return {
     id: task.id,
     foeId: spec.foeId,
     elite,
     bucket: {
       ...bucket,
+      minTierKey: best?.tierKey || bucket.minTierKey,
+      minTierLabel: best?.tierLabel || bucket.minTierLabel,
       minCostSummary: best?.costSummary || bucket.minTierLabel,
       minCostScore: best?.costScore ?? 0,
-      top10: refinedList
+      top10: paretoList
     }
   };
 }
