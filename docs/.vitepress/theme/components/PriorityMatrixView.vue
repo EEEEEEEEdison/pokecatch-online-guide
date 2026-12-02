@@ -7,11 +7,13 @@ import {
   priorityDim,
   priorityEndSub,
   priorityRankCost,
+  priorityRankStage,
   priorityResSub,
   priorityTopN,
   type PriorityDimKey,
   type PriorityEndSubKey,
   type PriorityRankCostKey,
+  type PriorityRankStageKey,
   type PriorityResSubKey,
   type PriorityTopN
 } from '../utils/pageContext';
@@ -99,9 +101,33 @@ const dim = priorityDim;
 const endSub = priorityEndSub;
 const resSub = priorityResSub;
 const rankCost = priorityRankCost;
+const rankStage = priorityRankStage;
 const topN = priorityTopN;
 const marginalGroups = marginalAxis.groups as unknown as Record<string, PriorityItem[]>;
-const rankedItems = computed(() => dim.value === 'end' ? sysData.value.items : marginalGroups[`start/${props.system}`]);
+
+const rankStageOptions = computed<{ key: PriorityRankStageKey; label: string; gems: number; step: string }[]>(() => [
+  { key: 'r0', label: t('R0→R1 (全图)', 'R0→R1 (All)'), gems: 1, step: 'R0→R1' },
+  { key: 'r1', label: 'R1→R2', gems: 2, step: 'R1→R2' },
+  { key: 'r2', label: 'R2→R3', gems: 3, step: 'R2→R3' },
+  { key: 'r3', label: 'R3→R4', gems: 4, step: 'R3→R4' },
+  { key: 'r4', label: 'R4→R5', gems: 5, step: 'R4→R5' }
+]);
+
+const activeRankStageMeta = computed(
+  () => rankStageOptions.value.find((o) => o.key === rankStage.value) || rankStageOptions.value[0]
+);
+
+const rankedItems = computed(() => {
+  if (props.system !== 'rank') {
+    return dim.value === 'end' ? sysData.value.items : marginalGroups[`start/${props.system}`];
+  }
+  const gKey = rankStage.value === 'r0' ? 'start/rank' : `rank/${rankStage.value}`;
+  const resList = marginalGroups[gKey] || marginalGroups['start/rank'];
+  if (dim.value !== 'end') return resList;
+  if (rankStage.value === 'r0') return sysData.value.items;
+  const activeIds = new Set(resList.map((i) => i.id));
+  return sysData.value.items.filter((i) => activeIds.has(i.id));
+});
 const zoomMode = ref<'full' | 'focus'>('full');
 
 const rankCostOptions = computed<{ key: PriorityRankCostKey; label: string }[]>(() => [
@@ -322,6 +348,35 @@ function scoreBarColor(score: number): string {
 
 <template>
   <div class="pm-wrap">
+    <!-- 进阶优先阶数切换（R0->R1 全图 / R1->R2..R4->R5 仅最优阵容登场宝可梦） -->
+    <div v-if="props.system === 'rank'" class="pc-panel pm-bar-panel">
+      <div class="pm-toolbar">
+        <div class="pm-ctrl-group">
+          <div class="pc-tabs" role="tablist" :aria-label="t('切换升阶阶段', 'Select Rank Step')">
+            <button
+              v-for="opt in rankStageOptions"
+              :key="opt.key"
+              type="button"
+              class="pc-tab"
+              role="tab"
+              :aria-selected="rankStage === opt.key"
+              :class="{ active: rankStage === opt.key }"
+              @click="rankStage = opt.key"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+        </div>
+        <span class="pm-score-lbl">
+          {{
+            rankStage === 'r0'
+              ? t('全图候选 · 1 颗宝石', 'Full Pool · 1 Gem')
+              : tf('仅统计三副本最优解上场主力 · {n} 颗宝石', 'Optimal-Roster Active Only · {n} Gems', { n: activeRankStageMeta.gems })
+          }}
+        </span>
+      </div>
+    </div>
+
     <!-- 移动端切换条 + 二维图坐标范围与图例条 -->
     <div v-if="dim === 'combo'" class="pc-panel pm-bar-panel">
       <div class="pm-toolbar">
@@ -627,7 +682,7 @@ function scoreBarColor(score: number): string {
       <div class="pm-rows">
         <div
           v-for="(item, idx) in topSlice"
-          :key="`${props.system}-${dim}-${item.id}`"
+          :key="`${props.system}-${rankStage}-${dim}-${item.id}`"
           class="pm-row"
           @click="openQuickDex(item.id)"
         >
@@ -656,8 +711,13 @@ function scoreBarColor(score: number): string {
                   <span>{{ trTasteExpr(item.tasteMain) }}</span>
                 </template>
                 <template v-else>
-                  <span>{{ tf('{tier}档({price}碎片)', 'Tier {tier} ({price} Shards)', { tier: trGemTier(item.gemTierZh || ''), price: item.shardPrice ?? 0 }) }}</span> ·
-                  <span v-if="dim !== 'end'">{{ tf('R0→R1 约 {d} 天', '~{d}d for R1', { d: item.daysStep?.toFixed(1) ?? '0.0' }) }}</span>
+                  <span v-if="activeRankStageMeta.gems === 1">
+                    {{ tf('{tier}档({price}碎片)', 'Tier {tier} ({price} Shards)', { tier: trGemTier(item.gemTierZh || ''), price: item.shardPrice ?? 0 }) }}
+                  </span>
+                  <span v-else>
+                    {{ tf('{tier}档({price}碎片×{g})', 'Tier {tier} ({price}×{g} Shards)', { tier: trGemTier(item.gemTierZh || ''), price: item.shardPrice ?? 0, g: activeRankStageMeta.gems }) }}
+                  </span> ·
+                  <span v-if="dim !== 'end'">{{ tf('{step} 约 {d} 天', '{step} ~{d}d', { step: activeRankStageMeta.step, d: item.daysStep?.toFixed(1) ?? '0.0' }) }}</span>
                   <span v-else>{{ tf('R5约{d}天', 'R5 ~{d}d', { d: item.days15 ?? 0 }) }}</span>
                 </template>
               </div>
@@ -729,7 +789,7 @@ function scoreBarColor(score: number): string {
         <details><summary>{{ t('横轴怎么算', 'How Resource Score Works') }}</summary>
           <p>{{ t('横轴融合「资源主力底盘（50%）」与「单项养成边际增幅（50%）」。边际部分固定在 R0 普通无口味起步基线上，只对当前宝可梦做单项养成，按奇偶交叉折计算地下（16 局同步层随机数+精确期望掉落）、方块（40 局）与糖果（16 局同步层随机数）的每周真实增产；精英挑战计入纵轴终局分。', 'The Resource axis blends stock farming strength (50%) with single-upgrade marginal gain (50%). Marginal gain starts from an R0 normal, unflavored baseline, upgrading one Pokémon at a time across cross-validated Underground (16 per-floor-synced runs with exact expected loot), Cube Boss (40 runs), and Candy Factory (16 synced runs) weekly outputs; Elite challenges count toward the Endgame axis.') }}</p>
           <p>{{ t('同副本内所有队伍均按相对最弱入选槽位的连续竞争力（r^6）平滑折算，不做一刀切截断；地下、方块与糖果各自按实测第 1 名为满分并经开方压缩等权汇总，再融合底盘拉满到 0~100。', 'All teams receive smooth continuous competitiveness weighting (r^6 vs the weakest selected slot) without a hard cutoff. Underground, Cubes, and Candy are each scaled to 100 at their #1 observed gain with square-root damping for equal weighting, then blended with Stock and normalized to 0–100.') }}</p>
-          <p>{{ t('进阶优先比较 R0→R1（1 颗宝石）的增产收益；「增产」与「底盘」完全解耦展示，计入造价模式会在「50% 底盘 + 50% 增产」底座上乘以对数等待造价系数 1 / (1 + 0.2 × ln(天数 / 最快天数))（约 0.74~1.00），也可一键切换「不计造价」仅看绝对收益上限。', 'Rank-Up Priority evaluates R0→R1 (1 gem). Stock and Gain display pure resource strength without cost discounting; With Cost multiplies the 50/50 base by a log-wait cost factor 1 / (1 + 0.2 × ln(days / minDays)) (~0.74–1.00), and you can toggle Ignore Cost to view pure ceiling gain.') }}</p>
+          <p>{{ t('进阶优先在 R0→R1 测评全图鉴（1 颗宝石），R1→R2 至 R4→R5 仅统计各副本当下最优阵容实际登场的宝可梦单阶增量与 2~5 颗宝石耗时；「增产」与「底盘」完全解耦展示，计入造价模式会在「50% 底盘 + 50% 增产」底座上乘以对数等待系数 1 / (1 + 0.2 × ln(天数 / 最快天数))，也可一键切换「不计造价」。', 'Rank-Up Priority evaluates the full pool for R0→R1 (1 gem), and restricts R1→R2 through R4→R5 to Pokémon active in each stage’s optimal dungeon lineups (2–5 gems). Stock and Gain show pure resource strength; With Cost multiplies the 50/50 base by 1 / (1 + 0.2 × ln(days / minDays)), or toggle Ignore Cost for pure ceiling gain.') }}</p>
         </details>
       </div>
     </div>
