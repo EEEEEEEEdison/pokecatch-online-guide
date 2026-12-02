@@ -277,6 +277,7 @@ async function ensureTheme(themeKey) {
   activeThemeObj = g.Underground.themeOf(themeKey);
   fastSubsetCache.clear();
   midSubsetCache.clear();
+  fast6Cache.clear();
   return activeThemeObj;
 }
 
@@ -410,23 +411,42 @@ function build10Partitions(ids6) {
 /**
  * 给定 6 只宝可梦，利用常驻子集缓存快速选出两队总碎片等值最高的 3+3 分队方案
  */
-async function handleEval6Fast(themeKey, ids6) {
+const fast6Cache = new Map();
+
+async function handleEval6Fast(themeKey, ids6, light = false) {
   const themeObj = await ensureTheme(themeKey);
+  const sig6 = `${themeKey}:${light ? 'L' : 'F'}:${[...ids6].sort((a, b) => a - b).join(',')}`;
+  if (fast6Cache.has(sig6)) return fast6Cache.get(sig6);
   const parts = build10Partitions(ids6);
 
   const getFast = async (ids3) => {
     const k = [...ids3].sort((a, b) => a - b).join(',');
     if (fastSubsetCache.has(k)) return fastSubsetCache.get(k);
     const stat = await evalTeamAcrossStarts(ids3, themeObj, 'r5', [50, 100, 150], 2);
-    fastSubsetCache.set(k, stat.shardEq);
-    return stat.shardEq;
+    fastSubsetCache.set(k, stat);
+    return stat;
   };
 
   const ranked = [];
   for (const [A, B] of parts) {
-    ranked.push({ A, B, fastTotal: (await getFast(A)) + (await getFast(B)) });
+    const sa = await getFast(A);
+    const sb = await getFast(B);
+    ranked.push({ A, B, sa, sb, fastTotal: sa.shardEq + sb.shardEq });
   }
   ranked.sort((x, y) => y.fastTotal - x.fastTotal);
+
+  if (light) {
+    const top = ranked[0];
+    const out = {
+      totalShardEq: top.fastTotal,
+      teams: [
+        { ids: top.A, r5: top.sa },
+        { ids: top.B, r5: top.sb }
+      ]
+    };
+    fast6Cache.set(sig6, out);
+    return out;
+  }
 
   const getMid = async (ids3) => {
     const k = [...ids3].sort((a, b) => a - b).join(',');
@@ -451,6 +471,7 @@ async function handleEval6Fast(themeKey, ids6) {
       };
     }
   }
+  fast6Cache.set(sig6, best);
   return best;
 }
 
@@ -491,13 +512,29 @@ async function handleEvalPushFinal(themeKey, withLegendIdsPair, nonLegendIdsPair
   };
 }
 
+const pairStatsCache = new Map();
+
+async function handleEval3R0R5(themeKey, ids3) {
+  const themeObj = await ensureTheme(themeKey);
+  const sorted = [...ids3].sort((a, b) => a - b);
+  const key = `${themeKey}:${sorted.join(',')}`;
+  if (pairStatsCache.has(key)) return pairStatsCache.get(key);
+  const r0 = await evalTeamAcrossStarts(ids3, themeObj, 'r0', [1, 25, 50, 75], 3);
+  const r5 = await evalTeamAcrossStarts(ids3, themeObj, 'r5', [1, 25, 50, 75, 100, 150], 4);
+  const val = { r0ShardEq: r0.shardEq, r0AvgFloor: r0.avgFloor, r5ShardEq: r5.shardEq, r5AvgFloor: r5.avgFloor };
+  pairStatsCache.set(key, val);
+  return val;
+}
+
 parentPort.on('message', async (task) => {
   try {
     let result;
     if (task.kind === 'eval-pools') {
       result = await handleEvalPools(task.themeKey);
     } else if (task.kind === 'eval-6-fast') {
-      result = await handleEval6Fast(task.themeKey, task.ids6);
+      result = await handleEval6Fast(task.themeKey, task.ids6, Boolean(task.light));
+    } else if (task.kind === 'eval-3-r0-r5') {
+      result = await handleEval3R0R5(task.themeKey, task.ids3);
     } else if (task.kind === 'eval-push-final') {
       result = await handleEvalPushFinal(task.themeKey, task.withLegendIdsPair, task.nonLegendIdsPair);
     } else {

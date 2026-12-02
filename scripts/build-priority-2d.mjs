@@ -14,11 +14,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createEngine } from '../../sim/core/engine.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
 const DATA_DIR = path.join(ROOT, 'site/docs/.vitepress/data');
 
+const eng = await createEngine({ autoUpdate: false });
+eng.g.Game.load();
 const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/raw/config.json'), 'utf8'));
 const rawPx = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/raw/pokedex.json'), 'utf8'));
 const fullPx = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'pokedex-full.json'), 'utf8'));
@@ -51,6 +54,9 @@ const isLegend = (id) => !!(dexById.get(id)?.legendary || dexById.get(id)?.mythi
 const nameOf = (id) => fullById.get(id)?.nameZh || dexById.get(id)?.nameZh || `#${id}`;
 
 function inferGemTier(id) {
+  if (eng?.g?.Game?.tierIndex && eng.g.Game.DEX?.[id]) {
+    return Math.min(3, Math.max(0, eng.g.Game.tierIndex(id)));
+  }
   if (rpTier.has(id)) return rpTier.get(id);
   const d = dexById.get(id);
   if (!d) return 1;
@@ -167,28 +173,68 @@ for (const t of top20Data.candyFactory) {
       seenType.add(id);
     }
   }
+  const ext = t.extendedTop || [];
+  if (ext.length) {
+    const extDenom = Math.max(20, ext.length);
+    for (const tm of ext) {
+      const eNorm = ((tm.r2Avg || 0) / maxFloor) * 0.22;
+      for (const id of new Set(tm.ids)) {
+        cfEndRaw.set(id, (cfEndRaw.get(id) || 0) + eNorm / extDenom);
+      }
+    }
+  }
   for (const id of seenType) cfHits.set(id, (cfHits.get(id) || 0) + 1);
 }
 
 const ugEndRaw = new Map();
 const ugResRaw = new Map();
 const ugHits = new Map();
-for (const th of top20Data.underground) {
-  const slice = th.top20.slice(0, TOP_K);
+const ugGlobalList = top20Data.undergroundGlobalTop20 || [];
+if (ugGlobalList.length) {
+  const slice = ugGlobalList.slice(0, TOP_K);
   const denom = Math.max(1, slice.length);
-  const maxFloor = Math.max(1, ...slice.map((x) => x.avgFloor || 0));
-  const maxShard = Math.max(1, ...slice.map((x) => x.shardEq || 0));
-  const seenTheme = new Set();
+  const maxFloor = Math.max(1, ...slice.map((x) => x.r5AvgFloor || 0));
+  const maxShard = Math.max(1, ...slice.map((x) => x.r0TotalShardEq || 0));
   for (const plan of slice) {
-    const eNorm = (plan.avgFloor || 0) / maxFloor;
-    const rNorm = (plan.shardEq || 0) / maxShard;
+    const eNorm = (plan.r5AvgFloor || 0) / maxFloor;
+    const rNorm = (plan.r0TotalShardEq || 0) / maxShard;
     for (const id of new Set(plan.ids)) {
       ugEndRaw.set(id, (ugEndRaw.get(id) || 0) + eNorm / denom);
       ugResRaw.set(id, (ugResRaw.get(id) || 0) + rNorm / denom);
-      seenTheme.add(id);
+      ugHits.set(id, (ugHits.get(id) || 0) + 1);
     }
   }
-  for (const id of seenTheme) ugHits.set(id, (ugHits.get(id) || 0) + 1);
+  const extUg = top20Data.undergroundExtended || [];
+  if (extUg.length) {
+    const extByWave = new Map();
+    for (const p of extUg) extByWave.set(p.wave, (extByWave.get(p.wave) || 0) + 1);
+    for (const plan of extUg) {
+      const wCnt = Math.max(8, extByWave.get(plan.wave) || 10);
+      const decay = 0.28 / Math.max(1, (plan.wave || 2) - 1);
+      const eNorm = ((plan.r5AvgFloor || 0) / maxFloor) * decay;
+      for (const id of new Set(plan.ids)) {
+        ugEndRaw.set(id, (ugEndRaw.get(id) || 0) + eNorm / wCnt);
+      }
+    }
+  }
+} else {
+  for (const th of top20Data.underground) {
+    const slice = th.top20.slice(0, TOP_K);
+    const denom = Math.max(1, slice.length);
+    const maxFloor = Math.max(1, ...slice.map((x) => x.avgFloor || 0));
+    const maxShard = Math.max(1, ...slice.map((x) => x.shardEq || 0));
+    const seenTheme = new Set();
+    for (const plan of slice) {
+      const eNorm = (plan.avgFloor || 0) / maxFloor;
+      const rNorm = (plan.shardEq || 0) / maxShard;
+      for (const id of new Set(plan.ids)) {
+        ugEndRaw.set(id, (ugEndRaw.get(id) || 0) + eNorm / denom);
+        ugResRaw.set(id, (ugResRaw.get(id) || 0) + rNorm / denom);
+        seenTheme.add(id);
+      }
+    }
+    for (const id of seenTheme) ugHits.set(id, (ugHits.get(id) || 0) + 1);
+  }
 }
 
 const allIds = [...new Set([...eliteRaw.keys(), ...blocEndRaw.keys(), ...cfEndRaw.keys(), ...ugEndRaw.keys()])];

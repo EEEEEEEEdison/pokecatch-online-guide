@@ -250,6 +250,10 @@
   margin-bottom: 16px;
 }
 
+.pc-tabs:last-child {
+  margin-bottom: 0;
+}
+
 .pc-tab {
   height: 36px;
   padding: 0 16px;

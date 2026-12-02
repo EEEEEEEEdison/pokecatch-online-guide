@@ -1,16 +1,28 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import priority2d from '../../data/priority-2d.json';
+import marginalAxis from '../../data/marginal-axis.json';
 import metaData from '../../data/meta.json';
-import { priorityDim, priorityTopN, type PriorityDimKey, type PriorityTopN } from '../utils/pageContext';
+import {
+  priorityDim,
+  priorityEndSub,
+  priorityRankCost,
+  priorityResSub,
+  priorityTopN,
+  type PriorityDimKey,
+  type PriorityEndSubKey,
+  type PriorityRankCostKey,
+  type PriorityResSubKey,
+  type PriorityTopN
+} from '../utils/pageContext';
 import { openQuickDex } from '../utils/quickDex';
 import { getTypeTextColor } from '../utils/typeColor';
 import { useLocale } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
 import PokemonSlot from './PokemonSlot.vue';
 
-const { t, tf, pokeName, typeName } = useLocale();
-const { trBreedLabel, trTasteExpr, trGemTier } = useDomainI18n();
+const { t, tf, isEn, pokeName, typeName } = useLocale();
+const { trTasteExpr, trGemTier } = useDomainI18n();
 
 export type PrioritySystemKey = 'shiny' | 'taste' | 'rank';
 
@@ -26,12 +38,16 @@ interface PriorityItem {
   combo: number;
   end: number;
   res: number;
+  resNoCost?: number;
+  comboNoCost?: number;
   breedKind?: 'breed' | 'fossil' | 'no-egg';
   breedLabel?: string;
   gemTier?: number;
   gemTierZh?: string;
   shardPrice?: number;
   days15?: number;
+  daysStep?: number;
+  weekly?: { ug: number; bloc: number; candy: number };
   hits: {
     elite: number;
     bloc: number;
@@ -46,7 +62,9 @@ interface PriorityItem {
   };
   resDetail: {
     gen: number;
-    costScore?: number;
+    costFactor?: number;
+    stockScore?: number;
+    margScore?: number;
     ug: number;
     bloc: number;
     candy: number;
@@ -78,15 +96,97 @@ const typeMap = metaData.types as Record<string, { key: string; zh: string; en?:
 
 const sysData = computed(() => rawData.systems[props.system]);
 const dim = priorityDim;
+const endSub = priorityEndSub;
+const resSub = priorityResSub;
+const rankCost = priorityRankCost;
 const topN = priorityTopN;
+const marginalGroups = marginalAxis.groups as unknown as Record<string, PriorityItem[]>;
+const rankedItems = computed(() => dim.value === 'end' ? sysData.value.items : marginalGroups[`start/${props.system}`]);
 const zoomMode = ref<'full' | 'focus'>('full');
 
-const topSlice = computed<PriorityItem[]>(() => {
-  const arr = [...(sysData.value?.items || [])];
-  const k = dim.value;
-  arr.sort((a, b) => b[k] - a[k] || b.end - a.end || b.res - a.res || a.id - b.id);
-  return arr.slice(0, topN.value);
+const rankCostOptions = computed<{ key: PriorityRankCostKey; label: string }[]>(() => [
+  { key: 'with-cost', label: t('计入造价', 'With Cost') },
+  { key: 'no-cost', label: t('不计造价', 'Ignore Cost') }
+]);
+
+const endSubOptions = computed<{ key: PriorityEndSubKey; label: string }[]>(() => [
+  { key: 'all', label: t('全部终局', 'All Endgame') },
+  { key: 'elite', label: t('精英挑战', 'Elite') },
+  { key: 'bloc', label: t('方块 Boss', 'Cube Boss') },
+  { key: 'candy', label: t('糖果工厂', 'Candy') },
+  { key: 'ug', label: t('地下通道', 'Underground') }
+]);
+
+const resSubOptions = computed<{ key: PriorityResSubKey; label: string }[]>(() => [
+  { key: 'all', label: t('综合资源', 'All Resources') },
+  { key: 'ug', label: t('地下通道', 'Underground') },
+  { key: 'bloc', label: t('方块 Boss', 'Cube Boss') },
+  { key: 'candy', label: t('糖果工厂', 'Candy') }
+]);
+
+const useNoCost = computed(() => props.system === 'rank' && rankCost.value === 'no-cost');
+const effRes = (item: PriorityItem): number => (useNoCost.value ? (item.resNoCost ?? item.res) : item.res);
+const effCombo = (item: PriorityItem): number => (useNoCost.value ? (item.comboNoCost ?? item.combo) : item.combo);
+
+function rowMetricValue(item: PriorityItem): number {
+  if (dim.value === 'end') return endSub.value === 'all' ? item.end : item.endDetail[endSub.value];
+  if (dim.value === 'res') return resSub.value === 'all' ? effRes(item) : item.resDetail[resSub.value];
+  return effCombo(item);
+}
+
+const useTieRanks = computed(() => dim.value === 'res' || (dim.value === 'end' && endSub.value !== 'all'));
+
+const tieRankKey = (item: PriorityItem): number => Math.round(rowMetricValue(item) * 10) / 10;
+
+const sortedItems = computed<PriorityItem[]>(() => {
+  const arr = [...rankedItems.value];
+  if (dim.value === 'res') {
+    if (resSub.value !== 'all') {
+      const sKey = resSub.value;
+      arr.sort(
+        (a, b) =>
+          (b.weekly?.[sKey] ?? b.resDetail[sKey]) - (a.weekly?.[sKey] ?? a.resDetail[sKey]) ||
+          b.resDetail[sKey] - a.resDetail[sKey] ||
+          effRes(b) - effRes(a) ||
+          a.id - b.id
+      );
+      return arr;
+    }
+    arr.sort((a, b) => effRes(b) - effRes(a) || b.end - a.end || a.id - b.id);
+    return arr;
+  }
+  if (dim.value === 'end') {
+    if (endSub.value !== 'all') {
+      const eKey = endSub.value;
+      arr.sort(
+        (a, b) =>
+          b.endDetail[eKey] - a.endDetail[eKey] ||
+          b.hits[eKey] - a.hits[eKey] ||
+          b.end - a.end ||
+          a.id - b.id
+      );
+      return arr;
+    }
+    arr.sort((a, b) => b.end - a.end || effRes(b) - effRes(a) || a.id - b.id);
+    return arr;
+  }
+  arr.sort((a, b) => effCombo(b) - effCombo(a) || b.end - a.end || effRes(b) - effRes(a) || a.id - b.id);
+  return arr;
 });
+
+const tieRanks = computed(() => {
+  const ranks = new Map<number, { place: number; count: number }>();
+  if (!useTieRanks.value) return ranks;
+  sortedItems.value.forEach((item, index) => {
+    const key = tieRankKey(item);
+    const existing = ranks.get(key);
+    if (existing) existing.count++;
+    else ranks.set(key, { place: index + 1, count: 1 });
+  });
+  return ranks;
+});
+
+const topSlice = computed<PriorityItem[]>(() => sortedItems.value.slice(0, topN.value));
 
 // =========================================================================
 // 二维象限坐标（860 × 440 画布，直接按真实得分放置大图标，允许自然重叠）
@@ -110,7 +210,7 @@ const bounds = computed(() => {
   if (zoomMode.value === 'full' || !topSlice.value.length) {
     return { minX: 0, maxX: 100, minY: 0, maxY: 100 };
   }
-  const xs = topSlice.value.map((i) => i.res);
+  const xs = topSlice.value.map(effRes);
   const ys = topSlice.value.map((i) => i.end);
   const minX = Math.max(0, Math.floor((Math.min(...xs) - 5) / 5) * 5);
   const maxX = Math.min(100, Math.ceil((Math.max(...xs) + 4) / 5) * 5);
@@ -166,7 +266,7 @@ const plotNodes = computed(() =>
   topSlice.value.map((item, idx) => ({
     item,
     rank: idx + 1,
-    x: toPlotX(item.res),
+    x: toPlotX(effRes(item)),
     y: toPlotY(item.end)
   }))
 );
@@ -189,14 +289,27 @@ function ringClass(item: PriorityItem): string {
   return item.isLegend ? 'ring-leg' : 'ring-nonleg';
 }
 
-function primaryScore(item: PriorityItem): number {
-  return Math.round(item[dim.value]);
+function primaryLabel(): string {
+  if (dim.value === 'end') {
+    if (endSub.value === 'elite') return t('精英', 'Elite');
+    if (endSub.value === 'bloc') return t('方块', 'Cubes');
+    if (endSub.value === 'candy') return t('糖果', 'Candy');
+    if (endSub.value === 'ug') return t('地下', 'UG');
+    return t('终局', 'Endgame');
+  }
+  if (dim.value === 'res') {
+    if (resSub.value === 'ug') return t('地下', 'UG');
+    if (resSub.value === 'bloc') return t('方块', 'Cubes');
+    if (resSub.value === 'candy') return t('糖果', 'Candy');
+    return t('资源', 'Resource');
+  }
+  return t('综合', 'Combo');
 }
 
-function primaryLabel(): string {
-  if (dim.value === 'end') return t('终局', 'Endgame');
-  if (dim.value === 'res') return t('资源', 'Resource');
-  return t('综合', 'Combo');
+function primaryScoreText(item: PriorityItem): string {
+  const val = rowMetricValue(item);
+  if (useTieRanks.value) return val.toFixed(1);
+  return String(Math.round(val));
 }
 
 function scoreBarColor(score: number): string {
@@ -257,6 +370,23 @@ function scoreBarColor(score: number): string {
           </div>
         </div>
 
+        <div v-if="props.system === 'rank'" class="pm-ctrl-group">
+          <div class="pc-tabs" role="tablist" :aria-label="t('是否计入宝石造价', 'Toggle Rank-Up cost factor')">
+            <button
+              v-for="opt in rankCostOptions"
+              :key="opt.key"
+              type="button"
+              class="pc-tab"
+              role="tab"
+              :aria-selected="rankCost === opt.key"
+              :class="{ active: rankCost === opt.key }"
+              @click="rankCost = opt.key"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+        </div>
+
         <div class="pm-legend">
           <template v-if="props.system === 'shiny'">
             <span class="pm-leg-item"><i class="pm-dot ring-nonleg" />{{ t('可孵蛋', 'Breedable') }}</span>
@@ -270,10 +400,66 @@ function scoreBarColor(score: number): string {
       </div>
     </div>
 
-    <!-- 移动端单维度切换条（仅移动端可见） -->
-    <div v-else class="pc-panel pm-bar-panel pc-mobile-only">
+    <!-- 单维度细分切换 + 移动端控制条 -->
+    <div v-else class="pc-panel pm-bar-panel">
       <div class="pm-toolbar">
         <div class="pm-ctrl-group">
+          <div
+            v-if="dim === 'end'"
+            class="pc-tabs"
+            role="tablist"
+            :aria-label="t('切换终局细分子榜', 'Select Endgame Breakdown')"
+          >
+            <button
+              v-for="opt in endSubOptions"
+              :key="opt.key"
+              type="button"
+              class="pc-tab"
+              role="tab"
+              :aria-selected="endSub === opt.key"
+              :class="{ active: endSub === opt.key }"
+              @click="endSub = opt.key"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+          <div
+            v-else
+            class="pc-tabs"
+            role="tablist"
+            :aria-label="t('切换资源细分子榜', 'Select Resource Breakdown')"
+          >
+            <button
+              v-for="opt in resSubOptions"
+              :key="opt.key"
+              type="button"
+              class="pc-tab"
+              role="tab"
+              :aria-selected="resSub === opt.key"
+              :class="{ active: resSub === opt.key }"
+              @click="resSub = opt.key"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+        </div>
+        <div v-if="props.system === 'rank' && dim === 'res' && resSub === 'all'" class="pm-ctrl-group">
+          <div class="pc-tabs" role="tablist" :aria-label="t('是否计入宝石造价', 'Toggle Rank-Up cost factor')">
+            <button
+              v-for="opt in rankCostOptions"
+              :key="opt.key"
+              type="button"
+              class="pc-tab"
+              role="tab"
+              :aria-selected="rankCost === opt.key"
+              :class="{ active: rankCost === opt.key }"
+              @click="rankCost = opt.key"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+        </div>
+        <div class="pm-ctrl-group pc-mobile-only">
           <div class="pc-tabs" role="tablist" :aria-label="t('切换视角', 'Switch view')">
             <button
               v-for="opt in dimOptions"
@@ -289,7 +475,7 @@ function scoreBarColor(score: number): string {
             </button>
           </div>
         </div>
-        <div class="pm-ctrl-group">
+        <div class="pm-ctrl-group pc-mobile-only">
           <div class="pc-tabs" role="tablist" :aria-label="t('切换数量', 'Switch count')">
             <button
               v-for="n in TOP_N_OPTIONS"
@@ -417,9 +603,9 @@ function scoreBarColor(score: number): string {
               :title="tf('#{rank} {name} · 综合 {combo} / 终局 {end} / 资源 {res}', '#{rank} {name} · Combo {combo} / Endgame {end} / Resource {res}', {
                 rank: n.rank,
                 name: pokeName(n.item.id, n.item.nameZh),
-                combo: Math.round(n.item.combo),
+                combo: Math.round(effCombo(n.item)),
                 end: Math.round(n.item.end),
-                res: Math.round(n.item.res)
+                res: Math.round(effRes(n.item))
               })"
               :aria-label="`${pokeName(n.item.id, n.item.nameZh)} ${t('图鉴', 'Dex')}`"
               @click="openQuickDex(n.item.id)"
@@ -446,7 +632,9 @@ function scoreBarColor(score: number): string {
           @click="openQuickDex(item.id)"
         >
           <div class="pm-row-left">
-            <span class="pm-row-rank" :class="{ top3: idx < 3 }">#{{ idx + 1 }}</span>
+            <span class="pm-row-rank" :class="{ top3: idx < 3 }">
+              #{{ useTieRanks ? tieRanks.get(tieRankKey(item))?.place : idx + 1 }}
+            </span>
             <PokemonSlot :id="item.id" :name="item.nameZh" size="sm" variant="avatar" />
             <div class="pm-row-ident">
               <div class="pm-row-name-line">
@@ -463,15 +651,14 @@ function scoreBarColor(score: number): string {
                   {{ typeName(item.types[ti], tz) }}
                 </span>
               </div>
-              <div class="pm-row-sub">
-                <template v-if="props.system === 'shiny'">
-                  <span>{{ trBreedLabel(item.breedLabel || '') }}</span> · <span>{{ trTasteExpr(item.tasteMain) }}</span>
-                </template>
-                <template v-else-if="props.system === 'taste'">
+              <div v-if="props.system !== 'shiny'" class="pm-row-sub">
+                <template v-if="props.system === 'taste'">
                   <span>{{ trTasteExpr(item.tasteMain) }}</span>
                 </template>
                 <template v-else>
-                  <span>{{ tf('{tier}档({price}碎片)', 'Tier {tier} ({price} Shards)', { tier: trGemTier(item.gemTierZh || ''), price: item.shardPrice ?? 0 }) }}</span> · <span>{{ tf('R5约{d}天', 'R5 ~{d}d', { d: item.days15 ?? 0 }) }}</span>
+                  <span>{{ tf('{tier}档({price}碎片)', 'Tier {tier} ({price} Shards)', { tier: trGemTier(item.gemTierZh || ''), price: item.shardPrice ?? 0 }) }}</span> ·
+                  <span v-if="dim !== 'end'">{{ tf('R0→R1 约 {d} 天', '~{d}d for R1', { d: item.daysStep?.toFixed(1) ?? '0.0' }) }}</span>
+                  <span v-else>{{ tf('R5约{d}天', 'R5 ~{d}d', { d: item.days15 ?? 0 }) }}</span>
                 </template>
               </div>
             </div>
@@ -480,11 +667,11 @@ function scoreBarColor(score: number): string {
           <div class="pm-row-scores">
             <div class="pm-main-score">
               <span class="pm-score-lbl">{{ primaryLabel() }}</span>
-              <strong class="pm-score-num">{{ primaryScore(item) }}</strong>
+              <strong class="pm-score-num">{{ primaryScoreText(item) }}</strong>
               <div class="pm-bar-track">
                 <div
                   class="pm-bar-fill"
-                  :style="{ width: `${Math.min(100, item[dim])}%`, backgroundColor: scoreBarColor(item[dim]) }"
+                  :style="{ width: `${Math.min(100, rowMetricValue(item))}%`, backgroundColor: scoreBarColor(rowMetricValue(item)) }"
                 />
               </div>
             </div>
@@ -495,31 +682,57 @@ function scoreBarColor(score: number): string {
                 <div class="pm-mini-track"><div class="pm-mini-fill" :style="{ width: `${item.end}%` }" /></div>
               </div>
               <div class="pm-mini-metric">
-                <span>{{ t('资源', 'Res') }} <b>{{ Math.round(item.res) }}</b></span>
-                <div class="pm-mini-track"><div class="pm-mini-fill res" :style="{ width: `${item.res}%` }" /></div>
+                <span>{{ t('资源', 'Res') }} <b>{{ Math.round(effRes(item)) }}</b></span>
+                <div class="pm-mini-track"><div class="pm-mini-fill res" :style="{ width: `${effRes(item)}%` }" /></div>
               </div>
             </div>
 
             <div v-else-if="dim === 'end'" class="pm-sub-chips">
-              <span class="pm-bd-chip">{{ t('精英', 'Elite') }} <b>{{ Math.round(item.endDetail.elite) }}</b> <i>({{ tf('{n}场', '{n}', { n: item.hits.elite }) }})</i></span>
-              <span class="pm-bd-chip">{{ t('方块', 'Cubes') }} <b>{{ Math.round(item.endDetail.bloc) }}</b> <i>({{ item.hits.bloc }}/16)</i></span>
-              <span class="pm-bd-chip">{{ t('糖果', 'Candy') }} <b>{{ Math.round(item.endDetail.candy) }}</b> <i>({{ item.hits.candy }}/18)</i></span>
-              <span class="pm-bd-chip">{{ t('地下', 'UG') }} <b>{{ Math.round(item.endDetail.ug) }}</b> <i>({{ item.hits.ug }}/6)</i></span>
+              <template v-if="endSub === 'all'">
+                <span class="pm-bd-chip">{{ t('精英', 'Elite') }} <b>{{ Math.round(item.endDetail.elite) }}</b> <i>({{ tf('{n}场', '{n}', { n: item.hits.elite }) }})</i></span>
+                <span class="pm-bd-chip">{{ t('方块', 'Cubes') }} <b>{{ Math.round(item.endDetail.bloc) }}</b> <i>({{ item.hits.bloc }}/16)</i></span>
+                <span class="pm-bd-chip">{{ t('糖果', 'Candy') }} <b>{{ Math.round(item.endDetail.candy) }}</b> <i>({{ item.hits.candy }}/18)</i></span>
+                <span class="pm-bd-chip">{{ t('地下', 'UG') }} <b>{{ Math.round(item.endDetail.ug) }}</b> <i>({{ item.hits.ug }}/20)</i></span>
+              </template>
+              <span v-else-if="endSub === 'elite'" class="pm-bd-chip highlight">{{ tf('上场 {n} 场', '{n} fights', { n: item.hits.elite }) }}</span>
+              <span v-else-if="endSub === 'bloc'" class="pm-bd-chip highlight">{{ tf('上场 {hits}/16', 'Hit {hits}/16', { hits: item.hits.bloc }) }}</span>
+              <span v-else-if="endSub === 'candy'" class="pm-bd-chip highlight">{{ tf('上场 {hits}/18', 'Hit {hits}/18', { hits: item.hits.candy }) }}</span>
+              <span v-else class="pm-bd-chip highlight">{{ tf('上场 {hits}/20', 'Hit {hits}/20', { hits: item.hits.ug }) }}</span>
             </div>
 
             <div v-else class="pm-sub-chips">
-              <template v-if="props.system === 'rank'">
-                <span class="pm-bd-chip highlight">{{ t('产出', 'Yield') }} <b>{{ Math.round(item.resDetail.gen) }}</b></span>
-                <span class="pm-bd-chip highlight">{{ t('省时', 'Speed') }} <b>{{ Math.round(item.resDetail.costScore ?? 0) }}</b></span>
+              <template v-if="resSub === 'all'">
+                <span v-if="item.resDetail.stockScore != null" class="pm-bd-chip highlight">{{ t('底盘', 'Stock') }} <b>{{ Math.round(item.resDetail.stockScore) }}</b></span>
+                <span v-if="item.resDetail.margScore != null" class="pm-bd-chip highlight">{{ t('增产', 'Gain') }} <b>{{ Math.round(item.resDetail.margScore) }}</b></span>
+                <span class="pm-bd-chip">{{ t('地下', 'UG') }} <b>{{ Math.round(item.resDetail.ug) }}</b> <i v-if="item.weekly">{{ isEn ? `${Math.max(0, item.weekly.ug).toFixed(1)} shard-eq/wk` : `${Math.max(0, item.weekly.ug).toFixed(1)} 碎片等值/周` }}</i></span>
+                <span class="pm-bd-chip">{{ t('方块', 'Cubes') }} <b>{{ Math.round(item.resDetail.bloc) }}</b> <i v-if="item.weekly">{{ isEn ? `${Math.max(0, item.weekly.bloc).toFixed(2)}/wk` : `${Math.max(0, item.weekly.bloc).toFixed(2)} 块/周` }}</i></span>
+                <span class="pm-bd-chip">{{ t('糖果', 'Candy') }} <b>{{ Math.round(item.resDetail.candy) }}</b> <i v-if="item.weekly">{{ isEn ? `${(Math.max(0, item.weekly.candy) / 1000).toFixed(1)}k XP/wk` : `${(Math.max(0, item.weekly.candy) / 10000).toFixed(1)} 万 XP/周` }}</i></span>
               </template>
-              <span class="pm-bd-chip">{{ t('地下', 'UG') }} <b>{{ Math.round(item.resDetail.ug) }}</b></span>
-              <span class="pm-bd-chip">{{ t('方块', 'Cubes') }} <b>{{ Math.round(item.resDetail.bloc) }}</b></span>
-              <span class="pm-bd-chip">{{ t('糖果', 'Candy') }} <b>{{ Math.round(item.resDetail.candy) }}</b></span>
+              <span v-else-if="resSub === 'ug' && item.weekly" class="pm-bd-chip highlight">
+                {{ isEn ? `+${Math.max(0, item.weekly.ug).toFixed(1)} shard-eq/wk` : `+${Math.max(0, item.weekly.ug).toFixed(1)} 碎片等值/周` }}
+              </span>
+              <span v-else-if="resSub === 'bloc' && item.weekly" class="pm-bd-chip highlight">
+                {{ isEn ? `+${Math.max(0, item.weekly.bloc).toFixed(2)} cubes/wk` : `+${Math.max(0, item.weekly.bloc).toFixed(2)} 块/周` }}
+              </span>
+              <span v-else-if="item.weekly" class="pm-bd-chip highlight">
+                {{ isEn ? `+${(Math.max(0, item.weekly.candy) / 1000).toFixed(1)}k XP/wk` : `+${(Math.max(0, item.weekly.candy) / 10000).toFixed(1)} 万 XP/周` }}
+              </span>
             </div>
           </div>
         </div>
       </div>
     </section>
+
+    <div v-if="dim !== 'end'" class="pc-panel pm-bar-panel">
+      <div class="pm-toolbar">
+        <span>{{ tf('{total} 只参评 · 当前展示 {shown} 只', '{total} evaluated · showing {shown}', { total: rankedItems.length, shown: topSlice.length }) }}</span>
+        <details><summary>{{ t('横轴怎么算', 'How Resource Score Works') }}</summary>
+          <p>{{ t('横轴融合「资源主力底盘（50%）」与「单项养成边际增幅（50%）」。边际部分固定在 R0 普通无口味起步基线上，只对当前宝可梦做单项养成，按奇偶交叉折计算地下（16 局同步层随机数+精确期望掉落）、方块（40 局）与糖果（16 局同步层随机数）的每周真实增产；精英挑战计入纵轴终局分。', 'The Resource axis blends stock farming strength (50%) with single-upgrade marginal gain (50%). Marginal gain starts from an R0 normal, unflavored baseline, upgrading one Pokémon at a time across cross-validated Underground (16 per-floor-synced runs with exact expected loot), Cube Boss (40 runs), and Candy Factory (16 synced runs) weekly outputs; Elite challenges count toward the Endgame axis.') }}</p>
+          <p>{{ t('同副本内所有队伍均按相对最弱入选槽位的连续竞争力（r^6）平滑折算，不做一刀切截断；地下、方块与糖果各自按实测第 1 名为满分并经开方压缩等权汇总，再融合底盘拉满到 0~100。', 'All teams receive smooth continuous competitiveness weighting (r^6 vs the weakest selected slot) without a hard cutoff. Underground, Cubes, and Candy are each scaled to 100 at their #1 observed gain with square-root damping for equal weighting, then blended with Stock and normalized to 0–100.') }}</p>
+          <p>{{ t('进阶优先比较 R0→R1（1 颗宝石）的增产收益；「增产」与「底盘」完全解耦展示，计入造价模式会在「50% 底盘 + 50% 增产」底座上乘以对数等待造价系数 1 / (1 + 0.2 × ln(天数 / 最快天数))（约 0.74~1.00），也可一键切换「不计造价」仅看绝对收益上限。', 'Rank-Up Priority evaluates R0→R1 (1 gem). Stock and Gain display pure resource strength without cost discounting; With Cost multiplies the 50/50 base by a log-wait cost factor 1 / (1 + 0.2 × ln(days / minDays)) (~0.74–1.00), and you can toggle Ignore Cost to view pure ceiling gain.') }}</p>
+        </details>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -540,6 +753,10 @@ function scoreBarColor(score: number): string {
   align-items: center;
   justify-content: space-between;
   gap: 10px 14px;
+}
+
+.pm-toolbar :deep(.pc-tabs) {
+  margin-bottom: 0;
 }
 
 .pm-ctrl-group {
