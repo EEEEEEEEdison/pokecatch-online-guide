@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import challengesData from '../../data/legend-challenges.json';
+import firstClearData from '../../data/elite-first-clear.json';
+import growthRoute from '../../data/growth-route.json';
 import {
   challengeRegion,
   initTeamIconSize,
@@ -237,6 +239,32 @@ const currentBucket = computed<DiffBucket | null>(() => {
   if (!currentBoss.value) return null;
   return getBucket(currentBoss.value, selectedDiff.value);
 });
+
+interface FirstClear {
+  builds: { id: number; r: number; t: number }[];
+  wins: number;
+  trials: number;
+  winRate: number;
+}
+const firstClear = computed(() => {
+  const boss = currentBoss.value;
+  if (!boss || selectedDiff.value === '0') return null;
+  const entry = (firstClearData as Record<string, FirstClear | null>)[`${boss.foeId}/${selectedDiff.value}`];
+  if (!entry || entry.wins * 100 <= entry.trials) return null;
+  if (onlyZeroLegend.value && !boss.elites?.[selectedDiff.value].top10.some(team => team.isZeroLegend && team.ids.join(',') === entry.builds.map(member => member.id).join(','))) return null;
+  return entry;
+});
+const standardFallback = computed(() => {
+  if (!currentBoss.value || selectedDiff.value === '0' || firstClear.value) return null;
+  return displayedTeams.value.find(team => team.winRate > 1) ?? null;
+});
+
+function firstClearCaption(member: FirstClear['builds'][number]) {
+  if (!member.t) return `R${member.r}`;
+  const pair = (growthRoute.tastePairs as Record<string, string[]>)[member.id];
+  const stats: Record<string, string> = { atk: t('物攻','Atk'), spa: t('特攻','SpA'), def: t('物防','Def'), spd: t('特防','SpD'), spe: t('速度','Spe') };
+  return `R${member.r} · +${stats[pair[0]]} ${['','10','13.4','16.2','18.4','20'][member.t]}% / −${stats[pair[1]]}`;
+}
 
 const displayedTeams = computed<ChallengeTeam[]>(() => {
   const list = currentBucket.value?.top10 || [];
@@ -506,6 +534,17 @@ const UNIVERSAL_GROUPS = computed(() => [
         </button>
       </div>
 
+      <section v-if="firstClear" class="team-row">
+        <h3>{{ t('首通优先 · 非闪配置', 'First clear · Non-Shiny squad') }}</h3>
+        <p>{{ tf('实测 {wins}/{total} 胜（{rate}%）。单次胜率超过 1% 即列入首通推荐，区域开放时可重试。', '{wins}/{total} wins ({rate}%). First-clear recommendations require over 1% observed wins. Retry while the zone is open.', { wins: firstClear.wins, total: firstClear.trials, rate: firstClear.winRate }) }}</p>
+        <TeamAvatarStrip :ids="firstClear.builds.map(member => member.id)" :names="firstClear.builds.map(member => pokeName(member.id))" :captions="firstClear.builds.map(firstClearCaption)" show-order />
+      </section>
+      <section v-else-if="standardFallback" class="team-row">
+        <h3>{{ t('首通优先 · 已验证配置', 'First clear · Verified squad') }}</h3>
+        <p>{{ tf('单次胜率 {rate}%。下方标注所用的闪光和口味。', 'Single-attempt win rate {rate}%. Shiny and Taste requirements are listed below.', { rate: standardFallback.winRate }) }}</p>
+        <TeamAvatarStrip :ids="standardFallback.ids" :names="standardFallback.ids.map(id => pokeName(id))" :captions="standardFallback.monBuilds?.map(build => trCostStr(build.lbl))" show-order />
+      </section>
+
       <!-- 当前难度详情头 -->
       <div v-if="currentBucket" class="boss-hero">
         <div class="bh-left">
@@ -545,7 +584,7 @@ const UNIVERSAL_GROUPS = computed(() => [
 
         <div class="pc-kpi-row">
           <div class="pc-kpi">
-            <div class="pc-kpi-label">{{ t('最低实测配置', 'Min Verified Build') }}</div>
+            <div class="pc-kpi-label">{{ selectedDiff === '0' ? t('最低实测配置', 'Min Verified Build') : t('常规推荐配置', 'Standard build') }}</div>
             <div class="pc-kpi-val ok bh-cost-val">{{ trCostStr(currentBucket.minCostSummary || currentBucket.minTierLabel) }}</div>
           </div>
           <div class="pc-kpi">
@@ -558,7 +597,7 @@ const UNIVERSAL_GROUPS = computed(() => [
       <!-- Top 10 列表控制栏 -->
       <div v-if="currentBucket" class="list-toolbar">
         <div class="lt-left">
-          <strong>{{ tf('最低配置 Top {n} 配队', 'Lowest-Cost Top {n} Teams', { n: displayedTeams.length }) }}</strong>
+          <strong>{{ tf('常规推荐配队（{n}）', 'Standard squads ({n})', { n: displayedTeams.length }) }}</strong>
           <span class="pc-meta">
             {{
               selectedDiff === '0'

@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, withBase } from 'vitepress';
 import pokedexFull from '../../data/pokedex-full.json';
+import growth from '../../data/growth-route.json';
 import challengesData from '../../data/legend-challenges.json';
 import metaData from '../../data/meta.json';
 import { getTypeTextColor } from '../utils/typeColor';
@@ -100,7 +101,13 @@ const STAT_META = [
 const monName = (p: { nameZh: string; nameEn?: string }) => (isEn.value ? p.nameEn || p.nameZh : p.nameZh);
 const monGenus = (p: DexEntry) => (isEn.value ? p.genusEn || '' : p.genusZh || '');
 const monFlavor = (p: DexEntry) => (isEn.value ? p.flavorEn || p.flavorZh : p.flavorZh);
-const monTaste = (p: DexEntry) => (isEn.value ? p.tasteRecEn || p.tasteRec : p.tasteRec);
+const monTaste = (p: DexEntry) => {
+  const general = isEn.value ? p.tasteRecEn || p.tasteRec : p.tasteRec;
+  const pair = (growth.tastePairs as Record<string, string[]>)[p.id];
+  if (!general || !route.path.includes('/guide/growth-route') || !pair) return general;
+  const label = (key: string) => STAT_META.find(stat => stat.key === key)![isEn.value ? 'en' : 'zh'];
+  return { ...general, role: t('养成路线', 'Growth Route'), main: `${label(pair[0])} +20%`, hate: `${label(pair[1])} −20%`, sub: '—' };
+};
 const monFormNote = (p: DexEntry) => (isEn.value ? p.formNoteEn ?? p.formNote : p.formNote);
 const monHabitats = (p: DexEntry) => (isEn.value ? (p.habitatsEn?.length ? p.habitatsEn : p.habitats) : p.habitats);
 

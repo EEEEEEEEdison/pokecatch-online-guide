@@ -18,6 +18,23 @@ npm run build:full
 
 构建输出位于 `docs/.vitepress/dist/`。
 
+## 重算养成路线
+
+在本目录运行以下命令。模拟使用上层目录的本地游戏引擎、边际收益样本和 Python SciPy。
+
+```bash
+node ../sim/analyzers/growth-first-clear.mjs
+node ../sim/analyzers/growth-first-clear.mjs --all
+node ../sim/analyzers/marginal-v4-baseline-detail.mjs
+node ../sim/analyzers/marginal-v4-parallel.mjs 16 12
+node scripts/build-growth-route.mjs
+npm run build
+```
+
+路线从满级非闪 R0 开始。每个工作日口味与周末模式各使用 28 个战斗种子，按一周内的出现比例加权。首领里程碑以到达 R5 的样本比例至少 80% 为准。精英首通配置需在 200 场验证中获胜至少 3 场。路线推进时按当时的整队配置复测，并依次检查卡带阶位。
+
+求解器按历史边际收益分批筛选下一步，用当前队伍实测候选，并比较直接升级与投入几步后解锁新形态的收益。宝石积累速度按当前地下碎片期望相对开局的比例估算，进阶后按练回满级评估战力。页面展示这组假设下的推荐顺序。
+
 ## 部署到 GitHub Pages
 
 仓库已内置 `.github/workflows/deploy.yml`：
