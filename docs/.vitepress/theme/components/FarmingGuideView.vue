@@ -7,92 +7,31 @@ import PokemonSlot from './PokemonSlot.vue';
 const activeTab = farmingTab;
 
 const SHORT_TIPS = [
-  { title: '3× 速度与精简动画', desc: '开启 3× 速度并关闭特效动画可提速；离线野怪强制转糖果（每只 +4.5 秒）' },
-  { title: '双树果叠加', desc: '兰萨果仅直钱 ×1.25（卖道具不加成）+ 凰梨果经验 ×1.25，上限 8h' },
-  { title: '升级位设伙伴', desc: '板凳位设伙伴仍享 ×1.3 经验，并按击杀数送伙伴经验糖' },
-  { title: '防离线溢出', desc: '离线单次最多升 12 级，低级建议在线带' },
-  { title: '每日额外收益', desc: '糖果工厂（每日上限 25 神奇糖果）+ 地下通道远征' }
+  { title: '3× 速度与精简动画', desc: '开启 3× 速度并关闭特效动画可提速。离线每次捕捉结算多用 4.5 秒。' },
+  { title: '双树果叠加', desc: '兰萨果使直钱 ×1.25，凰梨果使战斗经验 ×1.25。两种增益可同时生效，各最多 8 小时。' },
+  { title: '升级位设伙伴', desc: '板凳位设为伙伴仍有 ×1.3 战斗经验。伙伴还会按击杀数获得伙伴经验糖。' },
+  { title: '离线等级上限', desc: '每次离线结算中，每只宝可梦最多升 12 级。' },
+  { title: '每日额外收益', desc: '糖果工厂每天最多掉落 25 颗神奇糖果。主线挂机时也可派队伍去地下通道远征。' }
 ];
 
-interface ExpSpotCard {
-  id: string;
-  featured: boolean;
-  tag: string;
-  map: string;
-  carryIds: number[];
-  carryNames: string[];
-  carryAltIds: number[];
-  carryAltNames: string[];
-  carryCaption: string;
-  traineeCount: number;
-  expMain: string;
-  expSub: string;
-  goldMain: string;
-  goldSub: string;
-  belueMain: string;
-  belueSub: string;
-  belueZero: boolean;
-  offlineText: string;
-  stable: boolean;
-}
+const { onlineAnimStepMs, onlineFastStepMs, offlineMaxHours } = farmingData.mechanics;
+const timing = `${onlineAnimStepMs.toLocaleString('en-US')} / ${onlineFastStepMs} ms`;
+const rates = farmingData.farmingBench;
 
 function shortCarryName(name: string) {
   return name.replace(/^酋雷姆[（(](焰白酋雷姆|暗黑酋雷姆)[）)]$/, '$1');
 }
 
-const ROLE_TAG: Record<string, string> = {
-  'giant-chasm': '综合首推',
-  'giant-chasm-r5': 'V 阶闪高配',
-  'opelucid-2x4': '兼顾刷金币',
-  'opelucid-1x5': '极限带 5 只',
-  'victory-road-1x5': '单带高经验',
-  'unova-league': '纯冲经验最快',
-  'kanto-league': '离线冲级备选'
-};
-
-const expCards = computed<ExpSpotCard[]>(() =>
+const expCards = computed(() =>
   farmingData.endgameXCarryY.map((row) => {
-    // 拆分「在线直钱 / 含卖」为干净单值
-    const moneyParts = row.onlineMoney.split('/').map((s) => s.trim().replace(/\s+/g, ''));
-    const directGold = moneyParts[0] || '';
-    const sellGold = moneyParts[1] || directGold;
-
-    // 拆分「单只经验（附加括号）」为主值 + 副说明
-    const xpMatch = row.onlineXpPerY.match(/^([^（(]+)(?:[（(]([^）)]+)[）)])?/);
-    const expMain = (xpMatch?.[1] || row.onlineXpPerY).trim().replace(/\s+/g, '');
-    const expSub = (xpMatch?.[2] || '').trim().replace(/\s+/g, '');
-
-    // 拆分「离线直钱 / 经验」
-    const offParts = row.offlineSummary.split('/').map((s) => s.trim().replace(/\s+/g, ''));
-    const offlineText =
-      offParts.length >= 2 ? `离线：直钱 ${offParts[0]} · ${offParts[1]} 经验/h` : `离线：${row.offlineSummary}`;
-
-    const altIds = 'carryAltIds' in row && Array.isArray(row.carryAltIds) ? row.carryAltIds : [];
-    const altNames = 'carryAltNamesZh' in row && Array.isArray(row.carryAltNamesZh) ? row.carryAltNamesZh : [];
-    const carryCaption = 'carryCaption' in row && typeof row.carryCaption === 'string' ? row.carryCaption : '';
-    const belueMain = 'belueOnline' in row && typeof row.belueOnline === 'string' ? row.belueOnline.trim() : '0 颗';
-    const belueSub = 'belueOffline' in row && typeof row.belueOffline === 'string' ? row.belueOffline.trim() : '';
-
+    const hasDefeats = row.wipeRisk.some(({ defeats }) => defeats > 0) || row.offlineDefeats > 0;
+    const hasSkips = row.wipeRisk.some(({ skips }) => skips > 0);
     return {
-      id: row.id,
-      featured: Boolean(row.featured),
-      tag: ROLE_TAG[row.id] || row.role,
-      map: row.map,
-      carryIds: row.carryIds,
+      ...row,
       carryNames: row.carryNamesZh.map(shortCarryName),
-      carryAltIds: altIds,
-      carryAltNames: altNames.map(shortCarryName),
-      carryCaption,
-      traineeCount: row.traineeCount,
-      expMain,
-      expSub,
-      goldMain: sellGold,
-      goldSub: sellGold === directGold ? '纯战斗直钱' : `直钱 ${directGold}`,
-      belueMain,
-      belueSub,
-      belueZero: belueMain.replace(/\s+/g, '') === '0颗',
-      offlineText,
-      stable: row.wipeRisk === '0 / 0'
+      stable: !hasDefeats && !hasSkips,
+      stabilityLabel: hasDefeats ? (hasSkips ? '有败退和跳过' : '有败退') : hasSkips ? '有首领跳过' : '样本未见败退或跳过',
+      riskText: row.wipeRisk.map(({ defeats, skips, attempts }) => `${defeats} 败退、${skips} 跳过 / ${attempts} 局`).join(' · '),
     };
   })
 );
@@ -139,8 +78,15 @@ const expCards = computed<ExpSpotCard[]>(() =>
       <div class="pc-panel">
         <div class="pc-section-title" style="margin-bottom: 14px;">
           <span>带练升级推荐地图</span>
-          <span class="pc-meta">出战每只得 110%、板凳每只得 100% 经验 · 合众 0 阶 Lv.5→100 约需 7,482 万 XP</span>
+          <span class="pc-meta">出战位战斗经验 ×1.1 · 板凳位 ×1</span>
         </div>
+        <ul class="farm-notes">
+          <li>在线数值按 {{ timing }} 固定步长测算。浏览器前台还会等待战斗提示和动画。</li>
+          <li>“+糖果均分”含战斗经验与喂糖经验。“含卖金币”包含卖掉同一批城镇经验糖果的收入。喂糖和出售只能选一种。</li>
+          <li>在线败退和跳过按步长顺序展示。每档 {{ rates.onlineSeeds.length }} 组连续测试，每组 {{ rates.attemptsPerSeed }} 局。</li>
+          <li>在线固定升级位为 Lv.5。离线按 {{ rates.offlineSeeds.length }} 组 {{ offlineMaxHours }} 小时结算测算，显示等级上限扣减前的经验。每只单次最多升 {{ farmingData.mechanics.offlineMaxLevels }} 级。</li>
+          <li>主力均为 Lv.100。V 阶满口味的主力加满特攻、减物攻。</li>
+        </ul>
 
         <div class="exp-grid">
           <article
@@ -153,14 +99,14 @@ const expCards = computed<ExpSpotCard[]>(() =>
             <div class="ec-head">
               <div class="ec-head-left">
                 <span class="ec-role" :class="{ hot: c.id === 'giant-chasm' || c.id === 'giant-chasm-r5' || c.id === 'unova-league' }">
-                  {{ c.tag }}
+                  {{ c.role }}
                 </span>
                 <strong class="ec-map">{{ c.map }}</strong>
               </div>
               <div class="ec-head-pills">
                 <span class="pc-badge pc-badge-neutral">带 {{ c.traineeCount }} 只</span>
                 <span class="pc-badge" :class="c.stable ? 'pc-badge-ok' : 'pc-badge-warn'">
-                  {{ c.stable ? '0 翻车' : '偶发翻车' }}
+                  {{ c.stabilityLabel }}
                 </span>
               </div>
             </div>
@@ -176,16 +122,6 @@ const expCards = computed<ExpSpotCard[]>(() =>
                 variant="avatar"
                 size="md"
               />
-              <template v-for="(altId, aIdx) in c.carryAltIds" :key="`${c.id}-alt-${altId}`">
-                <span class="ec-or-sep">或</span>
-                <PokemonSlot
-                  :id="altId"
-                  :name="c.carryAltNames[aIdx]"
-                  :caption="c.carryCaption"
-                  variant="avatar"
-                  size="md"
-                />
-              </template>
               <div class="ec-bench-slot" :title="`其余 ${c.traineeCount} 个空位放入待升级宝可梦`">
                 <span class="ec-bench-plus">+{{ c.traineeCount }}</span>
                 <span class="ec-bench-lbl">升级位</span>
@@ -196,23 +132,25 @@ const expCards = computed<ExpSpotCard[]>(() =>
             <div class="ec-kpis">
               <div class="ec-kpi">
                 <span class="ec-kpi-lbl">单只经验 /h</span>
-                <strong class="ec-kpi-val ok">{{ c.expMain }}</strong>
-                <span v-if="c.expSub" class="ec-kpi-sub">{{ c.expSub }}</span>
+                <strong class="ec-kpi-val ok">{{ c.onlineXpPerY }}</strong>
+                <span v-if="c.onlineXpWithCandy" class="ec-kpi-sub">+糖果均分 {{ c.onlineXpWithCandy }}</span>
               </div>
               <div class="ec-kpi">
                 <span class="ec-kpi-lbl">含卖金币 /h</span>
-                <strong class="ec-kpi-val">{{ c.goldMain }}</strong>
-                <span class="ec-kpi-sub">{{ c.goldSub }}</span>
+                <strong class="ec-kpi-val">{{ c.onlineMoney }}</strong>
+                <span class="ec-kpi-sub">{{ c.onlineMoney === c.onlineDirect ? '纯战斗直钱' : `直钱 ${c.onlineDirect}` }}</span>
               </div>
               <div class="ec-kpi">
                 <span class="ec-kpi-lbl">靛莓果 /h</span>
-                <strong class="ec-kpi-val" :class="c.belueZero ? 'muted' : 'belue'">{{ c.belueMain }}</strong>
-                <span v-if="c.belueSub" class="ec-kpi-sub">{{ c.belueSub }}</span>
+                <strong class="ec-kpi-val" :class="c.belueOnline === '0 颗' ? 'muted' : 'belue'">{{ c.belueOnline }}</strong>
+                <span v-if="c.belueOffline" class="ec-kpi-sub">{{ c.belueOffline }}</span>
               </div>
             </div>
 
             <div class="ec-foot">
-              <span class="pc-meta">{{ c.offlineText }}</span>
+              <span class="pc-meta">在线 {{ c.riskText }}</span>
+              <span class="pc-meta">离线 {{ c.offlineSummary }} · {{ c.offlineDefeats }} 次败退</span>
+              <span class="pc-meta">{{ c.note }}</span>
             </div>
           </article>
         </div>
@@ -224,7 +162,7 @@ const expCards = computed<ExpSpotCard[]>(() =>
       <div class="pc-panel">
         <div class="pc-section-title" style="margin-bottom: 12px;">
           <span>6 人纯刷金币小时收益排行</span>
-          <span class="pc-meta">在线列：3× 开动画 / 关动画 · 吃兰萨果仅直钱 ×1.25（卖道具不加成）</span>
+          <span class="pc-meta">按 {{ onlineFastStepMs }} ms 档含卖金币排序 · 在线列按 {{ timing }} 固定步长测算</span>
         </div>
         <div class="pc-table-wrap">
           <table class="pc-table farm-table">
@@ -232,7 +170,7 @@ const expCards = computed<ExpSpotCard[]>(() =>
               <tr>
                 <th>挂机地图</th>
                 <th>档位</th>
-                <th>步数</th>
+                <th>平均步数 / 局</th>
                 <th>在线直钱 /h</th>
                 <th>在线含卖 /h</th>
                 <th>离线直钱 /h</th>
@@ -253,9 +191,10 @@ const expCards = computed<ExpSpotCard[]>(() =>
           </table>
         </div>
         <ul class="farm-notes">
-          <li>测算基准：6 神兽队（超梦 / 阿尔宙斯 / 焰白酋雷姆 / 烈空坐 / 盖欧卡 / 固拉多），升阶上限为 R5。</li>
-          <li>城镇事件有 2 分钟全局冷却，单局不足 120 秒时隔局触发；#76 双龙馆仅 7 徽章，城镇糖果不含特大糖。</li>
-          <li>离线遇已拥有野怪强制转糖果（每只 +4.5 秒），0 野怪图 #57 银河队基地离线直钱追平 #76 双龙道馆。</li>
+          <li>队伍顺序为超梦、阿尔宙斯、焰白酋雷姆、烈空坐、盖欧卡、固拉多。主力均为 Lv.100。</li>
+          <li>满口味为 {{ farmingData.mechanics.tasteMax }} 点。烈空坐和固拉多加物攻、减特攻，其余主力加特攻、减物攻。</li>
+          <li>城镇事件相隔至少 120 秒。#76 双龙道馆按 7 枚徽章结算掉落，没有特大经验糖果。</li>
+          <li>兰萨果只增加直钱。离线捕捉每次多用 4.5 秒，速率按实际离线结算测算。</li>
         </ul>
       </div>
     </template>
@@ -265,7 +204,7 @@ const expCards = computed<ExpSpotCard[]>(() =>
       <div class="pc-panel">
         <div class="pc-section-title" style="margin-bottom: 12px;">
           <span>主线挂机刷靛莓果小时产出排行</span>
-          <span class="pc-meta">前置：本区 8 徽章 · 城镇事件 2.82% 掉率（2 分钟冷却）· 离线道具率 0.5×</span>
+          <span class="pc-meta">前置为本区 8 枚徽章 · 在线列按 {{ timing }} 固定步长测算</span>
         </div>
         <div class="pc-table-wrap">
           <table class="pc-table farm-table">
@@ -274,7 +213,7 @@ const expCards = computed<ExpSpotCard[]>(() =>
                 <th>挂机地图</th>
                 <th>档位</th>
                 <th>城镇数</th>
-                <th>在线触发率</th>
+                <th>在线城镇事件触发率</th>
                 <th>在线靛莓果 /h</th>
                 <th>离线靛莓果 /h</th>
                 <th>8h 离线期望</th>
@@ -284,7 +223,7 @@ const expCards = computed<ExpSpotCard[]>(() =>
               <tr v-for="row in farmingData.belueBerryBench" :key="`${row.map}-${row.tier}`">
                 <td><strong>{{ row.map }}</strong></td>
                 <td>{{ row.tier }}</td>
-                <td>{{ row.towns }}</td>
+                <td>{{ row.towns }} 城镇</td>
                 <td class="pc-num">{{ row.triggerRate }}</td>
                 <td class="pc-num"><strong>{{ row.onlineBelue }}</strong></td>
                 <td class="pc-num">{{ row.offlineBelue }}</td>
@@ -294,9 +233,10 @@ const expCards = computed<ExpSpotCard[]>(() =>
           </table>
         </div>
         <ul class="farm-notes">
-          <li>全游戏 84 章中仅这 8 张“8 徽章 + 含城镇事件”地图掉落靛莓果，普通宝箱不掉落。</li>
-          <li>#84 巨人洞窟是唯一 3 城镇地图，单次触发掉率 8.45%，效率约为其余 1 城镇地图（2.82%）的 3 倍。</li>
-          <li>#76 双龙馆、#57 银河队基地（仅 7 徽章）与 #78–83 合众联盟、#10–14 关都联盟（0 城镇）均不掉落。</li>
+          <li>表内 8 张地图的城镇事件可掉落靛莓果。普通宝箱无靛莓果。</li>
+          <li>持有本区 8 枚徽章并解锁雾莲果后，每个城镇事件的靛莓果掉落率约为 {{ (rates.belueChance * 100).toFixed(2) }}%。#84 的 3 个城镇都触发时，至少掉 1 颗的概率约为 {{ (rates.belueAnyChasm * 100).toFixed(2) }}%。</li>
+          <li>在线触发率按有城镇事件的生成局数计算。产量按实测到达的城镇道具节点估算，离线道具掉落率为在线的 {{ farmingData.mechanics.offlineItemRate * 100 }}%。</li>
+          <li>队伍与满口味配置同刷金币表。离线一列按 {{ offlineMaxHours }} 小时结算测算。</li>
         </ul>
       </div>
 
@@ -402,16 +342,6 @@ const expCards = computed<ExpSpotCard[]>(() =>
   gap: 8px;
 }
 
-.ec-or-sep {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 2px;
-  font-size: var(--pc-fs-xs);
-  font-weight: 700;
-  color: var(--pc-muted);
-}
-
 .ec-bench-slot {
   min-width: 78px;
   padding: 6px 12px;
@@ -496,9 +426,8 @@ const expCards = computed<ExpSpotCard[]>(() =>
 .ec-foot {
   padding-top: 8px;
   border-top: 1px solid var(--pc-border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
+  gap: 4px;
 }
 
 .farm-notes {
@@ -510,6 +439,10 @@ const expCards = computed<ExpSpotCard[]>(() =>
   font-size: var(--pc-fs-xs);
   line-height: 1.6;
   color: var(--pc-muted);
+}
+
+.farm-notes + .exp-grid {
+  margin-top: 14px;
 }
 
 .farm-tips-fold {
