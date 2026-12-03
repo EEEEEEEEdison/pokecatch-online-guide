@@ -33,6 +33,7 @@ interface NodeKpi {
 interface PrerequisiteMon {
   id: number;
   nameZh: string;
+  modes?: string[];
 }
 
 interface Prerequisites {
@@ -142,27 +143,90 @@ interface RouteStage {
 
 const data = growthRouteData as any;
 const prerequisites = data.prerequisites as Prerequisites | undefined;
+const PREREQ_STORAGE_KEY = 'pco-growth-prereq-lv100-v1';
+const markedPrereqIds = ref<Set<number>>(new Set());
+const hideMarkedPrereq = ref(false);
+
+function prereqModesOf(member: PrerequisiteMon, groupKey: string): string[] {
+  if (member.modes?.length) return member.modes;
+  return groupKey === 'bench' ? ['tower'] : [];
+}
+
+function prereqModeLabel(mode: string): string {
+  const names: Record<string, [string, string]> = {
+    ug: ['地下通道', 'Underground'],
+    candy: ['糖果工厂', 'Candy Factory'],
+    bloc: ['方块首领', 'Block Boss'],
+    open: ['开局过关', 'Opening Clear'],
+    tower: ['对战塔', 'Battle Tower']
+  };
+  const pair = names[mode];
+  return pair ? pair[Number(isEn.value)] : mode;
+}
+
+function isPrereqMarked(id: number): boolean {
+  return markedPrereqIds.value.has(id);
+}
+
+function saveMarkedPrereqs(next: Set<number>) {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(PREREQ_STORAGE_KEY, JSON.stringify([...next]));
+  } catch {
+    // ignore storage errors in private mode
+  }
+}
+
+function togglePrereqMark(id: number) {
+  const next = new Set(markedPrereqIds.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  markedPrereqIds.value = next;
+  saveMarkedPrereqs(next);
+}
+
+function clearPrereqMarks() {
+  const next = new Set<number>();
+  markedPrereqIds.value = next;
+  saveMarkedPrereqs(next);
+}
+
+const markedRegularCount = computed(() =>
+  (prerequisites?.regularIds ?? []).filter(m => markedPrereqIds.value.has(m.id)).length
+);
+const markedTotalCount = computed(() => {
+  if (!prerequisites) return 0;
+  const all = [...prerequisites.regularIds, ...prerequisites.legendIds, ...prerequisites.benchLegendIds];
+  return all.filter(m => markedPrereqIds.value.has(m.id)).length;
+});
+const prereqTotalCount = computed(() =>
+  prerequisites ? prerequisites.regularCount + prerequisites.legendCount + prerequisites.benchLegendCount : 0
+);
+
 const prerequisiteGroups = computed(() => prerequisites ? [
   {
     key: 'regular',
     title: isEn.value
       ? `Regular Pokémon · Train to Lv. 100 (${prerequisites.regularCount})`
       : `常规宝可梦 · 需提前练满 Lv.100（${prerequisites.regularCount} 只）`,
-    members: prerequisites.regularIds
+    members: prerequisites.regularIds,
+    markedCount: prerequisites.regularIds.filter(m => markedPrereqIds.value.has(m.id)).length
   },
   {
     key: 'legend',
     title: isEn.value
       ? `Legendary and Mythical Pokémon · Caught at Lv. 100 (${prerequisites.legendCount} starters)`
       : `传说与幻兽 · 实捕即 Lv.100（${prerequisites.legendCount} 只上阵）`,
-    members: prerequisites.legendIds
+    members: prerequisites.legendIds,
+    markedCount: prerequisites.legendIds.filter(m => markedPrereqIds.value.has(m.id)).length
   },
   {
     key: 'bench',
     title: isEn.value
       ? `Zero-to-All Legendaries · Battle Tower Bench (${prerequisites.benchLegendCount})`
       : `从零神兽满级板凳 · 参与对战塔（${prerequisites.benchLegendCount} 只）`,
-    members: prerequisites.benchLegendIds
+    members: prerequisites.benchLegendIds,
+    markedCount: prerequisites.benchLegendIds.filter(m => markedPrereqIds.value.has(m.id)).length
   }
 ] : []);
 const pIndex = pokemonIndex as Record<string, { num: number; nameZh: string; nameEn?: string }>;
@@ -1074,6 +1138,17 @@ function onNodeClick(node: TrackNode) {
 }
 
 onMounted(() => {
+  try {
+    const saved = window.localStorage.getItem(PREREQ_STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) {
+        markedPrereqIds.value = new Set(parsed.filter((v): v is number => typeof v === 'number' && Number.isFinite(v)));
+      }
+    }
+  } catch {
+    // ignore invalid storage payload
+  }
   updateScrollHints();
   document.addEventListener('pointerdown', closePickersOnOutside);
   window.addEventListener('resize', updateScrollHints);
@@ -1152,22 +1227,90 @@ onUnmounted(() => {
             ? `Train ${prerequisites.regularCount} regular Pokémon to Lv. 100. Catch ${prerequisites.legendCount + prerequisites.benchLegendCount} at Lv. 100 (${prerequisites.legendCount} starters, ${prerequisites.benchLegendCount} Battle Tower reserves). All others start at Lv. 1.`
             : `先练满 ${prerequisites.regularCount} 只常规宝可梦。实捕即 Lv.100 的传说与形态共 ${prerequisites.legendCount + prerequisites.benchLegendCount} 只（${prerequisites.legendCount} 只上阵、${prerequisites.benchLegendCount} 只对战塔板凳）。其余默认 Lv.1。` }}
         </span>
+        <span v-if="markedTotalCount > 0" class="gr-prereq-progress">
+          {{ isEn
+            ? `Lv. 100 Marked: ${markedRegularCount}/${prerequisites.regularCount} Regular`
+            : `已标满级：${markedRegularCount}/${prerequisites.regularCount} 常规` }}<template v-if="markedTotalCount > markedRegularCount">
+            {{ isEn ? ` · ${markedTotalCount}/${prereqTotalCount} Total` : ` · 总 ${markedTotalCount}/${prereqTotalCount}` }}
+          </template>
+        </span>
         <span class="gr-prereq-toggle gr-prereq-expand">{{ isEn ? 'Expand ▾' : '展开 ▾' }}</span>
         <span class="gr-prereq-toggle gr-prereq-collapse">{{ isEn ? 'Collapse ▴' : '收起 ▴' }}</span>
       </summary>
-      <section v-for="group in prerequisiteGroups" :key="group.key" class="gr-prereq-group">
-        <h3>{{ group.title }}</h3>
-        <div class="gr-team-grid gr-prereq-grid">
+      <div class="gr-prereq-toolbar">
+        <span class="gr-prereq-hint">
+          {{ isEn
+            ? 'Click any card to mark it as Lv. 100 (saved locally). Click "i" for Pokédex details.'
+            : '点击宝可梦卡片可标记「已练到 Lv.100」（自动保存在本地）；点左上角「i」可查看图鉴。' }}
+        </span>
+        <div class="gr-prereq-actions">
           <button
-            v-for="member in group.members"
-            :key="member.id"
             type="button"
-            class="gr-mon-card"
-            @click="openQuickDex(member.id)"
+            class="gr-prereq-action"
+            :class="{ 'is-active': hideMarkedPrereq }"
+            :aria-pressed="hideMarkedPrereq"
+            @click="hideMarkedPrereq = !hideMarkedPrereq"
           >
-            <span class="gr-mon-sprite"><img :src="spriteUrl(member.id)" alt="" loading="lazy" /></span>
-            <strong class="gr-mon-name">{{ monDisplayName(member.id, member.nameZh) }}</strong>
+            {{ isEn ? 'Hide Marked' : '仅看未练' }}
           </button>
+          <button
+            v-if="markedTotalCount > 0"
+            type="button"
+            class="gr-prereq-action"
+            @click="clearPrereqMarks"
+          >
+            {{ isEn ? 'Clear Marks' : '清空标记' }}
+          </button>
+        </div>
+      </div>
+      <section v-for="group in prerequisiteGroups" :key="group.key" class="gr-prereq-group">
+        <div class="gr-prereq-group-head">
+          <h3>{{ group.title }}</h3>
+          <span class="gr-prereq-group-stat">
+            {{ isEn
+              ? `${group.markedCount}/${group.members.length} Lv. 100`
+              : `已标 ${group.markedCount}/${group.members.length}` }}
+          </span>
+        </div>
+        <p
+          v-if="hideMarkedPrereq && group.markedCount >= group.members.length"
+          class="gr-prereq-all-done"
+        >
+          {{ isEn ? 'All Pokémon in this group are marked Lv. 100.' : '本组已全部标记为 Lv.100。' }}
+        </p>
+        <div v-else class="gr-team-grid gr-prereq-grid">
+          <div
+            v-for="member in (hideMarkedPrereq ? group.members.filter(m => !isPrereqMarked(m.id)) : group.members)"
+            :key="member.id"
+            class="gr-prereq-item"
+            :class="{ 'is-marked': isPrereqMarked(member.id) }"
+          >
+            <button
+              type="button"
+              class="gr-mon-card gr-prereq-card"
+              :aria-pressed="isPrereqMarked(member.id)"
+              @click="togglePrereqMark(member.id)"
+            >
+              <span class="gr-prereq-check" aria-hidden="true">{{ isPrereqMarked(member.id) ? '✓' : '' }}</span>
+              <span class="gr-mon-sprite"><img :src="spriteUrl(member.id)" alt="" loading="lazy" /></span>
+              <strong class="gr-mon-name">{{ monDisplayName(member.id, member.nameZh) }}</strong>
+              <span class="gr-prereq-modes">
+                <span
+                  v-for="mode in prereqModesOf(member, group.key)"
+                  :key="mode"
+                  class="gr-prereq-mode"
+                  :class="`gr-purpose-${mode}`"
+                >{{ prereqModeLabel(mode) }}</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              class="gr-prereq-dex"
+              :title="isEn ? 'Pokédex' : '查看图鉴'"
+              :aria-label="isEn ? `Pokédex: ${monDisplayName(member.id, member.nameZh)}` : `查看${monDisplayName(member.id, member.nameZh)}图鉴`"
+              @click="openQuickDex(member.id)"
+            >i</button>
+          </div>
         </div>
       </section>
     </details>
@@ -2091,19 +2234,193 @@ onUnmounted(() => {
   display: none;
 }
 
+.gr-prereq-progress {
+  padding: 2px 8px;
+  border-radius: var(--pc-r-pill);
+  background: var(--pc-ok-bg);
+  color: var(--pc-ok);
+  font-size: var(--pc-fs-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .gr-prereq-toggle {
   margin-left: auto;
   color: var(--vp-c-brand-1);
   white-space: nowrap;
 }
 
-.gr-prereq-group > h3 {
+.gr-prereq-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: var(--pc-r-md);
+  background: var(--vp-c-bg-soft);
+  border: 1px solid var(--pc-border);
+  font-size: var(--pc-fs-xs);
+}
+
+.gr-prereq-hint {
+  color: var(--pc-muted);
+  line-height: 1.4;
+}
+
+.gr-prereq-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gr-prereq-action {
+  padding: 3px 9px;
+  border-radius: var(--pc-r-sm);
+  border: 1px solid var(--pc-border);
+  background: var(--pc-surface);
+  color: var(--vp-c-text-1);
+  font-size: var(--pc-fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s var(--pc-ease), background 0.16s var(--pc-ease), color 0.16s var(--pc-ease);
+}
+
+.gr-prereq-action:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
+
+.gr-prereq-action.is-active {
+  border-color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+}
+
+.gr-prereq-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
   margin: 14px 0 6px;
+}
+
+.gr-prereq-group-head > h3 {
+  margin: 0;
   font-size: var(--pc-fs-sm);
 }
 
+.gr-prereq-group-stat {
+  font-size: var(--pc-fs-xs);
+  font-weight: 600;
+  color: var(--pc-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.gr-prereq-all-done {
+  margin: 4px 0 8px;
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-ok);
+  font-weight: 600;
+}
+
 .gr-prereq-grid {
-  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+}
+
+.gr-prereq-item {
+  position: relative;
+  display: flex;
+}
+
+.gr-prereq-card {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 10px 6px 8px;
+  cursor: pointer;
+  position: relative;
+}
+
+.gr-prereq-check {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--pc-border);
+  background: var(--pc-surface);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  transition: background 0.16s var(--pc-ease), border-color 0.16s var(--pc-ease);
+}
+
+.gr-prereq-item.is-marked .gr-prereq-card {
+  border-color: var(--pc-ok);
+  background: color-mix(in srgb, var(--pc-ok-bg) 52%, var(--pc-card-bg));
+}
+
+.gr-prereq-item.is-marked .gr-prereq-check {
+  border-color: var(--pc-ok);
+  background: var(--pc-ok);
+}
+
+.gr-prereq-item.is-marked .gr-mon-sprite img {
+  opacity: 0.85;
+}
+
+.gr-prereq-dex {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--pc-border);
+  background: var(--pc-surface);
+  color: var(--pc-muted);
+  font-size: 11px;
+  font-weight: 700;
+  font-style: italic;
+  font-family: Georgia, serif;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.72;
+  transition: opacity 0.16s var(--pc-ease), border-color 0.16s var(--pc-ease), color 0.16s var(--pc-ease);
+}
+
+.gr-prereq-dex:hover {
+  opacity: 1;
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
+
+.gr-prereq-modes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.gr-prereq-mode {
+  padding: 1px 5px;
+  border-radius: var(--pc-r-pill);
+  font-size: 10.5px;
+  line-height: 1.35;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .gr-kpi {
@@ -2777,6 +3094,7 @@ onUnmounted(() => {
 .gr-purpose-ug { color: var(--vp-c-indigo-1); background: var(--vp-c-indigo-soft); }
 .gr-purpose-candy { color: var(--pc-purple); background: var(--pc-purple-bg); }
 .gr-purpose-bloc { color: var(--pc-ok); background: var(--pc-ok-bg); }
+.gr-purpose-open { color: var(--pc-warn); background: var(--pc-warn-bg); }
 .gr-purpose-tower { color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
 .gr-purpose-relevel { color: var(--pc-purple); background: var(--pc-purple-bg); }
 .gr-purpose-elite { color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
