@@ -125,6 +125,7 @@ const teamCards: HomeCard[] = [
 ];
 
 const growthCards: HomeCard[] = [
+  /* 暂隐藏待校准栏目：养成路线 / 口味优先 / 进阶优先 / 属性强度
   {
     spriteId: 649,
     accent: '#B7B7CE',
@@ -138,6 +139,7 @@ const growthCards: HomeCard[] = [
     featured: true,
     previewIds: [646, 487, 473, 604]
   },
+  */
   {
     spriteId: 132,
     accent: '#A98FF3',
@@ -148,7 +150,8 @@ const growthCards: HomeCard[] = [
     descEn: 'Non-legendary Shiny priority across 4 endgame modes, separating breeding, fossils, and fixed spawns.',
     metaZh: '二维象限 · 刷闪成本分级',
     metaEn: '2D Matrix · Shiny Cost'
-  },
+  }
+  /*
   {
     spriteId: 384,
     accent: '#7AC74C',
@@ -182,6 +185,7 @@ const growthCards: HomeCard[] = [
     metaZh: '18 属性 · 377 终极形态',
     metaEn: '18 Types · 377 Finals'
   }
+  */
 ];
 
 const dataCards: HomeCard[] = [
@@ -241,8 +245,8 @@ const versionLabel = computed(() =>
         <p class="home-sub">
           {{
             t(
-              '基于完整战斗模拟的地区开荒、终局养成路线、全神兽攻略与 728 项互动图鉴。',
-              'Simulation-verified progression teams, endgame growth routes, full legendary guides, and a 728-entry interactive Pokédex.'
+              '基于完整战斗模拟的地区开荒、异色推荐、全神兽攻略与 728 项互动图鉴。',
+              'Simulation-verified progression teams, Shiny priority, full legendary guides, and a 728-entry interactive Pokédex.'
             )
           }}
         </p>
@@ -321,14 +325,14 @@ const versionLabel = computed(() =>
       </div>
     </section>
 
-    <!-- 优先养成：补齐养成路线共 5 项，3 列 Bento（首卡占 2 列 = 2+1 / 1+1+1 完美满行） -->
+    <!-- 优先养成 -->
     <section class="home-group">
       <div class="home-group-head">
         <span class="home-group-bar" />
         <h2 class="home-group-title">{{ t('优先养成', 'Priority & Tiers') }}</h2>
         <span class="home-group-count">{{ growthCards.length }}</span>
       </div>
-      <div class="home-bento-3">
+      <div :class="growthCards.length === 1 ? 'home-bento-1' : 'home-bento-3'">
         <a
           v-for="c in growthCards"
           :key="c.link"
@@ -682,6 +686,12 @@ const versionLabel = computed(() =>
 .home-bento-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.home-bento-1 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
