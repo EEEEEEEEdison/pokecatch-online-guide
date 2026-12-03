@@ -403,16 +403,35 @@ function isFrontierZeroShiny(team: ChallengeTeam): boolean {
 function matchesBoxBuild(ids: number[], builds?: MonBuild[]): boolean {
   return ids.every((id, index) => {
     const constraints = memberConstraints[id];
+    if (constraints?.missing) return false;
     return !(constraints?.noShiny && builds?.[index]?.s === 1) && !(constraints?.noTaste && (builds?.[index]?.t ?? 0) > 0);
   });
 }
 
-function isVariantAllowed(sq: ChallengeSquad, v: SquadVariant): boolean {
-  if (onlyZeroShiny.value && !v.isZeroShiny) return false;
-  if (onlyZeroTaste.value && !isZeroTaste(v)) return false;
-  if (onlyZeroRank.value && !isZeroRank(v)) return false;
-  if (onlySteady80.value && v.winRate < 80) return false;
-  return matchesBoxBuild(sq.ids, v.monBuilds);
+const activeQuickFilters = computed(() => ({
+  zeroShiny: onlyZeroShiny.value,
+  zeroTaste: onlyZeroTaste.value,
+  zeroRank: onlyZeroRank.value,
+  zeroLegend: onlyZeroLegend.value,
+  steady80: onlySteady80.value
+}));
+
+type QuickFilters = typeof activeQuickFilters.value;
+
+function matchesQuickFilters(build: SquadVariant | ChallengeTeam, zeroLegend: boolean | undefined, filters: QuickFilters): boolean {
+  if (filters.zeroLegend && !zeroLegend) return false;
+  if (filters.zeroShiny && !('isZeroShiny' in build ? build.isZeroShiny : isFrontierZeroShiny(build))) return false;
+  if (filters.zeroTaste && !isZeroTaste(build)) return false;
+  if (filters.zeroRank && !isZeroRank(build)) return false;
+  return !filters.steady80 || build.winRate >= 80;
+}
+
+function isVariantAllowed(squad: ChallengeSquad, variant: SquadVariant, filters: QuickFilters): boolean {
+  return matchesQuickFilters(variant, squad.isZeroLegend, filters) && matchesBoxBuild(squad.ids, variant.monBuilds);
+}
+
+function isFrontierTeamAllowed(team: ChallengeTeam, filters: QuickFilters): boolean {
+  return matchesQuickFilters(team, team.isZeroLegend, filters) && matchesBoxBuild(team.ids, team.monBuilds);
 }
 
 interface ResolvedSquadRow {
@@ -431,11 +450,10 @@ const bestFrontierCompKey = computed(() => {
 const resolvedSquads = computed<ResolvedSquadRow[]>(() => {
   const squads = currentBucket.value?.squads || [];
   const rows: ResolvedSquadRow[] = [];
+  const filters = activeQuickFilters.value;
 
   for (const sq of squads) {
-    if (onlyZeroLegend.value && !sq.isZeroLegend) continue;
-    if (sq.ids.some((id) => memberConstraints[id]?.missing)) continue;
-    const eligible = sq.variants.filter((v) => isVariantAllowed(sq, v));
+    const eligible = sq.variants.filter((v) => isVariantAllowed(sq, v, filters));
     if (!eligible.length) continue;
 
     const manualIdx = selectedVariantIdx[sq.compKey];
@@ -481,7 +499,7 @@ const squadStats = computed(() => {
   return { total, zeroShiny, zeroTaste, zeroRank, zeroLegend, steady80, maxWinRate };
 });
 
-const filterStats = computed(() => {
+const bucketFilterStats = computed(() => {
   if (effectiveViewMode.value === 'squads') return squadStats.value;
   const teams = currentBucket.value?.top10 || [];
   return {
@@ -493,18 +511,26 @@ const filterStats = computed(() => {
   };
 });
 
+const filterStats = computed(() => {
+  const counts = { zeroShiny: 0, zeroTaste: 0, zeroRank: 0, zeroLegend: 0, steady80: 0 };
+  const squads = currentBucket.value?.squads ?? [];
+  const teams = currentBucket.value?.top10 ?? [];
+  const active = activeQuickFilters.value;
+
+  for (const key of Object.keys(counts) as (keyof QuickFilters)[]) {
+    const filters = { ...active, [key]: true };
+    counts[key] = effectiveViewMode.value === 'squads'
+      ? squads.filter((squad) => squad.variants.some((variant) => isVariantAllowed(squad, variant, filters))).length
+      : teams.filter((team) => isFrontierTeamAllowed(team, filters)).length;
+  }
+  return counts;
+});
+
 // 兼容首通总榜视图（及普通难度）
 const displayedFrontierTeams = computed<ChallengeTeam[]>(() => {
   const list = currentBucket.value?.top10 || [];
-  return list.filter((tm) => {
-    if (onlyZeroLegend.value && !tm.isZeroLegend) return false;
-    if (onlyZeroShiny.value && !isFrontierZeroShiny(tm)) return false;
-    if (onlyZeroTaste.value && !isZeroTaste(tm)) return false;
-    if (onlyZeroRank.value && !isZeroRank(tm)) return false;
-    if (onlySteady80.value && tm.winRate < 80) return false;
-    if (tm.ids.some((id) => memberConstraints[id]?.missing)) return false;
-    return matchesBoxBuild(tm.ids, tm.monBuilds);
-  });
+  const filters = activeQuickFilters.value;
+  return list.filter((team) => isFrontierTeamAllowed(team, filters));
 });
 
 function selectVariant(compKey: string, variantIdx: number) {
@@ -563,22 +589,11 @@ function compactBucketCost(bucket?: DiffBucket | null): string {
   if (!bucket) return '-';
   const top = bucket.top10?.[0];
   if (top?.monBuilds?.length) {
-    const ranks = top.monBuilds.reduce((acc, b) => acc + (b.r || 0), 0);
-    const shinies = top.monBuilds.filter((b) => b.s === 1).length;
-    const opened = top.monBuilds.filter((b) => (b.t || 0) > 0).length;
-    const blocs = top.monBuilds.reduce((acc, b) => acc + Math.max(0, (b.t || 0) - 1), 0);
-    if (isEn.value) {
-      if (ranks === 0 && shinies === 0 && opened === 0) return 'All Bare R0';
-      if (ranks > 0) return shinies > 0 ? `${ranks}R · ${shinies}S` : `${ranks}R · 0S`;
-      if (shinies > 0) return blocs > 0 ? `R0 · ${shinies}S · ${blocs}c` : opened > 0 ? `R0 · ${shinies}S · Nat.` : `R0 · ${shinies}S`;
-      if (blocs === 0) return `R0 · ${opened} Nat.`;
-      return `R0 · ${opened}T (${blocs}c)`;
-    }
-    if (ranks === 0 && shinies === 0 && opened === 0) return '全员裸 R0';
-    if (ranks > 0) return shinies > 0 ? `共${ranks}阶·${shinies}闪` : `共${ranks}阶·0闪`;
-    if (shinies > 0) return blocs > 0 ? `0阶·${shinies}闪·${blocs}颗` : opened > 0 ? `0阶·${shinies}闪·天然味` : `0阶·${shinies}闪`;
-    if (blocs === 0) return `0阶·${opened}天然味`;
-    return `0阶·${opened}味(${blocs}颗)`;
+    const ranks = top.monBuilds.reduce((total, member) => total + member.r, 0);
+    const shinies = top.monBuilds.filter((member) => member.s === 1).length;
+    const opened = top.monBuilds.filter((member) => member.t > 0).length;
+    if (ranks === 0 && shinies === 0 && opened === 0) return t('全员裸 R0', 'All Bare R0');
+    return t(`${ranks > 0 ? '共' : ''}${ranks}阶·${shinies}闪·${opened}味`, `${ranks}R·${shinies}S·${opened}T`);
   }
   return trCostStr(bucket.minTierLabel || '-');
 }
@@ -738,7 +753,7 @@ const UNIVERSAL_GROUPS = computed(() => [
             <img :src="spriteUrl(b.foeId)" :alt="pokeName(b.foeId, b.nameZh)" width="40" height="40" class="bg-sprite" loading="lazy" />
             <div class="bg-info">
               <strong class="bg-name">{{ pokeName(b.foeId, b.nameZh) }}</strong>
-              <span class="pc-meta">
+              <span class="pc-meta bg-meta">
                 {{ regionName(b.region) }}
                 <template v-if="b.hasElite">
                   · E1 {{ compactBucketCost(b.elites?.['1']) }}
@@ -866,35 +881,37 @@ const UNIVERSAL_GROUPS = computed(() => [
               selectedDiff === '0'
                 ? t('不限传说 · 全员裸面板 R0 实测', 'Unlimited Legendaries · All Bare R0')
                 : effectiveViewMode === 'squads'
-                  ? t('每卡独立 6 人阵容，卡内切换 100 局实测低配 / 0 闪 / 稳过档', 'Unique 6-mon squads · switch 100-run verified tiers inside each card')
+                  ? t('每卡独立 6 人阵容，卡内切换 100 局实测低配 / 0 闪 / 0 味 / 稳过档', 'Unique 6-mon squads · switch 100-run verified tiers (0-Shiny / 0-Taste / ≥80%)')
                   : t('按全局首通成本从低到高排列，实测胜率逐档提高', 'Ordered by lowest global first-clear cost with strictly rising win rate')
             }}
           </span>
         </div>
 
         <div class="lt-right">
-          <label v-if="filterStats.zeroShiny > 0" class="filter-chip" :class="{ active: onlyZeroShiny }">
-            <input v-model="onlyZeroShiny" type="checkbox" />
-            <span>{{ tf('0 异色 ({n})', '0-Shiny ({n})', { n: filterStats.zeroShiny }) }}</span>
-          </label>
+          <template v-if="selectedDiff !== '0'">
+            <label v-if="bucketFilterStats.zeroShiny > 0 || onlyZeroShiny" class="filter-chip" :class="{ active: onlyZeroShiny }">
+              <input v-model="onlyZeroShiny" type="checkbox" :disabled="!onlyZeroShiny && filterStats.zeroShiny === 0" />
+              <span>{{ tf('0 异色 ({n})', '0-Shiny ({n})', { n: filterStats.zeroShiny }) }}</span>
+            </label>
 
-          <label v-if="filterStats.zeroTaste > 0" class="filter-chip" :class="{ active: onlyZeroTaste }">
-            <input v-model="onlyZeroTaste" type="checkbox" />
-            <span>{{ tf('0 口味 ({n})', '0-Taste ({n})', { n: filterStats.zeroTaste }) }}</span>
-          </label>
+            <label v-if="bucketFilterStats.zeroTaste > 0 || onlyZeroTaste" class="filter-chip" :class="{ active: onlyZeroTaste }">
+              <input v-model="onlyZeroTaste" type="checkbox" :disabled="!onlyZeroTaste && filterStats.zeroTaste === 0" />
+              <span>{{ tf('0 口味 ({n})', '0-Taste ({n})', { n: filterStats.zeroTaste }) }}</span>
+            </label>
 
-          <label v-if="filterStats.zeroRank > 0" class="filter-chip" :class="{ active: onlyZeroRank }">
-            <input v-model="onlyZeroRank" type="checkbox" />
-            <span>{{ tf('0 阶 R0 ({n})', '0-Rank R0 ({n})', { n: filterStats.zeroRank }) }}</span>
-          </label>
+            <label v-if="bucketFilterStats.zeroRank > 0 || onlyZeroRank" class="filter-chip" :class="{ active: onlyZeroRank }">
+              <input v-model="onlyZeroRank" type="checkbox" :disabled="!onlyZeroRank && filterStats.zeroRank === 0" />
+              <span>{{ tf('0 阶 R0 ({n})', '0-Rank R0 ({n})', { n: filterStats.zeroRank }) }}</span>
+            </label>
+          </template>
 
-          <label v-if="filterStats.zeroLegend > 0" class="filter-chip" :class="{ active: onlyZeroLegend }">
-            <input v-model="onlyZeroLegend" type="checkbox" />
+          <label v-if="bucketFilterStats.zeroLegend > 0 || onlyZeroLegend" class="filter-chip" :class="{ active: onlyZeroLegend }">
+            <input v-model="onlyZeroLegend" type="checkbox" :disabled="!onlyZeroLegend && filterStats.zeroLegend === 0" />
             <span>{{ tf('0 传说 ({n})', '0-Legend ({n})', { n: filterStats.zeroLegend }) }}</span>
           </label>
 
-          <label v-if="filterStats.steady80 > 0" class="filter-chip" :class="{ active: onlySteady80 }">
-            <input v-model="onlySteady80" type="checkbox" />
+          <label v-if="selectedDiff !== '0' && (bucketFilterStats.steady80 > 0 || onlySteady80)" class="filter-chip" :class="{ active: onlySteady80 }">
+            <input v-model="onlySteady80" type="checkbox" :disabled="!onlySteady80 && filterStats.steady80 === 0" />
             <span>{{ tf('稳过 ≥80% ({n})', '≥80% ({n})', { n: filterStats.steady80 }) }}</span>
           </label>
 
@@ -928,7 +945,7 @@ const UNIVERSAL_GROUPS = computed(() => [
         </div>
       </div>
 
-      <div v-if="bucketMembers.length" ref="memberFilterBar" class="member-filter-bar" @keydown.esc="activeMemberId = null">
+      <div v-if="selectedDiff !== '0' && bucketMembers.length" ref="memberFilterBar" class="member-filter-bar" @keydown.esc="activeMemberId = null">
         <div class="mf-head">
           <div class="mf-title-wrap">
             <span class="mf-title">{{ t('按持有情况筛选', 'Filter by Box') }}</span>
@@ -1113,9 +1130,11 @@ const UNIVERSAL_GROUPS = computed(() => [
                 <span class="pc-badge" :class="tm.winRate >= 80 ? 'pc-badge-ok' : tm.winRate >= 25 ? 'pc-badge-warn' : 'pc-badge-neutral'">
                   {{ tf('胜率 {r}%', 'Win {r}%', { r: tm.winRate }) }}
                 </span>
-                <span v-if="isFrontierZeroShiny(tm)" class="pc-tag tag-zero-shiny">{{ t('全队 0 异色', '0-Shiny') }}</span>
-                <span v-if="isZeroTaste(tm)" class="pc-tag tag-zero-taste">{{ t('全队 0 口味', '0-Taste') }}</span>
-                <span v-if="isZeroRank(tm)" class="pc-tag tag-zero-rank">{{ t('全队 R0', 'All R0') }}</span>
+                <template v-if="selectedDiff !== '0'">
+                  <span v-if="isFrontierZeroShiny(tm)" class="pc-tag tag-zero-shiny">{{ t('全队 0 异色', '0-Shiny') }}</span>
+                  <span v-if="isZeroTaste(tm)" class="pc-tag tag-zero-taste">{{ t('全队 0 口味', '0-Taste') }}</span>
+                  <span v-if="isZeroRank(tm)" class="pc-tag tag-zero-rank">{{ t('全队 R0', 'All R0') }}</span>
+                </template>
                 <span v-if="tm.isZeroLegend" class="pc-tag">{{ t('纯非传说', '0-Legend') }}</span>
                 <span class="pc-meta">{{ tf('均倒 {k} · {n} 回合', 'Avg KO {k} · {n} turns', { k: tm.avgKo, n: tm.avgTurns }) }}</span>
               </div>
@@ -1289,6 +1308,11 @@ const UNIVERSAL_GROUPS = computed(() => [
 .bg-name {
   font-size: var(--pc-fs-sm);
   color: var(--vp-c-text-1);
+}
+
+.bg-name,
+.bg-meta,
+.dt-tier {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1350,7 +1374,7 @@ const UNIVERSAL_GROUPS = computed(() => [
 .dt-tier {
   font-size: 11.5px;
   opacity: 0.85;
-  white-space: nowrap;
+  max-width: 100%;
 }
 
 .no-elite-note {
@@ -1480,7 +1504,12 @@ const UNIVERSAL_GROUPS = computed(() => [
   accent-color: var(--vp-c-brand-1);
 }
 
-.filter-chip:hover {
+.filter-chip:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.filter-chip:hover:not(:has(input:disabled)) {
   border-color: var(--vp-c-brand-1);
 }
 
