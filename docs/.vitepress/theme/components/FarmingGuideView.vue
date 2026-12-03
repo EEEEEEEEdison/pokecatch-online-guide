@@ -252,23 +252,11 @@ const expCards = computed<ExpSpotCard[]>(() =>
             </tbody>
           </table>
         </div>
-        <div class="quick-notes">
-          <span class="pc-tag">测算基准：6 神兽队（超梦 / 阿尔宙斯 / 焰白酋雷姆 / 烈空坐 / 盖欧卡 / 固拉多），升阶上限为 Rank 5（V 阶）</span>
-          <span class="pc-tag">城镇事件有 2 分钟全局冷却，单局不足 120 秒时隔局触发；#76 双龙馆仅 7 徽章，城镇糖果不含特大糖</span>
-          <span class="pc-tag">离线遇已拥有野怪强制转糖果（每只 +4.5 秒），0 野怪图 #57 银河队基地离线直钱追平 #76 双龙道馆</span>
-        </div>
-      </div>
-
-      <div class="pc-panel">
-        <div class="pc-section-title" style="margin-bottom: 12px;">
-          <span>挂机必开设置</span>
-        </div>
-        <div class="tips-grid">
-          <div v-for="tip in SHORT_TIPS" :key="tip.title" class="tip-card">
-            <strong class="tip-title">{{ tip.title }}</strong>
-            <span class="tip-desc">{{ tip.desc }}</span>
-          </div>
-        </div>
+        <ul class="farm-notes">
+          <li>测算基准：6 神兽队（超梦 / 阿尔宙斯 / 焰白酋雷姆 / 烈空坐 / 盖欧卡 / 固拉多），升阶上限为 R5。</li>
+          <li>城镇事件有 2 分钟全局冷却，单局不足 120 秒时隔局触发；#76 双龙馆仅 7 徽章，城镇糖果不含特大糖。</li>
+          <li>离线遇已拥有野怪强制转糖果（每只 +4.5 秒），0 野怪图 #57 银河队基地离线直钱追平 #76 双龙道馆。</li>
+        </ul>
       </div>
     </template>
 
@@ -305,11 +293,11 @@ const expCards = computed<ExpSpotCard[]>(() =>
             </tbody>
           </table>
         </div>
-        <div class="quick-notes">
-          <span class="pc-tag">全游戏共 84 章，仅这 8 张“8 徽章 + 含城镇事件”的地图掉落靛莓果，路上普通宝箱不掉落</span>
-          <span class="pc-tag">#84 巨人洞窟是唯一 3 城镇地图，单次触发掉率 8.45%，效率约为其余 1 城镇地图（2.82%）的 3 倍</span>
-          <span class="pc-tag">#76 双龙馆、#57 银河队基地（均仅 7 徽章）与 #78–83 合众联盟、#10–14 关都联盟（0 城镇）均不掉靛莓果</span>
-        </div>
+        <ul class="farm-notes">
+          <li>全游戏 84 章中仅这 8 张“8 徽章 + 含城镇事件”地图掉落靛莓果，普通宝箱不掉落。</li>
+          <li>#84 巨人洞窟是唯一 3 城镇地图，单次触发掉率 8.45%，效率约为其余 1 城镇地图（2.82%）的 3 倍。</li>
+          <li>#76 双龙馆、#57 银河队基地（仅 7 徽章）与 #78–83 合众联盟、#10–14 关都联盟（0 城镇）均不掉落。</li>
+        </ul>
       </div>
 
       <div class="pc-panel">
@@ -324,6 +312,17 @@ const expCards = computed<ExpSpotCard[]>(() =>
         </div>
       </div>
     </template>
+
+    <!-- 三个页签共用的挂机必开设置（默认收起） -->
+    <details class="pc-details farm-tips-fold">
+      <summary>挂机必开设置（5 项通用设置，适用于刷经验 / 刷金币 / 刷靛莓果）</summary>
+      <div class="tips-grid" style="margin-top: 12px;">
+        <div v-for="tip in SHORT_TIPS" :key="tip.title" class="tip-card">
+          <strong class="tip-title">{{ tip.title }}</strong>
+          <span class="tip-desc">{{ tip.desc }}</span>
+        </div>
+      </div>
+    </details>
   </div>
 </template>
 
@@ -502,10 +501,18 @@ const expCards = computed<ExpSpotCard[]>(() =>
   justify-content: space-between;
 }
 
-.quick-notes {
+.farm-notes {
+  margin: 12px 0 0;
+  padding-left: 18px;
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--pc-fs-xs);
+  line-height: 1.6;
+  color: var(--pc-muted);
+}
+
+.farm-tips-fold {
   margin-top: 14px;
 }
 

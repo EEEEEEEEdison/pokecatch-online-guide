@@ -3,7 +3,7 @@
  * 支持三种任务：
  * 1. kind = 'candy'       : 单个糖果工厂属性 Top 20 合法 6 人冲层队（R2 筛选排序 + R0 F1 实测收益）
  * 2. kind = 'underground' : 单个地下通道主题 Top 20 套「6 只互不重复 3+3 组队」R0 方案
- * 3. kind = 'elite'       : 单个神兽精英桶补齐 #11~#20（保留 legend-challenges.json 原有 Top 10）
+ * 3. kind = 'elite'       : 保留精英首通梯度，用稳过候选补至最多 20 项
  */
 
 import fs from 'node:fs';
@@ -751,7 +751,19 @@ async function handleEliteTop20(task) {
   const foeTypes = g.Game.DEX[spec.foeId]?.types || [];
 
   const existingSigs = new Set(existingTop10.map((t) => [...t.ids].sort((a, b) => a - b).join(',')));
-  const extras = buildExpandedEliteCandidates(spec, existingSigs);
+  const extras = [];
+  const remaining = 20 - existingTop10.length;
+  const addExtra = ids => {
+    const signature = [...ids].sort((left, right) => left - right).join(',');
+    if (!existingSigs.has(signature)) {
+      extras.push(ids);
+      existingSigs.add(signature);
+    }
+  };
+  for (const team of task.teams || []) addExtra(team.ids);
+  if (extras.length < remaining) {
+    for (const ids of buildExpandedEliteCandidates(spec, existingSigs)) addExtra(ids);
+  }
 
   const initIds = existingTop10[0]?.ids || extras[0];
   const env = {};
@@ -769,14 +781,14 @@ async function handleEliteTop20(task) {
   g.Game.gainXp = () => {};
   if (g.Adventure.tryCapture) g.Adventure.tryCapture = () => false;
 
-  const baseTierIdx = Math.min(LEGAL_LADDER.length - 1, Math.max(0, existingTop10[0]?.tierIdx ?? elite + 1));
+  const runs = task.kind === 'refine-elite' ? 25 : 10;
   const evaluated = [];
   for (const ids of extras) {
-    let tierIdx = baseTierIdx;
-    let res = evalEliteTeam(zone, spec, elite, ids, LEGAL_LADDER[tierIdx], foeTypes, 10);
+    let tierIdx = 0;
+    let res = evalEliteTeam(zone, spec, elite, ids, LEGAL_LADDER[tierIdx], foeTypes, runs);
     while (res.winRate < 80 && tierIdx < LEGAL_LADDER.length - 1) {
       tierIdx++;
-      res = evalEliteTeam(zone, spec, elite, ids, LEGAL_LADDER[tierIdx], foeTypes, 10);
+      res = evalEliteTeam(zone, spec, elite, ids, LEGAL_LADDER[tierIdx], foeTypes, runs);
     }
     evaluated.push({ ids, tierIdx, tierKey: LEGAL_LADDER[tierIdx].key, ...res });
   }
@@ -788,21 +800,15 @@ async function handleEliteTop20(task) {
       a.avgKo - b.avgKo ||
       a.avgTurns - b.avgTurns
   );
-  const topExtras = evaluated.slice(0, 10).map((item) => {
-    const v = evalEliteTeam(zone, spec, elite, item.ids, LEGAL_LADDER[item.tierIdx], foeTypes, 15);
+  const topExtras = evaluated.slice(0, remaining).map((item) => {
+    const v = runs === 25 ? item : evalEliteTeam(zone, spec, elite, item.ids, LEGAL_LADDER[item.tierIdx], foeTypes, 15);
     return { ids: item.ids, tierIdx: item.tierIdx, tierKey: item.tierKey, winRate: v.winRate };
   });
 
   const combined20 = [
-    ...existingTop10.slice(0, 10).map((t, idx) => ({
-      rank: idx + 1,
-      ids: t.ids,
-      tierIdx: t.tierIdx,
-      tierKey: t.tierKey,
-      winRate: t.winRate
-    })),
+    ...existingTop10,
     ...topExtras.map((t, idx) => ({
-      rank: 11 + idx,
+      rank: existingTop10.length + 1 + idx,
       ...t
     }))
   ];
@@ -900,64 +906,14 @@ async function handleRefineUnderground(task) {
   };
 }
 
-async function handleRefineElite(task) {
-  const { spec, elite, teams } = task;
-  const zone = g.LegendZones.ZONES.find((z) => z.id === spec.zoneId);
-  if (!zone) throw new Error(`未找到精英区域 zoneId=${spec.zoneId}`);
-  const foeTypes = g.Game.DEX[spec.foeId]?.types || [];
-
-  const initIds = teams[0]?.ids;
-  const env = {};
-  if (spec.when === 'day') env.daytime = 'day';
-  else if (spec.when === 'night') env.daytime = 'night';
-  if (spec.moon === 'full') env.time = MOON.fullMs;
-  else if (spec.moon === 'new') env.time = MOON.newMs;
-  env.weather = spec.weather || 'clear';
-
-  await eng.runOnce(
-    { mode: 'zone', target: spec.zoneId, foeId: spec.foeId, elite, team: initIds.map((id) => ({ id, level: 100, shiny: false, rank: 0, reg: spec.region })), env },
-    210000 + spec.foeId * 59 + elite * 521,
-    false
-  );
-  g.Game.gainXp = () => {};
-  if (g.Adventure.tryCapture) g.Adventure.tryCapture = () => false;
-
-  // 在统一基准练度上以 runs = 25 重测所有 20 支队伍并重排，彻底消除剥离倒挂
-  const baseTierIdx = Math.min(LEGAL_LADDER.length - 1, Math.max(0, teams[0]?.tierIdx ?? elite + 1));
-  const evaluated = [];
-  for (const tm of teams) {
-    let tierIdx = baseTierIdx;
-    let res = evalEliteTeam(zone, spec, elite, tm.ids, LEGAL_LADDER[tierIdx], foeTypes, 25);
-    while (res.winRate < 80 && tierIdx < LEGAL_LADDER.length - 1) {
-      tierIdx++;
-      res = evalEliteTeam(zone, spec, elite, tm.ids, LEGAL_LADDER[tierIdx], foeTypes, 25);
-    }
-    evaluated.push({ ids: tm.ids, tierIdx, tierKey: LEGAL_LADDER[tierIdx].key, ...res });
-  }
-  evaluated.sort(
-    (a, b) =>
-      Number(b.winRate >= 80) - Number(a.winRate >= 80) ||
-      a.tierIdx - b.tierIdx ||
-      b.winRate - a.winRate ||
-      a.avgKo - b.avgKo ||
-      a.avgTurns - b.avgTurns
-  );
-  return {
-    foeId: spec.foeId,
-    elite,
-    top20: evaluated.map((t, idx) => ({ rank: idx + 1, ids: t.ids, tierIdx: t.tierIdx, tierKey: t.tierKey, winRate: t.winRate }))
-  };
-}
-
 parentPort.on('message', async (task) => {
   try {
     let result;
     if (task.kind === 'candy') result = await handleCandyTop20(task);
     else if (task.kind === 'underground') result = await handleUndergroundTop20(task);
-    else if (task.kind === 'elite') result = await handleEliteTop20(task);
+    else if (task.kind === 'elite' || task.kind === 'refine-elite') result = await handleEliteTop20(task);
     else if (task.kind === 'refine-candy') result = await handleRefineCandy(task);
     else if (task.kind === 'refine-underground') result = await handleRefineUnderground(task);
-    else if (task.kind === 'refine-elite') result = await handleRefineElite(task);
     else throw new Error(`未知任务: ${task.kind}`);
     parentPort.postMessage({ id: task.id, ok: true, result });
   } catch (err) {

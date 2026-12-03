@@ -8,7 +8,17 @@ export default defineConfig({
   cleanUrls: true,
 
   head: [
-    ['meta', { name: 'theme-color', content: '#e14d3a' }]
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }],
+    ['meta', { name: 'theme-color', content: '#d94834' }],
+    ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
+    ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
+    [
+      'link',
+      {
+        rel: 'stylesheet',
+        href: 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap'
+      }
+    ]
   ],
 
   locales: {
@@ -147,6 +157,7 @@ export default defineConfig({
   },
 
   themeConfig: {
+    logo: '/logo.svg',
     search: {
       provider: 'local',
       options: {

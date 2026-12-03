@@ -336,6 +336,7 @@ function onDexClick() {
     v-else-if="variant === 'avatar'"
     class="ps-avatar-chip"
     :class="[`av-${size}`, { highlight }]"
+    :style="{ '--ps-accent': primaryColor }"
     :title="buddyTip ? `${displayName} · ${buddyTip}` : caption ? `${displayName} · ${caption}` : displayName"
   >
     <span v-if="slotNo" class="ps-avatar-idx">{{ slotNo }}</span>
@@ -474,18 +475,22 @@ function onDexClick() {
   padding: 12px 10px 10px;
   border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg-soft);
-  transition: border-color 0.14s ease;
+  background: var(--pc-surface);
+  box-shadow: var(--pc-shadow-xs);
+  transition: border-color 0.16s var(--pc-ease), transform 0.16s var(--pc-ease), box-shadow 0.16s var(--pc-ease);
   min-width: 0;
 }
 
 .ps-card:hover {
-  border-color: var(--vp-c-brand-1);
+  border-color: color-mix(in srgb, var(--ps-accent, var(--vp-c-brand-1)) 65%, var(--pc-border));
+  transform: translateY(-2px);
+  box-shadow: var(--pc-shadow-sm);
 }
 
 .ps-card.highlight {
   border-color: var(--vp-c-brand-1);
-  background: var(--vp-c-bg);
+  background: var(--pc-surface);
+  box-shadow: 0 0 0 1px var(--vp-c-brand-soft), var(--pc-shadow-sm);
 }
 
 .ps-card-top {
@@ -502,7 +507,7 @@ function onDexClick() {
   width: 22px;
   height: 22px;
   border-radius: var(--pc-r-sm);
-  background: var(--vp-c-bg);
+  background: var(--vp-c-bg-soft);
   border: 1px solid var(--pc-border);
   font-size: var(--pc-fs-xs);
   font-weight: 700;
@@ -552,14 +557,28 @@ function onDexClick() {
 }
 
 .ps-avatar-box {
-  width: 76px;
-  height: 76px;
+  width: 78px;
+  height: 78px;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: var(--vp-c-bg);
+  background: radial-gradient(
+    circle at 50% 56%,
+    color-mix(in srgb, var(--ps-accent, #7c8696) 20%, var(--pc-surface)) 0%,
+    color-mix(in srgb, var(--ps-accent, #7c8696) 6%, var(--vp-c-bg-soft)) 72%
+  );
+  border: 1px solid color-mix(in srgb, var(--ps-accent, #7c8696) 20%, var(--pc-border));
   margin: 2px 0 6px;
+}
+
+:global(.dark) .ps-avatar-box {
+  background: radial-gradient(
+    circle at 50% 54%,
+    color-mix(in srgb, var(--ps-accent, #94a3b8) 28%, #283348) 0%,
+    color-mix(in srgb, var(--ps-accent, #94a3b8) 8%, #161d2a) 75%
+  );
+  border-color: color-mix(in srgb, var(--ps-accent, #94a3b8) 32%, var(--pc-border));
 }
 
 .ps-sprite {
@@ -709,10 +728,22 @@ function onDexClick() {
   justify-content: center;
   padding: 4px 6px;
   border-radius: var(--pc-r-sm);
-  background: var(--vp-c-bg);
+  background: radial-gradient(
+    circle at 50% 42%,
+    color-mix(in srgb, var(--ps-accent, transparent) 12%, var(--pc-surface)) 0%,
+    var(--pc-surface) 74%
+  );
   border: 1px solid var(--pc-border);
   min-width: 50px;
-  transition: border-color 0.14s ease, background-color 0.14s ease;
+  transition: border-color 0.16s var(--pc-ease), background-color 0.16s var(--pc-ease), transform 0.16s var(--pc-ease), box-shadow 0.16s var(--pc-ease);
+}
+
+:global(.dark) .ps-avatar-chip {
+  background: radial-gradient(
+    circle at 50% 42%,
+    color-mix(in srgb, var(--ps-accent, #94a3b8) 18%, #222d40) 0%,
+    var(--pc-surface) 74%
+  );
 }
 
 .ps-avatar-chip.av-sm {
@@ -733,7 +764,9 @@ function onDexClick() {
 }
 
 .ps-avatar-chip:hover {
-  border-color: var(--vp-c-brand-1);
+  border-color: color-mix(in srgb, var(--ps-accent, var(--vp-c-brand-1)) 65%, var(--pc-border));
+  transform: translateY(-1px);
+  box-shadow: var(--pc-shadow-xs);
 }
 
 .ps-avatar-chip.highlight {

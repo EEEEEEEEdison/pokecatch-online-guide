@@ -71,7 +71,8 @@ const activeTeam = computed<BossTeam>(() =>
   teamKind.value === 'legend' ? currentBoss.value.legendTeam : currentBoss.value.nonLegendTeam
 );
 
-const activeStat = computed<TierStat>(() => activeTeam.value.tiers[tierKey.value][dayMode.value]);
+const activeWeekdayStat = computed<TierStat>(() => activeTeam.value.tiers[tierKey.value].weekday);
+const activeWeekendStat = computed<TierStat>(() => activeTeam.value.tiers[tierKey.value].weekend);
 
 const activeUniv = computed(() =>
   univKind.value === 'legend' ? data.universal.legend : data.universal.nonLegend
@@ -117,9 +118,18 @@ async function copyNames(key: string, label: string, ids: number[], names: strin
 
 <template>
   <div class="bb-wrap">
-    <!-- 顶部核心规则条 -->
-    <div class="pc-panel bb-mech-panel">
-      <div class="bb-mech-grid">
+    <!-- 顶部规则与选人铁律收进折叠条，让首领选择与 10 人配队直接进入首屏 -->
+    <details class="pc-details bb-rules-fold">
+      <summary>
+        {{
+          tf(
+            '玩法规则与选人铁律：每日 1 次 150 秒 · 10 人同时输出 · 攻速固定忽略速度（平日 {wd} 阶 / 周末 {we} 阶）',
+            'Rules & Core Tip: 1× Daily 150s · 10 Active Slots · Fixed Attack Speed ({wd} Weekday / {we} Weekend Stages)',
+            { wd: data.mechanics.weekdaySteps, we: data.mechanics.weekendSteps }
+          )
+        }}
+      </summary>
+      <div class="bb-mech-grid" style="margin-top: 12px;">
         <div class="pc-kpi">
           <div class="pc-kpi-label">{{ t('解锁与节奏', 'Unlock & Format') }}</div>
           <div class="pc-kpi-val">{{ t('每日 1 次 · 150 秒', '1× Daily · 150s') }}</div>
@@ -148,26 +158,18 @@ async function copyNames(key: string, label: string, ids: number[], names: strin
       <div class="bb-speed-note">
         <strong>{{ t('选人铁律', 'Core Rule') }}</strong>{{ t('：', ': ') }}{{
           t(
-            data.mechanics.speedNote + '传说与幻兽原版锁闪均按非闪实测，口味按图鉴推荐单味 +20%（嫌弃废攻 -20%）。',
+            data.mechanics.speedNote + '传说与幻兽按非异色实测，口味按图鉴推荐单味 +20%（嫌弃废攻 -20%）。',
             'Attack intervals are fixed (1.1s basic / 12s ×3 Ult) — Speed is ignored; pick purely by Atk/SpA, bulk, and resistances. Legendaries/Mythicals are tested Non-Shiny with +20% primary Taste.'
           )
         }}
       </div>
-    </div>
+    </details>
 
     <!-- 16 只首领快速选择网格 -->
     <div class="pc-panel">
       <div class="pc-section-title">
         <span>{{ tf('选择今日宝可方块首领（共 {n} 只轮换）', 'Select Daily Pokéblock Boss ({n} rotating)', { n: data.bosses.length }) }}</span>
         <div class="bb-controls">
-          <div class="pc-seg" role="group" :aria-label="t('切换平日或周末模式', 'Weekday / Weekend')">
-            <button type="button" class="pc-seg-btn" :class="{ active: dayMode === 'weekday' }" @click="dayMode = 'weekday'">
-              {{ t('平日单色', 'Weekday') }}
-            </button>
-            <button type="button" class="pc-seg-btn" :class="{ active: dayMode === 'weekend' }" @click="dayMode = 'weekend'">
-              {{ t('周末全色', 'Weekend') }}
-            </button>
-          </div>
           <div class="pc-seg" role="group" :aria-label="t('切换参考练度', 'Build Tier')">
             <button
               v-for="tl in data.tierLabels"
@@ -224,13 +226,6 @@ async function copyNames(key: string, label: string, ids: number[], names: strin
               <span v-for="(tp, ti) in currentBoss.types" :key="tp" class="pc-tag">{{ typeName(tp, currentBoss.typesZh[ti]) }}</span>
               <span v-if="currentBoss.hasSpread" class="pc-badge pc-badge-warn">{{ t('含全队 AOE', 'Has Party AOE') }}</span>
               <span v-else class="pc-badge pc-badge-ok">{{ t('纯单体点名', 'Single-Target Only') }}</span>
-              <button
-                type="button"
-                class="bb-dex-pill"
-                @click="openQuickDex(currentBoss.bossId)"
-              >
-                {{ t('图鉴 ↗', 'Dex ↗') }}
-              </button>
             </div>
             <div class="bb-moves-line">
               <span class="pc-meta">{{ t('固定 3 招：', 'Moves: ') }}</span>
@@ -251,16 +246,19 @@ async function copyNames(key: string, label: string, ids: number[], names: strin
 
         <div class="pc-kpi-row">
           <div class="pc-kpi">
-            <div class="pc-kpi-label">{{ dayMode === 'weekday' ? t('平日推进阶段', 'Weekday Stage') : t('周末推进阶段', 'Weekend Stage') }}</div>
-            <div class="pc-kpi-val ok">{{ tf('第 {s} 阶', 'Stage {s}', { s: activeStat.step }) }}</div>
+            <div class="pc-kpi-label">{{ t('平日单色', 'Weekday') }}</div>
+            <div class="pc-kpi-val ok">{{ tf('第 {s} 阶', 'Stage {s}', { s: activeWeekdayStat.step }) }}</div>
+            <div class="pc-meta">{{ tf('{g} 颗 / {r} 彩虹', '{g} / {r} Rainbow', { g: activeWeekdayStat.got, r: activeWeekdayStat.rb }) }}</div>
           </div>
           <div class="pc-kpi">
-            <div class="pc-kpi-label">{{ t('单色 / 彩虹方块', 'Blocks / Rainbow') }}</div>
-            <div class="pc-kpi-val">{{ tf('{g} 颗 / {r} 彩虹', '{g} / {r} Rainbow', { g: activeStat.got, r: activeStat.rb }) }}</div>
+            <div class="pc-kpi-label">{{ t('周末全色', 'Weekend') }}</div>
+            <div class="pc-kpi-val">{{ tf('第 {s} 阶', 'Stage {s}', { s: activeWeekendStat.step }) }}</div>
+            <div class="pc-meta">{{ tf('{g} 颗 / {r} 彩虹', '{g} / {r} Rainbow', { g: activeWeekendStat.got, r: activeWeekendStat.rb }) }}</div>
           </div>
           <div class="pc-kpi">
             <div class="pc-kpi-label">{{ t('150s 总伤害', '150s Total Damage') }}</div>
-            <div class="pc-kpi-val">{{ activeStat.dmg.toLocaleString() }}</div>
+            <div class="pc-kpi-val">{{ activeWeekdayStat.dmg.toLocaleString() }}</div>
+            <div class="pc-meta">{{ tf('平均存活 {s}s', 'Avg {s}s', { s: activeWeekdayStat.durSec }) }}</div>
           </div>
         </div>
       </div>
@@ -319,17 +317,17 @@ async function copyNames(key: string, label: string, ids: number[], names: strin
               <td>{{ activeTeam.tiers[tl.key].weekday.got }} / <strong>{{ activeTeam.tiers[tl.key].weekday.rb }} {{ t('彩虹', 'Rainbow') }}</strong></td>
               <td>{{ tf('第 {s} 阶', 'Stage {s}', { s: activeTeam.tiers[tl.key].weekend.step }) }}</td>
               <td>{{ activeTeam.tiers[tl.key].weekend.got }} / <strong>{{ activeTeam.tiers[tl.key].weekend.rb }} {{ t('彩虹', 'Rainbow') }}</strong></td>
-              <td>{{ activeTeam.tiers[tl.key][dayMode].durSec }}s</td>
+              <td>{{ activeTeam.tiers[tl.key].weekday.durSec }}s</td>
             </tr>
           </tbody>
         </table>
       </div>
     </div>
 
-    <!-- 全 16 首领通用 10 人懒人队 -->
+    <!-- 全 16 首领通用队 -->
     <div class="pc-panel">
       <div class="pc-section-title">
-        <span>{{ t('全 16 首领通用 10 人懒人通刷队（不想每天换队可常驻）', 'Universal 10-Mon Team for All 16 Bosses (No Daily Swap)') }}</span>
+        <span>{{ t('全 16 首领通用队（免每日换队）', 'Universal 10-Mon Team (No Daily Swap)') }}</span>
         <div class="bb-controls">
           <div class="pc-seg" role="group" :aria-label="t('切换通用队类型', 'Universal Team Type')">
             <button type="button" class="pc-seg-btn" :class="{ active: univKind === 'legend' }" @click="univKind = 'legend'">

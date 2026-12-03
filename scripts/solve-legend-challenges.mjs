@@ -10,10 +10,12 @@ import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { createEngine } from '../../sim/core/engine.mjs';
 import { getGlobalLegendBossSpecs } from '../../sim/core/pools.mjs';
+import { ELITE_RULE } from './elite-frontier.mjs';
+import { validateElites } from './validate-legend-challenges.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_DIR = path.resolve(__dirname, '..');
-const WORKER_PATH = path.resolve(__dirname, 'elite-worker.mjs');
+const WORKER_PATH = path.resolve(__dirname, 'prune-worker.mjs');
 const LOOKUP_PATH = path.join(SITE_DIR, 'docs', '.vitepress', 'data', 'legends-lookup.json');
 const OUT_PATH = path.join(SITE_DIR, 'docs', '.vitepress', 'data', 'legend-challenges.json');
 
@@ -71,6 +73,8 @@ async function main() {
   g.Game.load();
 
   const lookupRaw = JSON.parse(fs.readFileSync(LOOKUP_PATH, 'utf8'));
+  const previous = fs.existsSync(OUT_PATH) ? JSON.parse(fs.readFileSync(OUT_PATH, 'utf8')).bosses : [];
+  const firstClears = JSON.parse(fs.readFileSync(path.join(path.dirname(OUT_PATH), 'elite-first-clear.json'), 'utf8'));
   const allSpecs = getGlobalLegendBossSpecs(g);
   const specByFoe = new Map(allSpecs.map((s) => [s.foeId, s]));
 
@@ -134,15 +138,17 @@ async function main() {
               moon: null
             }
           : baseSpec;
-        const res = await pool.run({
-          kind: 'solve-elite-boss',
-          spec: eliteSpec
-        });
-        eliteResults.set(b.foeId, res.eliteTiers);
+        const prior = previous.find(boss => boss.foeId === b.foeId);
+        const buckets = await Promise.all([1, 2, 3, 4, 5].map(elite => pool.run({
+          spec: eliteSpec, elite, existingTop10: prior?.elites?.[elite]?.top10,
+          fcBuilds: firstClears[`${b.foeId}/${elite}`]?.builds
+        })));
+        const tiers = Object.fromEntries(buckets.map(result => [result.elite, result.bucket]));
+        eliteResults.set(b.foeId, tiers);
         eliteDone++;
         if (eliteDone % 5 === 0 || eliteDone === eliteTargets.length) {
-          const e1 = res.eliteTiers['1']?.minTierLabel || '-';
-          const e5 = res.eliteTiers['5']?.minTierLabel || '-';
+          const e1 = tiers['1'].minTierLabel;
+          const e5 = tiers['5'].minTierLabel;
           console.log(`  精英进度 ${eliteDone}/${eliteTargets.length} · ${b.nameZh} (E1:${e1} → E5:${e5}) [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
         }
       })
@@ -170,6 +176,8 @@ async function main() {
         normal: {
           minTierKey: 'raw_R0',
           minTierLabel: '裸面板 R0',
+          minCostScore: 0,
+          minCostSummary: '全员裸面板 R0',
           bossHp: nRes?.bossHp || b.bossHp || 0,
           top10: nRes?.top10 || b.top10 || []
         },
@@ -191,12 +199,13 @@ async function main() {
       },
       rules: {
         normal: '普通难度（0 阶）：Lv.100 裸面板（无闪 / 无口味 / R0），不限传说数量，全 5 区通池（不含目标自身与世界 Boss 阿尔宙斯）。',
-        elite: '精英 I~V 阶：严格限 1 只传说/幻兽 + 5 只非传说，按最低投入阶梯（裸R0 → 满口味R0 → 闪满R0 → 闪满R1~R5）实测寻找 ≥80% 通关率的最低配置 Top 10。'
+        elite: ELITE_RULE
       },
       universal: lookupRaw.universal,
       bosses
     };
 
+    validateElites(out, g);
     fs.writeFileSync(OUT_PATH, JSON.stringify(out), 'utf8');
     const kb = (fs.statSync(OUT_PATH).size / 1024).toFixed(1);
     console.log(`\n✓ 已生成 ${OUT_PATH} (${kb} KB，共 ${bosses.length} 只普通 + ${out.eliteBossCount} 只×5阶精英，总耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s)`);

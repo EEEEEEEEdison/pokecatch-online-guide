@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { withBase } from 'vitepress';
 import growthRouteData from '../../data/growth-route.json';
 import pokemonIndex from '../../data/pokemon-index.json';
@@ -16,6 +16,7 @@ const FORM_SPRITE_ID: Record<number, number> = {
 };
 
 interface MilestoneBadge {
+  number: number;
   type: string;
   bossId: number;
   nameZh: string;
@@ -35,7 +36,7 @@ interface TrackNode {
   pair: string[];
   benefits: string[];
   clears: number[];
-  forGate: number | null;
+  eliteUses: number[];
 }
 
 const data = growthRouteData as any;
@@ -101,8 +102,38 @@ function pairLabel(pair: string[]) {
 }
 
 function benefitLabel(mode: string) {
-  const names: Record<string, string[]> = { ug: ['地下碎片','Underground shards'], candy: ['工厂经验','Factory XP'], bloc: ['首领方块','Boss blocks'] };
+  const names: Record<string, string[]> = { ug: ['地下通道','Underground'], candy: ['糖果工厂','Candy Factory'], bloc: ['方块首领','Block Boss'] };
   return names[mode][Number(isEn.value)];
+}
+
+const nodesByUid = new Map<string, TrackNode>(
+  (Object.values(data.grid.tracks).flat() as TrackNode[]).map(node => [node.uid, node])
+);
+const formNumbers = new Map(growthRouteData.clears.map(clear => [clear.id, clear.number]));
+const forms = new Map(growthRouteData.eliteSprints.map(form => [form.id, form]));
+
+function challengeLabel(id: number) {
+  const form = forms.get(id)!;
+  return `${isEn.value ? form.bossEn : form.bossZh} → ${monDisplayName(id, form.nameZh)}`;
+}
+const openingForms = [...growthRouteData.startingForms, ...growthRouteData.clears.filter(clear => clear.opening).map(clear => clear.id)];
+const collectionDrives = growthRouteData.eliteSprints.filter(form => form.foeId === 649 && !form.unlocked).sort((left, right) => left.tier - right.tier);
+const checkpoints = [
+  ...growthRouteData.clears.filter(clear => !clear.opening).map(clear => ({
+    number: clear.number!, id: clear.id, isForm: true, node: nodesByUid.get(clear.after!)!
+  })),
+  ...growthRouteData.grid.milestones.map(boss => ({
+    number: boss.number, id: boss.bossId, isForm: false, node: nodesByUid.get(boss.uid)!
+  }))
+].sort((left, right) => left.number - right.number);
+
+function checkpointLabel(number: number) {
+  return isEn.value ? `Milestone ${number}` : `节点 ${number}`;
+}
+
+function stepLabel(node: TrackNode) {
+  const names = { gem: ['宝石', 'Gem'], rainbow: ['彩虹', 'Rainbow'], spicy: ['辣方块', 'Spicy'], dry: ['涩方块', 'Dry'] };
+  return `${names[node.track][Number(isEn.value)]} #${node.seq}`;
 }
 
 function dungeonLabel(bucket: string) {
@@ -116,11 +147,6 @@ function dungeonLabel(bucket: string) {
 const selectedStep = ref<TrackNode | null>(null);
 const weekendCount = data.baseline.blocDetails.filter((boss: any) => boss.weekendR5Pct >= 80).length;
 const formatXp = (xp: number) => isEn.value ? `${(xp / 1e6).toFixed(2)}M` : `${(xp / 1e4).toFixed(0)}万`;
-
-function trGapOrAction(text: string) {
-  if (!isEn.value) return text;
-  return text.replace(/无口味/g, 'Unopened').replace(/开味/g, 'Open');
-}
 
 const highlightedMonSummary = computed(() => {
   const mid = selectedMonId.value;
@@ -136,14 +162,12 @@ const highlightedMonSummary = computed(() => {
   const gemNodes = hits.filter((x) => x.track === 'gem');
   const openNode = hits.find((x) => x.track === 'rainbow');
   const cubeNodes = hits.filter((x) => x.track === 'spicy' || x.track === 'dry');
-  const ms = hits.flatMap((x) => x.milestones.map((m) => monDisplayName(m.bossId, m.nameZh)));
   return {
     id: mid,
     name: monDisplayName(mid, hits[0].nameZh),
     gemText: gemNodes.length ? gemNodes.map((g) => `${g.fromLabel}→${g.toLabel}`).join(' , ') : isEn.value ? 'Stay R0' : '保持 R0',
     openText: openNode ? (isEn.value ? `Open @ #${openNode.col}` : '已开初始口味') : isEn.value ? 'Unopened' : '暂未开口味',
-    cubeText: cubeNodes.length ? `${cubeNodes[0].fromLabel}→${cubeNodes[cubeNodes.length - 1].toLabel}` : '—',
-    milestones: ms
+    cubeText: cubeNodes.length ? `${cubeNodes[0].fromLabel}→${cubeNodes[cubeNodes.length - 1].toLabel}` : '—'
   };
 });
 
@@ -152,14 +176,11 @@ function selectStep(node: TrackNode) {
   selectedMonId.value = node.id;
 }
 
-function jumpToCol(col: number, monId?: number) {
-  if (monId) selectedMonId.value = monId;
-  selectedStep.value = trackConfigs.value.flatMap(track => track.nodes).find(node => node.id === monId && node.col === col) || null;
-  const el = scrollEl.value;
-  if (!el) return;
-  const colWidth = 114;
-  const targetLeft = Math.max(0, (col - 2) * colWidth);
-  el.scrollTo({ left: targetLeft, behavior: 'smooth' });
+function jumpToStep(node: TrackNode) {
+  selectStep(node);
+  const card = document.getElementById(`step-${node.uid}`);
+  card?.focus({ preventScroll: true });
+  card?.scrollIntoView({ inline: 'start', block: 'nearest', behavior: 'smooth' });
 }
 
 function scrollStep(dir: -1 | 1) {
@@ -167,6 +188,61 @@ function scrollStep(dir: -1 | 1) {
   if (!el) return;
   el.scrollBy({ left: dir * 560, behavior: 'smooth' });
 }
+
+const canScrollLeft = ref(false);
+const canScrollRight = ref(true);
+const isDragging = ref(false);
+let dragStartX = 0;
+let dragStartScrollLeft = 0;
+let dragMoved = false;
+
+function updateScrollHints() {
+  const el = scrollEl.value;
+  if (!el) return;
+  canScrollLeft.value = el.scrollLeft > 8;
+  canScrollRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 8;
+}
+
+function onTrackPointerDown(e: MouseEvent) {
+  const el = scrollEl.value;
+  if (!el || e.button !== 0) return;
+  isDragging.value = true;
+  dragMoved = false;
+  dragStartX = e.clientX;
+  dragStartScrollLeft = el.scrollLeft;
+}
+
+function onTrackPointerMove(e: MouseEvent) {
+  if (!isDragging.value || !scrollEl.value) return;
+  const dx = e.clientX - dragStartX;
+  if (Math.abs(dx) > 5) dragMoved = true;
+  if (dragMoved) {
+    scrollEl.value.scrollLeft = dragStartScrollLeft - dx;
+  }
+}
+
+function onTrackPointerUp() {
+  isDragging.value = false;
+}
+
+function onNodeClick(node: TrackNode) {
+  if (dragMoved) {
+    dragMoved = false;
+    return;
+  }
+  selectStep(node);
+}
+
+onMounted(() => {
+  updateScrollHints();
+  window.addEventListener('resize', updateScrollHints);
+  window.addEventListener('mouseup', onTrackPointerUp);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('resize', updateScrollHints);
+  window.removeEventListener('mouseup', onTrackPointerUp);
+});
 
 const colMarkers = computed(() => {
   const arr: number[] = [];
@@ -178,8 +254,12 @@ const colMarkers = computed(() => {
 <template>
   <div class="gr-wrap">
     <aside class="gr-scope">
-      <strong>{{ isEn ? 'All simulations use non-Shiny Pokémon.' : '本路线全程按非异色宝可梦模拟。' }}</strong>
-      <a :href="withBase(localePath('/guide/shiny-priority'))">{{ isEn ? 'See the Shiny rankings →' : '查看异色排行榜 →' }}</a>
+      <strong>{{ isEn ? 'Non-Shiny coordinated upgrade order.' : '本页按非异色统筹推进顺序；单项资源对比看：' }}</strong>
+      <a :href="withBase(localePath('/guide/shiny-priority'))">{{ isEn ? 'Shiny' : '异色推荐' }}</a>
+      <span class="pc-meta" aria-hidden="true">·</span>
+      <a :href="withBase(localePath('/guide/taste-priority'))">{{ isEn ? 'Taste' : '口味优先' }}</a>
+      <span class="pc-meta" aria-hidden="true">·</span>
+      <a :href="withBase(localePath('/guide/rank-priority'))">{{ isEn ? 'Rank' : '进阶优先' }}</a>
     </aside>
     <!-- 1. 裸 R0 开局副本状况总览 -->
     <section class="gr-card gr-base-card">
@@ -191,12 +271,12 @@ const colMarkers = computed(() => {
           <p class="gr-sub">
             {{
               isEn
-                ? 'Lv.100, non-Shiny, no Taste. The seven Elite forms enter the roster after their first clear.'
-                : '满级、非闪、无口味。7 个精英形态在对应挑战首通后加入候选阵容。'
+                ? 'Lv.100, non-Shiny, no Taste. Starting teams can use Genesect and its Burn Drive form.'
+                : '满级、非异色、无口味。开局配队可使用盖诺赛克特本体和火焰卡带。'
             }}
           </p>
         </div>
-        <div class="gr-tabs">
+        <div class="pc-seg" role="tablist">
           <button
             v-for="tab in [
               { k: 'none', zh: '收起详单', en: 'Hide Details' },
@@ -206,7 +286,7 @@ const colMarkers = computed(() => {
             ]"
             :key="tab.k"
             type="button"
-            class="gr-tab-btn"
+            class="pc-seg-btn"
             :class="{ active: baselineTab === tab.k }"
             @click="baselineTab = tab.k as any"
           >
@@ -219,22 +299,22 @@ const colMarkers = computed(() => {
         <div class="gr-kpi">
           <div class="gr-kpi-lbl">{{ isEn ? 'Max Expected Daily Shards' : '地下期望最大日碎片' }}</div>
           <div class="gr-kpi-val">{{ data.baseline.ugTotalDailyShards.toLocaleString() }}</div>
-          <div class="gr-kpi-note">{{ isEn ? '6 themes · 12 teams (101.4–113.6F)' : '6 大主题 12 队 · 均推 101.4~113.6 层' }}</div>
+          <div class="gr-kpi-note">{{ isEn ? '12 teams across 6 themes' : '6 个主题，共 12 队' }}</div>
         </div>
         <div class="gr-kpi">
-          <div class="gr-kpi-lbl">{{ isEn ? 'Bloc Weekday Steady Tier 5' : '方块工作日稳拿 5 阶首领' }}</div>
+          <div class="gr-kpi-lbl">{{ isEn ? 'Bloc Weekday Steady Stage 5' : '方块工作日稳拿第 5 段首领' }}</div>
           <div class="gr-kpi-val">{{ data.baseline.blocSteadyR5Count }} / {{ data.baseline.blocTotalCount }}</div>
-          <div class="gr-kpi-note">{{ isEn ? `Weekend ${weekendCount}/16 · steady means ≥80% reach R5` : `周末 ${weekendCount}/16 · 稳拿指至少 80% 样本到达 R5` }}</div>
+          <div class="gr-kpi-note">{{ isEn ? `Weekend ${weekendCount}/16 · steady = ≥80% reach Stage 5` : `周末 ${weekendCount}/16 · 稳拿指至少 80% 样本到达第 5 段` }}</div>
         </div>
         <div class="gr-kpi">
-          <div class="gr-kpi-lbl">{{ isEn ? 'Opening Cube / Candy Income' : '开局方碑日均掉落' }}</div>
+          <div class="gr-kpi-lbl">{{ isEn ? 'Opening Pokéblock Daily Yield' : '开局方块日均掉落' }}</div>
           <div class="gr-kpi-val">{{ data.baseline.blocAvgDailyCubes }} / {{ data.baseline.blocAvgDailyRainbow }}</div>
-          <div class="gr-kpi-note">{{ isEn ? 'Single cubes/d · Mystery candies/d' : '单色方块/天 · 彩虹方块(神秘糖果)/天' }}</div>
+          <div class="gr-kpi-note">{{ isEn ? 'Mono blocks/d · Rainbow blocks/d' : '单色方块/天 · 彩虹方块/天' }}</div>
         </div>
         <div class="gr-kpi">
           <div class="gr-kpi-lbl">{{ isEn ? 'Candy Factory Avg Daily XP' : '糖果工厂 18 关日均经验' }}</div>
           <div class="gr-kpi-val">{{ formatXp(data.baseline.candyAvgDailyXp) }}</div>
-          <div class="gr-kpi-note">{{ isEn ? 'Avg floors 54.1–71.3 across 18 types' : '18 属性关平均推至 54.1~71.3 层' }}</div>
+          <div class="gr-kpi-note">{{ isEn ? 'Average across 18 types' : '18 个属性关的平均值' }}</div>
         </div>
       </div>
 
@@ -281,7 +361,7 @@ const colMarkers = computed(() => {
                 <strong>{{ monDisplayName(b.bossId, b.nameZh) }}</strong>
               </button>
               <span class="gr-st-pill" :class="b.status">
-                {{ isEn ? 'R5 · weekday / weekend' : '到 R5 · 工作日 / 周末' }} {{ b.weekdayR5Pct }}% / {{ b.weekendR5Pct }}%
+                {{ isEn ? 'Stage 5 · weekday / weekend' : '第 5 段 · 工作日 / 周末' }} {{ b.weekdayR5Pct }}% / {{ b.weekendR5Pct }}%
               </span>
             </div>
             <div class="gr-mini-meta">
@@ -297,13 +377,13 @@ const colMarkers = computed(() => {
       <div class="gr-flow-head">
         <div>
           <h2 class="gr-title">
-            {{ isEn ? '4-Track Target Queue (Left-to-Right Order & Dependencies)' : '四线横向养成顺序流（左到右依序推进）' }}
+            {{ isEn ? 'Training order' : '养成顺序' }}
           </h2>
           <p class="gr-sub">
             {{
               isEn
-                ? 'Horizontal position encodes order: Spicy/Dry feeding always sits to the right of its Rainbow open step. Click any Pokémon to trace across all tracks.'
-                : '不标估算天数与繁琐资源量：同一条线做完当前目标即推进下一个；每只宝可梦的单色喂方块卡片恒排在对应彩虹开口味右侧。点选任意卡片可跨四线追踪同一只宝可梦。'
+                ? 'Follow each row from left to right. Open a Taste before feeding matching cubes.'
+                : '每条线从左往右看。先用彩虹方块开口味，再喂单色方块。'
             }}
           </p>
         </div>
@@ -315,26 +395,20 @@ const colMarkers = computed(() => {
 
       <!-- 重大质变里程碑快跳 + 跨线选中摘要 -->
       <div class="gr-toolbar">
-        <div v-for="clear in data.clears.filter((entry: any) => entry.opening)" :key="clear.id" class="gr-trace-bar">
-          <strong>{{ isEn ? 'First clear at bare R0' : '裸 R0 即可挑战首通' }}</strong>
-          <a :href="`#elite-${clear.id}`">{{ monDisplayName(clear.id, '') }} · {{ clear.wins }}/{{ clear.trials }}</a>
-        </div>
         <details>
           <summary>{{ isEn ? 'Training and drop assumptions' : '养成和掉落怎么算' }}</summary>
           <p>{{ isEn ? 'Rolling the specified Favorite and Disliked stats together costs 19.2 Rainbow blocks on average. Stop as soon as both match.' : '同时抽中指定的喜欢和嫌弃属性，平均消耗 19.2 颗彩虹方块。两项都对即可停手。' }}</p>
           <p>{{ isEn ? 'The route assumes each rank is trained back to Lv.100 before battle. Weekday flavors are equally weighted; weekend drops count twice per week.' : '模拟按每次进阶后练回 100 级出战。工作日五种口味等权，周末掉落按每周两天加权。' }}</p>
         </details>
-        <div class="gr-ms-bar">
-          <span class="gr-bar-lbl">{{ isEn ? 'Tier-5 Milestones:' : '⚡ 等阶 5 解锁节点：' }}</span>
-          <button
-            v-for="ms in data.grid.milestones"
-            :key="ms.uid + ms.bossId"
-            type="button"
-            class="gr-ms-pill"
-            @click="jumpToCol(ms.col, ms.triggerId)"
-          >
-            <strong>{{ monDisplayName(ms.bossId, ms.bossNameZh) }}</strong>
-            <span>← {{ ms.triggerForm ? `${isEn ? 'First clear' : '首通'} · ${monDisplayName(ms.triggerForm, '')}` : `${monDisplayName(ms.triggerId, ms.triggerNameZh)} (${trGapOrAction(ms.triggerAction)})` }}</span>
+        <div v-for="form in openingForms" :key="form" class="gr-trace-bar">
+          <strong>{{ isEn ? 'Starting form' : '开局形态' }}</strong>
+          <span>{{ monDisplayName(form, '') }}</span>
+        </div>
+        <h3 id="progress" class="gr-index-title">{{ isEn ? 'Find your progress' : '定位进度' }}</h3>
+        <div class="gr-ms-bar" role="group" aria-labelledby="progress">
+          <button v-for="point in checkpoints" :key="point.number" type="button" class="gr-ms-pill" :class="{ 'gr-form-pill': point.isForm }" :title="point.isForm ? challengeLabel(point.id) : undefined" @click="jumpToStep(point.node)">
+            <span>{{ checkpointLabel(point.number) }}</span>
+            <strong>{{ point.isForm ? (isEn ? `Unlock ${monDisplayName(point.id, '')}` : `解锁 ${monDisplayName(point.id, '')}`) : `${monDisplayName(point.id, '')} R5` }}</strong>
           </button>
         </div>
 
@@ -343,147 +417,135 @@ const colMarkers = computed(() => {
             {{ isEn ? 'Tracing:' : '当前追踪：' }} <strong>{{ highlightedMonSummary.name }}</strong>
           </span>
           <template v-if="selectedStep">
-            <span>{{ formatActionShort(selectedStep) }}</span>
-            <span v-if="selectedStep.benefits.length">{{ isEn ? 'Improves' : '提升' }} {{ selectedStep.benefits.map(benefitLabel).join(' / ') }}</span>
-            <span v-if="selectedStep.forGate">{{ isEn ? 'First-clear build' : '首通前置' }} · {{ monDisplayName(selectedStep.forGate, '') }}</span>
+            <span>{{ stepLabel(selectedStep) }} · {{ formatActionShort(selectedStep) }}</span>
+            <span v-for="form in selectedStep.eliteUses" :key="form">{{ challengeLabel(form) }}</span>
           </template>
           <span class="gr-trace-chip">💎 {{ highlightedMonSummary.gemText }}</span>
           <span class="gr-trace-chip">🌈 {{ highlightedMonSummary.openText }}</span>
           <span class="gr-trace-chip">🧊 {{ highlightedMonSummary.cubeText }}</span>
-          <span v-if="highlightedMonSummary.milestones.length" class="gr-trace-chip gold">
-            ⚡ {{ highlightedMonSummary.milestones.join('、') }}
-          </span>
           <button type="button" class="gr-clear-btn" @click="selectedMonId = null">✕ {{ isEn ? 'Clear' : '取消追踪' }}</button>
         </div>
       </div>
 
-      <!-- 横向四轨滚动画布 -->
-      <div ref="scrollEl" class="gr-scroll-shell">
-        <div class="gr-grid" :style="{ '--cols': data.grid.totalCols }">
-          <!-- 顶部轻量步序刻度 -->
-          <div class="gr-sticky-cell gr-corner">
-            {{ isEn ? 'Tracks \\ Order →' : '资源线 \\ 先后次序 →' }}
-          </div>
-          <div
-            v-for="c in colMarkers"
-            :key="'h_' + c"
-            class="gr-col-hd"
-            :style="{ gridColumn: c + 1, gridRow: 1 }"
-          >
-            {{ c === 1 || c % 5 === 0 ? `#${c}` : '·' }}
-          </div>
-
-          <!-- 4 条并行轨道 -->
-          <template v-for="(tr, rIdx) in trackConfigs" :key="tr.key">
+      <!-- 横向四轨滚动画布（支持边缘渐隐提示 + 按住拖拽滚动） -->
+      <div class="gr-scroll-frame" :class="{ 'fade-left': canScrollLeft, 'fade-right': canScrollRight }">
+        <div
+          ref="scrollEl"
+          class="gr-scroll-shell"
+          :class="{ 'is-dragging': isDragging }"
+          @scroll="updateScrollHints"
+          @mousedown="onTrackPointerDown"
+          @mousemove="onTrackPointerMove"
+        >
+          <div class="gr-grid" :style="{ '--cols': data.grid.totalCols }">
+            <!-- 顶部轻量步序刻度 -->
+            <div class="gr-sticky-cell gr-corner">
+              {{ isEn ? 'Tracks \\ Order →' : '资源线 \\ 先后次序 →' }}
+            </div>
             <div
-              class="gr-sticky-cell gr-rail-head"
-              :class="'track-' + tr.key"
-              :style="{ gridColumn: 1, gridRow: rIdx + 2 }"
+              v-for="c in colMarkers"
+              :key="'h_' + c"
+              class="gr-col-hd"
+              :style="{ gridColumn: c + 1, gridRow: 1 }"
             >
-              <div class="gr-rail-title">{{ tr.icon }} {{ tr.title }}</div>
-              <div class="gr-rail-sub">{{ tr.sub }}</div>
+              {{ c === 1 || c % 5 === 0 ? `#${c}` : '·' }}
             </div>
 
-            <!-- 轨道底线背景条 -->
-            <div
-              class="gr-rail-bg"
-              :class="'track-' + tr.key"
-              :style="{ gridColumn: `2 / ${data.grid.totalCols + 2}`, gridRow: rIdx + 2 }"
-            />
+            <!-- 4 条并行轨道 -->
+            <template v-for="(tr, rIdx) in trackConfigs" :key="tr.key">
+              <div
+                class="gr-sticky-cell gr-rail-head"
+                :class="'track-' + tr.key"
+                :style="{ gridColumn: 1, gridRow: rIdx + 2 }"
+              >
+                <div class="gr-rail-title">{{ tr.icon }} {{ tr.title }}</div>
+                <div class="gr-rail-sub">{{ tr.sub }}</div>
+              </div>
 
-            <!-- 各目标卡片 -->
-            <div
-              v-for="node in tr.nodes"
-              :key="node.uid"
-              class="gr-node"
-              :class="[
-                'track-' + node.track,
-                {
-                  'is-match': activeHighlightId === node.id,
-                  'is-dim': activeHighlightId !== null && activeHighlightId !== node.id,
-                  'has-ms': node.milestones.length > 0
-                }
-              ]"
-              :style="{ gridColumn: node.col + 1, gridRow: rIdx + 2 }"
-              @mouseenter="hoveredMonId = node.id"
-              @mouseleave="hoveredMonId = null"
-              role="button" tabindex="0"
-              @keydown.enter.self="selectStep(node)" @keydown.space.self.prevent="selectStep(node)"
-              @click="selectStep(node)"
-            >
-              <div class="gr-node-top">
-                <span class="gr-seq">{{ node.seq }}</span>
-                <img
-                  :src="spriteUrl(node.id)"
-                  :alt="node.nameZh"
-                  class="gr-sprite"
-                  loading="lazy"
-                  @click.stop="openQuickDex(node.id)"
-                />
+              <!-- 轨道底线背景条 -->
+              <div
+                class="gr-rail-bg"
+                :class="'track-' + tr.key"
+                :style="{ gridColumn: `2 / ${data.grid.totalCols + 2}`, gridRow: rIdx + 2 }"
+              />
+
+              <!-- 各目标卡片 -->
+              <div
+                v-for="node in tr.nodes"
+                :key="node.uid"
+                :id="`step-${node.uid}`"
+                class="gr-node"
+                :class="[
+                  'track-' + node.track,
+                  {
+                    'is-match': activeHighlightId === node.id,
+                    'is-dim': activeHighlightId !== null && activeHighlightId !== node.id,
+                    'has-ms': node.milestones.length > 0 || node.clears.length > 0,
+                    'is-selected': selectedMonId !== null && selectedStep?.uid === node.uid
+                  }
+                ]"
+                :style="{ gridColumn: node.col + 1, gridRow: rIdx + 2 }"
+                @mouseenter="hoveredMonId = node.id"
+                @mouseleave="hoveredMonId = null"
+                role="button" tabindex="0"
+                @keydown.enter.self="selectStep(node)" @keydown.space.self.prevent="selectStep(node)"
+                @click="onNodeClick(node)"
+              >
+                <div class="gr-node-top">
+                  <span class="gr-seq">{{ node.seq }}</span>
+                  <img
+                    :src="spriteUrl(node.id)"
+                    :alt="node.nameZh"
+                    class="gr-sprite"
+                    loading="lazy"
+                    draggable="false"
+                    @click.stop="openQuickDex(node.id)"
+                  />
+                </div>
+                <div class="gr-node-name" :title="monDisplayName(node.id, node.nameZh)">
+                  {{ monDisplayName(node.id, node.nameZh) }}
+                </div>
+                <div class="gr-node-act">{{ formatActionShort(node) }}</div>
+                <div class="gr-purposes">
+                  <span v-for="mode in node.benefits" :key="mode" class="gr-purpose" :class="`gr-purpose-${mode}`">{{ benefitLabel(mode) }}</span>
+                  <span v-if="node.eliteUses.length" class="gr-purpose gr-purpose-elite" :title="node.eliteUses.map(challengeLabel).join(' / ')">{{ isEn ? 'Elite' : '精英挑战' }}</span>
+                </div>
+                <span v-for="form in node.clears" :key="form" class="gr-ms-tag">{{ checkpointLabel(formNumbers.get(form)!) }}</span>
+                <div v-for="ms in node.milestones" :key="ms.bossId" class="gr-ms-tag">
+                  {{ checkpointLabel(ms.number) }}
+                </div>
               </div>
-              <div class="gr-node-name" :title="monDisplayName(node.id, node.nameZh)">
-                {{ monDisplayName(node.id, node.nameZh) }}
-              </div>
-              <div class="gr-node-act">{{ formatActionShort(node) }}</div>
-              <a v-for="form in node.clears" :key="form" :href="`#elite-${form}`" @click.stop>{{ isEn ? 'First clear' : '首通' }} · {{ monDisplayName(form, '') }}</a>
-              <div v-for="ms in node.milestones" :key="ms.bossId" class="gr-ms-tag">
-                ⚡ {{ isEn ? 'Tier 5:' : '稳5阶:' }} {{ monDisplayName(ms.bossId, ms.nameZh) }}
-              </div>
-            </div>
-          </template>
+            </template>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- 3. 7 大精英限定形态临门冲刺缺口 -->
     <section class="gr-card">
       <div class="gr-card-head">
         <div>
           <h2 class="gr-title">
-            {{ isEn ? 'Elite-Gated Legendary Forms: Unlock Readiness After Track Completion' : '后续目标：7 个精英解锁限定形态前置进度总览' }}
+            {{ isEn ? 'Dungeon teams after unlocking a form' : '解锁形态后可换用的副本队伍' }}
           </h2>
-          <p class="gr-sub">
-            {{
-              isEn
-                ? 'Each squad exceeded 1% single-attempt wins in 200 verification battles. Retry while the zone is open. Higher Genesect tiers require the preceding tier.'
-                : '以下非闪配置均在 200 场复验中取得超过 1% 的单次胜率。区域开放期间可重试。盖诺赛克特卡带需依次首通前一阶。'
-            }}
-          </p>
+          <a :href="withBase(localePath('/guide/legendary-route'))">{{ isEn ? 'Acquisition order for other Legendaries →' : '其他传说宝可梦的获取顺序 → 从零神兽' }}</a>
         </div>
       </div>
 
       <div class="gr-elite-grid">
-        <div v-for="e in data.eliteSprints" :key="e.id" :id="`elite-${e.id}`" class="gr-elite-card">
-          <div class="gr-elite-head">
-            <button type="button" class="gr-boss-link" @click="openQuickDex(e.id)">
-              <img :src="spriteUrl(e.id)" :alt="e.nameZh" loading="lazy" />
-              <div>
-                <strong>{{ monDisplayName(e.id, e.nameZh) }}</strong>
-                <div class="gr-elite-boss">{{ isEn ? e.bossEn : e.bossZh }} · {{ e.wins }}/{{ e.trials }} ({{ e.winRate }}%)</div>
-              </div>
-            </button>
-            <span class="gr-ready-cnt">{{ e.unlocked ? (isEn ? 'On route' : '路线已首通') : `${e.readyCount}/${e.totalMembers} ${isEn ? 'ready' : '达标'}` }}</span>
-          </div>
-          <details v-if="e.squads.length">
-            <summary>{{ isEn ? 'Dungeon teams after this clear' : '首通后可换用的副本队伍' }}</summary>
-            <p v-for="squad in e.squads" :key="squad.bucket + squad.ids.join(',')">
+          <details v-for="entry in growthRouteData.clears.filter(clear => clear.squads.length)" :key="entry.id" class="gr-elite-card">
+            <summary>{{ entry.opening ? (isEn ? 'Start' : '开局') : checkpointLabel(entry.number!) }} · {{ monDisplayName(entry.id, '') }}</summary>
+            <p v-for="squad in entry.squads" :key="squad.bucket + squad.ids.join(',')">
               <strong>{{ dungeonLabel(squad.bucket) }}</strong><br>
               {{ squad.ids.map((id: number) => monDisplayName(id, '')).join(' / ') }}
             </p>
           </details>
-          <div class="gr-elite-members">
-            <div v-for="m in e.members" :key="m.id" class="gr-el-mem" :class="{ ready: m.ready }">
-              <button type="button" class="gr-mem-btn" @click="openQuickDex(m.id)">
-                <img :src="spriteUrl(m.id)" :alt="m.nameZh" loading="lazy" />
-                <span>{{ monDisplayName(m.id, m.nameZh) }}</span>
-              </button>
-              <span>R{{ m.reqRank }} · {{ trGapOrAction(m.reqTastePct) }}</span>
-              <span v-if="m.ready" class="gr-mem-ok">✓ {{ isEn ? 'Ready' : '已达标' }}</span>
-              <span v-else class="gr-mem-gap">{{ isEn ? 'Need:' : '差:' }} {{ trGapOrAction(m.missingText) }}</span>
-            </div>
-          </div>
-        </div>
       </div>
+      <p v-for="entry in growthRouteData.clears.filter(clear => !clear.squads.length)" :key="entry.id" class="gr-sub">
+        {{ monDisplayName(entry.id, '') }} · {{ isEn ? 'No dungeon gain at unlock' : '首通时无副本增益' }}<template v-if="entry.prerequisiteFor"> · {{ isEn ? 'Required for' : '下一形态' }} {{ monDisplayName(entry.prerequisiteFor, '') }}</template>
+      </p>
+      <p v-if="collectionDrives.length" class="gr-sub">
+        {{ isEn ? 'Optional drive collection' : '可选卡带收集' }} · {{ collectionDrives.map(form => monDisplayName(form.id, form.nameZh)).join(' → ') }}
+      </p>
     </section>
   </div>
 </template>
@@ -493,25 +555,28 @@ const colMarkers = computed(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 16px;
+  gap: 6px 16px;
   padding: 12px 16px;
   background: var(--vp-c-brand-soft);
+  border: 1px solid color-mix(in srgb, var(--vp-c-brand-1) 24%, transparent);
   border-inline-start: 4px solid var(--vp-c-brand-1);
-  border-radius: 6px;
+  border-radius: var(--pc-r-md);
+  font-size: var(--pc-fs-md);
 }
 
 .gr-wrap {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
   margin-top: 12px;
 }
 
 .gr-card {
-  background: var(--vp-c-bg-soft);
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 12px;
-  padding: 18px;
+  background: var(--pc-card-bg);
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-r-lg);
+  box-shadow: var(--pc-shadow-xs);
+  padding: 18px 20px;
 }
 
 .gr-card-head,
@@ -519,7 +584,7 @@ const colMarkers = computed(() => {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 16px;
+  gap: 14px 16px;
   flex-wrap: wrap;
 }
 
@@ -527,45 +592,34 @@ const colMarkers = computed(() => {
   margin: 0 !important;
   padding: 0 !important;
   border: none !important;
-  font-size: 1.15rem;
-  font-weight: 700;
+  font-size: var(--pc-fs-xl) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.015em;
   color: var(--vp-c-text-1);
 }
 
 .gr-sub {
   margin: 4px 0 0;
-  font-size: 0.85rem;
-  color: var(--vp-c-text-2);
-  line-height: 1.5;
+  font-size: var(--pc-fs-sm);
+  color: var(--pc-muted);
+  line-height: 1.55;
 }
 
-.gr-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.gr-tab-btn,
 .gr-step-btn {
-  padding: 5px 11px;
-  border-radius: 8px;
-  border: 1px solid var(--vp-c-divider);
-  background: var(--vp-c-bg);
-  color: var(--vp-c-text-2);
-  font-size: 0.8rem;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--pc-r-md);
+  border: 1px solid var(--pc-border);
+  background: var(--pc-surface);
+  color: var(--vp-c-text-1);
+  font-size: var(--pc-fs-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  box-shadow: var(--pc-shadow-xs);
+  transition: border-color 0.16s var(--pc-ease), color 0.16s var(--pc-ease), background-color 0.16s var(--pc-ease);
 }
 
-.gr-tab-btn:hover,
 .gr-step-btn:hover {
-  border-color: var(--vp-c-brand-1);
-  color: var(--vp-c-text-1);
-}
-
-.gr-tab-btn.active {
-  background: var(--vp-c-brand-soft);
   border-color: var(--vp-c-brand-1);
   color: var(--vp-c-brand-1);
 }
@@ -584,41 +638,41 @@ const colMarkers = computed(() => {
 }
 
 .gr-kpi {
-  background: var(--vp-c-bg);
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 10px;
+  background: var(--pc-surface);
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-r-md);
+  box-shadow: var(--pc-shadow-xs);
   padding: 12px 14px;
 }
 
 .gr-kpi-lbl {
-  font-size: 0.78rem;
-  color: var(--vp-c-text-2);
+  font-size: var(--pc-fs-xs);
+  font-weight: 600;
+  color: var(--pc-muted);
 }
 
 .gr-kpi-val {
-  font-size: 1.3rem;
+  font-size: 22px;
   font-weight: 800;
   color: var(--vp-c-text-1);
-  margin: 4px 0 2px;
+  margin: 4px 0 3px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
 }
 
 .gr-kpi-note {
-  font-size: 0.75rem;
+  font-size: var(--pc-fs-xs);
   color: var(--vp-c-text-3);
+  line-height: 1.4;
 }
 
 .gr-detail-panel {
   margin-top: 14px;
   padding-top: 14px;
-  border-top: 1px dashed var(--vp-c-divider);
+  border-top: 1px dashed var(--pc-border);
 }
 
-.gr-detail-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
+.gr-detail-grid,
 .gr-bloc-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -632,11 +686,18 @@ const colMarkers = computed(() => {
   }
 }
 
+@media (max-width: 600px) {
+  .gr-detail-grid,
+  .gr-bloc-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .gr-mini-card {
-  background: var(--vp-c-bg);
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 8px;
-  padding: 9px 10px;
+  background: var(--pc-surface);
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-r-md);
+  padding: 10px 12px;
 }
 
 .gr-mini-top {
@@ -645,41 +706,47 @@ const colMarkers = computed(() => {
   align-items: center;
   gap: 6px;
   margin-bottom: 6px;
-  font-size: 0.82rem;
+  font-size: var(--pc-fs-sm);
 }
 
 .gr-badge-num {
-  font-size: 0.75rem;
+  font-size: var(--pc-fs-xs);
   color: var(--vp-c-brand-1);
-  font-weight: 600;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .gr-mon-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 5px;
 }
 
 .gr-chip-mon {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 6px;
-  border-radius: 6px;
-  border: 1px solid var(--vp-c-divider);
+  gap: 5px;
+  padding: 2px 8px 2px 5px;
+  border-radius: var(--pc-r-sm);
+  border: 1px solid var(--pc-border);
   background: var(--vp-c-bg-soft);
-  font-size: 0.74rem;
+  color: var(--vp-c-text-1);
+  font-size: var(--pc-fs-xs);
+  font-weight: 600;
   cursor: pointer;
+  transition: border-color 0.16s var(--pc-ease), color 0.16s var(--pc-ease);
+}
+
+.gr-chip-mon:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
 }
 
 .gr-chip-mon img {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   object-fit: contain;
-}
-
-.gr-chip-mon.sm span {
-  font-size: 0.72rem;
+  image-rendering: pixelated;
 }
 
 .gr-candy-table {
@@ -698,30 +765,32 @@ const colMarkers = computed(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
-  background: var(--vp-c-bg);
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--pc-surface);
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-r-md);
   flex-wrap: wrap;
 }
 
 .gr-candy-type {
   font-weight: 700;
-  font-size: 0.8rem;
+  font-size: var(--pc-fs-sm);
   min-width: 44px;
 }
 
 .gr-candy-flr {
   font-weight: 700;
   color: var(--vp-c-brand-1);
-  font-size: 0.8rem;
+  font-size: var(--pc-fs-sm);
   min-width: 52px;
+  font-variant-numeric: tabular-nums;
 }
 
 .gr-candy-xp {
-  font-size: 0.76rem;
-  color: var(--vp-c-text-2);
-  min-width: 68px;
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-muted);
+  min-width: 72px;
+  font-variant-numeric: tabular-nums;
 }
 
 .gr-candy-team {
@@ -750,37 +819,40 @@ const colMarkers = computed(() => {
 }
 
 .gr-boss-link img {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   object-fit: contain;
+  image-rendering: pixelated;
 }
 
 .gr-st-pill {
-  font-size: 0.72rem;
-  padding: 2px 6px;
-  border-radius: 99px;
+  font-size: var(--pc-fs-xs);
+  padding: 2px 8px;
+  border-radius: var(--pc-r-pill);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .gr-st-pill.steady {
-  background: rgba(16, 185, 129, 0.16);
-  color: #059669;
+  background: var(--pc-ok-bg);
+  color: var(--pc-ok);
 }
 
 .gr-st-pill.partial {
-  background: rgba(245, 158, 11, 0.18);
-  color: #d97706;
+  background: var(--pc-warn-bg);
+  color: var(--pc-warn);
 }
 
 .gr-st-pill.stuck7,
 .gr-st-pill.stuck6 {
-  background: rgba(148, 163, 184, 0.18);
-  color: var(--vp-c-text-2);
+  background: var(--vp-c-default-soft);
+  color: var(--pc-muted);
 }
 
 .gr-mini-meta {
-  font-size: 0.74rem;
-  color: var(--vp-c-text-2);
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .gr-nav-btns {
@@ -795,82 +867,155 @@ const colMarkers = computed(() => {
   margin-top: 12px;
 }
 
+.gr-toolbar details {
+  font-size: var(--pc-fs-sm);
+  color: var(--pc-muted);
+}
+
+.gr-toolbar details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--vp-c-text-1);
+  user-select: none;
+}
+
 .gr-ms-bar,
 .gr-trace-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--vp-c-bg);
-  border: 1px solid var(--vp-c-divider);
-  font-size: 0.8rem;
+  gap: 6px 8px;
+  padding: 9px 12px;
+  border-radius: var(--pc-r-md);
+  background: var(--pc-surface);
+  border: 1px solid var(--pc-border);
+  font-size: var(--pc-fs-sm);
 }
 
-.gr-bar-lbl {
-  font-weight: 700;
-  color: var(--vp-c-text-2);
+.gr-index-title {
+  margin: 4px 0 0 !important;
+  font-size: var(--pc-fs-md) !important;
+  font-weight: 700 !important;
+  color: var(--vp-c-text-1) !important;
+  scroll-margin-top: calc(var(--vp-nav-height) + 48px);
+}
+
+.gr-ms-bar .gr-form-pill {
+  color: var(--vp-c-brand-1);
+  border-color: color-mix(in srgb, var(--vp-c-brand-1) 45%, var(--pc-border));
+  background: var(--vp-c-brand-soft);
+  text-decoration: none;
 }
 
 .gr-ms-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 9px;
-  border-radius: 99px;
-  border: 1px solid rgba(245, 158, 11, 0.45);
-  background: rgba(245, 158, 11, 0.12);
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--pc-r-pill);
+  border: 1px solid color-mix(in srgb, var(--pc-warn) 42%, var(--pc-border));
+  background: var(--pc-warn-bg);
   color: var(--vp-c-text-1);
-  font-size: 0.76rem;
+  font-size: var(--pc-fs-xs);
   cursor: pointer;
+  transition: background-color 0.16s var(--pc-ease), transform 0.16s var(--pc-ease);
 }
 
 .gr-ms-pill:hover {
-  background: rgba(245, 158, 11, 0.24);
+  transform: translateY(-1px);
+  border-color: var(--pc-warn);
+}
+
+.gr-ms-bar .gr-form-pill:hover {
+  border-color: var(--vp-c-brand-1);
 }
 
 .gr-trace-chip {
-  padding: 2px 8px;
-  border-radius: 6px;
+  padding: 2px 9px;
+  border-radius: var(--pc-r-sm);
   background: var(--vp-c-bg-soft);
-  border: 1px solid var(--vp-c-divider);
-  font-size: 0.76rem;
-}
-
-.gr-trace-chip.gold {
-  border-color: rgba(245, 158, 11, 0.5);
-  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid var(--pc-border);
+  font-size: var(--pc-fs-xs);
 }
 
 .gr-clear-btn {
   margin-left: auto;
-  background: none;
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 6px;
-  padding: 2px 8px;
-  font-size: 0.74rem;
+  background: var(--pc-surface);
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-r-sm);
+  padding: 3px 10px;
+  font-size: var(--pc-fs-xs);
+  font-weight: 600;
   cursor: pointer;
-  color: var(--vp-c-text-2);
+  color: var(--pc-muted);
+  transition: border-color 0.16s var(--pc-ease), color 0.16s var(--pc-ease);
 }
 
-/* 横向四轨滚动画布 */
-.gr-scroll-shell {
+.gr-clear-btn:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
+
+/* 横向四轨滚动画布：边缘渐隐提示 + 按住拖拽滚动 */
+.gr-scroll-frame {
+  position: relative;
   margin-top: 12px;
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-r-md);
+  background: var(--pc-surface);
+  overflow: hidden;
+  box-shadow: var(--pc-shadow-xs);
+}
+
+.gr-scroll-frame::before,
+.gr-scroll-frame::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 36px;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s var(--pc-ease);
+}
+
+.gr-scroll-frame::before {
+  left: 152px;
+  background: linear-gradient(to right, var(--pc-surface), transparent);
+}
+
+.gr-scroll-frame::after {
+  right: 0;
+  background: linear-gradient(to left, var(--pc-surface), transparent);
+}
+
+.gr-scroll-frame.fade-left::before {
+  opacity: 1;
+}
+
+.gr-scroll-frame.fade-right::after {
+  opacity: 1;
+}
+
+.gr-scroll-shell {
   overflow-x: auto;
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 10px;
-  background: var(--vp-c-bg);
   padding-bottom: 6px;
+  cursor: grab;
+}
+
+.gr-scroll-shell.is-dragging {
+  cursor: grabbing;
+  user-select: none;
 }
 
 .gr-grid {
   display: grid;
-  grid-template-columns: 142px repeat(var(--cols), 108px);
-  grid-template-rows: 26px repeat(4, minmax(112px, auto));
-  column-gap: 6px;
-  row-gap: 8px;
-  padding: 8px 12px 10px 0;
+  grid-template-columns: 152px repeat(var(--cols), 162px);
+  grid-template-rows: 28px repeat(4, minmax(156px, auto));
+  column-gap: 10px;
+  row-gap: 10px;
+  padding: 10px 18px 12px 0;
   width: max-content;
   align-items: stretch;
 }
@@ -878,10 +1023,10 @@ const colMarkers = computed(() => {
 .gr-sticky-cell {
   position: sticky;
   left: 0;
-  z-index: 5;
-  background: var(--vp-c-bg);
-  border-right: 1px solid var(--vp-c-divider);
-  padding: 6px 10px;
+  z-index: 7;
+  background: var(--pc-surface);
+  border-right: 1px solid var(--pc-border);
+  padding: 6px 12px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -890,87 +1035,92 @@ const colMarkers = computed(() => {
 .gr-corner {
   grid-column: 1;
   grid-row: 1;
-  font-size: 0.72rem;
+  font-size: var(--pc-fs-xs);
   font-weight: 700;
-  color: var(--vp-c-text-3);
+  color: var(--pc-muted);
 }
 
 .gr-col-hd {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.72rem;
+  font-size: var(--pc-fs-xs);
   font-weight: 700;
   color: var(--vp-c-text-3);
+  font-variant-numeric: tabular-nums;
 }
 
 .gr-rail-head {
-  box-shadow: 4px 0 10px rgba(0, 0, 0, 0.04);
+  box-shadow: 4px 0 10px rgba(15, 23, 42, 0.04);
 }
 
 .gr-rail-title {
-  font-size: 0.84rem;
+  font-size: var(--pc-fs-sm);
   font-weight: 800;
   color: var(--vp-c-text-1);
 }
 
 .gr-rail-sub {
-  font-size: 0.72rem;
-  color: var(--vp-c-text-2);
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-muted);
   margin-top: 2px;
+  line-height: 1.35;
 }
 
 .gr-rail-bg {
-  border-radius: 8px;
+  border-radius: var(--pc-r-sm);
   z-index: 0;
   pointer-events: none;
 }
 
 .gr-rail-bg.track-gem {
-  background: rgba(59, 130, 246, 0.05);
+  background: rgba(59, 130, 246, 0.055);
 }
 .gr-rail-bg.track-rainbow {
-  background: rgba(245, 158, 11, 0.06);
+  background: rgba(245, 158, 11, 0.065);
 }
 .gr-rail-bg.track-spicy {
-  background: rgba(239, 68, 68, 0.05);
+  background: rgba(239, 68, 68, 0.055);
 }
 .gr-rail-bg.track-dry {
-  background: rgba(99, 102, 241, 0.05);
+  background: rgba(99, 102, 241, 0.055);
 }
 
 .gr-node {
   position: relative;
+  scroll-margin-inline-start: 162px;
+  scroll-margin-block-start: calc(var(--vp-nav-height) + 48px);
   z-index: 2;
-  background: var(--vp-c-bg-soft);
-  border: 1.5px solid var(--vp-c-divider);
-  border-radius: 9px;
-  padding: 6px 6px 7px;
+  background: var(--pc-surface);
+  border: 1.5px solid var(--pc-border);
+  border-radius: var(--pc-r-md);
+  padding: 10px 9px 11px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   text-align: center;
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, border-color 0.15s ease;
+  box-shadow: var(--pc-shadow-xs);
+  transition: transform 0.16s var(--pc-ease), box-shadow 0.16s var(--pc-ease), opacity 0.16s var(--pc-ease), border-color 0.16s var(--pc-ease);
 }
 
 .gr-node.track-gem {
-  border-color: rgba(59, 130, 246, 0.38);
+  border-color: rgba(59, 130, 246, 0.36);
 }
 .gr-node.track-rainbow {
-  border-color: rgba(245, 158, 11, 0.45);
+  border-color: rgba(245, 158, 11, 0.44);
 }
 .gr-node.track-spicy {
-  border-color: rgba(239, 68, 68, 0.38);
+  border-color: rgba(239, 68, 68, 0.36);
 }
 .gr-node.track-dry {
-  border-color: rgba(99, 102, 241, 0.38);
+  border-color: rgba(99, 102, 241, 0.36);
 }
 
 .gr-node:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--pc-shadow-sm);
 }
 
 .gr-node.is-match {
@@ -985,8 +1135,42 @@ const colMarkers = computed(() => {
 }
 
 .gr-node.has-ms {
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.45);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pc-warn) 45%, transparent);
 }
+
+.gr-node.is-selected {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 1px;
+}
+
+.gr-purposes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed color-mix(in srgb, var(--pc-border) 80%, transparent);
+}
+
+.gr-purpose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 66px;
+  padding: 2px 7px;
+  border-radius: var(--pc-r-pill);
+  font-size: var(--pc-fs-xs);
+  line-height: 1.35;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.gr-purpose-ug { color: var(--vp-c-indigo-1); background: var(--vp-c-indigo-soft); }
+.gr-purpose-candy { color: var(--pc-purple); background: var(--pc-purple-bg); }
+.gr-purpose-bloc { color: var(--pc-ok); background: var(--pc-ok-bg); }
+.gr-purpose-elite { color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
 
 .gr-node-top {
   display: flex;
@@ -998,50 +1182,57 @@ const colMarkers = computed(() => {
 
 .gr-seq {
   position: absolute;
-  left: 0;
+  left: 1px;
   top: 0;
-  font-size: 0.66rem;
+  font-size: var(--pc-fs-xs);
   font-weight: 700;
   color: var(--vp-c-text-3);
+  font-variant-numeric: tabular-nums;
 }
 
 .gr-sprite {
-  width: 40px;
-  height: 40px;
+  width: 54px;
+  height: 54px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--vp-c-bg-soft);
   object-fit: contain;
+  image-rendering: pixelated;
 }
 
 .gr-node-name {
-  font-size: 0.74rem;
+  font-size: var(--pc-fs-sm);
   font-weight: 700;
   color: var(--vp-c-text-1);
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  margin-top: 2px;
+  margin-top: 5px;
+  line-height: 1.3;
 }
 
 .gr-node-act {
-  margin-top: 3px;
-  font-size: 0.69rem;
+  margin-top: 5px;
+  font-size: var(--pc-fs-xs);
   font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: var(--vp-c-bg);
-  color: var(--vp-c-text-2);
-  border: 1px solid var(--vp-c-divider);
+  padding: 2px 9px;
+  border-radius: var(--pc-r-sm);
+  background: var(--vp-c-bg-soft);
+  color: var(--vp-c-text-1);
+  border: 1px solid var(--pc-border);
+  font-variant-numeric: tabular-nums;
 }
 
 .gr-ms-tag {
   margin-top: 4px;
-  font-size: 0.65rem;
+  font-size: var(--pc-fs-xs);
   font-weight: 700;
-  line-height: 1.22;
-  color: #b45309;
-  background: rgba(245, 158, 11, 0.2);
-  border-radius: 4px;
-  padding: 2px 5px;
+  line-height: 1.3;
+  color: var(--pc-warn);
+  background: var(--pc-warn-bg);
+  border-radius: var(--pc-r-sm);
+  padding: 2px 6px;
   max-width: 100%;
   word-break: break-word;
 }
@@ -1060,95 +1251,18 @@ const colMarkers = computed(() => {
 }
 
 .gr-elite-card {
-  background: var(--vp-c-bg);
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 10px;
-  padding: 12px;
+  scroll-margin-top: calc(var(--vp-nav-height) + 48px);
+  background: var(--pc-surface);
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-r-md);
+  padding: 12px 14px;
+  font-size: var(--pc-fs-sm);
 }
 
-.gr-elite-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.gr-elite-boss {
-  font-size: 0.75rem;
-  color: var(--vp-c-text-2);
-}
-
-.gr-ready-cnt {
-  font-size: 0.78rem;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 99px;
-  background: var(--vp-c-brand-soft);
-  color: var(--vp-c-brand-1);
-}
-
-.gr-elite-members {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.gr-el-mem {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--vp-c-divider);
-  background: var(--vp-c-bg-soft);
-  font-size: 0.74rem;
-  min-width: 0;
-}
-
-.gr-el-mem.ready {
-  border-color: rgba(16, 185, 129, 0.45);
-  background: rgba(16, 185, 129, 0.08);
-}
-
-.gr-mem-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: none;
-  border: none;
-  padding: 0;
+.gr-elite-card summary {
   cursor: pointer;
-  color: var(--vp-c-text-1);
-  font-weight: 600;
-  max-width: 100%;
-}
-
-.gr-mem-btn span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.gr-mem-btn img {
-  width: 20px;
-  height: 20px;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-
-.gr-mem-ok {
-  color: #059669;
   font-weight: 700;
-  font-size: 0.71rem;
-  white-space: nowrap;
-}
-
-.gr-mem-gap {
-  color: var(--vp-c-text-2);
-  font-size: 0.7rem;
-  line-height: 1.25;
-  word-break: break-word;
+  color: var(--vp-c-text-1);
+  user-select: none;
 }
 </style>

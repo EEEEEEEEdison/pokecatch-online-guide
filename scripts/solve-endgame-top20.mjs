@@ -1,7 +1,7 @@
 /**
  * 四大终局副本 Top 20 阵容统一求解器
  * 严格按游戏真实玩法规则生成 Top 20：
- * - 精英挑战（265 桶）：单桶保留原有 Top 10 并补齐 #11~#20（单队 6 人、限 1 传说）
+ * - 精英挑战（265 桶）：保留首通梯度，用补位队补至最多 20 项（单队 6 人、限 1 传说）
  * - 宝可方块首领（16 首领）：每首领 20 套合法 10 人阵（含 R2 实力排位与 R0 方块产出）
  * - 糖果工厂（18 属性）：每属性 20 套合法 6 人阵（含 R2 实力排位与 R0 F1 经验产出）
  * - 地下通道（6 主题）：每主题 20 套方案，每套 6 只互不重复宝可梦分 3+3 组队（R0 碎片等值）
@@ -260,7 +260,7 @@ async function main() {
     console.log(`  ✓ 糖果工厂 Top 20 完成 (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
 
     // 4. 神兽精英挑战 Top 20 (265 桶)
-    console.log(`[4/4] 启动 ${NUM_WORKERS} 核求解 265 个精英挑战桶 #11~#20...`);
+    console.log(`[4/4] 启动 ${NUM_WORKERS} 核求解 265 个精英挑战桶的补位队...`);
     const allSpecs = getGlobalLegendBossSpecs(g);
     const specByFoe = new Map(allSpecs.map((s) => [s.foeId, s]));
     const roamZoneById = new Map((g.LegendZones.ROAM_ZONES || []).map((z) => [z.id, z]));

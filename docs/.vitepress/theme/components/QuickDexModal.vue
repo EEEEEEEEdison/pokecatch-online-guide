@@ -169,6 +169,17 @@ function getTypeColor(key: string) {
   return typeMap[key]?.color || '#64748b';
 }
 
+const primaryTypeColor = computed(() =>
+  selectedMon.value ? getTypeColor(selectedMon.value.types[0] || '') : '#d94834'
+);
+
+function statBarColor(val: number): string {
+  if (val >= 120) return '#0284c7';
+  if (val >= 90) return '#15803d';
+  if (val >= 60) return '#d97706';
+  return '#dc4c3e';
+}
+
 function hasChallengeGuide(id: number): boolean {
   return challengeBossIdSet.has(id);
 }
@@ -216,238 +227,290 @@ onUnmounted(() => {
 
 <template>
   <Teleport v-if="isMounted" to="body">
-    <div
-      v-if="selectedMon"
-      class="qd-modal-mask"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="tf('{name} 临时图鉴', '{name} Quick Pokédex', { name: monName(selectedMon) })"
-      @click.self="closeQuickDex"
-    >
-      <div class="qd-modal">
-        <div class="qd-header">
-          <div class="qd-title-row">
-            <img :src="spriteUrl(selectedMon)" :alt="monName(selectedMon)" width="68" height="68" class="qd-sprite" />
-            <div class="qd-title-meta">
-              <div class="pc-meta">
-                #{{ String(selectedMon.num).padStart(3, '0') }} · {{ !isEn ? `${selectedMon.nameEn} · ` : '' }}{{ regionName(selectedMon.region) }}
+    <Transition name="qd-pop">
+      <div
+        v-if="selectedMon"
+        class="qd-modal-mask"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="tf('{name} 临时图鉴', '{name} Quick Pokédex', { name: monName(selectedMon) })"
+        @click.self="closeQuickDex"
+      >
+        <div class="qd-modal" :style="{ '--qd-accent': primaryTypeColor }">
+          <div class="qd-header">
+            <div class="qd-title-row">
+              <div class="qd-sprite-pedestal">
+                <img :src="spriteUrl(selectedMon)" :alt="monName(selectedMon)" width="68" height="68" class="qd-sprite" />
               </div>
-              <h3 class="qd-name">{{ monName(selectedMon) }}</h3>
-              <div class="qd-types">
-                <span
-                  v-for="(tp, i) in selectedMon.types"
-                  :key="tp"
-                  class="pc-type-pill"
-                  :data-type="tp"
-                  :style="{ backgroundColor: getTypeColor(tp), color: getTypeTextColor(tp) }"
-                >
-                  {{ typeName(tp, selectedMon.typesZh[i]) }}
-                </span>
-                <span v-if="selectedMon.cat !== 'regular'" class="pc-tag">{{ catDisplayLabel(selectedMon) }}</span>
-                <span v-if="monGenus(selectedMon)" class="pc-meta">{{ monGenus(selectedMon) }}</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="qd-head-actions">
-            <button
-              v-if="quickDexHistory.length"
-              type="button"
-              class="pc-btn pc-btn-sm"
-              @click="backQuickDex"
-            >
-              {{ t('← 返回', '← Back') }}
-            </button>
-            <a
-              v-if="hasChallengeGuide(selectedMon.id)"
-              :href="challengeHref(selectedMon.id)"
-              class="pc-btn pc-btn-sm qd-challenge-btn"
-              @click="closeQuickDex"
-            >
-              {{ t('查看打法配队 →', 'Boss Guide →') }}
-            </a>
-            <a
-              v-if="!isOnPokedexPage"
-              :href="fullDexHref(selectedMon.id)"
-              class="pc-btn pc-btn-sm"
-              :title="t('前往完整图鉴大全页面', 'Open Full Pokédex page')"
-              @click="closeQuickDex"
-            >
-              {{ t('完整图鉴 ↗', 'Full Pokédex ↗') }}
-            </a>
-            <button type="button" class="pc-btn pc-btn-sm" @click="closeQuickDex">{{ t('关闭', 'Close') }}</button>
-          </div>
-        </div>
-
-        <div class="qd-body">
-          <!-- 关联形态切换 -->
-          <div v-if="relatedForms.length > 1" class="qd-section qd-forms-box">
-            <div class="qd-sec-title">
-              {{ tf('关联形态切换（共 {n} 种形态，弹窗内即时切换）', 'Related Forms ({n} forms — click to switch)', { n: relatedForms.length }) }}
-            </div>
-            <div class="qd-forms-list">
-              <button
-                v-for="f in relatedForms"
-                :key="f.id"
-                type="button"
-                class="qd-form-chip"
-                :class="{ active: f.id === selectedMon.id }"
-                @click="switchInModal(f.id)"
-              >
-                <img :src="spriteUrl(f)" :alt="monName(f)" width="26" height="26" class="qd-form-spr" loading="lazy" />
-                <span>{{ monName(f) }}</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- 核心捕捉与基础信息 -->
-          <div class="qd-kpis">
-            <div class="pc-kpi">
-              <div class="pc-kpi-label">{{ t('单球基础捕获率', 'Base Catch Rate') }}</div>
-              <div class="pc-kpi-val">{{ selectedMon.catchPct }}%</div>
-            </div>
-            <div class="pc-kpi">
-              <div class="pc-kpi-label">{{ t('原版捕获度', 'Capture Value') }}</div>
-              <div class="pc-kpi-val">{{ selectedMon.captureRate }}</div>
-            </div>
-            <div class="pc-kpi">
-              <div class="pc-kpi-label">{{ t('种族值总和', 'Base Stat Total') }}</div>
-              <div class="pc-kpi-val">{{ selectedMon.bst }}</div>
-            </div>
-            <div class="pc-kpi">
-              <div class="pc-kpi-label">{{ t('基础经验', 'Base Exp') }}</div>
-              <div class="pc-kpi-val">{{ selectedMon.baseExp }}</div>
-            </div>
-          </div>
-
-          <!-- 六维种族值 -->
-          <div class="qd-section">
-            <div class="qd-sec-title">{{ t('种族值分布', 'Base Stats') }}</div>
-            <div class="qd-stat-bars">
-              <div v-for="st in STAT_META" :key="st.key" class="qd-stat-row">
-                <span class="qd-sb-lbl">{{ isEn ? st.en : st.zh }}</span>
-                <span class="qd-sb-num">{{ selectedMon.stats[st.key] }}</span>
-                <div class="qd-sb-track">
-                  <div
-                    class="qd-sb-fill"
-                    :style="{ width: `${Math.min(100, Math.round((selectedMon.stats[st.key] / 200) * 100))}%` }"
-                  />
+              <div class="qd-title-meta">
+                <div class="pc-meta qd-dex-line">
+                  <span class="qd-dex-no">#{{ String(selectedMon.num).padStart(3, '0') }}</span>
+                  <span v-if="!isEn">· {{ selectedMon.nameEn }}</span>
+                  <span>· {{ regionName(selectedMon.region) }}</span>
+                </div>
+                <h3 class="qd-name">{{ monName(selectedMon) }}</h3>
+                <div class="qd-types">
+                  <span
+                    v-for="(tp, i) in selectedMon.types"
+                    :key="tp"
+                    class="pc-type-pill"
+                    :data-type="tp"
+                    :style="{ backgroundColor: getTypeColor(tp), color: getTypeTextColor(tp) }"
+                  >
+                    {{ typeName(tp, selectedMon.typesZh[i]) }}
+                  </span>
+                  <span v-if="selectedMon.cat !== 'regular'" class="pc-tag">{{ catDisplayLabel(selectedMon) }}</span>
+                  <span v-if="monGenus(selectedMon)" class="pc-meta">{{ monGenus(selectedMon) }}</span>
                 </div>
               </div>
             </div>
-          </div>
 
-          <!-- 口味推荐 -->
-          <div v-if="monTaste(selectedMon)" class="qd-section">
-            <div class="qd-sec-title">{{ t('口味推荐（正向合计封顶 +20%，最多双味分摊）', 'Recommended Taste (+20% cap, up to 2 tastes)') }}</div>
-            <div class="qd-taste-box">
-              <span class="pc-badge pc-badge-ok">{{ monTaste(selectedMon)!.role }}</span>
-              <span>
-                <strong>{{ t('首选单满', 'Primary') }}</strong> {{ monTaste(selectedMon)!.main }} ·
-                <strong>{{ t('备选/分摊', 'Secondary') }}</strong> {{ monTaste(selectedMon)!.sub }} ·
-                <strong>{{ t('建议嫌弃', 'Disliked') }}</strong> {{ monTaste(selectedMon)!.hate }}
-              </span>
-            </div>
-            <div class="qd-taste-note">
-              {{
-                t(
-                  '规则：用彩虹能量方块开口味必带 1 项天然喜欢（+10.0%）与 1 项嫌弃（-20.0%）。同味起步再喂 1 颗为 +10.9%、6 颗 +14.9%、16 颗封顶 +20.0%（若从其他天然味改喂主攻需 10 颗起至 25 颗封顶）；最多双味且正向合计 ≤ +20%，将嫌弃洗到废攻即零副作用。',
-                  'Rule: Rainbow Pokéblock rolls 1 natural Favorite (+10.0%) and 1 Disliked (-20.0%) stat. Feeding matching blocks gives +10.9% (1), +14.9% (6), up to +20.0% cap (16 cubes, or 10–25 cubes if switching off natural favorite). Keep Disliked on the unused attack stat for zero penalty.'
-                )
-              }}
-            </div>
-          </div>
-
-          <!-- 神兽获取方式 -->
-          <div v-if="selectedMon.legendInfo" class="qd-section">
-            <div class="qd-sec-title">{{ t('神兽获取方式', 'Legendary Location & Unlock') }}</div>
-            <div class="qd-kv-list">
-              <div><span class="pc-meta">{{ t('地点：', 'Location: ') }}</span><strong>{{ isEn ? selectedMon.legendInfo.placeEn || selectedMon.legendInfo.place : selectedMon.legendInfo.place }}</strong></div>
-              <div v-if="selectedMon.legendInfo.roamChapters && !selectedMon.legendInfo.place.includes(selectedMon.legendInfo.roamChapters)">
-                <span class="pc-meta">{{ t('游走刷新章节：', 'Roaming Chapters: ') }}</span><strong>{{ isEn ? selectedMon.legendInfo.roamChaptersEn || selectedMon.legendInfo.roamChapters : selectedMon.legendInfo.roamChapters }}</strong>
-              </div>
-              <div><span class="pc-meta">{{ t('天气 / 时段：', 'Weather / Time: ') }}</span>{{ isEn ? selectedMon.legendInfo.envEn || selectedMon.legendInfo.env : selectedMon.legendInfo.env }}</div>
-              <div><span class="pc-meta">{{ t('解锁条件：', 'Unlock: ') }}</span>{{ isEn ? selectedMon.legendInfo.condEn || selectedMon.legendInfo.cond : selectedMon.legendInfo.cond }}</div>
-              <div v-if="selectedMon.legendInfo.elite !== '-'"><span class="pc-meta">{{ t('精英强度系数：', 'Elite Mult: ') }}</span>{{ isEn ? selectedMon.legendInfo.eliteEn || selectedMon.legendInfo.elite : selectedMon.legendInfo.elite }}</div>
-            </div>
-            <div v-if="hasChallengeGuide(selectedMon.id)" class="qd-legend-cta">
+            <div class="qd-head-actions">
+              <button
+                v-if="quickDexHistory.length"
+                type="button"
+                class="pc-btn pc-btn-sm"
+                @click="backQuickDex"
+              >
+                {{ t('← 返回', '← Back') }}
+              </button>
               <a
+                v-if="hasChallengeGuide(selectedMon.id)"
                 :href="challengeHref(selectedMon.id)"
                 class="pc-btn pc-btn-sm qd-challenge-btn"
                 @click="closeQuickDex"
               >
-                {{ tf('前往神兽挑战查看 {name} 打法配队 →', 'View {name} Teams in Legendary Bosses →', { name: monName(selectedMon) }) }}
+                {{ t('查看打法配队 →', 'Boss Guide →') }}
               </a>
-            </div>
-          </div>
-
-          <div v-if="monFormNote(selectedMon)" class="qd-section">
-            <div class="qd-sec-title">{{ t('特殊形态说明', 'Form Notes') }}</div>
-            <div class="qd-text">{{ monFormNote(selectedMon) }}</div>
-          </div>
-
-          <div v-if="monHabitats(selectedMon).length" class="qd-section">
-            <div class="qd-sec-title">{{ t('获取与出没地点', 'Habitats & Sources') }}</div>
-            <div class="qd-chips">
-              <span v-for="h in monHabitats(selectedMon)" :key="h" class="pc-tag">{{ h }}</span>
-            </div>
-          </div>
-
-          <!-- 进化链（弹窗内直接切换） -->
-          <div v-if="selectedMon.evoFrom || selectedMon.evoTo.length" class="qd-section">
-            <div class="qd-sec-title">{{ t('进化关系（点击可在弹窗内切换查看）', 'Evolution Chain (click to inspect)') }}</div>
-            <div class="qd-evo-links">
-              <button
-                v-if="selectedMon.evoFrom"
-                type="button"
-                class="pc-chip"
-                @click="switchInModal(selectedMon.evoFrom.id)"
+              <a
+                v-if="!isOnPokedexPage"
+                :href="fullDexHref(selectedMon.id)"
+                class="pc-btn pc-btn-sm"
+                :title="t('前往完整图鉴大全页面', 'Open Full Pokédex page')"
+                @click="closeQuickDex"
               >
-                ← {{ monName(selectedMon.evoFrom) }} ({{ isEn ? selectedMon.evoFrom.condEn || selectedMon.evoFrom.cond : selectedMon.evoFrom.cond }})
-              </button>
-              <button
-                v-for="e in selectedMon.evoTo"
-                :key="e.id"
-                type="button"
-                class="pc-chip"
-                @click="switchInModal(e.id)"
-              >
-                → {{ monName(e) }} ({{ isEn ? e.condEn || e.cond : e.cond }})
-              </button>
+                {{ t('完整图鉴 ↗', 'Full Pokédex ↗') }}
+              </a>
+              <button type="button" class="pc-btn pc-btn-sm" @click="closeQuickDex">{{ t('关闭', 'Close') }}</button>
             </div>
           </div>
 
-          <!-- 代表高威力招式 -->
-          <div v-if="selectedMon.topMoves.length" class="qd-section">
-            <div class="qd-sec-title">{{ t('代表高威力招式', 'Top High-Power Moves') }}</div>
-            <div class="qd-chips">
-              <span v-for="m in selectedMon.topMoves" :key="m.nameZh" class="pc-tag">
-                Lv.{{ m.lv }} {{ isEn ? m.nameEn || m.nameZh : m.nameZh }} · {{ typeName(m.type, m.typeZh) }} {{ m.power }}
-              </span>
+          <div class="qd-body">
+            <!-- 关联形态切换 -->
+            <div v-if="relatedForms.length > 1" class="qd-section qd-forms-box">
+              <div class="qd-sec-title">
+                {{ tf('关联形态（{n}）', 'Forms ({n})', { n: relatedForms.length }) }}
+              </div>
+              <div class="qd-forms-list">
+                <button
+                  v-for="f in relatedForms"
+                  :key="f.id"
+                  type="button"
+                  class="qd-form-chip"
+                  :class="{ active: f.id === selectedMon.id }"
+                  @click="switchInModal(f.id)"
+                >
+                  <img :src="spriteUrl(f)" :alt="monName(f)" width="26" height="26" class="qd-form-spr" loading="lazy" />
+                  <span>{{ monName(f) }}</span>
+                </button>
+              </div>
             </div>
-          </div>
 
-          <div v-if="monFlavor(selectedMon)" class="qd-section">
-            <div class="qd-sec-title">{{ t('图鉴简介', 'Pokédex Entry') }}</div>
-            <p class="qd-flavor">
-              {{ monFlavor(selectedMon) }}
-              <span v-if="selectedMon.height" class="pc-meta">
-                {{ tf('（身高 {h}m · 体重 {w}kg）', ' (Height {h}m · Weight {w}kg)', { h: selectedMon.height, w: selectedMon.weight }) }}
-              </span>
-            </p>
+            <!-- 桌面双栏总览：左六维分布，右核心 KPI + 口味推荐 -->
+            <div class="qd-overview-grid">
+              <!-- 六维种族值 -->
+              <div class="qd-card-block">
+                <div class="qd-sec-head">
+                  <span class="qd-sec-title">{{ t('种族值分布', 'Base Stats') }}</span>
+                  <span class="qd-bst-chip">BST {{ selectedMon.bst }}</span>
+                </div>
+                <div class="qd-stat-bars">
+                  <div v-for="st in STAT_META" :key="st.key" class="qd-stat-row">
+                    <span class="qd-sb-lbl">{{ isEn ? st.en : st.zh }}</span>
+                    <span class="qd-sb-num">{{ selectedMon.stats[st.key] }}</span>
+                    <div class="qd-sb-track">
+                      <div
+                        class="qd-sb-fill"
+                        :style="{
+                          width: `${Math.min(100, Math.round((selectedMon.stats[st.key] / 200) * 100))}%`,
+                          backgroundColor: statBarColor(selectedMon.stats[st.key])
+                        }"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 右栏：捕捉参数 + 口味推荐 -->
+              <div class="qd-right-col">
+                <div class="qd-kpis">
+                  <div class="qd-kpi">
+                    <div class="pc-kpi-label">{{ t('单球基础捕获率', 'Base Catch Rate') }}</div>
+                    <div class="qd-kpi-val">{{ selectedMon.catchPct }}%</div>
+                  </div>
+                  <div class="qd-kpi">
+                    <div class="pc-kpi-label">{{ t('原版捕获度', 'Capture Value') }}</div>
+                    <div class="qd-kpi-val">{{ selectedMon.captureRate }}</div>
+                  </div>
+                  <div class="qd-kpi">
+                    <div class="pc-kpi-label">{{ t('种族值总和', 'Base Stat Total') }}</div>
+                    <div class="qd-kpi-val">{{ selectedMon.bst }}</div>
+                  </div>
+                  <div class="qd-kpi">
+                    <div class="pc-kpi-label">{{ t('基础经验', 'Base Exp') }}</div>
+                    <div class="qd-kpi-val">{{ selectedMon.baseExp }}</div>
+                  </div>
+                </div>
+
+                <!-- 口味推荐 -->
+                <div v-if="monTaste(selectedMon)" class="qd-card-block qd-taste-card">
+                  <div class="qd-sec-head">
+                    <span class="qd-sec-title">{{ t('口味推荐', 'Recommended Taste') }}</span>
+                    <span class="pc-badge pc-badge-ok">{{ monTaste(selectedMon)!.role }}</span>
+                  </div>
+                  <div class="qd-taste-lines">
+                    <div class="qd-taste-row">
+                      <span class="qd-taste-k">{{ t('首选单满', 'Primary') }}</span>
+                      <strong>{{ monTaste(selectedMon)!.main }}</strong>
+                    </div>
+                    <div class="qd-taste-row">
+                      <span class="qd-taste-k">{{ t('备选分摊', 'Secondary') }}</span>
+                      <span>{{ monTaste(selectedMon)!.sub }}</span>
+                    </div>
+                    <div class="qd-taste-row">
+                      <span class="qd-taste-k">{{ t('建议嫌弃', 'Disliked') }}</span>
+                      <span>{{ monTaste(selectedMon)!.hate }}</span>
+                    </div>
+                  </div>
+                  <details class="qd-taste-details">
+                    <summary>{{ t('口味加成规则（封顶 +20%）', 'Taste cap & feeding rules') }}</summary>
+                    <p class="qd-taste-note">
+                      {{
+                        t(
+                          '用彩虹能量方块开口味必带 1 项天然喜欢（+10.0%）与 1 项嫌弃（-20.0%）。同味起步再喂 1 颗为 +10.9%、6 颗 +14.9%、16 颗封顶 +20.0%（从其他天然味改喂主攻需 10 颗起至 25 颗封顶）；最多双味且正向合计 ≤ +20%，将嫌弃洗到废攻即零副作用。',
+                          'Rainbow Pokéblock rolls 1 natural Favorite (+10.0%) and 1 Disliked (-20.0%) stat. Feeding matching blocks gives +10.9% (1), +14.9% (6), up to +20.0% cap (16 cubes, or 10–25 cubes if switching off natural favorite). Keep Disliked on the unused attack stat for zero penalty.'
+                        )
+                      }}
+                    </p>
+                  </details>
+                </div>
+              </div>
+            </div>
+
+            <!-- 神兽获取方式 -->
+            <div v-if="selectedMon.legendInfo" class="qd-section qd-card-block">
+              <div class="qd-sec-title">{{ t('神兽获取方式', 'Legendary Location & Unlock') }}</div>
+              <div class="qd-kv-list">
+                <div><span class="pc-meta">{{ t('地点：', 'Location: ') }}</span><strong>{{ isEn ? selectedMon.legendInfo.placeEn || selectedMon.legendInfo.place : selectedMon.legendInfo.place }}</strong></div>
+                <div v-if="selectedMon.legendInfo.roamChapters && !selectedMon.legendInfo.place.includes(selectedMon.legendInfo.roamChapters)">
+                  <span class="pc-meta">{{ t('游走刷新章节：', 'Roaming Chapters: ') }}</span><strong>{{ isEn ? selectedMon.legendInfo.roamChaptersEn || selectedMon.legendInfo.roamChapters : selectedMon.legendInfo.roamChapters }}</strong>
+                </div>
+                <div><span class="pc-meta">{{ t('天气 / 时段：', 'Weather / Time: ') }}</span>{{ isEn ? selectedMon.legendInfo.envEn || selectedMon.legendInfo.env : selectedMon.legendInfo.env }}</div>
+                <div><span class="pc-meta">{{ t('解锁条件：', 'Unlock: ') }}</span>{{ isEn ? selectedMon.legendInfo.condEn || selectedMon.legendInfo.cond : selectedMon.legendInfo.cond }}</div>
+                <div v-if="selectedMon.legendInfo.elite !== '-'"><span class="pc-meta">{{ t('精英强度系数：', 'Elite Mult: ') }}</span>{{ isEn ? selectedMon.legendInfo.eliteEn || selectedMon.legendInfo.elite : selectedMon.legendInfo.elite }}</div>
+              </div>
+              <div v-if="hasChallengeGuide(selectedMon.id)" class="qd-legend-cta">
+                <a
+                  :href="challengeHref(selectedMon.id)"
+                  class="pc-btn pc-btn-sm qd-challenge-btn"
+                  @click="closeQuickDex"
+                >
+                  {{ tf('前往神兽挑战查看 {name} 打法配队 →', 'View {name} Teams in Legendary Bosses →', { name: monName(selectedMon) }) }}
+                </a>
+              </div>
+            </div>
+
+            <div v-if="monFormNote(selectedMon)" class="qd-section">
+              <div class="qd-sec-title">{{ t('特殊形态说明', 'Form Notes') }}</div>
+              <div class="qd-text">{{ monFormNote(selectedMon) }}</div>
+            </div>
+
+            <div v-if="monHabitats(selectedMon).length" class="qd-section">
+              <div class="qd-sec-title">{{ t('获取与出没地点', 'Habitats & Sources') }}</div>
+              <div class="qd-chips">
+                <span v-for="h in monHabitats(selectedMon)" :key="h" class="pc-tag">{{ h }}</span>
+              </div>
+            </div>
+
+            <!-- 进化链 -->
+            <div v-if="selectedMon.evoFrom || selectedMon.evoTo.length" class="qd-section">
+              <div class="qd-sec-title">{{ t('进化链', 'Evolution Chain') }}</div>
+              <div class="qd-evo-links">
+                <button
+                  v-if="selectedMon.evoFrom"
+                  type="button"
+                  class="pc-chip"
+                  @click="switchInModal(selectedMon.evoFrom.id)"
+                >
+                  ← {{ monName(selectedMon.evoFrom) }} ({{ isEn ? selectedMon.evoFrom.condEn || selectedMon.evoFrom.cond : selectedMon.evoFrom.cond }})
+                </button>
+                <button
+                  v-for="e in selectedMon.evoTo"
+                  :key="e.id"
+                  type="button"
+                  class="pc-chip"
+                  @click="switchInModal(e.id)"
+                >
+                  → {{ monName(e) }} ({{ isEn ? e.condEn || e.cond : e.cond }})
+                </button>
+              </div>
+            </div>
+
+            <!-- 代表高威力招式 -->
+            <div v-if="selectedMon.topMoves.length" class="qd-section">
+              <div class="qd-sec-title">{{ t('代表高威力招式', 'Top High-Power Moves') }}</div>
+              <div class="qd-chips">
+                <span v-for="m in selectedMon.topMoves" :key="m.nameZh" class="pc-tag">
+                  Lv.{{ m.lv }} {{ isEn ? m.nameEn || m.nameZh : m.nameZh }} · {{ typeName(m.type, m.typeZh) }} {{ m.power }}
+                </span>
+              </div>
+            </div>
+
+            <div v-if="monFlavor(selectedMon)" class="qd-section qd-flavor-sec">
+              <div class="qd-sec-title">{{ t('图鉴简介', 'Pokédex Entry') }}</div>
+              <p class="qd-flavor">
+                {{ monFlavor(selectedMon) }}
+                <span v-if="selectedMon.height" class="pc-meta">
+                  {{ tf('（身高 {h}m · 体重 {w}kg）', ' (Height {h}m · Weight {w}kg)', { h: selectedMon.height, w: selectedMon.weight }) }}
+                </span>
+              </p>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </Transition>
   </Teleport>
 </template>
 
 <style scoped>
+.qd-pop-enter-active,
+.qd-pop-leave-active {
+  transition: opacity 0.18s var(--pc-ease);
+}
+
+.qd-pop-enter-active .qd-modal,
+.qd-pop-leave-active .qd-modal {
+  transition: transform 0.2s var(--pc-ease), opacity 0.18s var(--pc-ease);
+}
+
+.qd-pop-enter-from,
+.qd-pop-leave-to {
+  opacity: 0;
+}
+
+.qd-pop-enter-from .qd-modal,
+.qd-pop-leave-to .qd-modal {
+  opacity: 0;
+  transform: translateY(8px) scale(0.985);
+}
+
 .qd-modal-mask {
   position: fixed;
   inset: 0;
   z-index: 120;
-  background: rgba(15, 23, 42, 0.56);
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -455,13 +518,13 @@ onUnmounted(() => {
 }
 
 .qd-modal {
-  width: min(680px, 100%);
+  width: min(760px, 100%);
   max-height: 88vh;
   overflow-y: auto;
   border-radius: var(--pc-r-lg);
   border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+  background: var(--pc-surface);
+  box-shadow: var(--pc-shadow-modal);
 }
 
 .qd-header {
@@ -472,26 +535,67 @@ onUnmounted(() => {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 10px 12px;
-  padding: 14px 18px;
+  gap: 12px 14px;
+  padding: 16px 20px;
   border-bottom: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
+  background: linear-gradient(
+    130deg,
+    color-mix(in srgb, var(--qd-accent, #d94834) 13%, var(--pc-surface)) 0%,
+    var(--pc-surface) 62%
+  );
 }
 
 .qd-title-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
+}
+
+.qd-sprite-pedestal {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  background: radial-gradient(
+    circle at 50% 54%,
+    color-mix(in srgb, var(--qd-accent, #d94834) 22%, var(--pc-surface)) 0%,
+    color-mix(in srgb, var(--qd-accent, #d94834) 6%, var(--vp-c-bg-soft)) 76%
+  );
+  border: 1px solid color-mix(in srgb, var(--qd-accent, #d94834) 26%, var(--pc-border));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: var(--pc-shadow-xs);
+}
+
+:global(.dark) .qd-sprite-pedestal {
+  background: radial-gradient(
+    circle at 50% 54%,
+    color-mix(in srgb, var(--qd-accent, #94a3b8) 32%, #243046) 0%,
+    #161d2a 78%
+  );
 }
 
 .qd-title-meta {
   min-width: 0;
 }
 
+.qd-dex-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.qd-dex-no {
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+}
+
 .qd-sprite {
-  width: 68px;
-  height: 68px;
+  width: 64px;
+  height: 64px;
   object-fit: contain;
   image-rendering: pixelated;
   flex-shrink: 0;
@@ -499,8 +603,9 @@ onUnmounted(() => {
 
 .qd-name {
   margin: 2px 0 0 !important;
-  font-size: var(--pc-fs-xl) !important;
-  font-weight: 700 !important;
+  font-size: 22px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em;
   border: none !important;
   padding: 0 !important;
   color: var(--vp-c-text-1);
@@ -511,7 +616,7 @@ onUnmounted(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 5px;
-  margin-top: 4px;
+  margin-top: 5px;
 }
 
 .qd-head-actions {
@@ -545,24 +650,82 @@ onUnmounted(() => {
 }
 
 .qd-body {
-  padding: 16px 18px 20px;
+  padding: 16px 20px 20px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+}
+
+.qd-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
+.qd-right-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.qd-card-block {
+  padding: 12px 14px;
+  border-radius: var(--pc-r-md);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.qd-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qd-bst-chip {
+  font-size: var(--pc-fs-xs);
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+  background: var(--pc-surface);
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-r-pill);
+  padding: 1px 8px;
+  font-variant-numeric: tabular-nums;
 }
 
 .qd-kpis {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
-@media (max-width: 560px) {
+.qd-kpi {
+  padding: 9px 12px;
+  border-radius: var(--pc-r-md);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg-soft);
+}
+
+.qd-kpi-val {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--vp-c-text-1);
+  line-height: 1.25;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 680px) {
   .qd-modal-mask {
     padding: 10px;
   }
-  .qd-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .qd-overview-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -580,7 +743,7 @@ onUnmounted(() => {
 
 .qd-forms-box {
   padding: 10px 12px;
-  border-radius: var(--pc-r-sm);
+  border-radius: var(--pc-r-md);
   background: var(--vp-c-bg-soft);
   border: 1px solid var(--pc-border);
 }
@@ -598,12 +761,12 @@ onUnmounted(() => {
   padding: 3px 9px 3px 5px;
   border-radius: var(--pc-r-pill);
   border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
+  background: var(--pc-surface);
   color: var(--vp-c-text-1);
   font-size: var(--pc-fs-xs);
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 0.14s ease, background-color 0.14s ease;
+  transition: border-color 0.16s var(--pc-ease), background-color 0.16s var(--pc-ease);
 }
 
 .qd-form-chip:hover {
@@ -627,12 +790,14 @@ onUnmounted(() => {
 .qd-stat-bars {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  justify-content: center;
+  flex: 1;
 }
 
 .qd-stat-row {
   display: grid;
-  grid-template-columns: 44px 36px 1fr;
+  grid-template-columns: 38px 34px 1fr;
   align-items: center;
   gap: 8px;
   font-size: var(--pc-fs-xs);
@@ -640,44 +805,74 @@ onUnmounted(() => {
 
 .qd-sb-lbl {
   color: var(--pc-muted);
+  font-weight: 600;
 }
 
 .qd-sb-num {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: right;
+  color: var(--vp-c-text-1);
 }
 
 .qd-sb-track {
   height: 8px;
   border-radius: var(--pc-r-pill);
-  background: var(--vp-c-bg-soft);
+  background: color-mix(in srgb, var(--pc-border) 60%, var(--pc-surface));
   overflow: hidden;
 }
 
 .qd-sb-fill {
   height: 100%;
   border-radius: var(--pc-r-pill);
-  background: var(--vp-c-brand-1);
+  transition: width 0.24s var(--pc-ease);
 }
 
-.qd-taste-box {
+.qd-taste-card {
+  gap: 7px;
+}
+
+.qd-taste-lines {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: var(--pc-r-sm);
-  background: var(--vp-c-bg-soft);
-  border: 1px solid var(--pc-border);
+  flex-direction: column;
+  gap: 4px;
   font-size: var(--pc-fs-xs);
-  line-height: 1.55;
   color: var(--vp-c-text-1);
 }
 
-.qd-taste-note {
+.qd-taste-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qd-taste-k {
+  color: var(--pc-muted);
+  flex-shrink: 0;
+}
+
+.qd-taste-details {
+  border-top: 1px dashed var(--pc-border);
+  padding-top: 6px;
+}
+
+.qd-taste-details summary {
   font-size: var(--pc-fs-xs);
-  line-height: 1.5;
+  font-weight: 600;
+  color: var(--pc-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.qd-taste-details summary:hover {
+  color: var(--vp-c-brand-1);
+}
+
+.qd-taste-note {
+  margin: 6px 0 0;
+  font-size: var(--pc-fs-xs);
+  line-height: 1.55;
   color: var(--pc-muted);
 }
 
@@ -690,7 +885,7 @@ onUnmounted(() => {
 }
 
 .qd-legend-cta {
-  margin-top: 6px;
+  margin-top: 4px;
 }
 
 .qd-text {
@@ -703,6 +898,11 @@ onUnmounted(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.qd-flavor-sec {
+  padding-top: 10px;
+  border-top: 1px solid var(--pc-border);
 }
 
 .qd-flavor {

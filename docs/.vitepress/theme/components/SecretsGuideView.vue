@@ -783,7 +783,7 @@ function clearSearch() {
           :aria-label="t('搜索解密方法', 'Search secrets & puzzles')"
         />
         <button v-if="query || activeCategory !== 'all'" type="button" class="secrets-reset-btn" @click="clearSearch">
-          {{ t('重置', 'Reset') }}
+          {{ t('清空', 'Clear') }}
         </button>
       </div>
       <div class="secrets-stats">

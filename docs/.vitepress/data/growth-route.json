@@ -1,273 +1,14 @@
 {
-  "generatedAt": "2026-12-02T12:38:18.557Z",
+  "generatedAt": "2026-12-02T14:55:12.348Z",
+  "startingForms": [
+    64903
+  ],
   "clears": [
     {
-      "id": 64903,
-      "opening": true,
-      "after": null,
-      "squads": [
-        {
-          "bucket": "ug/crystal",
-          "ids": [
-            250,
-            609,
-            64903
-          ]
-        },
-        {
-          "bucket": "ug/dark",
-          "ids": [
-            383,
-            150,
-            248
-          ]
-        }
-      ],
-      "wins": 37,
-      "trials": 200,
-      "builds": [
-        {
-          "id": 643,
-          "r": 0,
-          "t": 0
-        },
-        {
-          "id": 637,
-          "r": 0,
-          "t": 0
-        },
-        {
-          "id": 136,
-          "r": 0,
-          "t": 0
-        },
-        {
-          "id": 609,
-          "r": 0,
-          "t": 0
-        },
-        {
-          "id": 467,
-          "r": 0,
-          "t": 0
-        },
-        {
-          "id": 555,
-          "r": 0,
-          "t": 0
-        }
-      ]
-    },
-    {
-      "id": 64602,
-      "opening": false,
-      "after": "gem_13",
-      "squads": [
-        {
-          "bucket": "bloc/463",
-          "ids": [
-            534,
-            286,
-            68,
-            214,
-            647,
-            539,
-            620,
-            64602,
-            475,
-            639
-          ]
-        },
-        {
-          "bucket": "candy/ground",
-          "ids": [
-            154,
-            64602,
-            484,
-            289,
-            245,
-            465
-          ]
-        },
-        {
-          "bucket": "candy/ghost",
-          "ids": [
-            635,
-            64602,
-            382,
-            483,
-            248,
-            491
-          ]
-        },
-        {
-          "bucket": "candy/dark",
-          "ids": [
-            289,
-            468,
-            64602,
-            647,
-            639,
-            486
-          ]
-        }
-      ],
-      "wins": 11,
-      "trials": 200,
-      "builds": [
-        {
-          "id": 382,
-          "r": 1,
-          "t": 0
-        },
-        {
-          "id": 409,
-          "r": 0,
-          "t": 0
-        },
-        {
-          "id": 248,
-          "r": 1,
-          "t": 0
-        },
-        {
-          "id": 526,
-          "r": 1,
-          "t": 0
-        },
-        {
-          "id": 260,
-          "r": 1,
-          "t": 0
-        },
-        {
-          "id": 464,
-          "r": 1,
-          "t": 0
-        }
-      ]
-    },
-    {
-      "id": 64901,
-      "opening": false,
-      "after": "gem_15",
-      "squads": [
-        {
-          "bucket": "ug/flooded",
-          "ids": [
-            643,
-            483,
-            45
-          ]
-        }
-      ],
-      "wins": 3,
-      "trials": 200,
-      "builds": [
-        {
-          "id": 643,
-          "r": 1,
-          "t": 0
-        },
-        {
-          "id": 637,
-          "r": 0,
-          "t": 0
-        },
-        {
-          "id": 136,
-          "r": 0,
-          "t": 0
-        },
-        {
-          "id": 609,
-          "r": 1,
-          "t": 0
-        },
-        {
-          "id": 467,
-          "r": 0,
-          "t": 0
-        },
-        {
-          "id": 157,
-          "r": 0,
-          "t": 0
-        }
-      ]
-    },
-    {
-      "id": 48701,
-      "opening": false,
-      "after": "gem_20",
-      "squads": [
-        {
-          "bucket": "candy/psychic",
-          "ids": [
-            48701,
-            483,
-            442,
-            589,
-            248,
-            250
-          ]
-        },
-        {
-          "bucket": "ug/ancient",
-          "ids": [
-            48701,
-            475,
-            641
-          ]
-        },
-        {
-          "bucket": "ug/volcanic",
-          "ids": [
-            245,
-            484,
-            42301
-          ]
-        }
-      ],
-      "wins": 5,
-      "trials": 200,
-      "builds": [
-        {
-          "id": 483,
-          "r": 0,
-          "t": 0
-        },
-        {
-          "id": 471,
-          "r": 0,
-          "t": 0
-        },
-        {
-          "id": 131,
-          "r": 1,
-          "t": 0
-        },
-        {
-          "id": 365,
-          "r": 1,
-          "t": 0
-        },
-        {
-          "id": 584,
-          "r": 0,
-          "t": 0
-        },
-        {
-          "id": 47903,
-          "r": 1,
-          "t": 0
-        }
-      ]
-    },
-    {
       "id": 64601,
+      "number": 1,
       "opening": false,
-      "after": "gem_21",
+      "after": "gem_12",
       "squads": [
         {
           "bucket": "bloc/463",
@@ -322,6 +63,12 @@
           ]
         }
       ],
+      "gains": {
+        "ug": 0,
+        "bloc": 0.2991071426874994,
+        "candy": 991666.6666666666
+      },
+      "prerequisiteFor": null,
       "wins": 6,
       "trials": 200,
       "builds": [
@@ -358,118 +105,138 @@
       ]
     },
     {
-      "id": 64902,
+      "id": 64602,
+      "number": 2,
       "opening": false,
-      "after": "gem_59",
+      "after": "gem_14",
       "squads": [
         {
-          "bucket": "ug/dark",
+          "bucket": "candy/ghost",
           "ids": [
-            31,
-            648,
-            485
+            635,
+            64602,
+            382,
+            483,
+            248,
+            491
           ]
         },
         {
-          "bucket": "ug/ancient",
+          "bucket": "candy/dark",
           "ids": [
-            628,
-            249,
-            579
-          ]
-        },
-        {
-          "bucket": "ug/ancient",
-          "ids": [
-            144,
-            149,
-            518
+            289,
+            468,
+            64602,
+            647,
+            639,
+            486
           ]
         }
       ],
+      "gains": {
+        "ug": 0,
+        "bloc": 0,
+        "candy": 2829166.6666666665
+      },
+      "prerequisiteFor": null,
       "wins": 3,
       "trials": 200,
       "builds": [
         {
-          "id": 643,
+          "id": 382,
           "r": 1,
           "t": 0
         },
         {
-          "id": 637,
-          "r": 2,
+          "id": 409,
+          "r": 0,
           "t": 0
         },
         {
-          "id": 136,
-          "r": 3,
+          "id": 248,
+          "r": 1,
           "t": 0
         },
         {
-          "id": 467,
-          "r": 2,
+          "id": 526,
+          "r": 0,
           "t": 0
         },
         {
-          "id": 157,
-          "r": 2,
+          "id": 260,
+          "r": 1,
           "t": 0
         },
         {
-          "id": 555,
-          "r": 3,
+          "id": 464,
+          "r": 1,
           "t": 0
         }
       ]
     },
     {
-      "id": 64904,
+      "id": 48701,
+      "number": 3,
       "opening": false,
-      "after": "gem_70",
+      "after": "gem_18",
       "squads": [
         {
-          "bucket": "candy/grass",
+          "bucket": "candy/psychic",
           "ids": [
-            485,
-            250,
-            64601,
+            48701,
+            483,
+            442,
             589,
-            384,
-            64904
+            248,
+            250
+          ]
+        },
+        {
+          "bucket": "ug/ancient",
+          "ids": [
+            48701,
+            475,
+            641
           ]
         }
       ],
-      "wins": 21,
+      "gains": {
+        "ug": 74.5504375000055,
+        "bloc": 0,
+        "candy": 1283333.3333333333
+      },
+      "prerequisiteFor": null,
+      "wins": 5,
       "trials": 200,
       "builds": [
         {
-          "id": 643,
+          "id": 483,
+          "r": 0,
+          "t": 0
+        },
+        {
+          "id": 471,
+          "r": 0,
+          "t": 0
+        },
+        {
+          "id": 131,
           "r": 1,
           "t": 0
         },
         {
-          "id": 637,
-          "r": 2,
+          "id": 365,
+          "r": 1,
           "t": 0
         },
         {
-          "id": 136,
-          "r": 4,
+          "id": 584,
+          "r": 0,
           "t": 0
         },
         {
-          "id": 609,
-          "r": 4,
-          "t": 0
-        },
-        {
-          "id": 467,
-          "r": 3,
-          "t": 0
-        },
-        {
-          "id": 555,
-          "r": 4,
+          "id": 47903,
+          "r": 1,
           "t": 0
         }
       ]
@@ -3390,7 +3157,7 @@
     ]
   },
   "baseline": {
-    "ugTotalDailyShards": 7346,
+    "ugTotalDailyShards": 7380,
     "candyAvgDailyXp": 35485417,
     "blocAvgDailyCubes": 21,
     "blocAvgDailyRainbow": 2,
@@ -3420,6 +3187,28 @@
         ]
       },
       {
+        "theme": "galleries",
+        "themeZh": "晶壁回廊",
+        "themeEn": "Gem Galleries",
+        "startFloor": 1,
+        "avgClearedFloors": 107.9,
+        "dailyShards": 653,
+        "team": [
+          {
+            "id": 250,
+            "nameZh": "凤王"
+          },
+          {
+            "id": 384,
+            "nameZh": "烈空坐"
+          },
+          {
+            "id": 379,
+            "nameZh": "雷吉斯奇鲁"
+          }
+        ]
+      },
+      {
         "theme": "volcanic",
         "themeZh": "熔岩洞窟",
         "themeEn": "Volcanic Cavern",
@@ -3438,28 +3227,6 @@
           {
             "id": 647,
             "nameZh": "凯路迪欧"
-          }
-        ]
-      },
-      {
-        "theme": "crystal",
-        "themeZh": "水晶洞窟",
-        "themeEn": "Crystal Cavern",
-        "startFloor": 1,
-        "avgClearedFloors": 106.9,
-        "dailyShards": 627,
-        "team": [
-          {
-            "id": 250,
-            "nameZh": "凤王"
-          },
-          {
-            "id": 383,
-            "nameZh": "固拉多"
-          },
-          {
-            "id": 609,
-            "nameZh": "水晶灯火灵"
           }
         ]
       },
@@ -3486,28 +3253,6 @@
         ]
       },
       {
-        "theme": "galleries",
-        "themeZh": "晶壁回廊",
-        "themeEn": "Gem Galleries",
-        "startFloor": 1,
-        "avgClearedFloors": 105.8,
-        "dailyShards": 616,
-        "team": [
-          {
-            "id": 486,
-            "nameZh": "雷吉奇卡斯"
-          },
-          {
-            "id": 289,
-            "nameZh": "请假王"
-          },
-          {
-            "id": 526,
-            "nameZh": "庞岩怪"
-          }
-        ]
-      },
-      {
         "theme": "crystal",
         "themeZh": "水晶洞窟",
         "themeEn": "Crystal Cavern",
@@ -3526,6 +3271,28 @@
           {
             "id": 376,
             "nameZh": "巨金怪"
+          }
+        ]
+      },
+      {
+        "theme": "flooded",
+        "themeZh": "浸水暗道",
+        "themeEn": "Flooded Cavern",
+        "startFloor": 1,
+        "avgClearedFloors": 104.2,
+        "dailyShards": 605,
+        "team": [
+          {
+            "id": 445,
+            "nameZh": "烈咬陆鲨"
+          },
+          {
+            "id": 289,
+            "nameZh": "请假王"
+          },
+          {
+            "id": 64903,
+            "nameZh": "盖诺赛克特（火焰卡带）"
           }
         ]
       },
@@ -3574,24 +3341,24 @@
         ]
       },
       {
-        "theme": "ancient",
-        "themeZh": "太古遗迹",
-        "themeEn": "Ancient Ruins",
+        "theme": "dark",
+        "themeZh": "幽暗洞穴",
+        "themeEn": "Dark Cavern",
         "startFloor": 1,
-        "avgClearedFloors": 103,
-        "dailyShards": 587,
+        "avgClearedFloors": 105.2,
+        "dailyShards": 597,
         "team": [
           {
-            "id": 518,
-            "nameZh": "梦梦蚀"
+            "id": 383,
+            "nameZh": "固拉多"
           },
           {
-            "id": 384,
-            "nameZh": "烈空坐"
+            "id": 150,
+            "nameZh": "超梦"
           },
           {
-            "id": 149,
-            "nameZh": "快龙"
+            "id": 248,
+            "nameZh": "班基拉斯"
           }
         ]
       },
@@ -3618,46 +3385,46 @@
         ]
       },
       {
-        "theme": "dark",
-        "themeZh": "幽暗洞穴",
-        "themeEn": "Dark Cavern",
+        "theme": "ancient",
+        "themeZh": "太古遗迹",
+        "themeEn": "Ancient Ruins",
         "startFloor": 1,
         "avgClearedFloors": 102.4,
-        "dailyShards": 571,
+        "dailyShards": 576,
         "team": [
           {
-            "id": 445,
-            "nameZh": "烈咬陆鲨"
+            "id": 518,
+            "nameZh": "梦梦蚀"
           },
           {
-            "id": 625,
-            "nameZh": "劈斩司令"
+            "id": 64501,
+            "nameZh": "土地云（灵兽形态）"
           },
           {
-            "id": 500,
-            "nameZh": "炎武王"
+            "id": 149,
+            "nameZh": "快龙"
           }
         ]
       },
       {
-        "theme": "flooded",
-        "themeZh": "浸水暗道",
-        "themeEn": "Flooded Cavern",
+        "theme": "crystal",
+        "themeZh": "水晶洞窟",
+        "themeEn": "Crystal Cavern",
         "startFloor": 1,
-        "avgClearedFloors": 101.4,
-        "dailyShards": 569,
+        "avgClearedFloors": 103.4,
+        "dailyShards": 573,
         "team": [
           {
-            "id": 407,
-            "nameZh": "罗丝雷朵"
+            "id": 494,
+            "nameZh": "比克提尼"
           },
           {
-            "id": 89,
-            "nameZh": "臭臭泥"
+            "id": 623,
+            "nameZh": "泥偶巨人"
           },
           {
-            "id": 635,
-            "nameZh": "三首恶龙"
+            "id": 637,
+            "nameZh": "火神蛾"
           }
         ]
       }
@@ -5058,11 +4825,11 @@
     ]
   },
   "grid": {
-    "totalCols": 91,
+    "totalCols": 92,
     "counts": {
-      "gem": 85,
+      "gem": 88,
       "rainbow": 10,
-      "spicy": 7,
+      "spicy": 9,
       "dry": 3
     },
     "tracks": {
@@ -5085,7 +4852,7 @@
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
@@ -5103,11 +4870,12 @@
             "spa"
           ],
           "benefits": [
+            "ug",
             "bloc",
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
@@ -5128,7 +4896,7 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
@@ -5149,7 +4917,7 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
@@ -5170,7 +4938,7 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
@@ -5192,7 +4960,7 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
@@ -5202,18 +4970,20 @@
           "track": "gem",
           "seq": 7,
           "col": 7,
-          "id": 530,
-          "nameZh": "龙头地鼠",
+          "id": 445,
+          "nameZh": "烈咬陆鲨",
           "main": null,
           "pair": [
             "atk",
             "spa"
           ],
           "benefits": [
-            "bloc"
+            "ug",
+            "bloc",
+            "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
@@ -5223,18 +4993,21 @@
           "track": "gem",
           "seq": 8,
           "col": 8,
-          "id": 445,
-          "nameZh": "烈咬陆鲨",
+          "id": 530,
+          "nameZh": "龙头地鼠",
           "main": null,
           "pair": [
             "atk",
             "spa"
           ],
           "benefits": [
+            "bloc",
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [
+            64601
+          ],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
@@ -5255,7 +5028,9 @@
             "ug"
           ],
           "clears": [],
-          "forGate": 64602,
+          "eliteUses": [
+            64602
+          ],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
@@ -5265,6 +5040,48 @@
           "track": "gem",
           "seq": 10,
           "col": 10,
+          "id": 42301,
+          "nameZh": "海兔兽（东海）",
+          "main": null,
+          "pair": [
+            "spa",
+            "atk"
+          ],
+          "benefits": [
+            "bloc"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_11",
+          "track": "gem",
+          "seq": 11,
+          "col": 11,
+          "id": 208,
+          "nameZh": "大钢蛇",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [],
+          "clears": [],
+          "eliteUses": [
+            64601
+          ],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_12",
+          "track": "gem",
+          "seq": 12,
+          "col": 12,
           "id": 464,
           "nameZh": "超甲狂犀",
           "main": null,
@@ -5276,38 +5093,22 @@
             "bloc",
             "candy"
           ],
-          "clears": [],
-          "forGate": 64602,
+          "clears": [
+            64601
+          ],
+          "eliteUses": [
+            64601,
+            64602
+          ],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_11",
+          "uid": "gem_13",
           "track": "gem",
-          "seq": 11,
-          "col": 11,
-          "id": 526,
-          "nameZh": "庞岩怪",
-          "main": null,
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [
-            "ug"
-          ],
-          "clears": [],
-          "forGate": 64602,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_12",
-          "track": "gem",
-          "seq": 12,
-          "col": 12,
+          "seq": 13,
+          "col": 13,
           "id": 260,
           "nameZh": "巨沼怪",
           "main": null,
@@ -5319,16 +5120,18 @@
             "candy"
           ],
           "clears": [],
-          "forGate": 64602,
+          "eliteUses": [
+            64602
+          ],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_13",
+          "uid": "gem_14",
           "track": "gem",
-          "seq": 13,
-          "col": 13,
+          "seq": 14,
+          "col": 14,
           "id": 382,
           "nameZh": "盖欧卡",
           "main": null,
@@ -5344,29 +5147,9 @@
           "clears": [
             64602
           ],
-          "forGate": 64602,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_14",
-          "track": "gem",
-          "seq": 14,
-          "col": 14,
-          "id": 609,
-          "nameZh": "水晶灯火灵",
-          "main": null,
-          "pair": [
-            "spa",
-            "atk"
+          "eliteUses": [
+            64602
           ],
-          "benefits": [
-            "ug",
-            "bloc"
-          ],
-          "clears": [],
-          "forGate": 64901,
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
@@ -5376,51 +5159,6 @@
           "track": "gem",
           "seq": 15,
           "col": 15,
-          "id": 643,
-          "nameZh": "莱希拉姆",
-          "main": null,
-          "pair": [
-            "spa",
-            "atk"
-          ],
-          "benefits": [
-            "ug",
-            "candy"
-          ],
-          "clears": [
-            64901
-          ],
-          "forGate": 64901,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_16",
-          "track": "gem",
-          "seq": 16,
-          "col": 16,
-          "id": 42301,
-          "nameZh": "海兔兽（东海）",
-          "main": null,
-          "pair": [
-            "spa",
-            "atk"
-          ],
-          "benefits": [
-            "bloc"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_17",
-          "track": "gem",
-          "seq": 17,
-          "col": 17,
           "id": 131,
           "nameZh": "拉普拉斯",
           "main": null,
@@ -5430,16 +5168,18 @@
           ],
           "benefits": [],
           "clears": [],
-          "forGate": 48701,
+          "eliteUses": [
+            48701
+          ],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_18",
+          "uid": "gem_16",
           "track": "gem",
-          "seq": 18,
-          "col": 18,
+          "seq": 16,
+          "col": 16,
           "id": 289,
           "nameZh": "请假王",
           "main": null,
@@ -5452,16 +5192,16 @@
             "candy"
           ],
           "clears": [],
-          "forGate": 48701,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_19",
+          "uid": "gem_17",
           "track": "gem",
-          "seq": 19,
-          "col": 19,
+          "seq": 17,
+          "col": 17,
           "id": 47903,
           "nameZh": "洛托姆（结冰形态）",
           "main": null,
@@ -5473,16 +5213,18 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": 48701,
+          "eliteUses": [
+            48701
+          ],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_20",
+          "uid": "gem_18",
           "track": "gem",
-          "seq": 20,
-          "col": 20,
+          "seq": 18,
+          "col": 18,
           "id": 365,
           "nameZh": "帝牙海狮",
           "main": null,
@@ -5494,37 +5236,18 @@
           "clears": [
             48701
           ],
-          "forGate": 48701,
+          "eliteUses": [
+            48701
+          ],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_21",
+          "uid": "gem_19",
           "track": "gem",
-          "seq": 21,
-          "col": 21,
-          "id": 208,
-          "nameZh": "大钢蛇",
-          "main": null,
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [],
-          "clears": [
-            64601
-          ],
-          "forGate": 64601,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_22",
-          "track": "gem",
-          "seq": 22,
-          "col": 22,
+          "seq": 19,
+          "col": 19,
           "id": 3,
           "nameZh": "妙蛙花",
           "main": null,
@@ -5536,16 +5259,16 @@
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_23",
+          "uid": "gem_20",
           "track": "gem",
-          "seq": 23,
-          "col": 23,
+          "seq": 20,
+          "col": 20,
           "id": 62,
           "nameZh": "蚊香泳士",
           "main": null,
@@ -5557,16 +5280,16 @@
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_24",
+          "uid": "gem_21",
           "track": "gem",
-          "seq": 24,
-          "col": 24,
+          "seq": 21,
+          "col": 21,
           "id": 6,
           "nameZh": "喷火龙",
           "main": null,
@@ -5578,12 +5301,13 @@
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": [
             {
               "type": "bloc_r5",
+              "number": 4,
               "bossId": 473,
               "nameZh": "象牙猪",
               "action": "R0→R1",
@@ -5592,10 +5316,10 @@
           ]
         },
         {
-          "uid": "gem_25",
+          "uid": "gem_22",
           "track": "gem",
-          "seq": 25,
-          "col": 25,
+          "seq": 22,
+          "col": 22,
           "id": 589,
           "nameZh": "骑士蜗牛",
           "main": null,
@@ -5607,16 +5331,16 @@
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_26",
+          "uid": "gem_23",
           "track": "gem",
-          "seq": 26,
-          "col": 26,
+          "seq": 23,
+          "col": 23,
           "id": 628,
           "nameZh": "勇士雄鹰",
           "main": null,
@@ -5628,101 +5352,16 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_27",
+          "uid": "gem_24",
           "track": "gem",
-          "seq": 27,
-          "col": 27,
-          "id": 635,
-          "nameZh": "三首恶龙",
-          "main": null,
-          "pair": [
-            "spa",
-            "spd"
-          ],
-          "benefits": [
-            "ug"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_28",
-          "track": "gem",
-          "seq": 28,
-          "col": 28,
-          "id": 448,
-          "nameZh": "路卡利欧",
-          "main": null,
-          "pair": [
-            "spa",
-            "atk"
-          ],
-          "benefits": [
-            "bloc",
-            "candy"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_29",
-          "track": "gem",
-          "seq": 29,
-          "col": 29,
-          "id": 423,
-          "nameZh": "海兔兽",
-          "main": null,
-          "pair": [
-            "spa",
-            "atk"
-          ],
-          "benefits": [
-            "bloc"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_30",
-          "track": "gem",
-          "seq": 30,
-          "col": 30,
-          "id": 210,
-          "nameZh": "布鲁皇",
-          "main": null,
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [
-            "candy"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_31",
-          "track": "gem",
-          "seq": 31,
-          "col": 31,
+          "seq": 24,
+          "col": 24,
           "id": 398,
           "nameZh": "姆克鹰",
           "main": null,
@@ -5734,16 +5373,100 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_32",
+          "uid": "gem_25",
           "track": "gem",
-          "seq": 32,
-          "col": 32,
+          "seq": 25,
+          "col": 25,
+          "id": 609,
+          "nameZh": "水晶灯火灵",
+          "main": null,
+          "pair": [
+            "spa",
+            "atk"
+          ],
+          "benefits": [
+            "bloc"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_26",
+          "track": "gem",
+          "seq": 26,
+          "col": 26,
+          "id": 448,
+          "nameZh": "路卡利欧",
+          "main": null,
+          "pair": [
+            "spa",
+            "atk"
+          ],
+          "benefits": [
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_27",
+          "track": "gem",
+          "seq": 27,
+          "col": 27,
+          "id": 423,
+          "nameZh": "海兔兽",
+          "main": null,
+          "pair": [
+            "spa",
+            "atk"
+          ],
+          "benefits": [
+            "bloc"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_28",
+          "track": "gem",
+          "seq": 28,
+          "col": 28,
+          "id": 210,
+          "nameZh": "布鲁皇",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_29",
+          "track": "gem",
+          "seq": 29,
+          "col": 29,
           "id": 31,
           "nameZh": "尼多后",
           "main": null,
@@ -5755,16 +5478,16 @@
             "ug"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_33",
+          "uid": "gem_30",
           "track": "gem",
-          "seq": 33,
-          "col": 33,
+          "seq": 30,
+          "col": 30,
           "id": 521,
           "nameZh": "高傲雉鸡",
           "main": null,
@@ -5776,16 +5499,16 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_34",
+          "uid": "gem_31",
           "track": "gem",
-          "seq": 34,
-          "col": 34,
+          "seq": 31,
+          "col": 31,
           "id": 606,
           "nameZh": "大宇怪",
           "main": null,
@@ -5797,16 +5520,16 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_35",
+          "uid": "gem_32",
           "track": "gem",
-          "seq": 35,
-          "col": 35,
+          "seq": 32,
+          "col": 32,
           "id": 297,
           "nameZh": "铁掌力士",
           "main": null,
@@ -5818,12 +5541,13 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": [
             {
               "type": "bloc_r5",
+              "number": 6,
               "bossId": 217,
               "nameZh": "圈圈熊",
               "action": "R0→R1",
@@ -5832,10 +5556,31 @@
           ]
         },
         {
-          "uid": "gem_36",
+          "uid": "gem_33",
           "track": "gem",
-          "seq": 36,
-          "col": 36,
+          "seq": 33,
+          "col": 33,
+          "id": 149,
+          "nameZh": "快龙",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "bloc"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_34",
+          "track": "gem",
+          "seq": 34,
+          "col": 34,
           "id": 556,
           "nameZh": "沙铃仙人掌",
           "main": null,
@@ -5847,16 +5592,16 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_37",
+          "uid": "gem_35",
           "track": "gem",
-          "seq": 37,
-          "col": 37,
+          "seq": 35,
+          "col": 35,
           "id": 142,
           "nameZh": "化石翼龙",
           "main": null,
@@ -5868,7 +5613,50 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_36",
+          "track": "gem",
+          "seq": 36,
+          "col": 36,
+          "id": 442,
+          "nameZh": "花岩怪",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_37",
+          "track": "gem",
+          "seq": 37,
+          "col": 37,
+          "id": 373,
+          "nameZh": "暴飞龙",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "bloc",
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
@@ -5889,7 +5677,7 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
@@ -5899,113 +5687,6 @@
           "track": "gem",
           "seq": 39,
           "col": 39,
-          "id": 518,
-          "nameZh": "梦梦蚀",
-          "main": null,
-          "pair": [
-            "spa",
-            "atk"
-          ],
-          "benefits": [
-            "ug"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_40",
-          "track": "gem",
-          "seq": 40,
-          "col": 40,
-          "id": 373,
-          "nameZh": "暴飞龙",
-          "main": null,
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [
-            "bloc",
-            "candy"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_41",
-          "track": "gem",
-          "seq": 41,
-          "col": 41,
-          "id": 45,
-          "nameZh": "霸王花",
-          "main": null,
-          "pair": [
-            "spa",
-            "atk"
-          ],
-          "benefits": [
-            "ug"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_42",
-          "track": "gem",
-          "seq": 42,
-          "col": 42,
-          "id": 149,
-          "nameZh": "快龙",
-          "main": null,
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [
-            "ug",
-            "bloc"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_43",
-          "track": "gem",
-          "seq": 43,
-          "col": 43,
-          "id": 442,
-          "nameZh": "花岩怪",
-          "main": null,
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [
-            "candy"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_44",
-          "track": "gem",
-          "seq": 44,
-          "col": 44,
           "id": 196,
           "nameZh": "太阳伊布",
           "main": null,
@@ -6017,16 +5698,59 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_45",
+          "uid": "gem_40",
           "track": "gem",
-          "seq": 45,
-          "col": 45,
+          "seq": 40,
+          "col": 40,
+          "id": 635,
+          "nameZh": "三首恶龙",
+          "main": null,
+          "pair": [
+            "spa",
+            "spd"
+          ],
+          "benefits": [
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_41",
+          "track": "gem",
+          "seq": 41,
+          "col": 41,
+          "id": 637,
+          "nameZh": "火神蛾",
+          "main": null,
+          "pair": [
+            "spa",
+            "atk"
+          ],
+          "benefits": [
+            "ug",
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_42",
+          "track": "gem",
+          "seq": 42,
+          "col": 42,
           "id": 130,
           "nameZh": "暴鲤龙",
           "main": null,
@@ -6038,292 +5762,16 @@
             "ug"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_46",
+          "uid": "gem_43",
           "track": "gem",
-          "seq": 46,
-          "col": 46,
-          "id": 407,
-          "nameZh": "罗丝雷朵",
-          "main": null,
-          "pair": [
-            "spa",
-            "atk"
-          ],
-          "benefits": [
-            "ug"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_47",
-          "track": "gem",
-          "seq": 47,
-          "col": 47,
-          "id": 637,
-          "nameZh": "火神蛾",
-          "main": null,
-          "pair": [
-            "spa",
-            "atk"
-          ],
-          "benefits": [
-            "candy"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_48",
-          "track": "gem",
-          "seq": 48,
-          "col": 48,
-          "id": 89,
-          "nameZh": "臭臭泥",
-          "main": null,
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [
-            "ug"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_49",
-          "track": "gem",
-          "seq": 49,
-          "col": 49,
-          "id": 555,
-          "nameZh": "达摩狒狒",
-          "main": null,
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [],
-          "clears": [],
-          "forGate": 64902,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_50",
-          "track": "gem",
-          "seq": 50,
-          "col": 50,
-          "id": 637,
-          "nameZh": "火神蛾",
-          "main": null,
-          "pair": [
-            "spa",
-            "atk"
-          ],
-          "benefits": [
-            "candy"
-          ],
-          "clears": [],
-          "forGate": 64902,
-          "fromLabel": "R1",
-          "toLabel": "R2",
-          "milestones": []
-        },
-        {
-          "uid": "gem_51",
-          "track": "gem",
-          "seq": 51,
-          "col": 51,
-          "id": 136,
-          "nameZh": "火伊布",
-          "main": null,
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [],
-          "clears": [],
-          "forGate": 64902,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_52",
-          "track": "gem",
-          "seq": 52,
-          "col": 52,
-          "id": 467,
-          "nameZh": "鸭嘴炎兽",
-          "main": null,
-          "pair": [
-            "spa",
-            "atk"
-          ],
-          "benefits": [],
-          "clears": [],
-          "forGate": 64902,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_53",
-          "track": "gem",
-          "seq": 53,
-          "col": 53,
-          "id": 157,
-          "nameZh": "火暴兽",
-          "main": null,
-          "pair": [
-            "spa",
-            "atk"
-          ],
-          "benefits": [],
-          "clears": [],
-          "forGate": 64902,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_54",
-          "track": "gem",
-          "seq": 54,
-          "col": 54,
-          "id": 555,
-          "nameZh": "达摩狒狒",
-          "main": null,
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [],
-          "clears": [],
-          "forGate": 64902,
-          "fromLabel": "R1",
-          "toLabel": "R2",
-          "milestones": []
-        },
-        {
-          "uid": "gem_55",
-          "track": "gem",
-          "seq": 55,
-          "col": 55,
-          "id": 136,
-          "nameZh": "火伊布",
-          "main": null,
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [],
-          "clears": [],
-          "forGate": 64902,
-          "fromLabel": "R1",
-          "toLabel": "R2",
-          "milestones": []
-        },
-        {
-          "uid": "gem_56",
-          "track": "gem",
-          "seq": 56,
-          "col": 56,
-          "id": 467,
-          "nameZh": "鸭嘴炎兽",
-          "main": null,
-          "pair": [
-            "spa",
-            "atk"
-          ],
-          "benefits": [],
-          "clears": [],
-          "forGate": 64902,
-          "fromLabel": "R1",
-          "toLabel": "R2",
-          "milestones": []
-        },
-        {
-          "uid": "gem_57",
-          "track": "gem",
-          "seq": 57,
-          "col": 57,
-          "id": 157,
-          "nameZh": "火暴兽",
-          "main": null,
-          "pair": [
-            "spa",
-            "atk"
-          ],
-          "benefits": [],
-          "clears": [],
-          "forGate": 64902,
-          "fromLabel": "R1",
-          "toLabel": "R2",
-          "milestones": []
-        },
-        {
-          "uid": "gem_58",
-          "track": "gem",
-          "seq": 58,
-          "col": 58,
-          "id": 555,
-          "nameZh": "达摩狒狒",
-          "main": null,
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [],
-          "clears": [],
-          "forGate": 64902,
-          "fromLabel": "R2",
-          "toLabel": "R3",
-          "milestones": []
-        },
-        {
-          "uid": "gem_59",
-          "track": "gem",
-          "seq": 59,
-          "col": 59,
-          "id": 136,
-          "nameZh": "火伊布",
-          "main": null,
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [],
-          "clears": [
-            64902
-          ],
-          "forGate": 64902,
-          "fromLabel": "R2",
-          "toLabel": "R3",
-          "milestones": []
-        },
-        {
-          "uid": "gem_60",
-          "track": "gem",
-          "seq": 60,
-          "col": 60,
+          "seq": 43,
+          "col": 43,
           "id": 579,
           "nameZh": "人造细胞卵",
           "main": null,
@@ -6332,20 +5780,19 @@
             "atk"
           ],
           "benefits": [
-            "ug",
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_61",
+          "uid": "gem_44",
           "track": "gem",
-          "seq": 61,
-          "col": 61,
+          "seq": 44,
+          "col": 44,
           "id": 534,
           "nameZh": "修建老匠",
           "main": null,
@@ -6354,103 +5801,20 @@
             "spa"
           ],
           "benefits": [
+            "bloc",
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_62",
+          "uid": "gem_45",
           "track": "gem",
-          "seq": 62,
-          "col": 62,
-          "id": 68,
-          "nameZh": "怪力",
-          "main": null,
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [
-            "bloc"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_63",
-          "track": "gem",
-          "seq": 63,
-          "col": 63,
-          "id": 430,
-          "nameZh": "乌鸦头头",
-          "main": null,
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [
-            "bloc"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_64",
-          "track": "gem",
-          "seq": 64,
-          "col": 64,
-          "id": 625,
-          "nameZh": "劈斩司令",
-          "main": null,
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [
-            "bloc"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_65",
-          "track": "gem",
-          "seq": 65,
-          "col": 65,
-          "id": 620,
-          "nameZh": "师父鼬",
-          "main": null,
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [
-            "bloc"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_66",
-          "track": "gem",
-          "seq": 66,
-          "col": 66,
+          "seq": 45,
+          "col": 45,
           "id": 539,
           "nameZh": "打击鬼",
           "main": null,
@@ -6462,40 +5826,18 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_67",
+          "uid": "gem_46",
           "track": "gem",
-          "seq": 67,
-          "col": 67,
-          "id": 609,
-          "nameZh": "水晶灯火灵",
-          "main": null,
-          "pair": [
-            "spa",
-            "atk"
-          ],
-          "benefits": [
-            "ug",
-            "bloc"
-          ],
-          "clears": [],
-          "forGate": 64904,
-          "fromLabel": "R1",
-          "toLabel": "R4",
-          "milestones": []
-        },
-        {
-          "uid": "gem_68",
-          "track": "gem",
-          "seq": 68,
-          "col": 68,
-          "id": 555,
-          "nameZh": "达摩狒狒",
+          "seq": 46,
+          "col": 46,
+          "id": 68,
+          "nameZh": "怪力",
           "main": null,
           "pair": [
             "atk",
@@ -6505,56 +5847,37 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": 64904,
-          "fromLabel": "R3",
-          "toLabel": "R4",
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_69",
+          "uid": "gem_47",
           "track": "gem",
-          "seq": 69,
-          "col": 70,
-          "id": 467,
-          "nameZh": "鸭嘴炎兽",
-          "main": null,
-          "pair": [
-            "spa",
-            "atk"
-          ],
-          "benefits": [],
-          "clears": [],
-          "forGate": 64904,
-          "fromLabel": "R2",
-          "toLabel": "R3",
-          "milestones": []
-        },
-        {
-          "uid": "gem_70",
-          "track": "gem",
-          "seq": 70,
-          "col": 73,
-          "id": 136,
-          "nameZh": "火伊布",
+          "seq": 47,
+          "col": 47,
+          "id": 620,
+          "nameZh": "师父鼬",
           "main": null,
           "pair": [
             "atk",
             "spa"
           ],
-          "benefits": [],
-          "clears": [
-            64904
+          "benefits": [
+            "bloc"
           ],
-          "forGate": 64904,
-          "fromLabel": "R3",
-          "toLabel": "R4",
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_71",
+          "uid": "gem_48",
           "track": "gem",
-          "seq": 71,
-          "col": 74,
+          "seq": 48,
+          "col": 48,
           "id": 369,
           "nameZh": "古空棘鱼",
           "main": null,
@@ -6566,100 +5889,16 @@
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_72",
+          "uid": "gem_49",
           "track": "gem",
-          "seq": 72,
-          "col": 75,
-          "id": 468,
-          "nameZh": "波克基斯",
-          "main": null,
-          "pair": [
-            "spa",
-            "atk"
-          ],
-          "benefits": [
-            "candy"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_73",
-          "track": "gem",
-          "seq": 73,
-          "col": 76,
-          "id": 445,
-          "nameZh": "烈咬陆鲨",
-          "main": null,
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [
-            "candy"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R1",
-          "toLabel": "R2",
-          "milestones": []
-        },
-        {
-          "uid": "gem_74",
-          "track": "gem",
-          "seq": 74,
-          "col": 77,
-          "id": 230,
-          "nameZh": "刺龙王",
-          "main": null,
-          "pair": [
-            "atk",
-            "def"
-          ],
-          "benefits": [
-            "candy"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_75",
-          "track": "gem",
-          "seq": 75,
-          "col": 78,
-          "id": 567,
-          "nameZh": "始祖大鸟",
-          "main": null,
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [
-            "bloc"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
-          "milestones": []
-        },
-        {
-          "uid": "gem_76",
-          "track": "gem",
-          "seq": 76,
-          "col": 79,
+          "seq": 49,
+          "col": 49,
           "id": 171,
           "nameZh": "电灯怪",
           "main": null,
@@ -6671,79 +5910,143 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_77",
+          "uid": "gem_50",
           "track": "gem",
-          "seq": 77,
-          "col": 80,
-          "id": 185,
-          "nameZh": "树才怪",
+          "seq": 50,
+          "col": 50,
+          "id": 503,
+          "nameZh": "大剑鬼",
+          "main": null,
+          "pair": [
+            "spa",
+            "atk"
+          ],
+          "benefits": [
+            "bloc"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_51",
+          "track": "gem",
+          "seq": 51,
+          "col": 51,
+          "id": 468,
+          "nameZh": "波克基斯",
+          "main": null,
+          "pair": [
+            "spa",
+            "atk"
+          ],
+          "benefits": [
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_52",
+          "track": "gem",
+          "seq": 52,
+          "col": 52,
+          "id": 99,
+          "nameZh": "巨钳蟹",
           "main": null,
           "pair": [
             "atk",
             "spa"
           ],
           "benefits": [
-            "bloc"
+            "ug"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_78",
+          "uid": "gem_53",
           "track": "gem",
-          "seq": 78,
-          "col": 81,
-          "id": 359,
-          "nameZh": "阿勃梭鲁",
+          "seq": 53,
+          "col": 53,
+          "id": 445,
+          "nameZh": "烈咬陆鲨",
           "main": null,
           "pair": [
             "atk",
             "spa"
           ],
           "benefits": [
-            "bloc"
+            "ug",
+            "candy"
           ],
           "clears": [],
-          "forGate": null,
-          "fromLabel": "R0",
-          "toLabel": "R1",
+          "eliteUses": [],
+          "fromLabel": "R1",
+          "toLabel": "R2",
           "milestones": []
         },
         {
-          "uid": "gem_79",
+          "uid": "gem_54",
           "track": "gem",
-          "seq": 79,
-          "col": 82,
-          "id": 409,
-          "nameZh": "战槌龙",
+          "seq": 54,
+          "col": 54,
+          "id": 230,
+          "nameZh": "刺龙王",
           "main": null,
           "pair": [
             "atk",
-            "spa"
+            "def"
           ],
           "benefits": [
-            "bloc"
+            "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_80",
+          "uid": "gem_55",
           "track": "gem",
-          "seq": 80,
-          "col": 83,
+          "seq": 55,
+          "col": 55,
+          "id": 182,
+          "nameZh": "美丽花",
+          "main": null,
+          "pair": [
+            "spa",
+            "atk"
+          ],
+          "benefits": [
+            "ug"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_56",
+          "track": "gem",
+          "seq": 56,
+          "col": 56,
           "id": 483,
           "nameZh": "帝牙卢卡",
           "main": null,
@@ -6752,20 +6055,21 @@
             "atk"
           ],
           "benefits": [
+            "ug",
             "bloc",
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_81",
+          "uid": "gem_57",
           "track": "gem",
-          "seq": 81,
-          "col": 84,
+          "seq": 57,
+          "col": 57,
           "id": 160,
           "nameZh": "大力鳄",
           "main": null,
@@ -6777,37 +6081,58 @@
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_82",
+          "uid": "gem_58",
           "track": "gem",
-          "seq": 82,
-          "col": 85,
-          "id": 354,
-          "nameZh": "诅咒娃娃",
+          "seq": 58,
+          "col": 58,
+          "id": 181,
+          "nameZh": "电龙",
           "main": null,
           "pair": [
-            "atk",
-            "spa"
+            "spa",
+            "atk"
           ],
           "benefits": [
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
           "milestones": []
         },
         {
-          "uid": "gem_83",
+          "uid": "gem_59",
           "track": "gem",
-          "seq": 83,
-          "col": 86,
+          "seq": 59,
+          "col": 59,
+          "id": 135,
+          "nameZh": "雷伊布",
+          "main": null,
+          "pair": [
+            "spa",
+            "atk"
+          ],
+          "benefits": [
+            "bloc"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_60",
+          "track": "gem",
+          "seq": 60,
+          "col": 60,
           "id": 589,
           "nameZh": "骑士蜗牛",
           "main": null,
@@ -6820,16 +6145,58 @@
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R1",
           "toLabel": "R2",
           "milestones": []
         },
         {
-          "uid": "gem_84",
+          "uid": "gem_61",
           "track": "gem",
-          "seq": 84,
-          "col": 87,
+          "seq": 61,
+          "col": 61,
+          "id": 430,
+          "nameZh": "乌鸦头头",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "bloc"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_62",
+          "track": "gem",
+          "seq": 62,
+          "col": 62,
+          "id": 625,
+          "nameZh": "劈斩司令",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "bloc"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_63",
+          "track": "gem",
+          "seq": 63,
+          "col": 63,
           "id": 462,
           "nameZh": "自爆磁怪",
           "main": null,
@@ -6843,16 +6210,82 @@
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R1",
           "toLabel": "R2",
           "milestones": []
         },
         {
-          "uid": "gem_85",
+          "uid": "gem_64",
           "track": "gem",
-          "seq": 85,
-          "col": 88,
+          "seq": 64,
+          "col": 64,
+          "id": 289,
+          "nameZh": "请假王",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "ug",
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R1",
+          "toLabel": "R2",
+          "milestones": []
+        },
+        {
+          "uid": "gem_65",
+          "track": "gem",
+          "seq": 65,
+          "col": 65,
+          "id": 359,
+          "nameZh": "阿勃梭鲁",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "bloc"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_66",
+          "track": "gem",
+          "seq": 66,
+          "col": 66,
+          "id": 250,
+          "nameZh": "凤王",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "ug",
+            "bloc",
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_67",
+          "track": "gem",
+          "seq": 67,
+          "col": 67,
           "id": 644,
           "nameZh": "捷克罗姆",
           "main": null,
@@ -6866,9 +6299,461 @@
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "R0",
           "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_68",
+          "track": "gem",
+          "seq": 68,
+          "col": 68,
+          "id": 484,
+          "nameZh": "帕路奇亚",
+          "main": null,
+          "pair": [
+            "spa",
+            "atk"
+          ],
+          "benefits": [
+            "ug",
+            "bloc",
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_69",
+          "track": "gem",
+          "seq": 69,
+          "col": 69,
+          "id": 354,
+          "nameZh": "诅咒娃娃",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "bloc"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_70",
+          "track": "gem",
+          "seq": 70,
+          "col": 70,
+          "id": 647,
+          "nameZh": "凯路迪欧",
+          "main": null,
+          "pair": [
+            "spa",
+            "atk"
+          ],
+          "benefits": [
+            "ug",
+            "bloc",
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_71",
+          "track": "gem",
+          "seq": 71,
+          "col": 71,
+          "id": 369,
+          "nameZh": "古空棘鱼",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R1",
+          "toLabel": "R2",
+          "milestones": []
+        },
+        {
+          "uid": "gem_72",
+          "track": "gem",
+          "seq": 72,
+          "col": 72,
+          "id": 567,
+          "nameZh": "始祖大鸟",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "bloc"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_73",
+          "track": "gem",
+          "seq": 73,
+          "col": 73,
+          "id": 185,
+          "nameZh": "树才怪",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "bloc"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_74",
+          "track": "gem",
+          "seq": 74,
+          "col": 74,
+          "id": 409,
+          "nameZh": "战槌龙",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "bloc"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_75",
+          "track": "gem",
+          "seq": 75,
+          "col": 75,
+          "id": 350,
+          "nameZh": "美纳斯",
+          "main": null,
+          "pair": [
+            "spa",
+            "atk"
+          ],
+          "benefits": [
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_76",
+          "track": "gem",
+          "seq": 76,
+          "col": 76,
+          "id": 526,
+          "nameZh": "庞岩怪",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "bloc"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_77",
+          "track": "gem",
+          "seq": 77,
+          "col": 77,
+          "id": 64601,
+          "nameZh": "暗黑酋雷姆",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "bloc"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_78",
+          "track": "gem",
+          "seq": 78,
+          "col": 78,
+          "id": 445,
+          "nameZh": "烈咬陆鲨",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "ug",
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R2",
+          "toLabel": "R4",
+          "milestones": []
+        },
+        {
+          "uid": "gem_79",
+          "track": "gem",
+          "seq": 79,
+          "col": 79,
+          "id": 487,
+          "nameZh": "骑拉帝纳",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "bloc",
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_80",
+          "track": "gem",
+          "seq": 80,
+          "col": 81,
+          "id": 485,
+          "nameZh": "席多蓝恩",
+          "main": null,
+          "pair": [
+            "spa",
+            "atk"
+          ],
+          "benefits": [
+            "ug",
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_81",
+          "track": "gem",
+          "seq": 81,
+          "col": 82,
+          "id": 376,
+          "nameZh": "巨金怪",
+          "main": null,
+          "pair": [
+            "atk",
+            "def"
+          ],
+          "benefits": [
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_82",
+          "track": "gem",
+          "seq": 82,
+          "col": 83,
+          "id": 465,
+          "nameZh": "巨蔓藤",
+          "main": null,
+          "pair": [
+            "spa",
+            "atk"
+          ],
+          "benefits": [
+            "bloc",
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_83",
+          "track": "gem",
+          "seq": 83,
+          "col": 84,
+          "id": 154,
+          "nameZh": "大竺葵",
+          "main": null,
+          "pair": [
+            "spa",
+            "atk"
+          ],
+          "benefits": [
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_84",
+          "track": "gem",
+          "seq": 84,
+          "col": 85,
+          "id": 589,
+          "nameZh": "骑士蜗牛",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "bloc",
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R2",
+          "toLabel": "R3",
+          "milestones": []
+        },
+        {
+          "uid": "gem_85",
+          "track": "gem",
+          "seq": 85,
+          "col": 87,
+          "id": 251,
+          "nameZh": "时拉比",
+          "main": null,
+          "pair": [
+            "spa",
+            "atk"
+          ],
+          "benefits": [
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_86",
+          "track": "gem",
+          "seq": 86,
+          "col": 89,
+          "id": 639,
+          "nameZh": "代拉基翁",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "ug",
+            "bloc",
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_87",
+          "track": "gem",
+          "seq": 87,
+          "col": 91,
+          "id": 64602,
+          "nameZh": "焰白酋雷姆",
+          "main": null,
+          "pair": [
+            "spa",
+            "atk"
+          ],
+          "benefits": [
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R0",
+          "toLabel": "R1",
+          "milestones": []
+        },
+        {
+          "uid": "gem_88",
+          "track": "gem",
+          "seq": 88,
+          "col": 92,
+          "id": 248,
+          "nameZh": "班基拉斯",
+          "main": null,
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "ug",
+            "bloc",
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "R1",
+          "toLabel": "R2",
           "milestones": []
         }
       ],
@@ -6890,7 +6775,7 @@
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "无口味",
           "toLabel": "+10.0%",
           "milestones": []
@@ -6899,7 +6784,7 @@
           "uid": "rainbow_2",
           "track": "rainbow",
           "seq": 2,
-          "col": 19,
+          "col": 20,
           "id": 383,
           "nameZh": "固拉多",
           "main": "atk",
@@ -6913,12 +6798,13 @@
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "无口味",
           "toLabel": "+10.0%",
           "milestones": [
             {
               "type": "bloc_r5",
+              "number": 5,
               "bossId": 604,
               "nameZh": "麻麻鳗鱼王",
               "action": "无口味→+10.0%",
@@ -6930,7 +6816,7 @@
           "uid": "rainbow_3",
           "track": "rainbow",
           "seq": 3,
-          "col": 28,
+          "col": 29,
           "id": 483,
           "nameZh": "帝牙卢卡",
           "main": "spa",
@@ -6944,7 +6830,7 @@
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "无口味",
           "toLabel": "+10.0%",
           "milestones": []
@@ -6953,113 +6839,7 @@
           "uid": "rainbow_4",
           "track": "rainbow",
           "seq": 4,
-          "col": 37,
-          "id": 484,
-          "nameZh": "帕路奇亚",
-          "main": "spa",
-          "pair": [
-            "spa",
-            "atk"
-          ],
-          "benefits": [
-            "ug",
-            "candy"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "无口味",
-          "toLabel": "+10.0%",
-          "milestones": []
-        },
-        {
-          "uid": "rainbow_5",
-          "track": "rainbow",
-          "seq": 5,
-          "col": 46,
-          "id": 289,
-          "nameZh": "请假王",
-          "main": "atk",
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [
-            "ug"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "无口味",
-          "toLabel": "+10.0%",
-          "milestones": []
-        },
-        {
-          "uid": "rainbow_6",
-          "track": "rainbow",
-          "seq": 6,
-          "col": 55,
-          "id": 214,
-          "nameZh": "赫拉克罗斯",
-          "main": "atk",
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [
-            "bloc"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "无口味",
-          "toLabel": "+10.0%",
-          "milestones": []
-        },
-        {
-          "uid": "rainbow_7",
-          "track": "rainbow",
-          "seq": 7,
-          "col": 64,
-          "id": 64501,
-          "nameZh": "土地云（灵兽形态）",
-          "main": "atk",
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [
-            "bloc"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "无口味",
-          "toLabel": "+10.0%",
-          "milestones": []
-        },
-        {
-          "uid": "rainbow_8",
-          "track": "rainbow",
-          "seq": 8,
-          "col": 73,
-          "id": 521,
-          "nameZh": "高傲雉鸡",
-          "main": "atk",
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [
-            "bloc"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "无口味",
-          "toLabel": "+10.0%",
-          "milestones": []
-        },
-        {
-          "uid": "rainbow_9",
-          "track": "rainbow",
-          "seq": 9,
-          "col": 81,
+          "col": 38,
           "id": 486,
           "nameZh": "雷吉奇卡斯",
           "main": "atk",
@@ -7071,16 +6851,61 @@
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "无口味",
           "toLabel": "+10.0%",
           "milestones": []
         },
         {
-          "uid": "rainbow_10",
+          "uid": "rainbow_5",
           "track": "rainbow",
-          "seq": 10,
-          "col": 90,
+          "seq": 5,
+          "col": 48,
+          "id": 64501,
+          "nameZh": "土地云（灵兽形态）",
+          "main": "atk",
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "ug",
+            "bloc",
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "无口味",
+          "toLabel": "+10.0%",
+          "milestones": []
+        },
+        {
+          "uid": "rainbow_6",
+          "track": "rainbow",
+          "seq": 6,
+          "col": 57,
+          "id": 289,
+          "nameZh": "请假王",
+          "main": "atk",
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "ug",
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "无口味",
+          "toLabel": "+10.0%",
+          "milestones": []
+        },
+        {
+          "uid": "rainbow_7",
+          "track": "rainbow",
+          "seq": 7,
+          "col": 66,
           "id": 644,
           "nameZh": "捷克罗姆",
           "main": "atk",
@@ -7094,7 +6919,74 @@
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
+          "fromLabel": "无口味",
+          "toLabel": "+10.0%",
+          "milestones": []
+        },
+        {
+          "uid": "rainbow_8",
+          "track": "rainbow",
+          "seq": 8,
+          "col": 74,
+          "id": 484,
+          "nameZh": "帕路奇亚",
+          "main": "spa",
+          "pair": [
+            "spa",
+            "atk"
+          ],
+          "benefits": [
+            "ug",
+            "bloc",
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "无口味",
+          "toLabel": "+10.0%",
+          "milestones": []
+        },
+        {
+          "uid": "rainbow_9",
+          "track": "rainbow",
+          "seq": 9,
+          "col": 83,
+          "id": 214,
+          "nameZh": "赫拉克罗斯",
+          "main": "atk",
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "ug",
+            "bloc"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "无口味",
+          "toLabel": "+10.0%",
+          "milestones": []
+        },
+        {
+          "uid": "rainbow_10",
+          "track": "rainbow",
+          "seq": 10,
+          "col": 91,
+          "id": 487,
+          "nameZh": "骑拉帝纳",
+          "main": "atk",
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "bloc",
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
           "fromLabel": "无口味",
           "toLabel": "+10.0%",
           "milestones": []
@@ -7105,7 +6997,7 @@
           "uid": "spicy_1",
           "track": "spicy",
           "seq": 1,
-          "col": 20,
+          "col": 21,
           "id": 383,
           "nameZh": "固拉多",
           "main": "atk",
@@ -7118,7 +7010,7 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "+10.0%",
           "toLabel": "+20.0%",
           "milestones": []
@@ -7127,19 +7019,20 @@
           "uid": "spicy_2",
           "track": "spicy",
           "seq": 2,
-          "col": 47,
-          "id": 289,
-          "nameZh": "请假王",
+          "col": 49,
+          "id": 64501,
+          "nameZh": "土地云（灵兽形态）",
           "main": "atk",
           "pair": [
             "atk",
             "spa"
           ],
           "benefits": [
-            "ug"
+            "ug",
+            "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "+10.0%",
           "toLabel": "+20.0%",
           "milestones": []
@@ -7148,7 +7041,114 @@
           "uid": "spicy_3",
           "track": "spicy",
           "seq": 3,
-          "col": 56,
+          "col": 52,
+          "id": 486,
+          "nameZh": "雷吉奇卡斯",
+          "main": "atk",
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "+10.0%",
+          "toLabel": "+16.2%",
+          "milestones": []
+        },
+        {
+          "uid": "spicy_4",
+          "track": "spicy",
+          "seq": 4,
+          "col": 58,
+          "id": 289,
+          "nameZh": "请假王",
+          "main": "atk",
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "ug",
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "+10.0%",
+          "toLabel": "+18.4%",
+          "milestones": []
+        },
+        {
+          "uid": "spicy_5",
+          "track": "spicy",
+          "seq": 5,
+          "col": 67,
+          "id": 644,
+          "nameZh": "捷克罗姆",
+          "main": "atk",
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "ug",
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "+10.0%",
+          "toLabel": "+20.0%",
+          "milestones": []
+        },
+        {
+          "uid": "spicy_6",
+          "track": "spicy",
+          "seq": 6,
+          "col": 68,
+          "id": 486,
+          "nameZh": "雷吉奇卡斯",
+          "main": "atk",
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "+16.2%",
+          "toLabel": "+18.4%",
+          "milestones": []
+        },
+        {
+          "uid": "spicy_7",
+          "track": "spicy",
+          "seq": 7,
+          "col": 72,
+          "id": 289,
+          "nameZh": "请假王",
+          "main": "atk",
+          "pair": [
+            "atk",
+            "spa"
+          ],
+          "benefits": [
+            "candy"
+          ],
+          "clears": [],
+          "eliteUses": [],
+          "fromLabel": "+18.4%",
+          "toLabel": "+20.0%",
+          "milestones": []
+        },
+        {
+          "uid": "spicy_8",
+          "track": "spicy",
+          "seq": 8,
+          "col": 84,
           "id": 214,
           "nameZh": "赫拉克罗斯",
           "main": "atk",
@@ -7161,96 +7161,30 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
-          "fromLabel": "+10.0%",
-          "toLabel": "+20.0%",
-          "milestones": []
-        },
-        {
-          "uid": "spicy_4",
-          "track": "spicy",
-          "seq": 4,
-          "col": 65,
-          "id": 64501,
-          "nameZh": "土地云（灵兽形态）",
-          "main": "atk",
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [
-            "bloc",
-            "candy"
-          ],
-          "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "+10.0%",
           "toLabel": "+18.4%",
           "milestones": []
         },
         {
-          "uid": "spicy_5",
+          "uid": "spicy_9",
           "track": "spicy",
-          "seq": 5,
-          "col": 74,
-          "id": 521,
-          "nameZh": "高傲雉鸡",
+          "seq": 9,
+          "col": 92,
+          "id": 487,
+          "nameZh": "骑拉帝纳",
           "main": "atk",
           "pair": [
             "atk",
             "spa"
           ],
           "benefits": [
-            "bloc"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "+10.0%",
-          "toLabel": "+20.0%",
-          "milestones": []
-        },
-        {
-          "uid": "spicy_6",
-          "track": "spicy",
-          "seq": 6,
-          "col": 82,
-          "id": 486,
-          "nameZh": "雷吉奇卡斯",
-          "main": "atk",
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [
-            "ug"
-          ],
-          "clears": [],
-          "forGate": null,
-          "fromLabel": "+10.0%",
-          "toLabel": "+20.0%",
-          "milestones": []
-        },
-        {
-          "uid": "spicy_7",
-          "track": "spicy",
-          "seq": 7,
-          "col": 91,
-          "id": 644,
-          "nameZh": "捷克罗姆",
-          "main": "atk",
-          "pair": [
-            "atk",
-            "spa"
-          ],
-          "benefits": [
-            "ug",
-            "bloc",
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "+10.0%",
-          "toLabel": "+20.0%",
+          "toLabel": "+13.4%",
           "milestones": []
         }
       ],
@@ -7272,7 +7206,7 @@
             "bloc"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "+10.0%",
           "toLabel": "+20.0%",
           "milestones": []
@@ -7281,7 +7215,7 @@
           "uid": "dry_2",
           "track": "dry",
           "seq": 2,
-          "col": 29,
+          "col": 30,
           "id": 483,
           "nameZh": "帝牙卢卡",
           "main": "spa",
@@ -7295,7 +7229,7 @@
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "+10.0%",
           "toLabel": "+20.0%",
           "milestones": []
@@ -7304,7 +7238,7 @@
           "uid": "dry_3",
           "track": "dry",
           "seq": 3,
-          "col": 38,
+          "col": 75,
           "id": 484,
           "nameZh": "帕路奇亚",
           "main": "spa",
@@ -7318,7 +7252,7 @@
             "candy"
           ],
           "clears": [],
-          "forGate": null,
+          "eliteUses": [],
           "fromLabel": "+10.0%",
           "toLabel": "+20.0%",
           "milestones": []
@@ -7327,20 +7261,10 @@
     },
     "milestones": [
       {
-        "uid": "rainbow_2",
-        "track": "rainbow",
-        "col": 19,
-        "triggerId": 383,
-        "triggerNameZh": "固拉多",
-        "triggerAction": "无口味→+10.0%",
-        "triggerForm": null,
-        "bossId": 604,
-        "bossNameZh": "麻麻鳗鱼王"
-      },
-      {
-        "uid": "gem_24",
+        "number": 4,
+        "uid": "gem_21",
         "track": "gem",
-        "col": 24,
+        "col": 21,
         "triggerId": 6,
         "triggerNameZh": "喷火龙",
         "triggerAction": "R0→R1",
@@ -7349,9 +7273,22 @@
         "bossNameZh": "象牙猪"
       },
       {
-        "uid": "gem_35",
+        "number": 5,
+        "uid": "rainbow_2",
+        "track": "rainbow",
+        "col": 20,
+        "triggerId": 383,
+        "triggerNameZh": "固拉多",
+        "triggerAction": "无口味→+10.0%",
+        "triggerForm": null,
+        "bossId": 604,
+        "bossNameZh": "麻麻鳗鱼王"
+      },
+      {
+        "number": 6,
+        "uid": "gem_32",
         "track": "gem",
-        "col": 35,
+        "col": 32,
         "triggerId": 297,
         "triggerNameZh": "铁掌力士",
         "triggerAction": "R0→R1",
@@ -7373,31 +7310,14 @@
       "bossZh": "精英 I 盖诺赛克特",
       "bossEn": "Elite I Genesect",
       "winRate": 18.5,
-      "squads": [
-        {
-          "bucket": "ug/crystal",
-          "ids": [
-            250,
-            609,
-            64903
-          ]
-        },
-        {
-          "bucket": "ug/dark",
-          "ids": [
-            383,
-            150,
-            248
-          ]
-        }
-      ],
+      "squads": [],
       "readyCount": 6,
       "totalMembers": 6,
       "members": [
         {
           "id": 643,
           "nameZh": "莱希拉姆",
-          "curRank": 1,
+          "curRank": 0,
           "reqRank": 0,
           "curTastePct": "无口味",
           "reqTastePct": "无口味",
@@ -7407,7 +7327,7 @@
         {
           "id": 637,
           "nameZh": "火神蛾",
-          "curRank": 2,
+          "curRank": 1,
           "reqRank": 0,
           "curTastePct": "无口味",
           "reqTastePct": "无口味",
@@ -7417,7 +7337,7 @@
         {
           "id": 136,
           "nameZh": "火伊布",
-          "curRank": 4,
+          "curRank": 0,
           "reqRank": 0,
           "curTastePct": "无口味",
           "reqTastePct": "无口味",
@@ -7427,7 +7347,7 @@
         {
           "id": 609,
           "nameZh": "水晶灯火灵",
-          "curRank": 4,
+          "curRank": 1,
           "reqRank": 0,
           "curTastePct": "无口味",
           "reqTastePct": "无口味",
@@ -7437,7 +7357,7 @@
         {
           "id": 467,
           "nameZh": "鸭嘴炎兽",
-          "curRank": 3,
+          "curRank": 0,
           "reqRank": 0,
           "curTastePct": "无口味",
           "reqTastePct": "无口味",
@@ -7447,325 +7367,8 @@
         {
           "id": 555,
           "nameZh": "达摩狒狒",
-          "curRank": 4,
-          "reqRank": 0,
-          "curTastePct": "无口味",
-          "reqTastePct": "无口味",
-          "ready": true,
-          "missingText": ""
-        }
-      ]
-    },
-    {
-      "id": 64602,
-      "foeId": 643,
-      "tier": 1,
-      "wins": 11,
-      "trials": 200,
-      "unlocked": true,
-      "nameZh": "焰白酋雷姆",
-      "bossZh": "精英 I 莱希拉姆",
-      "bossEn": "Elite I Reshiram",
-      "winRate": 5.5,
-      "squads": [
-        {
-          "bucket": "bloc/463",
-          "ids": [
-            534,
-            286,
-            68,
-            214,
-            647,
-            539,
-            620,
-            64602,
-            475,
-            639
-          ]
-        },
-        {
-          "bucket": "candy/ground",
-          "ids": [
-            154,
-            64602,
-            484,
-            289,
-            245,
-            465
-          ]
-        },
-        {
-          "bucket": "candy/ghost",
-          "ids": [
-            635,
-            64602,
-            382,
-            483,
-            248,
-            491
-          ]
-        },
-        {
-          "bucket": "candy/dark",
-          "ids": [
-            289,
-            468,
-            64602,
-            647,
-            639,
-            486
-          ]
-        }
-      ],
-      "readyCount": 6,
-      "totalMembers": 6,
-      "members": [
-        {
-          "id": 382,
-          "nameZh": "盖欧卡",
-          "curRank": 1,
-          "reqRank": 1,
-          "curTastePct": "无口味",
-          "reqTastePct": "无口味",
-          "ready": true,
-          "missingText": ""
-        },
-        {
-          "id": 409,
-          "nameZh": "战槌龙",
-          "curRank": 1,
-          "reqRank": 0,
-          "curTastePct": "无口味",
-          "reqTastePct": "无口味",
-          "ready": true,
-          "missingText": ""
-        },
-        {
-          "id": 248,
-          "nameZh": "班基拉斯",
-          "curRank": 1,
-          "reqRank": 1,
-          "curTastePct": "无口味",
-          "reqTastePct": "无口味",
-          "ready": true,
-          "missingText": ""
-        },
-        {
-          "id": 526,
-          "nameZh": "庞岩怪",
-          "curRank": 1,
-          "reqRank": 1,
-          "curTastePct": "无口味",
-          "reqTastePct": "无口味",
-          "ready": true,
-          "missingText": ""
-        },
-        {
-          "id": 260,
-          "nameZh": "巨沼怪",
-          "curRank": 1,
-          "reqRank": 1,
-          "curTastePct": "无口味",
-          "reqTastePct": "无口味",
-          "ready": true,
-          "missingText": ""
-        },
-        {
-          "id": 464,
-          "nameZh": "超甲狂犀",
-          "curRank": 1,
-          "reqRank": 1,
-          "curTastePct": "无口味",
-          "reqTastePct": "无口味",
-          "ready": true,
-          "missingText": ""
-        }
-      ]
-    },
-    {
-      "id": 64901,
-      "foeId": 649,
-      "tier": 2,
-      "wins": 3,
-      "trials": 200,
-      "unlocked": true,
-      "nameZh": "盖诺赛克特（水流卡带）",
-      "bossZh": "精英 II 盖诺赛克特",
-      "bossEn": "Elite II Genesect",
-      "winRate": 1.5,
-      "squads": [
-        {
-          "bucket": "ug/flooded",
-          "ids": [
-            643,
-            483,
-            45
-          ]
-        }
-      ],
-      "readyCount": 6,
-      "totalMembers": 6,
-      "members": [
-        {
-          "id": 643,
-          "nameZh": "莱希拉姆",
-          "curRank": 1,
-          "reqRank": 1,
-          "curTastePct": "无口味",
-          "reqTastePct": "无口味",
-          "ready": true,
-          "missingText": ""
-        },
-        {
-          "id": 637,
-          "nameZh": "火神蛾",
-          "curRank": 2,
-          "reqRank": 0,
-          "curTastePct": "无口味",
-          "reqTastePct": "无口味",
-          "ready": true,
-          "missingText": ""
-        },
-        {
-          "id": 136,
-          "nameZh": "火伊布",
-          "curRank": 4,
-          "reqRank": 0,
-          "curTastePct": "无口味",
-          "reqTastePct": "无口味",
-          "ready": true,
-          "missingText": ""
-        },
-        {
-          "id": 609,
-          "nameZh": "水晶灯火灵",
-          "curRank": 4,
-          "reqRank": 1,
-          "curTastePct": "无口味",
-          "reqTastePct": "无口味",
-          "ready": true,
-          "missingText": ""
-        },
-        {
-          "id": 467,
-          "nameZh": "鸭嘴炎兽",
-          "curRank": 3,
-          "reqRank": 0,
-          "curTastePct": "无口味",
-          "reqTastePct": "无口味",
-          "ready": true,
-          "missingText": ""
-        },
-        {
-          "id": 157,
-          "nameZh": "火暴兽",
-          "curRank": 2,
-          "reqRank": 0,
-          "curTastePct": "无口味",
-          "reqTastePct": "无口味",
-          "ready": true,
-          "missingText": ""
-        }
-      ]
-    },
-    {
-      "id": 48701,
-      "foeId": 487,
-      "tier": 1,
-      "wins": 5,
-      "trials": 200,
-      "unlocked": true,
-      "nameZh": "骑拉帝纳（起源形态）",
-      "bossZh": "精英 I 骑拉帝纳",
-      "bossEn": "Elite I Giratina",
-      "winRate": 2.5,
-      "squads": [
-        {
-          "bucket": "candy/psychic",
-          "ids": [
-            48701,
-            483,
-            442,
-            589,
-            248,
-            250
-          ]
-        },
-        {
-          "bucket": "ug/ancient",
-          "ids": [
-            48701,
-            475,
-            641
-          ]
-        },
-        {
-          "bucket": "ug/volcanic",
-          "ids": [
-            245,
-            484,
-            42301
-          ]
-        }
-      ],
-      "readyCount": 6,
-      "totalMembers": 6,
-      "members": [
-        {
-          "id": 483,
-          "nameZh": "帝牙卢卡",
-          "curRank": 1,
-          "reqRank": 0,
-          "curTastePct": "+20.0%",
-          "reqTastePct": "无口味",
-          "ready": true,
-          "missingText": ""
-        },
-        {
-          "id": 471,
-          "nameZh": "冰伊布",
           "curRank": 0,
           "reqRank": 0,
-          "curTastePct": "无口味",
-          "reqTastePct": "无口味",
-          "ready": true,
-          "missingText": ""
-        },
-        {
-          "id": 131,
-          "nameZh": "拉普拉斯",
-          "curRank": 1,
-          "reqRank": 1,
-          "curTastePct": "无口味",
-          "reqTastePct": "无口味",
-          "ready": true,
-          "missingText": ""
-        },
-        {
-          "id": 365,
-          "nameZh": "帝牙海狮",
-          "curRank": 1,
-          "reqRank": 1,
-          "curTastePct": "无口味",
-          "reqTastePct": "无口味",
-          "ready": true,
-          "missingText": ""
-        },
-        {
-          "id": 584,
-          "nameZh": "双倍多多冰",
-          "curRank": 0,
-          "reqRank": 0,
-          "curTastePct": "无口味",
-          "reqTastePct": "无口味",
-          "ready": true,
-          "missingText": ""
-        },
-        {
-          "id": 47903,
-          "nameZh": "洛托姆（结冰形态）",
-          "curRank": 1,
-          "reqRank": 1,
           "curTastePct": "无口味",
           "reqTastePct": "无口味",
           "ready": true,
@@ -7904,39 +7507,37 @@
       ]
     },
     {
-      "id": 64902,
-      "foeId": 649,
-      "tier": 3,
+      "id": 64602,
+      "foeId": 643,
+      "tier": 1,
       "wins": 3,
       "trials": 200,
       "unlocked": true,
-      "nameZh": "盖诺赛克特（闪电卡带）",
-      "bossZh": "精英 III 盖诺赛克特",
-      "bossEn": "Elite III Genesect",
+      "nameZh": "焰白酋雷姆",
+      "bossZh": "精英 I 莱希拉姆",
+      "bossEn": "Elite I Reshiram",
       "winRate": 1.5,
       "squads": [
         {
-          "bucket": "ug/dark",
+          "bucket": "candy/ghost",
           "ids": [
-            31,
-            648,
-            485
+            635,
+            64602,
+            382,
+            483,
+            248,
+            491
           ]
         },
         {
-          "bucket": "ug/ancient",
+          "bucket": "candy/dark",
           "ids": [
-            628,
-            249,
-            579
-          ]
-        },
-        {
-          "bucket": "ug/ancient",
-          "ids": [
-            144,
-            149,
-            518
+            289,
+            468,
+            64602,
+            647,
+            639,
+            486
           ]
         }
       ],
@@ -7944,8 +7545,8 @@
       "totalMembers": 6,
       "members": [
         {
-          "id": 643,
-          "nameZh": "莱希拉姆",
+          "id": 382,
+          "nameZh": "盖欧卡",
           "curRank": 1,
           "reqRank": 1,
           "curTastePct": "无口味",
@@ -7954,50 +7555,50 @@
           "missingText": ""
         },
         {
-          "id": 637,
-          "nameZh": "火神蛾",
+          "id": 409,
+          "nameZh": "战槌龙",
+          "curRank": 1,
+          "reqRank": 0,
+          "curTastePct": "无口味",
+          "reqTastePct": "无口味",
+          "ready": true,
+          "missingText": ""
+        },
+        {
+          "id": 248,
+          "nameZh": "班基拉斯",
           "curRank": 2,
-          "reqRank": 2,
+          "reqRank": 1,
           "curTastePct": "无口味",
           "reqTastePct": "无口味",
           "ready": true,
           "missingText": ""
         },
         {
-          "id": 136,
-          "nameZh": "火伊布",
-          "curRank": 4,
-          "reqRank": 3,
+          "id": 526,
+          "nameZh": "庞岩怪",
+          "curRank": 1,
+          "reqRank": 0,
           "curTastePct": "无口味",
           "reqTastePct": "无口味",
           "ready": true,
           "missingText": ""
         },
         {
-          "id": 467,
-          "nameZh": "鸭嘴炎兽",
-          "curRank": 3,
-          "reqRank": 2,
+          "id": 260,
+          "nameZh": "巨沼怪",
+          "curRank": 1,
+          "reqRank": 1,
           "curTastePct": "无口味",
           "reqTastePct": "无口味",
           "ready": true,
           "missingText": ""
         },
         {
-          "id": 157,
-          "nameZh": "火暴兽",
-          "curRank": 2,
-          "reqRank": 2,
-          "curTastePct": "无口味",
-          "reqTastePct": "无口味",
-          "ready": true,
-          "missingText": ""
-        },
-        {
-          "id": 555,
-          "nameZh": "达摩狒狒",
-          "curRank": 4,
-          "reqRank": 3,
+          "id": 464,
+          "nameZh": "超甲狂犀",
+          "curRank": 1,
+          "reqRank": 1,
           "curTastePct": "无口味",
           "reqTastePct": "无口味",
           "ready": true,
@@ -8006,26 +7607,34 @@
       ]
     },
     {
-      "id": 64904,
-      "foeId": 649,
-      "tier": 4,
-      "wins": 21,
+      "id": 48701,
+      "foeId": 487,
+      "tier": 1,
+      "wins": 5,
       "trials": 200,
       "unlocked": true,
-      "nameZh": "盖诺赛克特（冰冻卡带）",
-      "bossZh": "精英 IV 盖诺赛克特",
-      "bossEn": "Elite IV Genesect",
-      "winRate": 10.5,
+      "nameZh": "骑拉帝纳（起源形态）",
+      "bossZh": "精英 I 骑拉帝纳",
+      "bossEn": "Elite I Giratina",
+      "winRate": 2.5,
       "squads": [
         {
-          "bucket": "candy/grass",
+          "bucket": "candy/psychic",
           "ids": [
-            485,
-            250,
-            64601,
+            48701,
+            483,
+            442,
             589,
-            384,
-            64904
+            248,
+            250
+          ]
+        },
+        {
+          "bucket": "ug/ancient",
+          "ids": [
+            48701,
+            475,
+            641
           ]
         }
       ],
@@ -8033,8 +7642,28 @@
       "totalMembers": 6,
       "members": [
         {
-          "id": 643,
-          "nameZh": "莱希拉姆",
+          "id": 483,
+          "nameZh": "帝牙卢卡",
+          "curRank": 1,
+          "reqRank": 0,
+          "curTastePct": "+20.0%",
+          "reqTastePct": "无口味",
+          "ready": true,
+          "missingText": ""
+        },
+        {
+          "id": 471,
+          "nameZh": "冰伊布",
+          "curRank": 0,
+          "reqRank": 0,
+          "curTastePct": "无口味",
+          "reqTastePct": "无口味",
+          "ready": true,
+          "missingText": ""
+        },
+        {
+          "id": 131,
+          "nameZh": "拉普拉斯",
           "curRank": 1,
           "reqRank": 1,
           "curTastePct": "无口味",
@@ -8043,10 +7672,67 @@
           "missingText": ""
         },
         {
+          "id": 365,
+          "nameZh": "帝牙海狮",
+          "curRank": 1,
+          "reqRank": 1,
+          "curTastePct": "无口味",
+          "reqTastePct": "无口味",
+          "ready": true,
+          "missingText": ""
+        },
+        {
+          "id": 584,
+          "nameZh": "双倍多多冰",
+          "curRank": 0,
+          "reqRank": 0,
+          "curTastePct": "无口味",
+          "reqTastePct": "无口味",
+          "ready": true,
+          "missingText": ""
+        },
+        {
+          "id": 47903,
+          "nameZh": "洛托姆（结冰形态）",
+          "curRank": 1,
+          "reqRank": 1,
+          "curTastePct": "无口味",
+          "reqTastePct": "无口味",
+          "ready": true,
+          "missingText": ""
+        }
+      ]
+    },
+    {
+      "id": 64901,
+      "foeId": 649,
+      "tier": 2,
+      "wins": 6,
+      "trials": 200,
+      "unlocked": false,
+      "nameZh": "盖诺赛克特（水流卡带）",
+      "bossZh": "精英 II 盖诺赛克特",
+      "bossEn": "Elite II Genesect",
+      "winRate": 3,
+      "squads": [],
+      "readyCount": 3,
+      "totalMembers": 6,
+      "members": [
+        {
+          "id": 643,
+          "nameZh": "莱希拉姆",
+          "curRank": 0,
+          "reqRank": 1,
+          "curTastePct": "无口味",
+          "reqTastePct": "无口味",
+          "ready": false,
+          "missingText": "R0→R1"
+        },
+        {
           "id": 637,
           "nameZh": "火神蛾",
-          "curRank": 2,
-          "reqRank": 2,
+          "curRank": 1,
+          "reqRank": 0,
           "curTastePct": "无口味",
           "reqTastePct": "无口味",
           "ready": true,
@@ -8055,8 +7741,8 @@
         {
           "id": 136,
           "nameZh": "火伊布",
-          "curRank": 4,
-          "reqRank": 4,
+          "curRank": 0,
+          "reqRank": 0,
           "curTastePct": "无口味",
           "reqTastePct": "无口味",
           "ready": true,
@@ -8065,8 +7751,8 @@
         {
           "id": 609,
           "nameZh": "水晶灯火灵",
-          "curRank": 4,
-          "reqRank": 4,
+          "curRank": 1,
+          "reqRank": 1,
           "curTastePct": "无口味",
           "reqTastePct": "无口味",
           "ready": true,
@@ -8075,22 +7761,176 @@
         {
           "id": 467,
           "nameZh": "鸭嘴炎兽",
-          "curRank": 3,
-          "reqRank": 3,
+          "curRank": 0,
+          "reqRank": 1,
+          "curTastePct": "无口味",
+          "reqTastePct": "无口味",
+          "ready": false,
+          "missingText": "R0→R1"
+        },
+        {
+          "id": 555,
+          "nameZh": "达摩狒狒",
+          "curRank": 0,
+          "reqRank": 1,
+          "curTastePct": "无口味",
+          "reqTastePct": "无口味",
+          "ready": false,
+          "missingText": "R0→R1"
+        }
+      ]
+    },
+    {
+      "id": 64904,
+      "foeId": 649,
+      "tier": 4,
+      "wins": 11,
+      "trials": 200,
+      "unlocked": false,
+      "nameZh": "盖诺赛克特（冰冻卡带）",
+      "bossZh": "精英 IV 盖诺赛克特",
+      "bossEn": "Elite IV Genesect",
+      "winRate": 5.5,
+      "squads": [],
+      "readyCount": 2,
+      "totalMembers": 6,
+      "members": [
+        {
+          "id": 643,
+          "nameZh": "莱希拉姆",
+          "curRank": 0,
+          "reqRank": 0,
           "curTastePct": "无口味",
           "reqTastePct": "无口味",
           "ready": true,
           "missingText": ""
         },
         {
-          "id": 555,
-          "nameZh": "达摩狒狒",
-          "curRank": 4,
-          "reqRank": 4,
+          "id": 637,
+          "nameZh": "火神蛾",
+          "curRank": 1,
+          "reqRank": 1,
           "curTastePct": "无口味",
           "reqTastePct": "无口味",
           "ready": true,
           "missingText": ""
+        },
+        {
+          "id": 136,
+          "nameZh": "火伊布",
+          "curRank": 0,
+          "reqRank": 4,
+          "curTastePct": "无口味",
+          "reqTastePct": "无口味",
+          "ready": false,
+          "missingText": "R0→R4"
+        },
+        {
+          "id": 609,
+          "nameZh": "水晶灯火灵",
+          "curRank": 1,
+          "reqRank": 4,
+          "curTastePct": "无口味",
+          "reqTastePct": "无口味",
+          "ready": false,
+          "missingText": "R1→R4"
+        },
+        {
+          "id": 467,
+          "nameZh": "鸭嘴炎兽",
+          "curRank": 0,
+          "reqRank": 4,
+          "curTastePct": "无口味",
+          "reqTastePct": "无口味",
+          "ready": false,
+          "missingText": "R0→R4"
+        },
+        {
+          "id": 555,
+          "nameZh": "达摩狒狒",
+          "curRank": 0,
+          "reqRank": 4,
+          "curTastePct": "无口味",
+          "reqTastePct": "无口味",
+          "ready": false,
+          "missingText": "R0→R4"
+        }
+      ]
+    },
+    {
+      "id": 64902,
+      "foeId": 649,
+      "tier": 3,
+      "wins": 4,
+      "trials": 200,
+      "unlocked": false,
+      "nameZh": "盖诺赛克特（闪电卡带）",
+      "bossZh": "精英 III 盖诺赛克特",
+      "bossEn": "Elite III Genesect",
+      "winRate": 2,
+      "squads": [],
+      "readyCount": 1,
+      "totalMembers": 6,
+      "members": [
+        {
+          "id": 643,
+          "nameZh": "莱希拉姆",
+          "curRank": 0,
+          "reqRank": 0,
+          "curTastePct": "无口味",
+          "reqTastePct": "无口味",
+          "ready": true,
+          "missingText": ""
+        },
+        {
+          "id": 637,
+          "nameZh": "火神蛾",
+          "curRank": 1,
+          "reqRank": 2,
+          "curTastePct": "无口味",
+          "reqTastePct": "无口味",
+          "ready": false,
+          "missingText": "R1→R2"
+        },
+        {
+          "id": 136,
+          "nameZh": "火伊布",
+          "curRank": 0,
+          "reqRank": 3,
+          "curTastePct": "无口味",
+          "reqTastePct": "无口味",
+          "ready": false,
+          "missingText": "R0→R3"
+        },
+        {
+          "id": 467,
+          "nameZh": "鸭嘴炎兽",
+          "curRank": 0,
+          "reqRank": 3,
+          "curTastePct": "无口味",
+          "reqTastePct": "无口味",
+          "ready": false,
+          "missingText": "R0→R3"
+        },
+        {
+          "id": 157,
+          "nameZh": "火暴兽",
+          "curRank": 0,
+          "reqRank": 2,
+          "curTastePct": "无口味",
+          "reqTastePct": "无口味",
+          "ready": false,
+          "missingText": "R0→R2"
+        },
+        {
+          "id": 555,
+          "nameZh": "达摩狒狒",
+          "curRank": 0,
+          "reqRank": 3,
+          "curTastePct": "无口味",
+          "reqTastePct": "无口味",
+          "ready": false,
+          "missingText": "R0→R3"
         }
       ]
     }

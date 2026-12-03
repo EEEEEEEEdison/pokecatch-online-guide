@@ -259,17 +259,28 @@ function onSpriteError(id: number) {
           </div>
         </div>
 
-        <div class="ug-rules-inline">
-          <span class="ug-rule-pill">
-            {{ t('基础', 'Base') }} <strong>{{ tf('{n} 趟 / 日', '{n} trips / day', { n: data.stamina.baseDailyTrips }) }}</strong> ({{ tf('{n} 只不重复', '{n} unique', { n: data.stamina.baseUniqueMons }) }})
-          </span>
-          <span class="ug-rule-pill">
-            {{ tf('满 {s} 槽', '{s} slots:', { s: data.stamina.maxSlots }) }} <strong>{{ tf('{n} 趟 / 日', '{n} trips / day', { n: data.stamina.maxDailyTrips }) }}</strong> ({{ tf('{n} 只 · 买槽 {c} 碎片', '{n} unique · unlock {c} shards', { n: data.stamina.maxUniqueMons, c: data.stamina.slotCosts.join(' / ') }) }})
-          </span>
-          <span class="ug-rule-pill is-warn">
-            {{ t('每只每日限 1 次 · 不可当天重复派遣', '1 trip per Pokémon per day · no daily repeats') }}
-          </span>
-        </div>
+        <details class="ug-rules-fold">
+          <summary>
+            {{
+              tf('体力规则：基础 {b} 趟/日 · 满 {s} 槽 {m} 趟/日 · 每只每日限 1 次', 'Rules: Base {b}/day · {s} slots {m}/day · 1 trip per Pokémon/day', {
+                b: data.stamina.baseDailyTrips,
+                s: data.stamina.maxSlots,
+                m: data.stamina.maxDailyTrips
+              })
+            }}
+          </summary>
+          <div class="ug-rules-inline" style="margin-top: 8px;">
+            <span class="ug-rule-pill">
+              {{ t('基础', 'Base') }} <strong>{{ tf('{n} 趟 / 日', '{n} trips / day', { n: data.stamina.baseDailyTrips }) }}</strong> ({{ tf('{n} 只不重复', '{n} unique', { n: data.stamina.baseUniqueMons }) }})
+            </span>
+            <span class="ug-rule-pill">
+              {{ tf('满 {s} 槽', '{s} slots:', { s: data.stamina.maxSlots }) }} <strong>{{ tf('{n} 趟 / 日', '{n} trips / day', { n: data.stamina.maxDailyTrips }) }}</strong> ({{ tf('{n} 只 · 买槽 {c} 碎片', '{n} unique · unlock {c} shards', { n: data.stamina.maxUniqueMons, c: data.stamina.slotCosts.join(' / ') }) }})
+            </span>
+            <span class="ug-rule-pill is-warn">
+              {{ t('每只每日限 1 次 · 不可当天重复派遣', '1 trip per Pokémon per day · no daily repeats') }}
+            </span>
+          </div>
+        </details>
       </div>
 
       <!-- 二级横幅列表：冲层配置 / 懒人有啥上啥 -->
@@ -283,7 +294,7 @@ function onSpriteError(id: number) {
           @click="viewMode = 'push'"
         >
           <strong>{{ t('冲层配置', 'Optimal Push Teams') }}</strong>
-          <span>{{ t('每副本 2 队 · 全 6 副本 12 队 36 只互不重复 · 裸 R0 与 R5 满配对比', '2 teams/theme · 12 teams (36 unique Pokémon) across all 6 themes · Bare R0 vs Maxed R5') }}</span>
+          <span>{{ t('每副本 2 队（全 6 副本 36 只互不重复）· 裸 R0 与满配 R5 对比', '2 teams/theme (36 unique across 6 themes) · Bare R0 vs Maxed R5') }}</span>
         </button>
 
         <button
@@ -307,9 +318,6 @@ function onSpriteError(id: number) {
           <strong>
             {{ trUgTheme(currentTheme.shortZh) }} · {{ viewMode === 'push' ? t('冲层配置', 'Optimal Push Teams') : t('懒人有啥上啥', 'Flexible Pool Picks') }}
           </strong>
-          <span class="pc-badge" :class="includeLegend ? 'pc-badge-purple' : 'pc-badge-ok'">
-            {{ includeLegend ? t('含传说（全池混编）', 'With Legendaries') : t('不含传说（纯非传说）', '0-Legendary') }}
-          </span>
         </div>
 
         <div class="ug-toolbar-right">
@@ -337,43 +345,48 @@ function onSpriteError(id: number) {
 
       <!-- 视图一：冲层配置 -->
       <div v-if="viewMode === 'push'" class="ug-push-wrap">
-        <div v-if="activeSchedule" class="ug-sched-panel">
-          <div class="ug-sched-kpis">
+        <details v-if="activeSchedule" class="pc-details ug-sched-details">
+          <summary>
+            {{
+              tf(
+                '全 6 副本 12 趟排班与收益汇总（{n} 碎片等值 · 4 槽 × 3 轮最长 {d}，24h 内打完）',
+                '12-Trip Schedule & Total Yield ({n} Shard Eq. · Longest 4×3 slot {d})',
+                { n: activeSchedule.totalShardEq, d: formatDuration(activeSchedule.maxSlotMin) }
+              )
+            }}
+          </summary>
+          <div class="ug-sched-kpis" style="margin-bottom: 12px;">
             <div class="pc-kpi">
               <div class="pc-kpi-label">{{ t('全 6 副本 12 趟总收益', '12-Trip Total Yield') }}</div>
               <div class="pc-kpi-val ok">{{ tf('{n} 碎片等值', '{n} Shard Eq.', { n: activeSchedule.totalShardEq }) }}</div>
-              <div class="pc-meta">{{ t('全 36 只互不重复，每副本出战 2 队', '36 unique Pokémon · 2 teams per theme') }}</div>
+              <div class="pc-meta">{{ t('36 只互不重复，每副本 2 队', '36 unique · 2 teams/theme') }}</div>
             </div>
             <div class="pc-kpi">
               <div class="pc-kpi-label">{{ t('4 槽 × 3 轮最长槽位', 'Longest Slot (4×3)') }}</div>
               <div class="pc-kpi-val">{{ formatDuration(activeSchedule.maxSlotMin) }}</div>
-              <div class="pc-meta">{{ tf('4 槽均摊 {d} · 远低于 24 小时', 'Avg {d}/slot · well under 24h', { d: formatDuration(Math.round(activeSchedule.totalDurationMin / 4)) }) }}</div>
+              <div class="pc-meta">{{ tf('4 槽均摊 {d} · 远低于 24 小时', 'Avg {d}/slot · under 24h', { d: formatDuration(Math.round(activeSchedule.totalDurationMin / 4)) }) }}</div>
             </div>
             <div class="pc-kpi">
               <div class="pc-kpi-label">{{ t('最坏 3 趟同槽耗时', 'Worst 3-Trip Slot') }}</div>
               <div class="pc-kpi-val">{{ formatDuration(activeSchedule.worst3Min) }}</div>
-              <div class="pc-meta">{{ t('任意 3 队撞槽仍可在 24 小时内打完', 'Any 3 trips in one slot still finish within 24h') }}</div>
+              <div class="pc-meta">{{ t('任意 3 队撞槽仍可在 24 小时内打完', 'Any 3 trips still finish within 24h') }}</div>
             </div>
           </div>
-
-          <details class="pc-details ug-sched-details">
-            <summary>{{ t('4 槽 × 3 轮 24 小时内参考排班（共 12 趟）', '4-Slot × 3-Round 24h Dispatch Schedule (12 Trips)') }}</summary>
-            <div class="ug-slots-grid">
-              <div v-for="slot in activeSchedule.slots" :key="`sl-${slot.slotNo}`" class="ug-slot-box">
-                <div class="ug-slot-head">
-                  <strong>{{ tf('第 {n} 槽位（3 轮）', 'Slot {n} (3 Rounds)', { n: slot.slotNo }) }}</strong>
-                  <span class="pc-badge pc-badge-ok">{{ formatDuration(slot.totalMin) }} · {{ tf('{s} 碎片等值', '{s} Shard Eq.', { s: slot.totalShardEq }) }}</span>
-                </div>
-                <div class="ug-slot-trips">
-                  <div v-for="(tr, idx) in slot.trips" :key="`tr-${slot.slotNo}-${idx}`" class="ug-slot-trip">
-                    <span>{{ tf('第 {r} 轮', 'R{r}', { r: idx + 1 }) }} · <strong>{{ trUgTheme(tr.themeZh) }} {{ tf('队 {t}', 'Team {t}', { t: tr.tierNo }) }}</strong> ({{ tf('{f} 层起', 'from {f}F', { f: tr.fromFloor }) }})</span>
-                    <span class="pc-meta">{{ formatDuration(tr.durationMin) }} · {{ tf('{s} 碎片等值', '{s} Eq.', { s: tr.shardEq }) }}</span>
-                  </div>
+          <div class="ug-slots-grid">
+            <div v-for="slot in activeSchedule.slots" :key="`sl-${slot.slotNo}`" class="ug-slot-box">
+              <div class="ug-slot-head">
+                <strong>{{ tf('第 {n} 槽位（3 轮）', 'Slot {n} (3 Rounds)', { n: slot.slotNo }) }}</strong>
+                <span class="pc-badge pc-badge-ok">{{ formatDuration(slot.totalMin) }} · {{ tf('{s} 碎片等值', '{s} Shard Eq.', { s: slot.totalShardEq }) }}</span>
+              </div>
+              <div class="ug-slot-trips">
+                <div v-for="(tr, idx) in slot.trips" :key="`tr-${slot.slotNo}-${idx}`" class="ug-slot-trip">
+                  <span>{{ tf('第 {r} 轮', 'R{r}', { r: idx + 1 }) }} · <strong>{{ trUgTheme(tr.themeZh) }} {{ tf('队 {t}', 'Team {t}', { t: tr.tierNo }) }}</strong> ({{ tf('{f} 层起', 'from {f}F', { f: tr.fromFloor }) }})</span>
+                  <span class="pc-meta">{{ formatDuration(tr.durationMin) }} · {{ tf('{s} 碎片等值', '{s} Eq.', { s: tr.shardEq }) }}</span>
                 </div>
               </div>
             </div>
-          </details>
-        </div>
+          </div>
+        </details>
 
         <div v-else class="ug-push-note pc-meta">
           {{
@@ -420,8 +433,7 @@ function onSpriteError(id: number) {
 
               <div class="ug-tier-box is-maxed">
                 <div class="ug-tier-head">
-                  <span class="pc-badge pc-badge-ok">{{ t('拉满极限（R5 · 单味 +20% · 非传说闪）', 'Maxed (R5 · +20% Taste · Shiny Regular)') }}</span>
-                  <span class="pc-badge pc-badge-neutral">{{ tf('第 {f} 层起', 'Start {f}F', { f: tm.r5.bestFromFloor }) }}</span>
+                  <span class="pc-badge pc-badge-ok">{{ t('拉满极限（R5 · 单味 +20% · 非传说异色）', 'Maxed (R5 · +20% Taste · Shiny Regular)') }}</span>
                 </div>
                 <div class="ug-tier-nums">
                   <strong class="ok-val">{{ tf('均 {f} 层', 'Avg {f}F', { f: tm.r5.avgFloor }) }}</strong>
@@ -534,17 +546,8 @@ function onSpriteError(id: number) {
             <div class="ug-mon-top-left">
               <span class="ug-mon-rank">#{{ idx + 1 }}</span>
               <span v-if="m.isLegend" class="pc-badge pc-badge-purple">{{ t('传说', 'Legend') }}</span>
-              <span v-else class="pc-tag">{{ t('可刷闪', 'Shinyable') }}</span>
+              <span v-else class="pc-tag">{{ t('可刷异色', 'Shinyable') }}</span>
             </div>
-            <button
-              type="button"
-              class="ug-dex-btn"
-              :title="tf('打开 {name} 临时图鉴', 'Open {name} quick Pokédex', { name: pokeName(m.id, shortName(m.nameZh)) })"
-              :aria-label="tf('打开 {name} 临时图鉴', 'Open {name} quick Pokédex', { name: pokeName(m.id, shortName(m.nameZh)) })"
-              @click="openQuickDex(m.id)"
-            >
-              {{ t('图鉴 ↗', 'Dex ↗') }}
-            </button>
           </div>
 
           <div class="ug-mon-main">
@@ -634,6 +637,22 @@ function onSpriteError(id: number) {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 5px;
+}
+
+.ug-rules-fold {
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-muted);
+}
+
+.ug-rules-fold summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--vp-c-text-2);
+  user-select: none;
+}
+
+.ug-rules-fold summary:hover {
+  color: var(--vp-c-brand-1);
 }
 
 .ug-rules-inline {

@@ -350,60 +350,19 @@ function perTypeCellClass(pt: UnivPerType) {
       </button>
     </div>
 
-    <!-- 双目标速览切换卡片 -->
-    <div class="cf-goal-grid" role="tablist" :aria-label="t('选择攻略目标', 'Select Goal')">
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeGoal === 'baseline'"
-        class="cf-goal-card"
-        :class="{ active: activeGoal === 'baseline' }"
-        @click="activeGoal = 'baseline'"
-      >
-        <div class="cf-goal-head">
-          <span class="cf-goal-num">{{ t('目标 1', 'Goal 1') }}</span>
-          <strong>{{ t('50 层低保 · 拿满 25 颗神奇糖', '50F Safe Clear · 25 Daily Rare Candies') }}</strong>
-          <span class="pc-badge pc-badge-purple">{{ t('免每日换队', 'No Daily Swap') }}</span>
-        </div>
-        <p class="cf-goal-desc">
-          {{
-            t(
-              '每 10 层送 5 颗神奇糖，打过 49 层进 50 层营地即满额（顺带 51 XL + 22 特大糖）。一套通用 6 人队通吃全 18 属性。',
-              'Grants 5 Rare Candies every 10 floors up to 50F (plus 51 XL + 22 Mega XL). One universal 6-Mon team clears all 18 types.'
-            )
-          }}
-        </p>
-      </button>
-
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeGoal === 'high'"
-        class="cf-goal-card"
-        :class="{ active: activeGoal === 'high' }"
-        @click="activeGoal = 'high'"
-      >
-        <div class="cf-goal-head">
-          <span class="cf-goal-num">{{ t('目标 2', 'Goal 2') }}</span>
-          <strong>{{ t('冲击高层 · 爆特大经验糖', 'High-Floor Push · Farm Exp. Candy XL+') }}</strong>
-          <span class="pc-badge pc-badge-ok">{{ tf('最高 {f} 层', 'Up to {f}F', { f: bestHighType?.legendTeam.tiers.r5.avg ?? 0 }) }}</span>
-        </div>
-        <p class="cf-goal-desc">
-          {{
-            t(
-              '56 层起特大经验糖每 5 层复利 +21%，60/70/80/90/100 整十层满神奇糖后触发特大糖 ×2。按当日 18 属性针对性配队冲层。',
-              'From 56F, Mega XL Candy scales +21% per 5 floors, with ×2 drops on 60/70/80/90/100F. Pick type-specialized teams below.'
-            )
-          }}
-        </p>
-      </button>
-    </div>
-
     <!-- ==================== 目标 1：50 层低保 ==================== -->
     <template v-if="activeGoal === 'baseline'">
-      <!-- 核心规则 4 格 KPI -->
-      <div class="pc-panel">
-        <div class="cf-kpi-grid">
+      <!-- 核心规则收进首行折叠条，让推荐配队直接进首屏 -->
+      <details class="pc-details cf-rules-details">
+        <summary>
+          {{
+            t(
+              '玩法规则与 50 层收益：每日 1 次 6 人战 · 50 层满 25 颗神奇糖（附 51 XL + 22 特大糖）· 60 层前无升阶',
+              'Rules & 50F Rewards: 1× Daily 6-Mon · 25 Rare Candies at 50F (+51 XL & 22 Mega XL) · No Rank below 60F'
+            )
+          }}
+        </summary>
+        <div class="cf-kpi-grid" style="margin-top: 10px;">
           <div class="pc-kpi">
             <div class="pc-kpi-label">{{ t('解锁与轮换', 'Unlock & Rotation') }}</div>
             <div class="pc-kpi-val">{{ t('每日 1 次 · 6 人出战', '1× Daily · 6-Mon Team') }}</div>
@@ -425,7 +384,7 @@ function perTypeCellClass(pt: UnivPerType) {
             <div class="pc-meta">{{ t('60 层前无升阶 · F20/40/60 解锁 3 款头像框', '0 Rank below 60F · F20/40/60 unlock 3 frames') }}</div>
           </div>
         </div>
-      </div>
+      </details>
 
       <!-- 3 档免换队低保通用阵容 -->
       <div class="pc-panel">

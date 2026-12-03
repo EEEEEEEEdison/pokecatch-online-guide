@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useRoute, withBase } from 'vitepress';
+import { useRoute } from 'vitepress';
 import chaptersData from '../../data/chapters.json';
 import { useLocale } from '../utils/i18n';
 import {
@@ -29,7 +29,7 @@ import {
 } from '../utils/pageContext';
 
 const route = useRoute();
-const { t, localePath, regionName } = useLocale();
+const { t, regionName } = useLocale();
 
 const REGIONS: RegionKey[] = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova'];
 const DEX_REGIONS: PokedexRegionKey[] = ['all', ...REGIONS];
@@ -73,26 +73,14 @@ const pageKind = computed(() => {
   if (p.endsWith('/reference/pokedex')) return 'pokedex';
   if (p.endsWith('/reference/casino')) return 'casino';
   if (p.endsWith('/reference/secrets')) return 'secrets';
-  if (p === '/' || p === '/en' || p.endsWith('/pokecatch-online-guide') || p.endsWith('/pokecatch-online-guide/en')) {
-    return 'home';
-  }
   return 'other';
 });
 </script>
 
 <template>
   <div v-if="pageKind !== 'other'" class="top-ctx-bar" :aria-label="t('当前页面快捷切换', 'Page Quick Controls')">
-    <!-- 首页：展示 3 个一级分类直达（与下方卡片左缘齐平） -->
-    <template v-if="pageKind === 'home'">
-      <div class="ctx-group" role="navigation" :aria-label="t('快捷入口', 'Quick Links')">
-        <a class="ctx-link" :href="withBase(localePath('/guide/progression-teams'))">{{ t('阵容配队', 'Teams') }}</a>
-        <a class="ctx-link" :href="withBase(localePath('/guide/shiny-priority'))">{{ t('优先养成', 'Priority') }}</a>
-        <a class="ctx-link" :href="withBase(localePath('/reference/pokedex'))">{{ t('数据资料', 'Reference') }}</a>
-      </div>
-    </template>
-
     <!-- 地区开荒：顶栏切换 5 大地区 -->
-    <template v-else-if="pageKind === 'progression'">
+    <template v-if="pageKind === 'progression'">
       <div class="ctx-group" role="tablist" :aria-label="t('切换冒险地区', 'Select Region')">
         <button
           v-for="r in REGIONS"
@@ -438,13 +426,14 @@ const pageKind = computed(() => {
   padding: 3px;
   border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg-soft);
+  background: var(--pc-surface);
+  box-shadow: var(--pc-shadow-xs);
 }
 
 .ctx-btn {
   height: 30px;
   padding: 0 11px;
-  border-radius: 7px;
+  border-radius: 8px;
   border: none;
   background: transparent;
   color: var(--pc-muted);
@@ -455,12 +444,12 @@ const pageKind = computed(() => {
   align-items: center;
   gap: 5px;
   white-space: nowrap;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  transition: background-color 0.16s var(--pc-ease), color 0.16s var(--pc-ease);
 }
 
 .ctx-btn:hover:not(.active) {
   color: var(--vp-c-text-1);
-  background: var(--vp-c-bg);
+  background: var(--vp-c-bg-soft);
 }
 
 .ctx-btn.active {

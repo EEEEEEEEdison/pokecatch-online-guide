@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gates, tastePair, candyPerPair } from '../../sim/analyzers/growth-rules.mjs';
+import { gates, startingForms, tastePair, candyPerPair } from '../../sim/analyzers/growth-rules.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_DIR = path.resolve(__dirname, '..');
@@ -33,6 +33,7 @@ function main() {
   const byId = new Map(pokedex.map((p) => [p.id, p]));
   const clearRates = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'elite-first-clear.json')));
   if (timeline.weeks.length !== 12 || timeline.assumptions.candyPerOpen !== candyPerPair) throw Error('Complete the current 12-week simulation before generating the guide.');
+  if (!startingForms.every(id => timeline.assumptions.startingForms?.includes(id))) throw Error('Recompute the route with the starting forms already available.');
 
   const enrichNames = (names) => names.map((n) => ({ id: byNameZh.get(n) || 0, nameZh: n }));
 
@@ -80,6 +81,7 @@ function main() {
   let lastEvent = null;
   let lastClear = null;
   const clears = [];
+  let milestoneNumber = 0;
 
   for (const [eventIndex, ev] of rawEvents.entries()) {
     const nextTrack = rawEvents[eventIndex + 1]?.track;
@@ -88,7 +90,7 @@ function main() {
       finalStates.set(ev.id, { r: ev.toRank, t: finalStates.get(ev.id)?.t || 0 });
       const prev = trackLists.gem[trackLists.gem.length - 1];
       const [fromLbl, toLbl] = ev.actionLabel.split('→');
-      if (prev && prev.id === ev.id && !triggersReward && !prev.milestones.length && !prev.clears?.length) {
+      if (prev && prev.id === ev.id && !triggersReward && !prev.milestones.length && !prev.clears?.length && !prev.eliteUses?.length) {
         prev.toLabel = toLbl;
         prev.toRank = ev.toRank;
         prev.endDay = ev.day;
@@ -138,7 +140,7 @@ function main() {
       if (toLv >= 0) finalStates.set(ev.id, { r: finalStates.get(ev.id)?.r || 0, t: toLv });
       const list = trackLists[tr];
       const prev = list[list.length - 1];
-      if (prev && prev.id === ev.id && !triggersReward && !prev.milestones.length && !prev.clears?.length) {
+      if (prev && prev.id === ev.id && !triggersReward && !prev.milestones.length && !prev.clears?.length && !prev.eliteUses?.length) {
         prev.toLabel = toLbl;
         prev.endDay = ev.day;
         prev.stepCount++;
@@ -164,6 +166,7 @@ function main() {
     } else if (ev.track === 'milestone_bloc_r5' && lastActionRef) {
       lastActionRef.milestones.push({
         type: 'bloc_r5',
+        number: ++milestoneNumber,
         bossId: ev.bossId,
         nameZh: ev.name,
         action: lastEvent?.actionLabel,
@@ -172,7 +175,16 @@ function main() {
     } else if (ev.track === 'unlock') {
       const opening = !lastActionRef;
       lastClear = ev.id;
-      clears.push({ id: ev.id, opening, after: lastActionRef?.uid ?? null, squads: ev.squads, wins: ev.wins, trials: ev.trials, builds: ev.builds });
+      const gate = gates.find(entry => entry.id === ev.id);
+      const nextGate = gates.find(entry => entry.foeId === gate.foeId && entry.tier === gate.tier + 1);
+      for (const node of Object.values(trackLists).flat()) {
+        const build = ev.builds.find(member => member.id === node.id);
+        if (!build) continue;
+        const trained = node.track === 'gem' ? build.r >= node.toRank : build.t >= TASTE_PCTS.indexOf(node.toLabel);
+        if (trained) (node.eliteUses ??= []).push(ev.id);
+      }
+      clears.push({ id: ev.id, number: opening ? null : ++milestoneNumber, opening, after: lastActionRef?.uid ?? null,
+        squads: ev.squads, gains: ev.dw, prerequisiteFor: nextGate?.id ?? null, wins: ev.wins, trials: ev.trials, builds: ev.builds });
       if (lastActionRef) (lastActionRef.clears ??= []).push(ev.id);
     }
     if (ev.kind && lastActionRef) {
@@ -181,7 +193,6 @@ function main() {
       lastActionRef.order ??= eventIndex;
       const benefits = lastActionRef.benefits ??= {};
       for (const [mode, amount] of Object.entries(ev.dw)) benefits[mode] = (benefits[mode] || 0) + amount;
-      if (ev.forGate) lastActionRef.forGate = ev.forGate;
     }
   }
 
@@ -207,7 +218,7 @@ function main() {
   for (const n of allNodes) {
     const dayCol = Math.max(1, Math.round((n.startDay / maxDay) * (gemCount + 5)));
     let col = Math.max(dayCol, lastColByTrack[n.track] + 1);
-    if (gates.some(gate => gate.id === n.id)) {
+    if (gates.some(gate => gate.id === n.id) && !startingForms.includes(n.id)) {
       const clear = clears.find(entry => entry.id === n.id);
       if (!clear) throw Error(`Training locked form ${n.id}`);
       if (clear.after) col = Math.max(col, byUid.get(clear.after).col + 1);
@@ -236,6 +247,7 @@ function main() {
   for (const n of allNodes) {
     for (const m of n.milestones) {
       milestones.push({
+        number: m.number,
         uid: n.uid,
         track: n.track,
         col: n.col,
@@ -277,7 +289,7 @@ function main() {
     return {
       id: g.id,
       foeId: g.foeId, tier: g.tier, wins: g.wins, trials: g.trials,
-      unlocked: clears.some(clear => clear.id === g.id),
+      unlocked: startingForms.includes(g.id) || Boolean(cleared),
       nameZh: formInfo?.nameZh || String(g.id),
       bossZh: `精英 ${tierLabel} ${foe.nameZh}`,
       bossEn: `Elite ${tierLabel} ${foe.nameEn}`,
@@ -300,7 +312,7 @@ function main() {
     main: n.main || null,
     pair: tastePair(n.id, byId),
     benefits: Object.entries(n.benefits).filter(([, total]) => total > 0).map(([mode]) => mode),
-    clears: n.clears ?? [], forGate: n.forGate ?? null,
+    clears: n.clears ?? [], eliteUses: n.eliteUses ?? [],
     fromLabel: n.fromLabel,
     toLabel: n.toLabel,
     milestones: n.milestones
@@ -308,6 +320,7 @@ function main() {
 
   const payload = {
     generatedAt: new Date().toISOString(),
+    startingForms,
     clears,
     tastePairs: Object.fromEntries(pokedex.filter(mon => mon.tasteRec).map(mon => [mon.id, tastePair(mon.id, byId)])),
     baseline: {

@@ -19,6 +19,7 @@ import {
 } from '../utils/pageContext';
 import { openQuickDex } from '../utils/quickDex';
 import { getTypeTextColor } from '../utils/typeColor';
+import { relaxScatterPoints } from '../utils/scatterRelax';
 import { useLocale } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
 import PokemonSlot from './PokemonSlot.vue';
@@ -288,13 +289,27 @@ const diagonalLine = computed(() => {
   return { x1: toPlotX(lo, b), y1: toPlotY(lo, b), x2: toPlotX(hi, b), y2: toPlotY(hi, b) };
 });
 
-const plotNodes = computed(() =>
-  topSlice.value.map((item, idx) => ({
+const hoveredId = ref<number | null>(null);
+
+const plotNodes = computed(() => {
+  const raw = topSlice.value.map((item, idx) => ({
     item,
     rank: idx + 1,
-    x: toPlotX(effRes(item)),
-    y: toPlotY(item.end)
-  }))
+    rawX: toPlotX(effRes(item)),
+    rawY: toPlotY(item.end)
+  }));
+  const r = avatarPx.value * 0.48;
+  return relaxScatterPoints(raw, {
+    minDist: Math.round(avatarPx.value * 0.78),
+    minX: PAD_L + r,
+    maxX: PLOT_W - PAD_R - r,
+    minY: PAD_T + r,
+    maxY: PLOT_H - PAD_B - r
+  });
+});
+
+const hoveredNode = computed(() =>
+  hoveredId.value === null ? null : plotNodes.value.find((n) => n.item.id === hoveredId.value) || null
 );
 
 function spriteSrc(item: PriorityItem): string {
@@ -638,31 +653,48 @@ function scoreBarColor(score: number): string {
             >
               {{ t('↑ 终局分', '↑ Endgame Score') }}
             </text>
+
+            <g v-for="n in plotNodes" :key="`tether-${n.item.id}`">
+              <template v-if="n.drifted">
+                <line
+                  :x1="n.rawX"
+                  :y1="n.rawY"
+                  :x2="n.x"
+                  :y2="n.y"
+                  class="pm-tether"
+                  :class="{ active: hoveredId === n.item.id }"
+                />
+                <circle :cx="n.rawX" :cy="n.rawY" r="2.2" class="pm-tether-dot" :class="{ active: hoveredId === n.item.id }" />
+              </template>
+            </g>
           </svg>
 
-          <!-- 纯图标点位层：无排名、无文字气泡，点击直达图鉴 -->
+          <!-- 纯图标点位层：双向联动高亮 + 精致悬浮卡 -->
           <div class="pm-nodes-layer">
             <button
               v-for="n in plotNodes"
               :key="`node-${n.item.id}`"
               type="button"
               class="pm-avatar-node"
-              :class="ringClass(n.item)"
+              :class="[
+                ringClass(n.item),
+                {
+                  'is-hovered': hoveredId === n.item.id,
+                  'is-dim': hoveredId !== null && hoveredId !== n.item.id
+                }
+              ]"
               :style="{
                 left: `${(n.x / PLOT_W) * 100}%`,
                 top: `${(n.y / PLOT_H) * 100}%`,
                 width: `${avatarPx}px`,
                 height: `${avatarPx}px`,
-                zIndex: Math.max(1, topN + 10 - n.rank)
+                zIndex: hoveredId === n.item.id ? 260 : Math.max(1, topN + 10 - n.rank)
               }"
-              :title="tf('#{rank} {name} · 综合 {combo} / 终局 {end} / 资源 {res}', '#{rank} {name} · Combo {combo} / Endgame {end} / Resource {res}', {
-                rank: n.rank,
-                name: pokeName(n.item.id, n.item.nameZh),
-                combo: Math.round(effCombo(n.item)),
-                end: Math.round(n.item.end),
-                res: Math.round(effRes(n.item))
-              })"
               :aria-label="`${pokeName(n.item.id, n.item.nameZh)} ${t('图鉴', 'Dex')}`"
+              @mouseenter="hoveredId = n.item.id"
+              @mouseleave="hoveredId = null"
+              @focus="hoveredId = n.item.id"
+              @blur="hoveredId = null"
               @click="openQuickDex(n.item.id)"
             >
               <img
@@ -672,6 +704,27 @@ function scoreBarColor(score: number): string {
                 @error="onSpriteError($event, n.item)"
               />
             </button>
+
+            <div
+              v-if="hoveredNode"
+              class="pm-tooltip"
+              :class="{ 'below': hoveredNode.y < 110, 'align-left': hoveredNode.x < 160, 'align-right': hoveredNode.x > PLOT_W - 180 }"
+              :style="{
+                left: `${(hoveredNode.x / PLOT_W) * 100}%`,
+                top: `${(hoveredNode.y / PLOT_H) * 100}%`
+              }"
+            >
+              <div class="pm-tip-head">
+                <span class="pm-tip-rank">#{{ hoveredNode.rank }}</span>
+                <strong>{{ pokeName(hoveredNode.item.id, hoveredNode.item.nameZh) }}</strong>
+              </div>
+              <div class="pm-tip-metrics">
+                <span>{{ t('综合', 'Combo') }} <b>{{ Math.round(effCombo(hoveredNode.item)) }}</b></span>
+                <span>{{ t('终局', 'End') }} <b>{{ Math.round(hoveredNode.item.end) }}</b></span>
+                <span>{{ t('资源', 'Res') }} <b>{{ Math.round(effRes(hoveredNode.item)) }}</b></span>
+              </div>
+              <div class="pm-tip-hint">{{ t('点击查看临时图鉴', 'Click for Quick Pokédex') }}</div>
+            </div>
           </div>
         </div>
       </div>
@@ -684,6 +737,9 @@ function scoreBarColor(score: number): string {
           v-for="(item, idx) in topSlice"
           :key="`${props.system}-${rankStage}-${dim}-${item.id}`"
           class="pm-row"
+          :class="{ 'is-linked': hoveredId === item.id }"
+          @mouseenter="hoveredId = item.id"
+          @mouseleave="hoveredId = null"
           @click="openQuickDex(item.id)"
         >
           <div class="pm-row-left">
@@ -697,10 +753,11 @@ function scoreBarColor(score: number): string {
                 <span
                   v-for="(tz, ti) in item.typesZh"
                   :key="tz"
-                  class="pm-type-tag"
+                  class="pc-type-pill"
+                  :data-type="item.types[ti]"
                   :style="{
-                    borderColor: typeMap[item.types[ti]]?.color || '#94a3b8',
-                    color: getTypeTextColor(typeMap[item.types[ti]]?.color || '#64748b')
+                    backgroundColor: typeMap[item.types[ti]]?.color || '#64748b',
+                    color: getTypeTextColor(item.types[ti])
                   }"
                 >
                   {{ typeName(item.types[ti], tz) }}
@@ -789,7 +846,7 @@ function scoreBarColor(score: number): string {
         <details><summary>{{ t('横轴怎么算', 'How Resource Score Works') }}</summary>
           <p>{{ t('横轴融合「资源主力底盘（50%）」与「单项养成边际增幅（50%）」。边际部分固定在 R0 普通无口味起步基线上，只对当前宝可梦做单项养成，按奇偶交叉折计算地下（16 局同步层随机数+精确期望掉落）、方块（40 局）与糖果（16 局同步层随机数）的每周真实增产；精英挑战计入纵轴终局分。', 'The Resource axis blends stock farming strength (50%) with single-upgrade marginal gain (50%). Marginal gain starts from an R0 normal, unflavored baseline, upgrading one Pokémon at a time across cross-validated Underground (16 per-floor-synced runs with exact expected loot), Cube Boss (40 runs), and Candy Factory (16 synced runs) weekly outputs; Elite challenges count toward the Endgame axis.') }}</p>
           <p>{{ t('同副本内所有队伍均按相对最弱入选槽位的连续竞争力（r^6）平滑折算，不做一刀切截断；地下、方块与糖果各自按实测第 1 名为满分并经开方压缩等权汇总，再融合底盘拉满到 0~100。', 'All teams receive smooth continuous competitiveness weighting (r^6 vs the weakest selected slot) without a hard cutoff. Underground, Cubes, and Candy are each scaled to 100 at their #1 observed gain with square-root damping for equal weighting, then blended with Stock and normalized to 0–100.') }}</p>
-          <p>{{ t('进阶优先在 R0→R1 测评全图鉴（1 颗宝石），R1→R2 至 R4→R5 仅统计各副本当下最优阵容实际登场的宝可梦单阶增量与 2~5 颗宝石耗时；「增产」与「底盘」完全解耦展示，计入造价模式会在「50% 底盘 + 50% 增产」底座上乘以对数等待系数 1 / (1 + 0.2 × ln(天数 / 最快天数))，也可一键切换「不计造价」。', 'Rank-Up Priority evaluates the full pool for R0→R1 (1 gem), and restricts R1→R2 through R4→R5 to Pokémon active in each stage’s optimal dungeon lineups (2–5 gems). Stock and Gain show pure resource strength; With Cost multiplies the 50/50 base by 1 / (1 + 0.2 × ln(days / minDays)), or toggle Ignore Cost for pure ceiling gain.') }}</p>
+          <p v-if="props.system === 'rank'">{{ t('进阶优先在 R0→R1 测评全图鉴（1 颗宝石），R1→R2 至 R4→R5 仅统计各副本当下最优阵容实际登场的宝可梦单阶增量与 2~5 颗宝石耗时；「增产」与「底盘」完全解耦展示，计入造价模式会在「50% 底盘 + 50% 增产」底座上乘以对数等待系数 1 / (1 + 0.2 × ln(天数 / 最快天数))，也可一键切换「不计造价」。', 'Rank-Up Priority evaluates the full pool for R0→R1 (1 gem), and restricts R1→R2 through R4→R5 to Pokémon active in each stage’s optimal dungeon lineups (2–5 gems). Stock and Gain show pure resource strength; With Cost multiplies the 50/50 base by 1 / (1 + 0.2 × ln(days / minDays)), or toggle Ignore Cost for pure ceiling gain.') }}</p>
         </details>
       </div>
     </div>
@@ -861,17 +918,17 @@ function scoreBarColor(score: number): string {
   width: 100%;
   max-width: 960px;
   margin: 0 auto;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .pm-plot-canvas {
   position: relative;
   width: 100%;
   min-height: 340px;
-  background: var(--vp-c-bg);
+  background: var(--pc-surface);
   border: 1px solid var(--pc-border);
   border-radius: var(--pc-r-md);
-  overflow: hidden;
+  overflow: visible;
 }
 
 .pm-plot-svg {
@@ -973,10 +1030,108 @@ function scoreBarColor(score: number): string {
   image-rendering: pixelated;
 }
 
-.pm-avatar-node:hover {
-  z-index: 200 !important;
-  transform: translate(-50%, -50%) scale(1.22);
-  box-shadow: 0 0 0 3px var(--vp-c-brand-soft), 0 6px 14px rgba(0, 0, 0, 0.25);
+.pm-avatar-node:hover,
+.pm-avatar-node.is-hovered {
+  z-index: 260 !important;
+  transform: translate(-50%, -50%) scale(1.24);
+  box-shadow: 0 0 0 3px var(--vp-c-brand-soft), 0 8px 18px rgba(15, 23, 42, 0.24);
+}
+
+.pm-avatar-node.is-dim {
+  opacity: 0.34;
+}
+
+.pm-tether {
+  stroke: var(--vp-c-text-3);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  opacity: 0.35;
+}
+
+.pm-tether.active {
+  stroke: var(--vp-c-brand-1);
+  stroke-width: 1.6;
+  opacity: 0.9;
+}
+
+.pm-tether-dot {
+  fill: var(--vp-c-text-3);
+  opacity: 0.45;
+}
+
+.pm-tether-dot.active {
+  fill: var(--vp-c-brand-1);
+  opacity: 1;
+}
+
+.pm-tooltip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 28px));
+  z-index: 320;
+  pointer-events: none;
+  min-width: 184px;
+  padding: 8px 11px;
+  border-radius: var(--pc-r-md);
+  border: 1px solid var(--pc-border);
+  background: color-mix(in srgb, var(--pc-surface) 95%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--pc-shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pm-tooltip.below {
+  transform: translate(-50%, 28px);
+}
+
+.pm-tooltip.align-left {
+  transform: translate(-12%, calc(-100% - 28px));
+}
+
+.pm-tooltip.below.align-left {
+  transform: translate(-12%, 28px);
+}
+
+.pm-tooltip.align-right {
+  transform: translate(-88%, calc(-100% - 28px));
+}
+
+.pm-tooltip.below.align-right {
+  transform: translate(-88%, 28px);
+}
+
+.pm-tip-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--pc-fs-sm);
+  color: var(--vp-c-text-1);
+}
+
+.pm-tip-rank {
+  font-size: var(--pc-fs-xs);
+  font-weight: 800;
+  color: var(--vp-c-brand-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.pm-tip-metrics {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pm-tip-metrics b {
+  color: var(--vp-c-text-1);
+}
+
+.pm-tip-hint {
+  font-size: var(--pc-fs-xs);
+  color: var(--vp-c-text-3);
 }
 
 /* 榜单 */
@@ -998,13 +1153,16 @@ function scoreBarColor(score: number): string {
   padding: 9px 12px;
   border: 1px solid var(--pc-border);
   border-radius: var(--pc-r-md);
-  background: var(--vp-c-bg);
+  background: var(--pc-surface);
   cursor: pointer;
-  transition: border-color 0.14s ease;
+  transition: border-color 0.16s var(--pc-ease), background-color 0.16s var(--pc-ease), box-shadow 0.16s var(--pc-ease);
 }
 
-.pm-row:hover {
+.pm-row:hover,
+.pm-row.is-linked {
   border-color: var(--vp-c-brand-1);
+  background: color-mix(in srgb, var(--vp-c-brand-soft) 50%, var(--pc-surface));
+  box-shadow: var(--pc-shadow-xs);
 }
 
 .pm-row-left {

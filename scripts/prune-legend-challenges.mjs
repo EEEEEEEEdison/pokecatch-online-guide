@@ -10,6 +10,8 @@ import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { createEngine } from '../../sim/core/engine.mjs';
 import { getGlobalLegendBossSpecs } from '../../sim/core/pools.mjs';
+import { ELITE_RULE } from './elite-frontier.mjs';
+import { validateElites } from './validate-legend-challenges.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_DIR = path.resolve(__dirname, '..');
@@ -66,6 +68,7 @@ class WorkerPool {
 async function main() {
   const t0 = Date.now();
   const data = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
+  const firstClears = JSON.parse(fs.readFileSync(path.join(path.dirname(DATA_PATH), 'elite-first-clear.json'), 'utf8'));
   const eng = await createEngine({ autoUpdate: false });
   const g = eng.g;
   g.Game.load();
@@ -74,7 +77,10 @@ async function main() {
   const specByFoe = new Map(allSpecs.map((s) => [s.foeId, s]));
   const roamZoneById = new Map((g.LegendZones.ROAM_ZONES || []).map((z) => [z.id, z]));
 
-  const eliteBosses = data.bosses.filter((b) => b.hasElite && b.elites);
+  const sampleArg = process.argv.find((a) => a.startsWith('--sample='));
+  const sampleIds = sampleArg ? new Set(sampleArg.slice(9).split(',').map(Number).filter(Number.isFinite)) : null;
+
+  const eliteBosses = data.bosses.filter((b) => b.hasElite && b.elites && (!sampleIds || sampleIds.has(b.foeId)));
   const tasks = [];
   for (const b of eliteBosses) {
     const baseSpec = specByFoe.get(b.foeId);
@@ -93,31 +99,41 @@ async function main() {
 
     for (let elite = 1; elite <= 5; elite++) {
       const existingTop10 = b.elites?.[String(elite)]?.top10 || [];
-      tasks.push({ boss: b, spec: eliteSpec, elite, existingTop10 });
+      tasks.push({ boss: b, spec: eliteSpec, elite, existingTop10, fcBuilds: firstClears[`${b.foeId}/${elite}`]?.builds });
     }
   }
 
   tasks.sort((a, b) => b.elite - a.elite);
-  console.log(`启动 ${NUM_WORKERS} 核按一次性首通帕累托梯度重算全部 ${tasks.length} 项精英挑战（最低配置优先 · 17档口味 · 零传说闪）...`);
+  const workersToUse = Math.min(NUM_WORKERS, Math.max(1, tasks.length));
+  console.log(`启动 ${workersToUse} 核重算 ${tasks.length} 项精英挑战（轻量多阵容 · 0异色保底 · 100局终验）${sampleIds ? ' [抽样演练模式，不回写]' : ''}...`);
 
-  const pool = new WorkerPool(NUM_WORKERS);
+  const pool = new WorkerPool(workersToUse);
   let done = 0;
 
   try {
     await Promise.all(
       tasks.map(async (item) => {
-        const res = await pool.run({ spec: item.spec, elite: item.elite, existingTop10: item.existingTop10 });
+        const res = await pool.run({ spec: item.spec, elite: item.elite, existingTop10: item.existingTop10, fcBuilds: item.fcBuilds });
         item.boss.elites[String(item.elite)] = res.bucket;
         done++;
-        if (done === 1 || done % 10 === 0 || done === tasks.length) {
+        if (sampleIds || done === 1 || done % 10 === 0 || done === tasks.length) {
+          const sqs = res.bucket.squads || [];
+          const nsCnt = sqs.filter((s) => s.hasZeroShiny).length;
+          const zlCnt = sqs.filter((s) => s.isZeroLegend).length;
+          const s80Cnt = sqs.filter((s) => s.maxWinRate >= 80).length;
           console.log(
-            `  进度 ${done}/${tasks.length} · ${item.boss.nameZh} E${item.elite} => ${res.bucket.minCostSummary} (Top1 ${res.bucket.top10[0]?.winRate}% · 共${res.bucket.top10.length}档) [${((Date.now() - t0) / 1000).toFixed(1)}s]`
+            `  进度 ${done}/${tasks.length} · ${item.boss.nameZh} E${item.elite} => Top1 ${res.bucket.top10[0]?.winRate}% | ${sqs.length}套阵容(0闪:${nsCnt} 0传:${zlCnt} ≥80%:${s80Cnt}) [${((Date.now() - t0) / 1000).toFixed(1)}s]`
           );
         }
       })
     );
   } finally {
     await pool.close();
+  }
+
+  if (sampleIds) {
+    console.log(`\n✓ 抽样演练完成（${tasks.length} 项，耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s，未修改原文件）`);
+    return;
   }
 
   for (const b of data.bosses) {
@@ -133,12 +149,13 @@ async function main() {
   }
 
   data.prunedAt = new Date().toISOString();
-  data.rules.elite =
-    '精英 I~V 阶：严格限 1 传说 + 5 非传说（传说/幻兽锁非闪），口味采用图鉴推荐方向（17 档单颗方块精确二分，含废攻 -20%）。按一次性首通机制取最低可用成本配置（50局 ≥2胜）居首，后续顺位按成本升序且胜率严格递增排列（帕累托前沿）。';
+  data.rules.elite = ELITE_RULE;
+  const stats = validateElites(data, g);
+  console.log('校验通过统计:', stats);
 
   fs.writeFileSync(DATA_PATH, JSON.stringify(data), 'utf8');
   const kb = (fs.statSync(DATA_PATH).size / 1024).toFixed(1);
-  console.log(`\n✓ 已回写合法口味细分配置 ${DATA_PATH} (${kb} KB，总耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+  console.log(`\n✓ 已回写轻量多阵容精英配置 ${DATA_PATH} (${kb} KB，总耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s)`);
 }
 
 main().catch((err) => {

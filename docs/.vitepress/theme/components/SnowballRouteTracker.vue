@@ -419,6 +419,10 @@ function resetProgress() {
 
 <template>
   <div class="snowball-wrap">
+    <div class="pc-scope-bar">
+      <span>{{ t('按裸面板顺序从零抓齐 60 只神兽。', 'Zero-to-all capture order for all 60 Legendaries on bare stats.') }}</span>
+      <a :href="withBase(localePath('/guide/legendary-challenges'))">{{ t('查单只神兽精英 I~V 配队 → 神兽挑战', 'Single-boss Elite I–V teams → Legendary Bosses') }}</a>
+    </div>
     <!-- 第一阶段：方案切换 + 4 只核心起步非传说 -->
     <div class="pc-panel">
       <div v-if="plans.length > 1" class="plan-switcher">
@@ -753,12 +757,12 @@ function resetProgress() {
           <div v-if="stage3Open || isFiltering || expandAllOverride" class="stage3-body">
             <div class="elite-prereq-block">
               <div class="elite-prereq-head">
-                <strong>{{ t('精英前置战最低实测配置（7 战）', 'Minimum Verified Elite Prereq Builds (7 Battles)') }}</strong>
+                <strong>{{ t('精英前置战最低首通配置（7 战）', 'Lowest-cost first clears for the 7 Elite prerequisites') }}</strong>
                 <span class="pc-meta">
                   {{
                     t(
-                      '直接同步自「神兽挑战」最新逐只精确算力 · 限 1 传说 · 传说/幻兽锁非闪',
-                      'Synced from Legendary Bosses solver · Max 1 Legendary · Legend/Myth locked Non-Shiny'
+                      '来自神兽挑战。每队最多 1 只传说或幻兽，仅限非闪光形态。',
+                      'From Legendary Challenges. Each team can include one non-Shiny Legendary or Mythical.'
                     )
                   }}
                 </span>
@@ -774,11 +778,11 @@ function resetProgress() {
                       <span v-if="e.isZeroLegend" class="pc-badge pc-badge-ok">{{ t('0 传说', '0 Legend') }}</span>
                     </div>
                     <div class="ep-meta">
-                      <span class="pc-badge pc-badge-ok">{{ tf('胜率 {r}%', 'Win {r}%', { r: e.winRate }) }}</span>
+                      <span class="pc-badge" :class="e.winRate >= 80 ? 'pc-badge-ok' : e.winRate >= 25 ? 'pc-badge-warn' : 'pc-badge-neutral'">{{ tf('胜率 {r}%', 'Win {r}%', { r: e.winRate }) }}</span>
                       <span class="pc-meta">{{ tf('{n} 回合', '{n} turns', { n: e.avgTurns }) }}</span>
                       <span class="pc-badge pc-badge-warn ep-cost">{{ e.minCost }}</span>
                       <a :href="challengeHref(e.foeId, e.diff)" class="spawn-link primary">
-                        {{ t('查看 Top 10 配队 →', 'View Top 10 →') }}
+                        {{ t('查看首通配队 →', 'View first-clear teams →') }}
                       </a>
                     </div>
                   </div>

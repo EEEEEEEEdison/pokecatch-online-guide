@@ -3,7 +3,7 @@
  * - 方块首领：14 日（2 周完整工作日+周末）同步模拟，补充 r2AvgStep（平均阶/层数）并重排
  * - 地下通道：每档起步层 runs = 15 次模拟（原 3 次的 5 倍样本），重测 R0 均层 avgFloor 与碎片等值 shardEq
  * - 糖果工厂：12 日样本实测 R2 均层与 R0 均层/总经验，重排 Top 20
- * - 精英挑战：全 20 队在统一基准练度下以 runs = 25 重测胜率并重排，消除高低练度倒挂
+ * - 精英挑战：保留已验证的首通梯度，按 25 局复测补位队
  * 原位更新：site/docs/.vitepress/data/endgame-top20.json
  */
 
@@ -185,7 +185,7 @@ async function main() {
     });
     console.log(`  ✓ 糖果工厂完成 (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
 
-    console.log(`[4/4] 精英挑战 265 桶 × 20 队 × runs=25 统一基准重测重排...`);
+    console.log('[4/4] 精英挑战保留首通梯度，每套补位队复测 25 局...');
     const lcData = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'legend-challenges.json'), 'utf8'));
     const allSpecs = getGlobalLegendBossSpecs(g);
     const specByFoe = new Map(allSpecs.map((s) => [s.foeId, s]));
@@ -199,7 +199,8 @@ async function main() {
         const spec = rz
           ? { foeId: b.foeId, zoneId: rz.id, kind: 'zone', region: rz.region, weather: rz.weather || null, when: null, moon: null }
           : baseSpec;
-        const res = await pool.run({ kind: 'refine-elite', spec, elite: b.elite, teams: b.top20 });
+        const existingTop10 = lcData.bosses.find(boss => boss.foeId === b.foeId).elites[b.elite].top10;
+        const res = await pool.run({ kind: 'refine-elite', spec, elite: b.elite, existingTop10, teams: b.top20 });
         done++;
         if (done % 50 === 0 || done === data.elite.length) {
           console.log(`  精英进度 ${done}/${data.elite.length} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
@@ -215,7 +216,7 @@ async function main() {
         blocDays: 14,
         undergroundRunsPerStart: 15,
         candyDates: 12,
-        eliteRuns: 25
+        eliteExtraRuns: 25
       },
       elite,
       blocBoss,

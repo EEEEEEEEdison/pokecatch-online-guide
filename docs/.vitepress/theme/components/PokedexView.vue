@@ -369,15 +369,18 @@ function clearFilters() {
       <div class="dex-status-bar">
         <span class="pc-meta">
           <template v-if="!isEn">
-            共匹配 <strong>{{ filteredList.length }}</strong> 只（点击卡片查看六维、进化链与招式）
+            共 <strong>{{ filteredList.length }}</strong> 只
           </template>
           <template v-else>
-            <strong>{{ filteredList.length }}</strong> matches (click any card for stats, evolutions & moves)
+            <strong>{{ filteredList.length }}</strong> matches
           </template>
         </span>
-        <span class="pc-meta">
-          {{ t('捕获率按单球基础公式换算（野生上限 60% · 传说 1.18% · 游走 4.0%）', 'Catch rates use base 1-ball formula (Wild cap 60% · Legend 1.18% · Roam 4.0%)') }}
-        </span>
+        <details class="dex-formula-fold">
+          <summary>{{ t('捕获率口径', 'Catch rate formula') }}</summary>
+          <span class="pc-meta">
+            {{ t('单球基础公式：野生上限 60% · 传说 1.18% · 游走 4.0%', '1-ball base: Wild cap 60% · Legend 1.18% · Roam 4.0%') }}
+          </span>
+        </details>
       </div>
     </div>
 
@@ -392,6 +395,8 @@ function clearFilters() {
         :key="p.id"
         type="button"
         class="dex-card"
+        :class="{ 'is-rare': p.cat === 'legendary' || p.cat === 'mythical' }"
+        :style="{ '--dex-accent': getTypeColor(p.types[0] || '') }"
         @click="openQuickDex(p.id)"
       >
         <div class="dc-top">
@@ -464,6 +469,26 @@ function clearFilters() {
   border-top: 1px solid var(--pc-border);
 }
 
+.dex-formula-fold {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-muted);
+}
+
+.dex-formula-fold summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--vp-c-text-2);
+  user-select: none;
+}
+
+.dex-formula-fold summary:hover {
+  color: var(--vp-c-brand-1);
+}
+
 .dex-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
@@ -472,22 +497,52 @@ function clearFilters() {
 }
 
 .dex-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 14px;
+  padding: 13px 14px 13px 16px;
   border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
+  background: var(--pc-surface);
+  box-shadow: var(--pc-shadow-xs);
   text-align: left;
   cursor: pointer;
   min-width: 0;
-  transition: border-color 0.14s ease, transform 0.14s ease;
+  overflow: hidden;
+  transition: border-color 0.16s var(--pc-ease), transform 0.16s var(--pc-ease), box-shadow 0.16s var(--pc-ease);
+}
+
+.dex-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: color-mix(in srgb, var(--dex-accent, var(--pc-border)) 65%, transparent);
+  transition: top 0.16s var(--pc-ease), bottom 0.16s var(--pc-ease), background-color 0.16s var(--pc-ease);
+}
+
+.dex-card.is-rare {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--dex-accent, var(--pc-purple)) 7%, var(--pc-surface)) 0%,
+    var(--pc-surface) 60%
+  );
 }
 
 .dex-card:hover {
-  border-color: var(--vp-c-brand-1);
-  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--dex-accent, var(--vp-c-brand-1)) 70%, var(--pc-border));
+  transform: translateY(-2px);
+  box-shadow: var(--pc-shadow-sm);
+}
+
+.dex-card:hover::before {
+  top: 0;
+  bottom: 0;
+  background: var(--dex-accent, var(--vp-c-brand-1));
 }
 
 .dc-top {
@@ -498,13 +553,26 @@ function clearFilters() {
 }
 
 .dc-sprite {
-  width: 54px;
-  height: 54px;
+  width: 56px;
+  height: 56px;
   object-fit: contain;
   image-rendering: pixelated;
-  background: var(--vp-c-bg-soft);
+  background: radial-gradient(
+    circle at 50% 54%,
+    color-mix(in srgb, var(--dex-accent, #7c8696) 18%, var(--pc-surface)) 0%,
+    color-mix(in srgb, var(--dex-accent, #7c8696) 5%, var(--vp-c-bg-soft)) 78%
+  );
+  border: 1px solid color-mix(in srgb, var(--dex-accent, #7c8696) 18%, var(--pc-border));
   border-radius: var(--pc-r-md);
   flex-shrink: 0;
+}
+
+:global(.dark) .dc-sprite {
+  background: radial-gradient(
+    circle at 50% 54%,
+    color-mix(in srgb, var(--dex-accent, #94a3b8) 28%, #253248) 0%,
+    #161d2a 80%
+  );
 }
 
 .dc-info {

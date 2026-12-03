@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { withBase } from 'vitepress';
 import challengesData from '../../data/legend-challenges.json';
 import {
   challengeRegion,
@@ -8,13 +9,12 @@ import {
   type PokedexRegionKey,
   type TeamIconSizeKey
 } from '../utils/pageContext';
-import PokemonSlot from './PokemonSlot.vue';
 import TeamAvatarStrip from './TeamAvatarStrip.vue';
 import { openQuickDex } from '../utils/quickDex';
 import { useLocale } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
 
-const { isEn, t, tf, pokeName, regionName } = useLocale();
+const { isEn, t, tf, localePath, pokeName, regionName } = useLocale();
 const { trCostText: trCostStr } = useDomainI18n();
 
 const FORM_SPRITE_ID: Record<number, number> = {
@@ -53,6 +53,9 @@ const ICON_SIZES: { key: TeamIconSizeKey; zh: string; en: string }[] = [
 ];
 
 type DiffKey = '0' | '1' | '2' | '3' | '4' | '5';
+type ViewMode = 'squads' | 'frontier';
+type SortMode = 'default' | 'cost' | 'winRate';
+type MemberConstraint = 'noShiny' | 'noTaste' | 'missing';
 
 const DIFF_META: { key: DiffKey; zh: string; en: string; rewardZh: string; rewardEn: string }[] = [
   { key: '0', zh: '普通', en: 'Normal', rewardZh: '捕获本体 · 不限传说', rewardEn: 'Catch Boss · Unlimited Legendaries' },
@@ -97,6 +100,39 @@ interface ChallengeTeam {
   isZeroLegend?: boolean;
 }
 
+interface SquadVariant {
+  variantIdx: number;
+  tierIdx?: number;
+  tierKey: string;
+  tierLabel: string;
+  winRate: number;
+  avgKo: number;
+  avgTurns: number;
+  bossHp?: number;
+  costScore: number;
+  costSummary: string;
+  isZeroShiny: boolean;
+  isZeroTaste?: boolean;
+  isZeroRank?: boolean;
+  monBuilds: MonBuild[];
+}
+
+interface ChallengeSquad {
+  rank: number;
+  compKey: string;
+  ids: number[];
+  namesZh: string[];
+  isZeroLegend: boolean;
+  hasZeroShiny: boolean;
+  hasZeroTaste?: boolean;
+  hasZeroRank?: boolean;
+  maxWinRate: number;
+  minCostScore: number;
+  minCostSummary: string;
+  minNoShinyCostScore?: number;
+  variants: SquadVariant[];
+}
+
 interface DiffBucket {
   elite?: number;
   minTierKey: string;
@@ -105,6 +141,7 @@ interface DiffBucket {
   minCostScore?: number;
   bossHp: number;
   top10: ChallengeTeam[];
+  squads?: ChallengeSquad[];
 }
 
 interface BossChallenge {
@@ -127,12 +164,26 @@ const universal = (challengesData as unknown as { universal?: Record<string, any
 
 const regionFilter = challengeRegion;
 const searchQuery = ref('');
-const eliteFilter = ref<'all' | 'elite' | 'normal-only'>('all');
+const eliteFilter = ref<'all' | 'elite'>('all');
 const selectedFoeId = ref<number>(bosses[0]?.foeId ?? 150);
 const selectedDiff = ref<DiffKey>('1');
 const bossListOpen = ref(false);
+const viewMode = ref<ViewMode>('squads');
+const sortMode = ref<SortMode>('default');
 const onlyZeroLegend = ref(false);
+const onlyZeroShiny = ref(false);
+const onlyZeroTaste = ref(false);
+const onlyZeroRank = ref(false);
+const onlySteady80 = ref(false);
+const showAllMembers = ref(false);
+const memberFilterBar = ref<HTMLElement | null>(null);
+const activeMemberId = ref<number | null>(null);
 const copiedKey = ref('');
+
+type MemberConstraints = Partial<Record<MemberConstraint, boolean>>;
+const memberConstraints = reactive<Partial<Record<number, MemberConstraints>>>({});
+// 每张阵容卡片手动选中的变体序号（key 为 squad.compKey）
+const selectedVariantIdx = reactive<Record<string, number>>({});
 
 function selectBossFromUrl() {
   if (typeof window === 'undefined') return;
@@ -158,14 +209,16 @@ function selectBossFromUrl() {
 onMounted(() => {
   initTeamIconSize();
   selectBossFromUrl();
+  document.addEventListener('click', closeMemberOptionsOutside);
 });
+
+onUnmounted(() => document.removeEventListener('click', closeMemberOptionsOutside));
 
 const filteredBosses = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
   return bosses.filter((b) => {
     if (regionFilter.value !== 'all' && b.region !== regionFilter.value) return false;
     if (eliteFilter.value === 'elite' && !b.hasElite) return false;
-    if (eliteFilter.value === 'normal-only' && b.hasElite) return false;
     if (q) {
       const hitName =
         b.nameZh.toLowerCase().includes(q) ||
@@ -174,8 +227,10 @@ const filteredBosses = computed(() => {
       const hitReg = b.regionZh.toLowerCase().includes(q) || regionName(b.region).toLowerCase().includes(q);
       const hitTeam =
         b.normal.top10.some((tm) => tm.ids.some((id, idx) => (tm.namesZh[idx] || '').toLowerCase().includes(q) || pokeName(id).toLowerCase().includes(q))) ||
-        Object.values(b.elites || {}).some((eb) =>
-          eb.top10.some((tm) => tm.ids.some((id, idx) => (tm.namesZh[idx] || '').toLowerCase().includes(q) || pokeName(id).toLowerCase().includes(q)))
+        Object.values(b.elites || {}).some(
+          (eb) =>
+            eb.top10.some((tm) => tm.ids.some((id, idx) => (tm.namesZh[idx] || '').toLowerCase().includes(q) || pokeName(id).toLowerCase().includes(q))) ||
+            (eb.squads || []).some((sq) => sq.ids.some((id, idx) => (sq.namesZh[idx] || '').toLowerCase().includes(q) || pokeName(id).toLowerCase().includes(q)))
         );
       if (!hitName && !hitReg && !hitTeam) return false;
     }
@@ -205,7 +260,6 @@ watch(
     if (!b.hasElite && selectedDiff.value !== '0') {
       selectedDiff.value = '0';
     }
-    onlyZeroLegend.value = false;
   },
   { immediate: true }
 );
@@ -238,16 +292,224 @@ const currentBucket = computed<DiffBucket | null>(() => {
   return getBucket(currentBoss.value, selectedDiff.value);
 });
 
-const displayedTeams = computed<ChallengeTeam[]>(() => {
-  const list = currentBucket.value?.top10 || [];
-  if (!onlyZeroLegend.value) return list;
-  return list.filter((t) => t.isZeroLegend);
+const hasSquads = computed(() => selectedDiff.value !== '0' && Boolean(currentBucket.value?.squads?.length));
+const effectiveViewMode = computed<ViewMode>(() => (hasSquads.value ? viewMode.value : 'frontier'));
+
+function clearMemberFilters() {
+  activeMemberId.value = null;
+  for (const k of Object.keys(memberConstraints)) {
+    delete memberConstraints[Number(k)];
+  }
+}
+
+function clearAllFilters() {
+  onlyZeroLegend.value = false;
+  onlyZeroShiny.value = false;
+  onlyZeroTaste.value = false;
+  onlyZeroRank.value = false;
+  onlySteady80.value = false;
+  clearMemberFilters();
+}
+
+watch(currentBucket, () => {
+  clearAllFilters();
+  showAllMembers.value = false;
+  for (const k of Object.keys(selectedVariantIdx)) {
+    delete selectedVariantIdx[k];
+  }
 });
 
-const zeroLegendCount = computed(() => {
-  const list = currentBucket.value?.top10 || [];
-  return list.filter((t) => t.isZeroLegend).length;
+watch(effectiveViewMode, () => {
+  activeMemberId.value = null;
 });
+
+interface PoolMember {
+  id: number;
+  nameZh: string;
+  count: number;
+  everShiny: boolean;
+  everTaste: boolean;
+}
+
+const bucketMembers = computed<PoolMember[]>(() => {
+  const bucket = currentBucket.value;
+  if (!bucket) return [];
+  const members = new Map<number, PoolMember>();
+  const squadsView = effectiveViewMode.value === 'squads';
+  const rows = [...(bucket.squads ?? []), ...bucket.top10];
+  for (const row of rows) {
+    const builds = 'variants' in row ? row.variants.map((variant) => variant.monBuilds) : [row.monBuilds];
+    row.ids.forEach((id, index) => {
+      const member = members.get(id) ?? { id, nameZh: row.namesZh[index], count: 0, everShiny: false, everTaste: false };
+      if (('variants' in row) === squadsView) member.count++;
+      member.everShiny ||= builds.some((team) => team?.[index]?.s === 1);
+      member.everTaste ||= builds.some((team) => (team?.[index]?.t ?? 0) > 0);
+      members.set(id, member);
+    });
+  }
+  return [...members.values()].filter((member) => member.count > 0).sort((a, b) => b.count - a.count ||
+    Number(b.everShiny || b.everTaste) - Number(a.everShiny || a.everTaste) || a.id - b.id);
+});
+
+const visiblePoolMembers = computed(() => showAllMembers.value ? bucketMembers.value : bucketMembers.value.filter(
+  (member, index) => index < 12 || member.id === activeMemberId.value || memberConstraints[member.id]
+));
+const activeMember = computed(() => bucketMembers.value.find((member) => member.id === activeMemberId.value));
+const hasActiveFilters = computed(() => onlyZeroLegend.value || onlyZeroShiny.value || onlyZeroTaste.value || onlyZeroRank.value ||
+  onlySteady80.value || Object.keys(memberConstraints).length > 0);
+
+function closeMemberOptionsOutside(event: MouseEvent) {
+  if (!memberFilterBar.value?.contains(event.target as Node)) activeMemberId.value = null;
+}
+
+function getMemberState(id: number) {
+  const constraints = memberConstraints[id];
+  if (constraints?.missing) return 'missing';
+  if (constraints?.noShiny && constraints.noTaste) return 'no-shiny-no-taste';
+  if (constraints?.noShiny) return 'no-shiny';
+  if (constraints?.noTaste) return 'no-taste';
+  return 'none';
+}
+
+function toggleMemberConstraint(id: number, key: MemberConstraint) {
+  const constraints = { ...memberConstraints[id] };
+  if (constraints[key]) delete constraints[key];
+  else constraints[key] = true;
+  if (Object.keys(constraints).length) memberConstraints[id] = constraints;
+  else delete memberConstraints[id];
+}
+
+function selectBoxMember(member: PoolMember) {
+  if (member.everShiny || member.everTaste) {
+    activeMemberId.value = activeMemberId.value === member.id ? null : member.id;
+  } else {
+    activeMemberId.value = null;
+    toggleMemberConstraint(member.id, 'missing');
+  }
+}
+
+function isZeroTaste(build: { isZeroTaste?: boolean; monBuilds?: MonBuild[] }): boolean {
+  return build.isZeroTaste ?? (build.monBuilds?.every((member) => member.t === 0) ?? false);
+}
+
+function isZeroRank(build: { isZeroRank?: boolean; monBuilds?: MonBuild[] }): boolean {
+  return build.isZeroRank ?? (build.monBuilds?.every((member) => member.r === 0) ?? false);
+}
+
+function isFrontierZeroShiny(team: ChallengeTeam): boolean {
+  return team.monBuilds?.every((member) => member.s === 0) ?? false;
+}
+
+function matchesBoxBuild(ids: number[], builds?: MonBuild[]): boolean {
+  return ids.every((id, index) => {
+    const constraints = memberConstraints[id];
+    return !(constraints?.noShiny && builds?.[index]?.s === 1) && !(constraints?.noTaste && (builds?.[index]?.t ?? 0) > 0);
+  });
+}
+
+function isVariantAllowed(sq: ChallengeSquad, v: SquadVariant): boolean {
+  if (onlyZeroShiny.value && !v.isZeroShiny) return false;
+  if (onlyZeroTaste.value && !isZeroTaste(v)) return false;
+  if (onlyZeroRank.value && !isZeroRank(v)) return false;
+  if (onlySteady80.value && v.winRate < 80) return false;
+  return matchesBoxBuild(sq.ids, v.monBuilds);
+}
+
+interface ResolvedSquadRow {
+  squad: ChallengeSquad;
+  eligibleVariants: SquadVariant[];
+  activeVariant: SquadVariant;
+  isLowestFirstClear: boolean;
+}
+
+const bestFrontierCompKey = computed(() => {
+  const top = currentBucket.value?.top10?.[0];
+  if (!top) return '';
+  return [...top.ids].sort((a, b) => a - b).join(',');
+});
+
+const resolvedSquads = computed<ResolvedSquadRow[]>(() => {
+  const squads = currentBucket.value?.squads || [];
+  const rows: ResolvedSquadRow[] = [];
+
+  for (const sq of squads) {
+    if (onlyZeroLegend.value && !sq.isZeroLegend) continue;
+    if (sq.ids.some((id) => memberConstraints[id]?.missing)) continue;
+    const eligible = sq.variants.filter((v) => isVariantAllowed(sq, v));
+    if (!eligible.length) continue;
+
+    const manualIdx = selectedVariantIdx[sq.compKey];
+    let active = eligible.find((v) => v.variantIdx === manualIdx);
+    if (!active) {
+      if (sortMode.value === 'winRate') {
+        active = eligible.slice().sort((a, b) => b.winRate - a.winRate || a.costScore - b.costScore)[0];
+      } else {
+        active = eligible[0];
+      }
+    }
+
+    rows.push({
+      squad: sq,
+      eligibleVariants: eligible,
+      activeVariant: active,
+      isLowestFirstClear: sq.compKey === bestFrontierCompKey.value
+    });
+  }
+
+  if (sortMode.value === 'cost') {
+    rows.sort((a, b) => a.activeVariant.costScore - b.activeVariant.costScore || b.activeVariant.winRate - a.activeVariant.winRate);
+  } else if (sortMode.value === 'winRate') {
+    rows.sort((a, b) => b.activeVariant.winRate - a.activeVariant.winRate || a.activeVariant.costScore - b.activeVariant.costScore);
+  }
+  return rows;
+});
+
+// 统计各快捷筛选按钮对应的可选数量
+const squadStats = computed(() => {
+  const squads = currentBucket.value?.squads || [];
+  const total = squads.length;
+  const zeroShiny = squads.filter((s) => s.hasZeroShiny).length;
+  const zeroTaste = squads.filter((s) => s.hasZeroTaste ?? s.variants.some(isZeroTaste)).length;
+  const zeroRank = squads.filter((s) => s.hasZeroRank ?? s.variants.some(isZeroRank)).length;
+  const zeroLegend = squads.filter((s) => s.isZeroLegend).length;
+  const steady80 = squads.filter((s) => s.maxWinRate >= 80).length;
+  const maxWinRate = squads.length
+    ? Math.max(...squads.map((s) => s.maxWinRate))
+    : currentBucket.value?.top10?.length
+      ? Math.max(...currentBucket.value.top10.map((t) => t.winRate))
+      : 0;
+  return { total, zeroShiny, zeroTaste, zeroRank, zeroLegend, steady80, maxWinRate };
+});
+
+const filterStats = computed(() => {
+  if (effectiveViewMode.value === 'squads') return squadStats.value;
+  const teams = currentBucket.value?.top10 || [];
+  return {
+    zeroShiny: teams.filter(isFrontierZeroShiny).length,
+    zeroTaste: teams.filter(isZeroTaste).length,
+    zeroRank: teams.filter(isZeroRank).length,
+    zeroLegend: teams.filter((team) => team.isZeroLegend).length,
+    steady80: teams.filter((team) => team.winRate >= 80).length
+  };
+});
+
+// 兼容首通总榜视图（及普通难度）
+const displayedFrontierTeams = computed<ChallengeTeam[]>(() => {
+  const list = currentBucket.value?.top10 || [];
+  return list.filter((tm) => {
+    if (onlyZeroLegend.value && !tm.isZeroLegend) return false;
+    if (onlyZeroShiny.value && !isFrontierZeroShiny(tm)) return false;
+    if (onlyZeroTaste.value && !isZeroTaste(tm)) return false;
+    if (onlyZeroRank.value && !isZeroRank(tm)) return false;
+    if (onlySteady80.value && tm.winRate < 80) return false;
+    if (tm.ids.some((id) => memberConstraints[id]?.missing)) return false;
+    return matchesBoxBuild(tm.ids, tm.monBuilds);
+  });
+});
+
+function selectVariant(compKey: string, variantIdx: number) {
+  selectedVariantIdx[compKey] = variantIdx;
+}
 
 function spriteUrl(foeId: number) {
   const baseNum = foeId > 1000 ? Math.floor(foeId / 100) : foeId;
@@ -255,20 +517,33 @@ function spriteUrl(foeId: number) {
   return `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${sid}.png`;
 }
 
-function costBadgeClass(t: ChallengeTeam) {
-  if (t.monBuilds?.length) {
-    const ranks = t.monBuilds.reduce((acc, b) => acc + (b.r || 0), 0);
-    const shinies = t.monBuilds.filter((b) => b.s === 1).length;
+function costBadgeClass(monBuilds?: MonBuild[], tierKey?: string) {
+  if (monBuilds?.length) {
+    const ranks = monBuilds.reduce((acc, b) => acc + (b.r || 0), 0);
+    const shinies = monBuilds.filter((b) => b.s === 1).length;
     if (ranks === 0 && shinies === 0) return 'pc-badge-ok';
     if (ranks === 0) return 'pc-badge-neutral';
     if (ranks <= 4) return 'pc-badge-warn';
     return 'pc-badge-purple';
   }
-  const tierKey = t.tierKey;
   if (tierKey === 'raw_R0' || tierKey === 'taste_R0' || tierKey === 'shiny_R0') return 'pc-badge-ok';
   if (tierKey === 'shiny_R1' || tierKey === 'shiny_R2') return 'pc-badge-neutral';
   if (tierKey === 'shiny_R3' || tierKey === 'shiny_R4') return 'pc-badge-warn';
   return 'pc-badge-purple';
+}
+
+function compactVariantCost(v: SquadVariant): string {
+  const ranks = v.monBuilds.reduce((total, member) => total + member.r, 0);
+  const shinies = v.monBuilds.filter((member) => member.s === 1).length;
+  const opened = v.monBuilds.filter((member) => member.t > 0);
+  const cubes = opened.reduce((total, member) => total + (member.k ?? member.t - 1), 0);
+  if (ranks === 0 && shinies === 0 && opened.length === 0) return t('裸R0', 'Bare R0');
+  if (isEn.value) {
+    const taste = !opened.length ? '0T' : cubes === 0 ? `${opened.length} Nat` : `${opened.length}T(${cubes}c)`;
+    return `${ranks}R · ${shinies}S · ${taste}`;
+  }
+  const taste = !opened.length ? '0味' : cubes === 0 ? `${opened.length}天然` : `${opened.length}味(${cubes}颗)`;
+  return `${ranks > 0 ? '共' : ''}${ranks}阶·${shinies}闪·${taste}`;
 }
 
 function formatWeather(w?: string) {
@@ -322,18 +597,18 @@ function jumpToBaseBoss(foeId: number) {
   selectedDiff.value = '1';
 }
 
-async function copyTeam(key: string, team: ChallengeTeam) {
+async function copyBuild(key: string, ids: number[], namesZh: string[], monBuilds: MonBuild[] | undefined, summaryRaw: string, winRate: number) {
   const bossName = currentBoss.value ? pokeName(currentBoss.value.foeId, currentBoss.value.nameZh) : '';
   const diffMeta = DIFF_META.find((d) => d.key === selectedDiff.value);
   const diffLabel = diffMeta ? (isEn.value ? diffMeta.en : diffMeta.zh) : '';
-  const summary = trCostStr(team.costSummary || team.tierLabel);
-  const members = team.ids
+  const summary = trCostStr(summaryRaw);
+  const members = ids
     .map((id, i) => {
-      const n = pokeName(id, team.namesZh[i]);
-      return team.monBuilds?.[i] ? `${n}(${trCostStr(team.monBuilds[i].lbl)})` : n;
+      const n = pokeName(id, namesZh[i]);
+      return monBuilds?.[i] ? `${n}(${trCostStr(monBuilds[i].lbl)})` : n;
     })
     .join(' / ');
-  const text = `${bossName} (${diffLabel} · ${summary} · ${tf('胜率 {r}%', 'Win {r}%', { r: team.winRate })}): ${members}`;
+  const text = `${bossName} (${diffLabel} · ${summary} · ${tf('胜率 {r}%', 'Win {r}%', { r: winRate })}): ${members}`;
   try {
     await navigator.clipboard.writeText(text);
     copiedKey.value = key;
@@ -355,6 +630,10 @@ const UNIVERSAL_GROUPS = computed(() => [
 
 <template>
   <div class="lc-wrap">
+    <div class="pc-scope-bar">
+      <span>{{ t('单查各神兽普通与精英 I~V 阶多套配队。', 'Look up Normal & Elite I–V teams for any single Legendary.') }}</span>
+      <a :href="withBase(localePath('/guide/legendary-route'))">{{ t('按顺序从零抓齐 60 只 → 从零神兽', 'Full 60/60 capture order → Zero-to-All Route') }}</a>
+    </div>
     <!-- 移动端地区切换（桌面端由顶栏切换） -->
     <div class="pc-tabs pc-mobile-only" role="tablist" :aria-label="t('按地区筛选神兽', 'Filter by Region')" style="margin-bottom: 12px;">
       <button
@@ -472,9 +751,8 @@ const UNIVERSAL_GROUPS = computed(() => [
       </div>
     </div>
 
-    <!-- 当前神兽 6 档难度切换 + 最低配置 Top 10 -->
+    <!-- 当前神兽 6 档难度切换 + 差异化多阵容 / 帕累托首通 -->
     <div v-if="currentBoss" class="pc-panel">
-      <!-- 难度切换 6 格（普通 + 精英 I~V，直接展示各阶最低稳过配置） -->
       <div class="diff-tabs" role="tablist" :aria-label="t('切换挑战难度', 'Select Difficulty')">
         <button
           v-for="d in DIFF_META"
@@ -498,7 +776,7 @@ const UNIVERSAL_GROUPS = computed(() => [
         </button>
       </div>
 
-      <!-- 若为无独立精英的特殊形态提示 -->
+      <!-- 无独立精英的特殊形态提示 -->
       <div v-if="!currentBoss.hasElite && currentBoss.noEliteReason" class="no-elite-note">
         <span>{{ trNoEliteReason(currentBoss.noEliteReason) }}</span>
         <button type="button" class="pc-btn pc-btn-sm" @click="jumpToBaseBoss(currentBoss.foeId)">
@@ -526,14 +804,6 @@ const UNIVERSAL_GROUPS = computed(() => [
                 {{ isEn ? DIFF_META.find((x) => x.key === selectedDiff)?.en : DIFF_META.find((x) => x.key === selectedDiff)?.zh }}
               </span>
               <span class="pc-tag">{{ isEn ? DIFF_META.find((x) => x.key === selectedDiff)?.rewardEn : DIFF_META.find((x) => x.key === selectedDiff)?.rewardZh }}</span>
-              <button
-                type="button"
-                class="bh-dex-pill"
-                :title="tf('打开 {name} 临时图鉴查看出现条件与种族值', 'Open {name} Pokédex for unlock rules & stats', { name: pokeName(currentBoss.foeId, currentBoss.nameZh) })"
-                @click="openQuickDex(currentBoss.foeId)"
-              >
-                {{ t('图鉴 ↗', 'Dex ↗') }}
-              </button>
             </div>
             <div class="pc-meta">
               {{ regionName(currentBoss.region) }} · {{ t('天气：', 'Weather: ') }}{{ formatWeather(currentBoss.weather) }}
@@ -548,9 +818,18 @@ const UNIVERSAL_GROUPS = computed(() => [
             <div class="pc-kpi-label">{{ selectedDiff === '0' ? t('最低实测配置', 'Min Verified Build') : t('最低首通配置', 'Min Clear Build') }}</div>
             <div class="pc-kpi-val ok bh-cost-val">{{ trCostStr(currentBucket.minCostSummary || currentBucket.minTierLabel) }}</div>
           </div>
+          <div v-if="hasSquads" class="pc-kpi">
+            <div class="pc-kpi-label">{{ t('可选差异阵容', 'Diverse Squads') }}</div>
+            <div class="pc-kpi-val bh-kpi-sub">
+              {{ tf('{n} 套', '{n} Squads', { n: squadStats.total }) }}
+              <span class="bh-kpi-note">{{ tf('{s} 套 0 闪 · {t} 套 0 味 · {r} 套 R0', '{s} 0-Shiny · {t} 0-Taste · {r} R0', { s: squadStats.zeroShiny, t: squadStats.zeroTaste, r: squadStats.zeroRank }) }}</span>
+            </div>
+          </div>
           <div class="pc-kpi">
-            <div class="pc-kpi-label">{{ t('榜首实测胜率', 'Top 1 Win Rate') }}</div>
-            <div class="pc-kpi-val">{{ currentBucket.top10[0]?.winRate ?? '-' }}%</div>
+            <div class="pc-kpi-label">{{ hasSquads ? t('最高实测胜率', 'Best Win Rate') : t('榜首实测胜率', 'Top 1 Win Rate') }}</div>
+            <div class="pc-kpi-val" :class="{ ok: squadStats.maxWinRate >= 80 }">
+              {{ hasSquads ? squadStats.maxWinRate : (currentBucket.top10[0]?.winRate ?? '-') }}%
+            </div>
           </div>
         </div>
       </div>
@@ -558,21 +837,78 @@ const UNIVERSAL_GROUPS = computed(() => [
       <!-- 列表控制栏 -->
       <div v-if="currentBucket" class="list-toolbar">
         <div class="lt-left">
-          <strong>{{ tf('首通推荐配队（{n}）', 'Clear Squads ({n})', { n: displayedTeams.length }) }}</strong>
+          <div v-if="hasSquads" class="pc-seg" role="tablist" :aria-label="t('切换展示视图', 'Select View Mode')">
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="effectiveViewMode === 'squads'"
+              class="pc-seg-btn"
+              :class="{ active: effectiveViewMode === 'squads' }"
+              @click="viewMode = 'squads'"
+            >
+              {{ tf('多阵容方案（{n}）', 'Squads ({n})', { n: resolvedSquads.length }) }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="effectiveViewMode === 'frontier'"
+              class="pc-seg-btn"
+              :class="{ active: effectiveViewMode === 'frontier' }"
+              @click="viewMode = 'frontier'"
+            >
+              {{ tf('首通总榜（{n}）', 'Frontier ({n})', { n: displayedFrontierTeams.length }) }}
+            </button>
+          </div>
+          <strong v-else>{{ tf('推荐配队（{n}）', 'Recommended Teams ({n})', { n: displayedFrontierTeams.length }) }}</strong>
+
           <span class="pc-meta">
             {{
               selectedDiff === '0'
                 ? t('不限传说 · 全员裸面板 R0 实测', 'Unlimited Legendaries · All Bare R0')
-                : t('限 1 传说 + 5 非传说 · 最低可通配置优先，按整队成本升序且胜率递增', 'Max 1 Legendary + 5 Regular · Lowest clear cost first, ascending cost & win rate')
+                : effectiveViewMode === 'squads'
+                  ? t('每卡独立 6 人阵容，卡内切换 100 局实测低配 / 0 闪 / 稳过档', 'Unique 6-mon squads · switch 100-run verified tiers inside each card')
+                  : t('按全局首通成本从低到高排列，实测胜率逐档提高', 'Ordered by lowest global first-clear cost with strictly rising win rate')
             }}
           </span>
         </div>
 
         <div class="lt-right">
-          <label v-if="zeroLegendCount > 0" class="zero-leg-toggle">
-            <input v-model="onlyZeroLegend" type="checkbox" />
-            <span>{{ tf('仅看 0 传说（{n}）', '0-Legendary Only ({n})', { n: zeroLegendCount }) }}</span>
+          <label v-if="filterStats.zeroShiny > 0" class="filter-chip" :class="{ active: onlyZeroShiny }">
+            <input v-model="onlyZeroShiny" type="checkbox" />
+            <span>{{ tf('0 异色 ({n})', '0-Shiny ({n})', { n: filterStats.zeroShiny }) }}</span>
           </label>
+
+          <label v-if="filterStats.zeroTaste > 0" class="filter-chip" :class="{ active: onlyZeroTaste }">
+            <input v-model="onlyZeroTaste" type="checkbox" />
+            <span>{{ tf('0 口味 ({n})', '0-Taste ({n})', { n: filterStats.zeroTaste }) }}</span>
+          </label>
+
+          <label v-if="filterStats.zeroRank > 0" class="filter-chip" :class="{ active: onlyZeroRank }">
+            <input v-model="onlyZeroRank" type="checkbox" />
+            <span>{{ tf('0 阶 R0 ({n})', '0-Rank R0 ({n})', { n: filterStats.zeroRank }) }}</span>
+          </label>
+
+          <label v-if="filterStats.zeroLegend > 0" class="filter-chip" :class="{ active: onlyZeroLegend }">
+            <input v-model="onlyZeroLegend" type="checkbox" />
+            <span>{{ tf('0 传说 ({n})', '0-Legend ({n})', { n: filterStats.zeroLegend }) }}</span>
+          </label>
+
+          <label v-if="filterStats.steady80 > 0" class="filter-chip" :class="{ active: onlySteady80 }">
+            <input v-model="onlySteady80" type="checkbox" />
+            <span>{{ tf('稳过 ≥80% ({n})', '≥80% ({n})', { n: filterStats.steady80 }) }}</span>
+          </label>
+
+          <div v-if="effectiveViewMode === 'squads'" class="pc-seg" role="group" :aria-label="t('阵容排序方式', 'Sort Squads')">
+            <button type="button" class="pc-seg-btn size-seg-btn" :class="{ active: sortMode === 'default' }" @click="sortMode = 'default'">
+              {{ t('推荐', 'Best') }}
+            </button>
+            <button type="button" class="pc-seg-btn size-seg-btn" :class="{ active: sortMode === 'cost' }" @click="sortMode = 'cost'">
+              {{ t('最省', 'Cost') }}
+            </button>
+            <button type="button" class="pc-seg-btn size-seg-btn" :class="{ active: sortMode === 'winRate' }" @click="sortMode = 'winRate'">
+              {{ t('最稳', 'Win%') }}
+            </button>
+          </div>
 
           <div class="size-control">
             <span class="pc-meta">{{ t('图标', 'Size') }}</span>
@@ -592,37 +928,220 @@ const UNIVERSAL_GROUPS = computed(() => [
         </div>
       </div>
 
-      <!-- 配队梯度卡片 -->
-      <div v-if="displayedTeams.length" class="teams-list">
-        <div v-for="tm in displayedTeams" :key="`${selectedDiff}-${tm.rank}-${tm.ids.join('-')}`" class="team-row">
-          <div class="tr-head">
-            <div class="tr-meta">
-              <span class="tr-rank">#{{ tm.rank }}</span>
-              <span class="pc-badge" :class="costBadgeClass(tm)">{{ trCostStr(tm.costSummary || tm.tierLabel) }}</span>
-              <span class="pc-badge" :class="tm.winRate >= 80 ? 'pc-badge-ok' : tm.winRate >= 25 ? 'pc-badge-warn' : 'pc-badge-neutral'">
-                {{ tf('胜率 {r}%', 'Win {r}%', { r: tm.winRate }) }}
-              </span>
-              <span v-if="tm.isZeroLegend" class="pc-tag">{{ t('纯非传说', '0-Legend') }}</span>
-              <span class="pc-meta">{{ tf('均倒 {k} · {n} 回合', 'Avg KO {k} · {n} turns', { k: tm.avgKo, n: tm.avgTurns }) }}</span>
-            </div>
+      <div v-if="bucketMembers.length" ref="memberFilterBar" class="member-filter-bar" @keydown.esc="activeMemberId = null">
+        <div class="mf-head">
+          <div class="mf-title-wrap">
+            <span class="mf-title">{{ t('按持有情况筛选', 'Filter by Box') }}</span>
+            <span class="pc-meta">
+              {{
+                t(
+                  '点选成员设置限制。无需异色或口味的成员可直接排除。',
+                  'Select a Pokémon to set filters. If it never uses Shiny or Taste, click to exclude it.'
+                )
+              }}
+            </span>
+          </div>
+          <div class="mf-actions">
             <button
+              v-if="bucketMembers.length > 12"
               type="button"
-              class="pc-btn pc-btn-sm"
-              @click="copyTeam(`${currentBoss.foeId}-${selectedDiff}-${tm.rank}`, tm)"
+              class="mf-link-btn"
+              @click="showAllMembers = !showAllMembers"
             >
-              {{ copiedKey === `${currentBoss.foeId}-${selectedDiff}-${tm.rank}` ? t('已复制', 'Copied') : t('复制', 'Copy') }}
+              {{ showAllMembers ? t('收起成员', 'Show Less') : tf('全部 {n} 只', 'All {n}', { n: bucketMembers.length }) }}
+            </button>
+            <button
+              v-if="hasActiveFilters"
+              type="button"
+              class="mf-clear-btn"
+              @click="clearAllFilters"
+            >
+              {{ t('重置筛选', 'Reset') }}
             </button>
           </div>
+        </div>
 
-          <TeamAvatarStrip
-            :ids="tm.ids"
-            :names="tm.ids.map((id, i) => pokeName(id, tm.namesZh[i]))"
-            :captions="tm.monBuilds?.map((b) => trCostStr(b.lbl))"
-            :highlights="tm.monBuilds?.map((b) => b.r > 0 || b.s === 1)"
-            show-order
-          />
+        <div class="mf-chips">
+          <button
+            v-for="m in visiblePoolMembers"
+            :key="m.id"
+            type="button"
+            class="mf-chip"
+            :class="[`state-${getMemberState(m.id)}`, { 'options-open': activeMemberId === m.id }]"
+            :aria-expanded="m.everShiny || m.everTaste ? activeMemberId === m.id : undefined"
+            :aria-pressed="m.everShiny || m.everTaste ? undefined : getMemberState(m.id) === 'missing'"
+            :title="
+              m.everShiny || m.everTaste
+                ? t('设置持有条件', 'Set box filters')
+                : t('切换缺这只', 'Toggle Missing')
+            "
+            @click="selectBoxMember(m)"
+          >
+            <img :src="spriteUrl(m.id)" :alt="pokeName(m.id, m.nameZh)" width="22" height="22" class="mf-sprite" loading="lazy" />
+            <span class="mf-name">{{ pokeName(m.id, m.nameZh) }}</span>
+            <span v-if="getMemberState(m.id) === 'no-shiny'" class="mf-tag">{{ t('无闪', 'No Shiny') }}</span>
+            <span v-else-if="getMemberState(m.id) === 'no-taste'" class="mf-tag">{{ t('无味', 'No Taste') }}</span>
+            <span v-else-if="getMemberState(m.id) === 'no-shiny-no-taste'" class="mf-tag">{{ t('无闪无味', 'No Shiny / Taste') }}</span>
+            <span v-else-if="getMemberState(m.id) === 'missing'" class="mf-tag">{{ t('缺', 'Missing') }}</span>
+            <span v-else class="mf-cnt">×{{ m.count }}</span>
+          </button>
+        </div>
+        <div v-if="activeMember" class="mf-options" role="group" :aria-label="pokeName(activeMember.id, activeMember.nameZh)">
+          <span class="mf-name">{{ pokeName(activeMember.id, activeMember.nameZh) }}</span>
+          <button
+            type="button"
+            class="mf-chip mf-option state-no-shiny"
+            :aria-pressed="!!memberConstraints[activeMember.id]?.noShiny"
+            :disabled="!activeMember.everShiny || memberConstraints[activeMember.id]?.missing"
+            @click="toggleMemberConstraint(activeMember.id, 'noShiny')"
+          >
+            {{ t('缺异色（仍可普通）', 'No Shiny (regular allowed)') }}
+          </button>
+          <button
+            type="button"
+            class="mf-chip mf-option state-no-taste"
+            :aria-pressed="!!memberConstraints[activeMember.id]?.noTaste"
+            :disabled="!activeMember.everTaste || memberConstraints[activeMember.id]?.missing"
+            @click="toggleMemberConstraint(activeMember.id, 'noTaste')"
+          >
+            {{ t('未开口味（仅无味）', 'Taste not unlocked (untasted only)') }}
+          </button>
+          <button
+            type="button"
+            class="mf-chip mf-option state-missing"
+            :aria-pressed="!!memberConstraints[activeMember.id]?.missing"
+            @click="toggleMemberConstraint(activeMember.id, 'missing')"
+          >
+            {{ t('缺这只（排除含它阵容）', 'Missing (exclude teams with it)') }}
+          </button>
         </div>
       </div>
+
+      <!-- 视图 A：多阵容差异化卡片（每张卡片 1 套独立 6 人阵容，卡内切换配置档位） -->
+      <template v-if="effectiveViewMode === 'squads'">
+        <div v-if="resolvedSquads.length" class="teams-list">
+          <div
+            v-for="(row, rIdx) in resolvedSquads"
+            :key="`${selectedDiff}-${row.squad.compKey}`"
+            class="team-row squad-card"
+          >
+            <div class="tr-head">
+              <div class="tr-meta">
+                <span class="tr-rank">#{{ rIdx + 1 }}</span>
+                <span v-if="row.isLowestFirstClear" class="pc-badge pc-badge-purple">{{ t('最低首通', 'Min Cost') }}</span>
+                <span class="pc-badge" :class="costBadgeClass(row.activeVariant.monBuilds, row.activeVariant.tierKey)">
+                  {{ trCostStr(row.activeVariant.costSummary) }}
+                </span>
+                <span
+                  class="pc-badge"
+                  :class="row.activeVariant.winRate >= 80 ? 'pc-badge-ok' : row.activeVariant.winRate >= 25 ? 'pc-badge-warn' : 'pc-badge-neutral'"
+                >
+                  {{ tf('胜率 {r}%', 'Win {r}%', { r: row.activeVariant.winRate }) }}
+                </span>
+                <span v-if="row.activeVariant.isZeroShiny" class="pc-tag tag-zero-shiny">{{ t('全队 0 异色', '0-Shiny') }}</span>
+                <span v-if="isZeroTaste(row.activeVariant)" class="pc-tag tag-zero-taste">{{ t('全队 0 口味', '0-Taste') }}</span>
+                <span v-if="isZeroRank(row.activeVariant)" class="pc-tag tag-zero-rank">{{ t('全队 R0', 'All R0') }}</span>
+                <span v-if="row.squad.isZeroLegend" class="pc-tag">{{ t('纯非传说', '0-Legend') }}</span>
+                <span class="pc-meta">
+                  {{ tf('均倒 {k} · {n} 回合', 'Avg KO {k} · {n} turns', { k: row.activeVariant.avgKo, n: row.activeVariant.avgTurns }) }}
+                </span>
+              </div>
+              <button
+                type="button"
+                class="pc-btn pc-btn-sm"
+                @click="
+                  copyBuild(
+                    `${currentBoss.foeId}-${selectedDiff}-${row.squad.compKey}-${row.activeVariant.variantIdx}`,
+                    row.squad.ids,
+                    row.squad.namesZh,
+                    row.activeVariant.monBuilds,
+                    row.activeVariant.costSummary,
+                    row.activeVariant.winRate
+                  )
+                "
+              >
+                {{
+                  copiedKey === `${currentBoss.foeId}-${selectedDiff}-${row.squad.compKey}-${row.activeVariant.variantIdx}`
+                    ? t('已复制', 'Copied')
+                    : t('复制', 'Copy')
+                }}
+              </button>
+            </div>
+
+            <!-- 同阵容配置梯度切换药丸（仅当存在 >=2 个满足条件的变体时展示） -->
+            <div v-if="row.eligibleVariants.length > 1" class="variant-bar" role="tablist" :aria-label="t('切换同阵容养成档位', 'Select Build Tier')">
+              <span class="vb-label">{{ t('同队配置：', 'Builds:') }}</span>
+              <button
+                v-for="v in row.eligibleVariants"
+                :key="v.variantIdx"
+                type="button"
+                role="tab"
+                :aria-selected="v.variantIdx === row.activeVariant.variantIdx"
+                class="vb-pill"
+                :class="{ active: v.variantIdx === row.activeVariant.variantIdx }"
+                :title="trCostStr(v.costSummary)"
+                @click="selectVariant(row.squad.compKey, v.variantIdx)"
+              >
+                <span class="vb-wr" :class="v.winRate >= 80 ? 'wr-hi' : v.winRate >= 25 ? 'wr-mid' : 'wr-lo'">{{ v.winRate }}%</span>
+                <span class="vb-cost">{{ compactVariantCost(v) }}</span>
+              </button>
+            </div>
+
+            <TeamAvatarStrip
+              :ids="row.squad.ids"
+              :names="row.squad.ids.map((id, i) => pokeName(id, row.squad.namesZh[i]))"
+              :captions="row.activeVariant.monBuilds.map((b) => trCostStr(b.lbl))"
+              :highlights="row.activeVariant.monBuilds.map((b) => b.r > 0 || b.s === 1 || b.t > 0)"
+              show-order
+            />
+          </div>
+        </div>
+        <div v-else class="pc-empty empty-filter-box">
+          <span>{{ t('当前筛选或排除条件下暂无可用阵容。', 'No squads match the current filters or exclusions.') }}</span>
+          <button type="button" class="pc-btn pc-btn-sm" @click="clearAllFilters">{{ t('重置全部筛选', 'Reset All Filters') }}</button>
+        </div>
+      </template>
+
+      <!-- 视图 B：普通难度或全局帕累托首通总榜 -->
+      <template v-else>
+        <div v-if="displayedFrontierTeams.length" class="teams-list">
+          <div v-for="tm in displayedFrontierTeams" :key="`${selectedDiff}-${tm.rank}-${tm.ids.join('-')}`" class="team-row">
+            <div class="tr-head">
+              <div class="tr-meta">
+                <span class="tr-rank">#{{ tm.rank }}</span>
+                <span class="pc-badge" :class="costBadgeClass(tm.monBuilds, tm.tierKey)">{{ trCostStr(tm.costSummary || tm.tierLabel) }}</span>
+                <span class="pc-badge" :class="tm.winRate >= 80 ? 'pc-badge-ok' : tm.winRate >= 25 ? 'pc-badge-warn' : 'pc-badge-neutral'">
+                  {{ tf('胜率 {r}%', 'Win {r}%', { r: tm.winRate }) }}
+                </span>
+                <span v-if="isFrontierZeroShiny(tm)" class="pc-tag tag-zero-shiny">{{ t('全队 0 异色', '0-Shiny') }}</span>
+                <span v-if="isZeroTaste(tm)" class="pc-tag tag-zero-taste">{{ t('全队 0 口味', '0-Taste') }}</span>
+                <span v-if="isZeroRank(tm)" class="pc-tag tag-zero-rank">{{ t('全队 R0', 'All R0') }}</span>
+                <span v-if="tm.isZeroLegend" class="pc-tag">{{ t('纯非传说', '0-Legend') }}</span>
+                <span class="pc-meta">{{ tf('均倒 {k} · {n} 回合', 'Avg KO {k} · {n} turns', { k: tm.avgKo, n: tm.avgTurns }) }}</span>
+              </div>
+              <button
+                type="button"
+                class="pc-btn pc-btn-sm"
+                @click="copyBuild(`${currentBoss.foeId}-${selectedDiff}-${tm.rank}`, tm.ids, tm.namesZh, tm.monBuilds, tm.costSummary || tm.tierLabel, tm.winRate)"
+              >
+                {{ copiedKey === `${currentBoss.foeId}-${selectedDiff}-${tm.rank}` ? t('已复制', 'Copied') : t('复制', 'Copy') }}
+              </button>
+            </div>
+
+            <TeamAvatarStrip
+              :ids="tm.ids"
+              :names="tm.ids.map((id, i) => pokeName(id, tm.namesZh[i]))"
+              :captions="tm.monBuilds?.map((b) => trCostStr(b.lbl))"
+              :highlights="tm.monBuilds?.map((b) => b.r > 0 || b.s === 1 || b.t > 0)"
+              show-order
+            />
+          </div>
+        </div>
+        <div v-else class="pc-empty empty-filter-box">
+          <span>{{ t('当前筛选条件下首通总榜无匹配档位。', 'No frontier entries match the current filters.') }}</span>
+          <button type="button" class="pc-btn pc-btn-sm" @click="clearAllFilters">{{ t('重置筛选', 'Reset Filters') }}</button>
+        </div>
+      </template>
     </div>
 
     <!-- 折叠保留：普通难度单队通刷参考 -->
@@ -903,6 +1422,20 @@ const UNIVERSAL_GROUPS = computed(() => [
   line-height: 1.35;
 }
 
+.bh-kpi-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--pc-fs-md);
+  line-height: 1.2;
+}
+
+.bh-kpi-note {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--pc-muted);
+}
+
 .list-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -915,24 +1448,46 @@ const UNIVERSAL_GROUPS = computed(() => [
 .lt-left {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px;
+  align-items: center;
+  gap: 8px 10px;
 }
 
 .lt-right {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
-.zero-leg-toggle {
+.filter-chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--pc-r-pill);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg);
   font-size: var(--pc-fs-xs);
+  font-weight: 600;
   color: var(--vp-c-text-2);
   cursor: pointer;
+  user-select: none;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.filter-chip input {
+  margin: 0;
+  accent-color: var(--vp-c-brand-1);
+}
+
+.filter-chip:hover {
+  border-color: var(--vp-c-brand-1);
+}
+
+.filter-chip.active {
+  border-color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
 }
 
 .size-control {
@@ -944,6 +1499,267 @@ const UNIVERSAL_GROUPS = computed(() => [
 .size-seg-btn {
   padding: 2px 9px;
   font-size: var(--pc-fs-xs);
+}
+
+/* 成员持有过滤条 */
+.member-filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: var(--pc-r-md);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg);
+}
+
+.mf-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.mf-title-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 8px;
+}
+
+.mf-title {
+  font-size: var(--pc-fs-xs);
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+}
+
+.mf-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mf-link-btn,
+.mf-clear-btn {
+  padding: 2px 8px;
+  border-radius: var(--pc-r-sm);
+  border: 1px solid var(--pc-border);
+  background: transparent;
+  font-size: var(--pc-fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--vp-c-brand-1);
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.mf-clear-btn {
+  color: var(--vp-c-danger-1, #e5484d);
+  border-color: rgba(229, 72, 77, 0.35);
+}
+
+.mf-link-btn:hover {
+  background: var(--vp-c-brand-soft);
+  border-color: var(--vp-c-brand-1);
+}
+
+.mf-clear-btn:hover {
+  background: rgba(229, 72, 77, 0.08);
+  border-color: var(--vp-c-danger-1, #e5484d);
+}
+
+.mf-chips,
+.mf-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mf-options {
+  align-items: center;
+  padding-top: 6px;
+  border-top: 1px solid var(--pc-border);
+  font-size: var(--pc-fs-xs);
+}
+
+.mf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 4px;
+  border-radius: var(--pc-r-pill);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg-soft);
+  color: var(--vp-c-text-1);
+  font-size: var(--pc-fs-xs);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.mf-chip:hover {
+  border-color: var(--vp-c-brand-1);
+}
+
+.mf-chip.state-no-shiny {
+  --mf-state: #a15c00;
+}
+
+.mf-chip.state-no-taste {
+  --mf-state: #087782;
+}
+
+.mf-chip.state-no-shiny-no-taste {
+  --mf-state: #753fad;
+}
+
+.mf-chip.state-missing {
+  --mf-state: #bd333b;
+}
+
+.mf-chip:not(.mf-option, .state-none),
+.mf-option[aria-pressed='true']:not(:disabled) {
+  border-color: var(--mf-state, var(--pc-border));
+}
+
+.mf-chip.options-open,
+.mf-option[aria-pressed='true']:not(:disabled) {
+  box-shadow: 0 0 0 1px var(--mf-state, var(--vp-c-brand-1)) inset;
+}
+
+.mf-option {
+  padding: 2px 8px;
+}
+
+.mf-option:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mf-chip.state-missing .mf-name {
+  text-decoration: line-through;
+  opacity: 0.72;
+}
+
+.mf-sprite {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+.mf-name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mf-cnt {
+  font-size: 11px;
+  color: var(--pc-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.mf-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: var(--pc-r-pill);
+  line-height: 1.45;
+  background: var(--mf-state);
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+/* 同队配置变体切换栏 */
+.variant-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--pc-r-sm);
+  background: var(--vp-c-bg-soft);
+}
+
+.vb-label {
+  font-size: var(--pc-fs-xs);
+  font-weight: 600;
+  color: var(--pc-muted);
+  margin-right: 2px;
+}
+
+.vb-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  padding: 3px 9px;
+  border-radius: var(--pc-r-pill);
+  border: 1px solid var(--pc-border);
+  background: var(--vp-c-bg);
+  color: var(--vp-c-text-2);
+  font-size: var(--pc-fs-xs);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.vb-pill:hover {
+  border-color: var(--vp-c-brand-1);
+}
+
+.vb-pill.active {
+  border-color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-text-1);
+  box-shadow: 0 0 0 1px var(--vp-c-brand-1) inset;
+}
+
+.vb-wr {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.vb-wr.wr-hi {
+  color: var(--vp-c-green-1, #16a34a);
+}
+
+.vb-wr.wr-mid {
+  color: var(--vp-c-yellow-1, #d97706);
+}
+
+.vb-wr.wr-lo {
+  color: var(--pc-muted);
+}
+
+.vb-cost {
+  color: var(--vp-c-text-2);
+  white-space: nowrap;
+}
+
+.tag-zero-shiny {
+  border-color: rgba(22, 163, 74, 0.35);
+  color: var(--vp-c-green-1, #16a34a);
+  background: rgba(22, 163, 74, 0.08);
+}
+
+.tag-zero-taste {
+  border-color: var(--vp-c-tip-2);
+  color: var(--vp-c-tip-1);
+  background: var(--vp-c-tip-soft);
+}
+
+.tag-zero-rank {
+  border-color: var(--vp-c-purple-2);
+  color: var(--vp-c-purple-1);
+  background: var(--vp-c-purple-soft);
+}
+
+.empty-filter-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 16px;
 }
 
 .teams-list {

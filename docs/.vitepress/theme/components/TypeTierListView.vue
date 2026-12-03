@@ -11,6 +11,7 @@ import {
 } from '../utils/pageContext';
 import { openQuickDex } from '../utils/quickDex';
 import { getTypeTextColor } from '../utils/typeColor';
+import { relaxScatterPoints } from '../utils/scatterRelax';
 import { useLocale } from '../utils/i18n';
 import PokemonSlot from './PokemonSlot.vue';
 
@@ -265,13 +266,27 @@ function buildTicks(min: number, max: number, count = 4): number[] {
 const xTicks = computed(() => buildTicks(bounds.value.minX, bounds.value.maxX, 5));
 const yTicks = computed(() => buildTicks(bounds.value.minY, bounds.value.maxY, 5));
 
-const plotNodes = computed(() =>
-  activeList.value.map((item, idx) => ({
+const hoveredId = ref<number | null>(null);
+
+const plotNodes = computed(() => {
+  const raw = activeList.value.map((item, idx) => ({
     item,
     rank: idx + 1,
-    x: toPlotX(item.profile.dpr),
-    y: toPlotY(item.profile.surv)
-  }))
+    rawX: toPlotX(item.profile.dpr),
+    rawY: toPlotY(item.profile.surv)
+  }));
+  const r = avatarPx.value * 0.48;
+  return relaxScatterPoints(raw, {
+    minDist: Math.round(avatarPx.value * 0.8),
+    minX: PAD_L + r,
+    maxX: PLOT_W - PAD_R - r,
+    minY: PAD_T + r,
+    maxY: PLOT_H - PAD_B - r
+  });
+});
+
+const hoveredNode = computed(() =>
+  hoveredId.value === null ? null : plotNodes.value.find((n) => n.item.mon.id === hoveredId.value) || null
 );
 
 function spriteSrc(mon: TypePokemon): string {
@@ -478,25 +493,49 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
             >
               {{ t('↑ 生存能力（等效回合）', '↑ Survivability (Effective Turns)') }}
             </text>
+
+            <!-- 碰撞避让后的轻引导线（仅偏移 >6px 时显示） -->
+            <g v-for="n in plotNodes" :key="`tether-${n.item.mon.id}`">
+              <template v-if="n.drifted">
+                <line
+                  :x1="n.rawX"
+                  :y1="n.rawY"
+                  :x2="n.x"
+                  :y2="n.y"
+                  class="tt-tether"
+                  :class="{ active: hoveredId === n.item.mon.id }"
+                />
+                <circle :cx="n.rawX" :cy="n.rawY" r="2.2" class="tt-tether-dot" :class="{ active: hoveredId === n.item.mon.id }" />
+              </template>
+            </g>
           </svg>
 
-          <!-- 纯头像点击层 -->
+          <!-- 纯头像点击层（支持双向联动高亮 + 悬浮数据卡） -->
           <div class="tt-nodes-layer">
             <button
               v-for="n in plotNodes"
               :key="`node-${n.item.mon.id}`"
               type="button"
               class="tt-avatar-node"
-              :class="n.item.mon.isLegend ? 'ring-leg' : 'ring-nonleg'"
+              :class="[
+                n.item.mon.isLegend ? 'ring-leg' : 'ring-nonleg',
+                {
+                  'is-hovered': hoveredId === n.item.mon.id,
+                  'is-dim': hoveredId !== null && hoveredId !== n.item.mon.id
+                }
+              ]"
               :style="{
                 left: `${(n.x / PLOT_W) * 100}%`,
                 top: `${(n.y / PLOT_H) * 100}%`,
                 width: `${avatarPx}px`,
                 height: `${avatarPx}px`,
-                zIndex: Math.max(1, activeList.length + 10 - n.rank)
+                zIndex: hoveredId === n.item.mon.id ? 260 : Math.max(1, activeList.length + 10 - n.rank)
               }"
-              :title="formatTooltip(n)"
-              :aria-label="`${pokeName(n.item.mon.id, n.item.mon.nameZh)} ${t('图鉴', 'Dex')}`"
+              :aria-label="formatTooltip(n)"
+              @mouseenter="hoveredId = n.item.mon.id"
+              @mouseleave="hoveredId = null"
+              @focus="hoveredId = n.item.mon.id"
+              @blur="hoveredId = null"
               @click="openQuickDex(n.item.mon.id)"
             >
               <img
@@ -506,6 +545,27 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
                 @error="onSpriteError($event, n.item.mon)"
               />
             </button>
+
+            <!-- 精致悬浮数据卡 -->
+            <div
+              v-if="hoveredNode"
+              class="tt-tooltip"
+              :class="{ 'below': hoveredNode.y < 110, 'align-left': hoveredNode.x < 160, 'align-right': hoveredNode.x > PLOT_W - 180 }"
+              :style="{
+                left: `${(hoveredNode.x / PLOT_W) * 100}%`,
+                top: `${(hoveredNode.y / PLOT_H) * 100}%`
+              }"
+            >
+              <div class="tt-tip-head">
+                <span class="tt-tip-rank">#{{ hoveredNode.rank }}</span>
+                <strong>{{ pokeName(hoveredNode.item.mon.id, hoveredNode.item.mon.nameZh) }}</strong>
+              </div>
+              <div class="tt-tip-metrics">
+                <span>{{ t('输出 DPR', 'DPR') }} <b>{{ hoveredNode.item.profile.dpr }}</b></span>
+                <span>{{ t('生存', 'Surv') }} <b>{{ hoveredNode.item.profile.surv }}t</b></span>
+              </div>
+              <div class="tt-tip-hint">{{ t('点击查看临时图鉴', 'Click for Quick Pokédex') }}</div>
+            </div>
           </div>
         </div>
       </div>
@@ -519,6 +579,9 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
           v-for="(item, idx) in activeList"
           :key="`${selectedType}-${build}-${dim}-${item.mon.id}`"
           class="tt-row"
+          :class="{ 'is-linked': hoveredId === item.mon.id }"
+          @mouseenter="hoveredId = item.mon.id"
+          @mouseleave="hoveredId = null"
           @click="openQuickDex(item.mon.id)"
         >
           <div class="tt-row-left">
@@ -530,10 +593,11 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
                 <span
                   v-for="(tz, ti) in item.mon.typesZh"
                   :key="tz"
-                  class="tt-type-tag"
+                  class="pc-type-pill"
+                  :data-type="item.mon.types[ti]"
                   :style="{
-                    borderColor: typeMap[item.mon.types[ti]]?.color || '#94a3b8',
-                    color: getTypeTextColor(typeMap[item.mon.types[ti]]?.color || '#64748b')
+                    backgroundColor: typeMap[item.mon.types[ti]]?.color || '#64748b',
+                    color: getTypeTextColor(item.mon.types[ti])
                   }"
                 >
                   {{ typeName(item.mon.types[ti], tz) }}
@@ -624,28 +688,45 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
 }
 
 .tt-type-grid {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   gap: 6px;
+}
+
+@media (max-width: 1120px) {
+  .tt-type-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .tt-type-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .tt-type-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  padding: 4px 10px;
-  border-radius: var(--pc-r-pill);
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
+  background: var(--pc-surface);
   color: var(--vp-c-text-1);
   font-size: var(--pc-fs-xs);
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 0.14s ease, transform 0.1s ease;
+  white-space: nowrap;
+  box-shadow: var(--pc-shadow-xs);
+  transition: border-color 0.16s var(--pc-ease), transform 0.14s var(--pc-ease), background-color 0.16s var(--pc-ease);
 }
 
 .tt-type-btn:hover {
   border-color: var(--type-color, var(--vp-c-brand-1));
+  transform: translateY(-1px);
 }
 
 .tt-type-btn.active {
@@ -721,17 +802,17 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
   width: 100%;
   max-width: 960px;
   margin: 0 auto;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .tt-plot-canvas {
   position: relative;
   width: 100%;
   min-height: 340px;
-  background: var(--vp-c-bg);
+  background: var(--pc-surface);
   border: 1px solid var(--pc-border);
   border-radius: var(--pc-r-md);
-  overflow: hidden;
+  overflow: visible;
 }
 
 .tt-plot-svg {
@@ -825,10 +906,108 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
   image-rendering: pixelated;
 }
 
-.tt-avatar-node:hover {
-  z-index: 200 !important;
-  transform: translate(-50%, -50%) scale(1.22);
-  box-shadow: 0 0 0 3px var(--vp-c-brand-soft), 0 6px 14px rgba(0, 0, 0, 0.25);
+.tt-avatar-node:hover,
+.tt-avatar-node.is-hovered {
+  z-index: 260 !important;
+  transform: translate(-50%, -50%) scale(1.24);
+  box-shadow: 0 0 0 3px var(--vp-c-brand-soft), 0 8px 18px rgba(15, 23, 42, 0.24);
+}
+
+.tt-avatar-node.is-dim {
+  opacity: 0.34;
+}
+
+.tt-tether {
+  stroke: var(--vp-c-text-3);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  opacity: 0.35;
+}
+
+.tt-tether.active {
+  stroke: var(--vp-c-brand-1);
+  stroke-width: 1.6;
+  opacity: 0.9;
+}
+
+.tt-tether-dot {
+  fill: var(--vp-c-text-3);
+  opacity: 0.45;
+}
+
+.tt-tether-dot.active {
+  fill: var(--vp-c-brand-1);
+  opacity: 1;
+}
+
+.tt-tooltip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 28px));
+  z-index: 320;
+  pointer-events: none;
+  min-width: 168px;
+  padding: 8px 11px;
+  border-radius: var(--pc-r-md);
+  border: 1px solid var(--pc-border);
+  background: color-mix(in srgb, var(--pc-surface) 95%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--pc-shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tt-tooltip.below {
+  transform: translate(-50%, 28px);
+}
+
+.tt-tooltip.align-left {
+  transform: translate(-12%, calc(-100% - 28px));
+}
+
+.tt-tooltip.below.align-left {
+  transform: translate(-12%, 28px);
+}
+
+.tt-tooltip.align-right {
+  transform: translate(-88%, calc(-100% - 28px));
+}
+
+.tt-tooltip.below.align-right {
+  transform: translate(-88%, 28px);
+}
+
+.tt-tip-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--pc-fs-sm);
+  color: var(--vp-c-text-1);
+}
+
+.tt-tip-rank {
+  font-size: var(--pc-fs-xs);
+  font-weight: 800;
+  color: var(--vp-c-brand-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-tip-metrics {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-tip-metrics b {
+  color: var(--vp-c-text-1);
+}
+
+.tt-tip-hint {
+  font-size: var(--pc-fs-xs);
+  color: var(--vp-c-text-3);
 }
 
 /* 榜单列表 */
@@ -857,13 +1036,16 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
   padding: 9px 12px;
   border: 1px solid var(--pc-border);
   border-radius: var(--pc-r-md);
-  background: var(--vp-c-bg);
+  background: var(--pc-surface);
   cursor: pointer;
-  transition: border-color 0.14s ease;
+  transition: border-color 0.16s var(--pc-ease), background-color 0.16s var(--pc-ease), box-shadow 0.16s var(--pc-ease);
 }
 
-.tt-row:hover {
+.tt-row:hover,
+.tt-row.is-linked {
   border-color: var(--vp-c-brand-1);
+  background: color-mix(in srgb, var(--vp-c-brand-soft) 50%, var(--pc-surface));
+  box-shadow: var(--pc-shadow-xs);
 }
 
 .tt-row-left {
