@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { withBase } from 'vitepress';
 import growthRouteData from '../../data/growth-route.json';
+import metaData from '../../data/meta.json';
 import pokemonIndex from '../../data/pokemon-index.json';
 import { openQuickDex } from '../utils/quickDex';
 import { useLocale } from '../utils/i18n';
+import { getTypeTextColor } from '../utils/typeColor';
 
 const { isEn, pokeName, typeName, localePath } = useLocale();
 
@@ -14,6 +16,14 @@ const FORM_SPRITE_ID: Record<number, number> = {
   47901: 10008, 47902: 10009, 47903: 10010, 47904: 10011, 47905: 10012,
   64801: 10018, 64101: 10019, 64201: 10020, 64501: 10021, 64601: 10022, 64602: 10023
 };
+
+interface NodeKpi {
+  ugDailyShards: number;
+  candyDailyXp: number;
+  blocDailyCubes: number;
+  blocDailyRainbow: number;
+  blocSteadyR5Count: number;
+}
 
 interface MilestoneBadge {
   number: number;
@@ -37,50 +47,126 @@ interface TrackNode {
   benefits: string[];
   clears: number[];
   eliteUses: number[];
+  kpi?: NodeKpi | null;
+}
+
+interface BattleResult {
+  wins: number;
+  trials: number;
+  winRate: number;
+}
+
+interface GateMember {
+  id: number;
+  reqRank: number;
+  reqTastePct: string;
+  pair: string[];
+}
+
+interface Gate extends BattleResult {
+  id: number;
+  foeId: number;
+  tier: number;
+  nameZh: string;
+  opening: boolean;
+  checkpointNumber?: number | null;
+  members: GateMember[];
+}
+
+interface DungeonChange {
+  bucket: string;
+  mode: string;
+  beforeIds: number[];
+  afterIds: number[];
+  beforeVal: number;
+  afterVal: number;
+}
+
+interface ClearBuild {
+  id: number;
+  r: number;
+  t: number;
+}
+
+interface Clear extends BattleResult {
+  id: number;
+  number: number | null;
+  opening: boolean;
+  after: string | null;
+  builds: ClearBuild[];
+  squadChanges?: DungeonChange[];
+}
+
+interface RouteStage {
+  key: string;
+  startCol: number;
+  endCol: number;
+  endNode: TrackNode;
+  numbers: number[];
+  unlockIds: number[];
+  r5BossIds: number[];
+  swapCount: number;
 }
 
 const data = growthRouteData as any;
 const pIndex = pokemonIndex as Record<string, { num: number; nameZh: string; nameEn?: string }>;
+const typeMap = metaData.types as Record<string, { color: string }>;
+const cavernTypes: Record<string, string[]> = {
+  flooded: ['water', 'grass', 'electric'],
+  volcanic: ['fire', 'rock', 'ground'],
+  crystal: ['ice', 'psychic', 'steel'],
+  dark: ['ghost', 'dark', 'poison'],
+  ancient: ['dragon', 'fighting'],
+  galleries: ['normal', 'bug', 'flying']
+};
 
-const baselineTab = ref<'none' | 'ug' | 'candy' | 'bloc'>('none');
-const selectedMonId = ref<number | null>(null);
+const resourceTabs = [
+  { key: 'ug', zh: '地下通道', en: 'Underground', countZh: '6 窟 12 队', countEn: '6 caverns, 12 teams' },
+  { key: 'candy', zh: '糖果工厂', en: 'Candy Factory', countZh: '18 关', countEn: '18' },
+  { key: 'bloc', zh: '方块首领', en: 'Block Bosses', countZh: '16 只', countEn: '16' }
+] as const;
+type ResourceMode = (typeof resourceTabs)[number]['key'];
+
+interface PreviewMember {
+  id: number;
+  nameZh: string;
+  isNew: boolean;
+  training: string[];
+}
+
+interface PreviewTeam {
+  team: PreviewMember[];
+  updated: boolean;
+  replaced: number[];
+  unlockedBy: number | null;
+  detail?: string;
+}
+
+interface ResourceOption {
+  key: string;
+  label: string;
+  types: string[];
+  summary: string;
+  updated: boolean;
+  teams: PreviewTeam[];
+  bossId?: number;
+  loot?: string;
+  bossStatus?: string;
+}
+
+const baselineTab = ref<ResourceMode>('ug');
+const previewExpanded = ref(true);
+const openingClearExpanded = ref(false);
+const activeStageKey = ref<string>('opening'); // 'opening' | 'all' | stage.key
+const selectedStep = ref<TrackNode | null>(null);
 const hoveredMonId = ref<number | null>(null);
 const scrollEl = ref<HTMLElement | null>(null);
 
-const activeHighlightId = computed(() => hoveredMonId.value ?? selectedMonId.value);
+const activeHighlightId = computed(() => selectedStep.value?.id ?? hoveredMonId.value);
 
-const trackConfigs = computed(() => [
-  {
-    key: 'gem' as const,
-    icon: '💎',
-    title: isEn.value ? 'Gem Rank Track' : '进阶宝石线',
-    sub: isEn.value ? `${data.grid.counts.gem} steps` : `${data.grid.counts.gem} 节点`,
-    nodes: data.grid.tracks.gem as TrackNode[]
-  },
-  {
-    key: 'rainbow' as const,
-    icon: '🌈',
-    title: isEn.value ? 'Rainbow Open' : '彩虹方块线',
-    sub: isEn.value ? 'Unlock +10% flavor' : `开口味 (${data.grid.counts.rainbow})`,
-    nodes: data.grid.tracks.rainbow as TrackNode[]
-  },
-  {
-    key: 'spicy' as const,
-    icon: '🌶️',
-    title: isEn.value ? 'Spicy Cubes (Atk)' : '单色·辣方块',
-    sub: isEn.value ? `Atk feed (${data.grid.counts.spicy})` : `物攻升味 (${data.grid.counts.spicy})`,
-    nodes: data.grid.tracks.spicy as TrackNode[]
-  },
-  {
-    key: 'dry' as const,
-    icon: '🍇',
-    title: isEn.value ? 'Dry Cubes (SpA)' : '单色·涩方块',
-    sub: isEn.value ? `SpA feed (${data.grid.counts.dry})` : `特攻升味 (${data.grid.counts.dry})`,
-    nodes: data.grid.tracks.dry as TrackNode[]
-  }
-]);
-
-const monDisplayName = (id: number, fallbackZh: string) => pokeName(id, fallbackZh);
+const monDisplayName = (id: number, fallbackZh = '') =>
+  isEn.value ? pIndex[String(id)]?.nameEn || `#${id}` : pokeName(id, fallbackZh);
+const tasteLabel = (value: string) => (isEn.value && value === '无口味' ? 'No Taste' : value);
 
 function spriteUrl(id: number) {
   const num = pIndex[String(id)]?.num ?? id;
@@ -88,109 +174,723 @@ function spriteUrl(id: number) {
   return `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${target}.png`;
 }
 
-function formatActionShort(n: TrackNode) {
-  if (n.track === 'rainbow') return pairLabel(n.pair);
-  if (n.track === 'gem') return `${n.fromLabel}→${n.toLabel}`;
-  const fromLbl = isEn.value ? n.fromLabel.replace('无口味', 'Base') : n.fromLabel;
-  return `${fromLbl.replace('%', '')}→${n.toLabel}`;
-}
-
 function pairLabel(pair: string[]) {
-  const stats: Record<string, string[]> = { atk: ['物攻','Atk'], spa: ['特攻','SpA'], def: ['物防','Def'], spd: ['特防','SpD'], spe: ['速度','Spe'] };
+  const stats: Record<string, string[]> = {
+    atk: ['物攻', 'Atk'], spa: ['特攻', 'SpA'], def: ['物防', 'Def'], spd: ['特防', 'SpD'], spe: ['速度', 'Spe']
+  };
   const lang = Number(isEn.value);
   return `+${stats[pair[0]][lang]} / −${stats[pair[1]][lang]}`;
 }
 
+function formatActionShort(n: TrackNode) {
+  if (n.track === 'rainbow') return pairLabel(n.pair);
+  if (n.track === 'gem') return `${n.fromLabel}→${n.toLabel}`;
+  return `${tasteLabel(n.fromLabel)}→${tasteLabel(n.toLabel)}`;
+}
+
 function benefitLabel(mode: string) {
-  const names: Record<string, string[]> = { ug: ['地下通道','Underground'], candy: ['糖果工厂','Candy Factory'], bloc: ['方块首领','Block Boss'] };
+  const names: Record<string, string[]> = {
+    ug: ['地下通道', 'Underground'], candy: ['糖果工厂', 'Candy Factory'], bloc: ['方块首领', 'Block Boss']
+  };
   return names[mode][Number(isEn.value)];
 }
 
-const nodesByUid = new Map<string, TrackNode>(
-  (Object.values(data.grid.tracks).flat() as TrackNode[]).map(node => [node.uid, node])
-);
-const formNumbers = new Map(growthRouteData.clears.map(clear => [clear.id, clear.number]));
-const forms = new Map(growthRouteData.eliteSprints.map(form => [form.id, form]));
+const allTrackNodes: TrackNode[] = [
+  ...data.grid.tracks.gem,
+  ...data.grid.tracks.rainbow,
+  ...data.grid.tracks.spicy,
+  ...data.grid.tracks.dry
+].sort((a: TrackNode, b: TrackNode) => a.col - b.col);
+
+const nodesByUid = new Map<string, TrackNode>(allTrackNodes.map(node => [node.uid, node]));
+const maxCol = allTrackNodes.reduce((m, n) => Math.max(m, n.col), 1);
+
+const clears = data.clears as Clear[];
+const clearsById = new Map(clears.map(clear => [clear.id, clear]));
+const openingForms: number[] = [
+  ...new Set<number>([...data.startingForms, ...clears.filter(c => c.opening).map(c => c.id)])
+];
+const gateEntries = (data.gates ?? data.eliteSprints) as Gate[];
+const forms = new Map(gateEntries.map(gate => [gate.id, gate]));
+const openingGate = gateEntries.find(gate => gate.opening)!;
+const clearTastePcts = ['', '+10.0%', '+13.4%', '+16.2%', '+18.4%', '+20.0%'];
+
+function eliteLabel(tier: number) {
+  return `${isEn.value ? 'Elite' : '精英'} ${['I', 'II', 'III', 'IV'][tier - 1]}`;
+}
+
+function bossLabel(gate: Gate) {
+  return `${monDisplayName(gate.foeId)} · ${eliteLabel(gate.tier)}`;
+}
 
 function challengeLabel(id: number) {
-  const form = forms.get(id)!;
-  return `${isEn.value ? form.bossEn : form.bossZh} → ${monDisplayName(id, form.nameZh)}`;
+  const gate = forms.get(id)!;
+  const form = monDisplayName(id, gate.nameZh);
+  return isEn.value ? `${bossLabel(gate)} → Unlock ${form}` : `${bossLabel(gate)} → 解锁 ${form}`;
 }
-const openingForms = [...growthRouteData.startingForms, ...growthRouteData.clears.filter(clear => clear.opening).map(clear => clear.id)];
-const collectionDrives = growthRouteData.eliteSprints.filter(form => form.foeId === 649 && !form.unlocked).sort((left, right) => left.tier - right.tier);
-const checkpoints = [
-  ...growthRouteData.clears.filter(clear => !clear.opening).map(clear => ({
-    number: clear.number!, id: clear.id, isForm: true, node: nodesByUid.get(clear.after!)!
-  })),
-  ...growthRouteData.grid.milestones.map(boss => ({
-    number: boss.number, id: boss.bossId, isForm: false, node: nodesByUid.get(boss.uid)!
-  }))
-].sort((left, right) => left.number - right.number);
 
-function checkpointLabel(number: number) {
-  return isEn.value ? `Milestone ${number}` : `节点 ${number}`;
+function verifiedWinRate({ winRate, wins, trials }: BattleResult) {
+  const result = `${winRate}% (${wins}/${trials})`;
+  return isEn.value ? `Verified ${result}` : `实测 ${result}`;
 }
+
+function clearTraining(rank: number, taste: string, pair: string[]) {
+  if (taste) return [`R${rank}`, taste, pairLabel(pair)];
+  return [rank ? `R${rank}` : (isEn.value ? 'Bare R0' : '裸 R0')];
+}
+
+const openingClearTeam = computed(() => openingGate.members.map(member => ({
+  id: member.id,
+  training: clearTraining(member.reqRank, member.reqTastePct === '无口味' ? '' : member.reqTastePct, member.pair)
+})));
 
 function stepLabel(node: TrackNode) {
   const names = { gem: ['宝石', 'Gem'], rainbow: ['彩虹', 'Rainbow'], spicy: ['辣方块', 'Spicy'], dry: ['涩方块', 'Dry'] };
   return `${names[node.track][Number(isEn.value)]} #${node.seq}`;
 }
 
-function dungeonLabel(bucket: string) {
-  const [mode, key] = bucket.split('/');
-  if (mode === 'bloc') return `${benefitLabel(mode)} · ${monDisplayName(Number(key), '')}`;
-  if (mode === 'candy') return `${benefitLabel(mode)} · ${typeName(key)}`;
-  const theme = data.baseline.ugDetails.find((entry: any) => entry.theme === key);
-  return isEn.value ? theme.themeEn : theme.themeZh;
+function checkpointLabel(number: number) {
+  return isEn.value ? `Milestone ${number}` : `节点 ${number}`;
 }
 
-const selectedStep = ref<TrackNode | null>(null);
-const weekendCount = data.baseline.blocDetails.filter((boss: any) => boss.weekendR5Pct >= 80).length;
-const formatXp = (xp: number) => isEn.value ? `${(xp / 1e6).toFixed(2)}M` : `${(xp / 1e4).toFixed(0)}万`;
+function clearLabel(id: number) {
+  const number = forms.get(id)?.checkpointNumber;
+  return number != null ? checkpointLabel(number) : (isEn.value ? 'Opening battle' : '开局解锁战');
+}
 
-const highlightedMonSummary = computed(() => {
-  const mid = selectedMonId.value;
-  if (!mid) return null;
-  const all = [
-    ...data.grid.tracks.gem,
-    ...data.grid.tracks.rainbow,
-    ...data.grid.tracks.spicy,
-    ...data.grid.tracks.dry
-  ] as TrackNode[];
-  const hits = all.filter((x) => x.id === mid).sort((a, b) => a.col - b.col);
-  if (!hits.length) return null;
-  const gemNodes = hits.filter((x) => x.track === 'gem');
-  const openNode = hits.find((x) => x.track === 'rainbow');
-  const cubeNodes = hits.filter((x) => x.track === 'spicy' || x.track === 'dry');
+// Build ordered route stages by grouping milestones that occur on the same column
+const rawMilestones = [
+  ...clears.filter(c => !c.opening && c.after).map(c => ({
+    number: c.number!, isForm: true, id: c.id, node: nodesByUid.get(c.after!)!, swapCount: c.squadChanges?.length ?? 0
+  })),
+  ...data.grid.milestones.map((m: any) => ({
+    number: m.number as number, isForm: false, id: m.bossId as number, node: nodesByUid.get(m.uid)!, swapCount: 0
+  }))
+].sort((a, b) => a.node.col - b.node.col || a.number - b.number);
+
+const stages: RouteStage[] = [];
+{
+  const grouped = new Map<number, typeof rawMilestones>();
+  for (const m of rawMilestones) {
+    const list = grouped.get(m.node.col) ?? [];
+    list.push(m);
+    grouped.set(m.node.col, list);
+  }
+  const cols = [...grouped.keys()].sort((a, b) => a - b);
+  let prevEnd = 0;
+  cols.forEach((col, idx) => {
+    const items = grouped.get(col)!;
+    const isLast = idx === cols.length - 1;
+    const endCol = isLast ? maxCol : col;
+    stages.push({
+      key: `stage-${idx + 1}`,
+      startCol: prevEnd + 1,
+      endCol,
+      endNode: items[items.length - 1].node,
+      numbers: items.map(i => i.number).sort((a, b) => a - b),
+      unlockIds: items.filter(i => i.isForm).map(i => i.id),
+      r5BossIds: items.filter(i => !i.isForm).map(i => i.id),
+      swapCount: items.reduce((s, i) => s + i.swapCount, 0)
+    });
+    prevEnd = endCol;
+  });
+}
+
+function stageBadgeRange(stage: RouteStage) {
+  const nums = stage.numbers;
+  const range = nums.length === 1 ? String(nums[0]) : `${nums[0]}–${nums[nums.length - 1]}`;
+  return isEn.value ? `Milestone ${range}` : `节点 ${range}`;
+}
+
+function stageTitleText(stage: RouteStage) {
+  const parts: string[] = [];
+  for (const bossId of stage.r5BossIds) {
+    parts.push(`${monDisplayName(bossId)} R5`);
+  }
+  for (const formId of stage.unlockIds) {
+    parts.push(isEn.value ? `Unlock ${monDisplayName(formId)}` : `解锁 ${monDisplayName(formId)}`);
+  }
+  return parts.join(isEn.value ? ' & ' : ' + ');
+}
+
+const stageChoices = computed(() => [
+  { key: 'opening', label: isEn.value ? 'Initial Node: Bare R0' : '初始节点：裸 R0', target: '', status: '' },
+  ...stages.map(stage => ({
+    key: stage.key,
+    label: stageBadgeRange(stage),
+    target: stageTitleText(stage),
+    status: stage.swapCount
+      ? (isEn.value ? `${stage.swapCount} swaps` : `${stage.swapCount}队换人`)
+      : (isEn.value ? 'Training update' : '练度更新')
+  })),
+  { key: 'all', label: isEn.value ? 'Full Route' : '全程总览', target: '', status: '' }
+]);
+
+const activeStageChoice = computed(() => stageChoices.value.find(stage => stage.key === activeStageKey.value)!);
+const activeStageLabel = computed(() => activeStageChoice.value.label);
+const resourceHeading = computed(() => {
+  let label = activeStageLabel.value;
+  if (selectedStep.value) {
+    label = stepLabel(selectedStep.value);
+  } else if (activeStageKey.value === 'opening') {
+    label = isEn.value ? 'Initial Node' : '初始节点';
+  }
+  return isEn.value ? `${label} — Resource Yields` : `${label}——副本收益`;
+});
+
+const viewedStage = computed<RouteStage | null>(() => {
+  if (activeStageKey.value === 'all') return null;
+  if (activeStageKey.value === 'opening') return stages[0] ?? null;
+  return stages.find(s => s.key === activeStageKey.value) ?? stages[0] ?? null;
+});
+
+const stageClearTeams = computed(() => (viewedStage.value?.unlockIds ?? []).map(id => {
+  const clear = clearsById.get(id)!;
+  const gate = forms.get(id)!;
+  const endNode = nodesByUid.get(clear.after!)!;
+  const tasteNotes: string[] = [];
+  const team = clear.builds.map(build => {
+    const taste = clearTastePcts[build.t];
+    const pair = gate.members.find(member => member.id === build.id)!.pair;
+    const routeTaste = allTrackNodes.filter(node =>
+      node.id === build.id && node.track !== 'gem' && (node.col < endNode.col || node.uid === endNode.uid)
+    ).at(-1)?.toLabel ?? '';
+    if (routeTaste && routeTaste !== taste) {
+      const name = monDisplayName(build.id);
+      tasteNotes.push(isEn.value
+        ? `${name} has ${routeTaste} Taste at this milestone. The trial used ${taste || 'no Taste'}.`
+        : `${name}在本节点的口味为 ${routeTaste}，实测配置为${taste ? ` ${taste}` : '无口味'}。`);
+    }
+    return { id: build.id, training: clearTraining(build.r, taste, pair) };
+  });
+  return { clear, team, tasteNotes };
+}));
+
+// Active progress node driving Top KPIs & Resource Mode Squads
+const activeProgressNode = computed<TrackNode | null>(() => {
+  if (selectedStep.value) return selectedStep.value;
+  if (activeStageKey.value === 'opening') return null;
+  if (activeStageKey.value === 'all') return allTrackNodes[allTrackNodes.length - 1] ?? null;
+  return viewedStage.value?.endNode ?? null;
+});
+
+const weekendCount = data.baseline.blocDetails.filter((boss: any) => boss.weekendR5Pct >= 80).length;
+const formatXp = (xp: number) => (isEn.value ? `${(xp / 1e6).toFixed(2)}M` : `${(xp / 1e4).toFixed(0)}万`);
+
+// Live progress snapshot: updates ALL 4 KPIs + all 3 resource modes (with Underground paired by cavern)
+const progressSnapshot = computed(() => {
+  const activeNode = activeProgressNode.value;
+  const activeCol = activeNode?.col ?? 0;
+  const isInitial = activeNode === null;
+  const isFullSnapshot = activeStageKey.value === 'all' && !selectedStep.value;
+  const includesNode = (node: TrackNode) =>
+    node.col < activeCol || node.uid === activeNode?.uid || (isFullSnapshot && node.col === activeCol);
+
+  // 1. Live KPIs (from node.kpi when available, falling back to baseline)
+  const baseKpi: NodeKpi = {
+    ugDailyShards: data.baseline.ugTotalDailyShards,
+    candyDailyXp: data.baseline.candyAvgDailyXp,
+    blocDailyCubes: data.baseline.blocAvgDailyCubes,
+    blocDailyRainbow: data.baseline.blocAvgDailyRainbow,
+    blocSteadyR5Count: data.baseline.blocSteadyR5Count
+  };
+  const kpi = activeNode?.kpi ?? baseKpi;
+  const rawShardsEst = Math.round((kpi.ugDailyShards / Math.max(1, baseKpi.ugDailyShards)) * 197);
+
+  // 2. Per-Pokémon cumulative Rank & Taste state up to activeCol
+  const trained = new Map<number, { rank: number; taste: string }>();
+  if (!isInitial) {
+    for (const node of allTrackNodes) {
+      if (node.col > activeCol) break;
+      if (!includesNode(node)) continue;
+      const cur = trained.get(node.id) ?? { rank: 0, taste: '' };
+      if (node.track === 'gem') {
+        const parsed = Number(node.toLabel.replace(/^R/i, ''));
+        if (Number.isFinite(parsed)) cur.rank = Math.max(cur.rank, parsed);
+      } else {
+        cur.taste = node.toLabel;
+      }
+      trained.set(node.id, cur);
+    }
+  }
+
+  // 3. Clone baseline teams for all 3 modes
+  const ug = data.baseline.ugDetails.map((u: any) => ({
+    ...u,
+    openingIds: u.team.map((m: any) => m.id) as number[],
+    currentIds: u.team.map((m: any) => m.id) as number[],
+    currentShards: u.dailyShards as number,
+    updated: false,
+    unlockedBy: null as number | null
+  }));
+  const candy = data.baseline.candyDetails.map((c: any) => ({
+    ...c,
+    openingIds: c.team.map((m: any) => m.id) as number[],
+    currentIds: c.team.map((m: any) => m.id) as number[],
+    currentXp: c.dailyXp as number,
+    updated: false,
+    unlockedBy: null as number | null
+  }));
+  const bloc = data.baseline.blocDetails.map((b: any) => ({
+    ...b,
+    openingIds: b.team.map((m: any) => m.id) as number[],
+    currentIds: b.team.map((m: any) => m.id) as number[],
+    currentCubes: b.avgCubesPerDay as number,
+    updated: false,
+    unlockedBy: null as number | null,
+    reachedR5Milestone: null as number | null
+  }));
+
+  const appliedClears = isInitial
+    ? []
+    : clears
+        .filter(c => !c.opening && c.after && includesNode(nodesByUid.get(c.after)!))
+        .sort((a, b) => (nodesByUid.get(a.after!)?.col ?? 0) - (nodesByUid.get(b.after!)?.col ?? 0));
+
+  const sigOf = (ids: number[]) => [...ids].sort((a, b) => a - b).join(',');
+
+  for (const clear of appliedClears) {
+    for (const ch of clear.squadChanges ?? []) {
+      const [mode, key] = ch.bucket.split('/');
+      if (mode === 'ug') {
+        const beforeSig = sigOf(ch.beforeIds);
+        const slot = ug.find((u: any) => u.theme === key && sigOf(u.currentIds) === beforeSig);
+        if (slot) {
+          slot.currentIds = [...ch.afterIds];
+          slot.currentShards = ch.afterVal;
+          slot.updated = sigOf(slot.currentIds) !== sigOf(slot.openingIds);
+          slot.unlockedBy = clear.id;
+        }
+      } else if (mode === 'candy') {
+        const slot = candy.find((c: any) => c.type === key);
+        if (slot) {
+          slot.currentIds = [...ch.afterIds];
+          slot.currentXp = ch.afterVal;
+          slot.updated = sigOf(slot.currentIds) !== sigOf(slot.openingIds);
+          slot.unlockedBy = clear.id;
+        }
+      } else if (mode === 'bloc') {
+        const slot = bloc.find((b: any) => String(b.bossId) === key);
+        if (slot) {
+          slot.currentIds = [...ch.afterIds];
+          slot.currentCubes = ch.afterVal;
+          slot.updated = sigOf(slot.currentIds) !== sigOf(slot.openingIds);
+          slot.unlockedBy = clear.id;
+        }
+      }
+    }
+  }
+
+  if (!isInitial) {
+    for (const ms of data.grid.milestones) {
+      if (includesNode(nodesByUid.get(ms.uid)!)) {
+        const slot = bloc.find((b: any) => b.bossId === ms.bossId);
+        if (slot && slot.status !== 'steady') {
+          slot.status = 'steady';
+          slot.reachedR5Milestone = ms.number;
+        }
+      }
+    }
+  }
+
+  const decorateTeam = (openingIds: number[], currentIds: number[]) => {
+    const openSet = new Set(openingIds);
+    const curSet = new Set(currentIds);
+    const team = currentIds.map((id): PreviewMember => {
+      const st = trained.get(id);
+      const training = [`R${st?.rank ?? 0}`];
+      if (st?.taste) training.push(tasteLabel(st.taste));
+      return {
+        id,
+        nameZh: pIndex[String(id)]?.nameZh || String(id),
+        isNew: !isInitial && !openSet.has(id),
+        training
+      };
+    });
+    const replaced = isInitial ? [] : openingIds.filter(id => !curSet.has(id));
+    return { team, replaced };
+  };
+
+  const ugView = ug.map((u: any) => ({ ...u, ...decorateTeam(u.openingIds, u.currentIds) }));
+  const candyView = candy.map((c: any) => ({ ...c, ...decorateTeam(c.openingIds, c.currentIds) }));
+  const blocView = bloc.map((b: any) => ({ ...b, ...decorateTeam(b.openingIds, b.currentIds) }));
+
+  // 4. Pair the 2 Underground teams of each cavern into 6 grouped cavern cards
+  const ugByTheme = new Map<string, any>();
+  for (const u of ugView) {
+    if (!ugByTheme.has(u.theme)) {
+      ugByTheme.set(u.theme, {
+        theme: u.theme,
+        themeZh: u.themeZh,
+        themeEn: u.themeEn,
+        teams: [] as any[],
+        totalShards: 0,
+        anyUpdated: false
+      });
+    }
+    const group = ugByTheme.get(u.theme)!;
+    group.teams.push(u);
+    group.totalShards += u.currentShards;
+    if (u.updated) group.anyUpdated = true;
+  }
+  const ugGroups = [...ugByTheme.values()]
+    .map(g => ({
+      ...g,
+      teams: g.teams.sort((a: any, b: any) => b.currentShards - a.currentShards)
+    }))
+    .sort((a, b) => b.totalShards - a.totalShards);
+
   return {
-    id: mid,
-    name: monDisplayName(mid, hits[0].nameZh),
-    gemText: gemNodes.length ? gemNodes.map((g) => `${g.fromLabel}→${g.toLabel}`).join(' , ') : isEn.value ? 'Stay R0' : '保持 R0',
-    openText: openNode ? (isEn.value ? `Open @ #${openNode.col}` : '已开初始口味') : isEn.value ? 'Unopened' : '暂未开口味',
-    cubeText: cubeNodes.length ? `${cubeNodes[0].fromLabel}→${cubeNodes[cubeNodes.length - 1].toLabel}` : '—'
+    isInitial,
+    baseKpi,
+    kpi,
+    rawShardsEst,
+    ugGroups,
+    candy: candyView,
+    bloc: blocView,
+    updates: {
+      ug: ugView.filter((team: { updated: boolean }) => team.updated).length,
+      candy: candyView.filter((team: { updated: boolean }) => team.updated).length,
+      bloc: blocView.filter((boss: { updated: boolean; reachedR5Milestone: number | null }) =>
+        boss.updated || boss.reachedR5Milestone != null).length
+    }
   };
 });
 
-function selectStep(node: TrackNode) {
-  selectedStep.value = node;
-  selectedMonId.value = node.id;
+const previewSelection = ref<Record<ResourceMode, string>>({
+  ug: progressSnapshot.value.ugGroups[0].theme,
+  candy: progressSnapshot.value.candy[0].type,
+  bloc: String(progressSnapshot.value.bloc[0].bossId)
+});
+
+const resourceOptions = computed<ResourceOption[]>(() => {
+  const { ugGroups, candy, bloc } = progressSnapshot.value;
+  switch (baselineTab.value) {
+    case 'ug':
+      return ugGroups.map(cavern => ({
+        key: cavern.theme,
+        label: isEn.value ? cavern.themeEn : cavern.themeZh,
+        types: cavernTypes[cavern.theme],
+        summary: isEn.value
+          ? `2 teams · ${cavern.totalShards.toLocaleString()} eq./d`
+          : `2 队合计 ${cavern.totalShards.toLocaleString()} 等效/天`,
+        teams: cavern.teams.map(team => ({
+          ...team,
+          detail: isEn.value
+            ? `${team.avgClearedFloors} F · ${team.currentShards} eq./d`
+            : `${team.avgClearedFloors} 层 · ${team.currentShards} 等效/天`
+        })),
+        updated: cavern.anyUpdated
+      }));
+    case 'candy':
+      return candy.map((stage: any) => ({
+        key: stage.type,
+        label: typeName(stage.type),
+        types: [stage.type],
+        summary: isEn.value
+          ? `${stage.avgFloors.toFixed(1)} F · ${formatXp(stage.currentXp)} XP`
+          : `${stage.avgFloors.toFixed(1)} 层 · ${formatXp(stage.currentXp)} XP`,
+        teams: [stage],
+        updated: stage.updated
+      }));
+    case 'bloc':
+      return bloc.map((boss: any) => ({
+        key: String(boss.bossId),
+        label: monDisplayName(boss.bossId, boss.nameZh),
+        types: [],
+        bossId: boss.bossId,
+        summary: boss.reachedR5Milestone != null
+          ? (isEn.value ? `Steady Stage 5 (#${boss.reachedR5Milestone})` : `节点 #${boss.reachedR5Milestone} 稳拿第 5 段`)
+          : (isEn.value
+            ? `Stage 5 · weekday ${boss.weekdayR5Pct}% / weekend ${boss.weekendR5Pct}%`
+            : `第 5 段 · 工作日 ${boss.weekdayR5Pct}% / 周末 ${boss.weekendR5Pct}%`),
+        loot: isEn.value
+          ? `Cubes ${boss.currentCubes}/d · Rainbow ${boss.avgRainbowPerDay}/d`
+          : `单色 ${boss.currentCubes}/天 · 彩虹 ${boss.avgRainbowPerDay}/天`,
+        bossStatus: boss.status,
+        teams: [boss],
+        updated: boss.updated
+      }));
+  }
+});
+
+const activeResource = computed(() =>
+  resourceOptions.value.find(option => option.key === previewSelection.value[baselineTab.value])!
+);
+
+function showResourceTab(mode: ResourceMode) {
+  resourcePicker.close();
+  baselineTab.value = mode;
+  previewExpanded.value = true;
 }
 
-function jumpToStep(node: TrackNode) {
-  selectStep(node);
-  const card = document.getElementById(`step-${node.uid}`);
-  card?.focus({ preventScroll: true });
-  card?.scrollIntoView({ inline: 'start', block: 'nearest', behavior: 'smooth' });
+function togglePreview() {
+  resourcePicker.close();
+  previewExpanded.value = !previewExpanded.value;
+}
+
+function onResourceTabKeydown(event: KeyboardEvent, index: number) {
+  const count = resourceTabs.length;
+  let nextIndex: number;
+  switch (event.key) {
+    case 'ArrowRight': nextIndex = (index + 1) % count; break;
+    case 'ArrowLeft': nextIndex = (index + count - 1) % count; break;
+    case 'Home': nextIndex = 0; break;
+    case 'End': nextIndex = count - 1; break;
+    default: return;
+  }
+  event.preventDefault();
+  const { key } = resourceTabs[nextIndex];
+  showResourceTab(key);
+  document.getElementById(`resource-tab-${key}`)?.focus();
+}
+
+// Local compact 4-track layout for the currently viewed Stage (or full route if 'all')
+// Packs each track densely left-to-right while strictly preserving mono > same-stage rainbow
+const trackLayout = computed(() => {
+  const stage = viewedStage.value;
+  const isFull = activeStageKey.value === 'all';
+  const minCol = stage ? stage.startCol : 1;
+  const maxLocalCol = stage ? stage.endCol : maxCol;
+
+  const filterTrack = (key: 'gem' | 'rainbow' | 'spicy' | 'dry') =>
+    (data.grid.tracks[key] as TrackNode[]).filter(n => n.col >= minCol && n.col <= maxLocalCol);
+
+  const gemNodes = filterTrack('gem');
+  const rainbowNodes = filterTrack('rainbow');
+  const spicyNodes = filterTrack('spicy');
+  const dryNodes = filterTrack('dry');
+
+  const localCols = new Map<string, number>();
+
+  if (isFull) {
+    const used = [...new Set(allTrackNodes.map(n => n.col))].sort((a, b) => a - b);
+    const remap = new Map(used.map((c, idx) => [c, idx + 1]));
+    for (const n of allTrackNodes) localCols.set(n.uid, remap.get(n.col)!);
+  } else {
+    // Pack each track compactly left-to-right; keep mono strictly right of same-stage rainbow open
+    gemNodes.forEach((n, idx) => localCols.set(n.uid, idx + 1));
+    const localRainbowCol = new Map<number, number>();
+    rainbowNodes.forEach((n, idx) => {
+      const c = idx + 1;
+      localCols.set(n.uid, c);
+      localRainbowCol.set(n.id, c);
+    });
+    const packMono = (nodes: TrackNode[]) => {
+      let prev = 0;
+      for (const n of nodes) {
+        const rb = localRainbowCol.get(n.id);
+        const c = Math.max(prev + 1, rb != null ? rb + 1 : 1);
+        localCols.set(n.uid, c);
+        prev = c;
+      }
+    };
+    packMono(spicyNodes);
+    packMono(dryNodes);
+  }
+
+  const allConfigs = [
+    {
+      key: 'gem' as const,
+      icon: '💎',
+      title: isEn.value ? 'Gem Rank Track' : '进阶宝石线',
+      sub: isEn.value ? `${gemNodes.length} steps` : `${gemNodes.length} 节点`,
+      nodes: gemNodes
+    },
+    {
+      key: 'rainbow' as const,
+      icon: '🌈',
+      title: isEn.value ? 'Rainbow Open' : '彩虹方块线',
+      sub: isEn.value ? `Open +10% (${rainbowNodes.length})` : `开口味 (${rainbowNodes.length})`,
+      nodes: rainbowNodes
+    },
+    {
+      key: 'spicy' as const,
+      icon: '🌶️',
+      title: isEn.value ? 'Spicy Cubes (Atk)' : '单色·辣方块',
+      sub: isEn.value ? `Atk feed (${spicyNodes.length})` : `物攻升味 (${spicyNodes.length})`,
+      nodes: spicyNodes
+    },
+    {
+      key: 'dry' as const,
+      icon: '🍇',
+      title: isEn.value ? 'Dry Cubes (SpA)' : '单色·涩方块',
+      sub: isEn.value ? `SpA feed (${dryNodes.length})` : `特攻升味 (${dryNodes.length})`,
+      nodes: dryNodes
+    }
+  ];
+
+  // Hide completely empty tracks inside a local stage so there are zero wasted blank rows
+  const tracks = isFull ? allConfigs : allConfigs.filter(t => t.nodes.length > 0);
+  const colCount = Math.max(1, ...[...localCols.values()]);
+
+  return {
+    tracks: tracks.map(track => ({
+      ...track,
+      railEnd: isFull ? colCount : localCols.get(track.nodes[track.nodes.length - 1].uid)!
+    })),
+    localCols, colCount, stage
+  };
+});
+
+const highlightedMonSummary = computed(() => {
+  const mid = selectedStep.value?.id;
+  if (!mid) return null;
+  const hits = allTrackNodes.filter(x => x.id === mid);
+  if (!hits.length) return null;
+  const gemNodes = hits.filter(x => x.track === 'gem');
+  const openNode = hits.find(x => x.track === 'rainbow');
+  const cubeNodes = hits.filter(x => x.track === 'spicy' || x.track === 'dry');
+  return {
+    id: mid,
+    name: monDisplayName(mid, hits[0].nameZh),
+    gemText: gemNodes.length ? gemNodes.map(g => `${g.fromLabel}→${g.toLabel}`).join(' , ') : isEn.value ? 'Stay R0' : '保持 R0',
+    openText: openNode ? (isEn.value ? 'Opened (+10%)' : '已开初始口味') : isEn.value ? 'Unopened' : '暂未开口味',
+    cubeText: cubeNodes.length ? `${tasteLabel(cubeNodes[0].fromLabel)}→${tasteLabel(cubeNodes[cubeNodes.length - 1].toLabel)}` : '—'
+  };
+});
+
+const selectedGates = computed(() =>
+  selectedStep.value ? [...new Set([...selectedStep.value.clears, ...selectedStep.value.eliteUses])] : []
+);
+
+function clearStep() {
+  selectedStep.value = null;
+  hoveredMonId.value = null;
+}
+
+async function selectStage(key: string) {
+  activeStageKey.value = key;
+  clearStep();
+  isDragging.value = false;
+  dragMoved = false;
+  await nextTick();
+  if (scrollEl.value) scrollEl.value.scrollLeft = 0;
+  updateScrollHints();
+}
+
+function useRoutePicker(count: () => number, selectedIndex: () => number, select: (index: number) => void) {
+  const open = ref(false);
+  const highlighted = ref(0);
+  const controls = ref<HTMLElement | null>(null);
+  const trigger = ref<HTMLButtonElement | null>(null);
+  const menu = ref<HTMLUListElement | null>(null);
+
+  async function highlight(index: number) {
+    highlighted.value = Math.min(Math.max(index, 0), count() - 1);
+    await nextTick();
+    const list = menu.value;
+    if (!open.value || !list) return;
+    const option = list.children[highlighted.value] as HTMLElement;
+    const bottom = option.offsetTop + option.offsetHeight;
+    if (option.offsetTop < list.scrollTop) {
+      list.scrollTop = option.offsetTop;
+    } else if (bottom > list.scrollTop + list.clientHeight) {
+      list.scrollTop = bottom - list.clientHeight;
+    }
+  }
+
+  function show() {
+    open.value = true;
+    highlight(selectedIndex());
+  }
+
+  function close() {
+    open.value = false;
+  }
+
+  function toggle() {
+    if (open.value) close();
+    else show();
+  }
+
+  function choose(index: number) {
+    close();
+    select(index);
+    trigger.value?.focus({ preventScroll: true });
+  }
+
+  function onKeydown(event: KeyboardEvent) {
+    switch (event.key) {
+      case 'ArrowDown':
+      case 'ArrowUp':
+        event.preventDefault();
+        if (open.value) {
+          highlight(highlighted.value + (event.key === 'ArrowDown' ? 1 : -1));
+        } else {
+          show();
+        }
+        break;
+      case 'Home':
+      case 'End':
+        if (!open.value) return;
+        event.preventDefault();
+        highlight(event.key === 'Home' ? 0 : count() - 1);
+        break;
+      case 'Enter':
+      case ' ':
+        event.preventDefault();
+        if (event.repeat) return;
+        if (open.value) choose(highlighted.value);
+        else show();
+        break;
+      case 'Escape':
+        if (!open.value) return;
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+        break;
+    }
+  }
+
+  function closeOnOutside(event: PointerEvent) {
+    if (open.value && !controls.value?.contains(event.target as Node)) close();
+  }
+
+  return { open, highlighted, controls, trigger, menu, close, toggle, choose, onKeydown, closeOnOutside };
+}
+
+const stagePicker = useRoutePicker(
+  () => stageChoices.value.length,
+  () => stageChoices.value.indexOf(activeStageChoice.value),
+  index => selectStage(stageChoices.value[index].key)
+);
+const { open: stageMenuOpen, highlighted: highlightedStageIndex, controls: stageControls, trigger: stageTrigger, menu: stageMenu } = stagePicker;
+
+const resourcePicker = useRoutePicker(
+  () => resourceOptions.value.length,
+  () => resourceOptions.value.indexOf(activeResource.value),
+  index => { previewSelection.value[baselineTab.value] = resourceOptions.value[index].key; }
+);
+const { open: resourceMenuOpen, highlighted: highlightedResourceIndex, controls: resourceControls, trigger: resourceTrigger, menu: resourceMenu } = resourcePicker;
+
+function closePickersOnOutside(event: PointerEvent) {
+  stagePicker.closeOnOutside(event);
+  resourcePicker.closeOnOutside(event);
+}
+
+function selectStep(node: TrackNode) {
+  selectedStep.value = node;
+}
+
+function scrollToYields() {
+  document.getElementById('resource-squads')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
+async function focusStageClear(form: number) {
+  const stage = stages.find(stage => stage.unlockIds.includes(form))!;
+  if (activeStageKey.value !== stage.key) await selectStage(stage.key);
+  const target = document.getElementById(`growth-clear-${form}`)!;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
 function scrollStep(dir: -1 | 1) {
-  const el = scrollEl.value;
-  if (!el) return;
-  el.scrollBy({ left: dir * 560, behavior: 'smooth' });
+  scrollEl.value?.scrollBy({ left: dir * 560, behavior: 'smooth' });
 }
 
 const canScrollLeft = ref(false);
-const canScrollRight = ref(true);
+const canScrollRight = ref(false);
 const isDragging = ref(false);
 let dragStartX = 0;
 let dragStartScrollLeft = 0;
@@ -199,13 +899,13 @@ let dragMoved = false;
 function updateScrollHints() {
   const el = scrollEl.value;
   if (!el) return;
-  canScrollLeft.value = el.scrollLeft > 8;
-  canScrollRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 8;
+  canScrollLeft.value = el.scrollLeft > 0;
+  canScrollRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
 }
 
 function onTrackPointerDown(e: MouseEvent) {
   const el = scrollEl.value;
-  if (!el || e.button !== 0) return;
+  if (!el || e.button !== 0 || (e.target as HTMLElement).closest('.gr-ms-button, .gr-sprite')) return;
   isDragging.value = true;
   dragMoved = false;
   dragStartX = e.clientX;
@@ -216,9 +916,7 @@ function onTrackPointerMove(e: MouseEvent) {
   if (!isDragging.value || !scrollEl.value) return;
   const dx = e.clientX - dragStartX;
   if (Math.abs(dx) > 5) dragMoved = true;
-  if (dragMoved) {
-    scrollEl.value.scrollLeft = dragStartScrollLeft - dx;
-  }
+  if (dragMoved) scrollEl.value.scrollLeft = dragStartScrollLeft - dx;
 }
 
 function onTrackPointerUp() {
@@ -235,199 +933,435 @@ function onNodeClick(node: TrackNode) {
 
 onMounted(() => {
   updateScrollHints();
+  document.addEventListener('pointerdown', closePickersOnOutside);
   window.addEventListener('resize', updateScrollHints);
   window.addEventListener('mouseup', onTrackPointerUp);
 });
 
 onUnmounted(() => {
+  document.removeEventListener('pointerdown', closePickersOnOutside);
   window.removeEventListener('resize', updateScrollHints);
   window.removeEventListener('mouseup', onTrackPointerUp);
-});
-
-const colMarkers = computed(() => {
-  const arr: number[] = [];
-  for (let c = 1; c <= data.grid.totalCols; c++) arr.push(c);
-  return arr;
 });
 </script>
 
 <template>
   <div class="gr-wrap">
-    <aside class="gr-scope">
-      <strong>{{ isEn ? 'Non-Shiny coordinated upgrade order.' : '本页按非异色统筹推进顺序；单项资源对比看：' }}</strong>
-      <a :href="withBase(localePath('/guide/shiny-priority'))">{{ isEn ? 'Shiny' : '异色推荐' }}</a>
-      <span class="pc-meta" aria-hidden="true">·</span>
-      <a :href="withBase(localePath('/guide/taste-priority'))">{{ isEn ? 'Taste' : '口味优先' }}</a>
-      <span class="pc-meta" aria-hidden="true">·</span>
-      <a :href="withBase(localePath('/guide/rank-priority'))">{{ isEn ? 'Rank' : '进阶优先' }}</a>
-    </aside>
-    <!-- 1. 裸 R0 开局副本状况总览 -->
-    <section class="gr-card gr-base-card">
-      <div class="gr-card-head">
-        <div>
-          <h2 class="gr-title">
-            {{ isEn ? 'Bare R0 · Starting dungeon teams' : '裸 R0 开局 · 三大副本' }}
-          </h2>
-          <p class="gr-sub">
-            {{
-              isEn
-                ? 'Lv.100, non-Shiny, no Taste. Starting teams can use Genesect and its Burn Drive form.'
-                : '满级、非异色、无口味。开局配队可使用盖诺赛克特本体和火焰卡带。'
-            }}
-          </p>
+    <aside class="gr-eligibility">
+      <div>
+        <strong>{{ isEn ? 'Requirements' : '适用条件' }}</strong> ·
+        {{ isEn
+          ? 'Lv. 100 · Non-Shiny · No Taste · Standard Legendaries +'
+          : '以 Lv.100、非异色、无口味队伍开局，已持有常规传说与' }}
+        <template v-for="(form, index) in openingForms" :key="form">
+          {{ index ? (isEn ? ', ' : '、') : '' }}{{ monDisplayName(form) }}
+        </template>
+        <button
+          type="button"
+          class="gr-opening-toggle"
+          aria-controls="growth-opening-clear"
+          :aria-expanded="openingClearExpanded"
+          @click="openingClearExpanded = !openingClearExpanded"
+        >
+          {{ eliteLabel(openingGate.tier) }} {{ isEn ? 'Bare R0 Clear' : '裸 R0 过关队' }}
+          <span aria-hidden="true">{{ openingClearExpanded ? '▴' : '▾' }}</span>
+        </button>
+      </div>
+      <nav class="gr-related-links" :aria-label="isEn ? 'Related guides' : '相关指南'">
+        <a :href="withBase(localePath('/guide/shiny-priority'))">{{ isEn ? 'Shiny Picks' : '异色推荐' }}</a>
+        <span aria-hidden="true">·</span>
+        <a :href="withBase(localePath('/guide/legendary-challenges'))">{{ isEn ? 'Legendary Challenges' : '神兽挑战' }}</a>
+        <span aria-hidden="true">·</span>
+        <a :href="withBase(localePath('/guide/legendary-route'))">{{ isEn ? 'Zero-to-All Legendaries' : '从零神兽' }}</a>
+      </nav>
+      <section
+        v-show="openingClearExpanded"
+        id="growth-opening-clear"
+        class="gr-clear-team gr-opening-clear"
+        aria-labelledby="growth-opening-clear-title"
+      >
+        <div class="gr-clear-head">
+          <h3 id="growth-opening-clear-title">{{ challengeLabel(openingGate.id) }}</h3>
+          <span class="gr-win-rate">{{ verifiedWinRate(openingGate) }}</span>
         </div>
-        <div class="pc-seg" role="tablist">
+        <div class="gr-team-grid gr-team-grid-six">
           <button
-            v-for="tab in [
-              { k: 'none', zh: '收起详单', en: 'Hide Details' },
-              { k: 'ug', zh: '地下通道 (12队)', en: 'Underground (12)' },
-              { k: 'candy', zh: '糖果工厂 (18关)', en: 'Candy (18)' },
-              { k: 'bloc', zh: '方块首领 (16只)', en: 'Bloc Boss (16)' }
-            ]"
-            :key="tab.k"
+            v-for="member in openingClearTeam"
+            :key="member.id"
             type="button"
-            class="pc-seg-btn"
-            :class="{ active: baselineTab === tab.k }"
-            @click="baselineTab = tab.k as any"
+            class="gr-mon-card"
+            @click="openQuickDex(member.id)"
           >
-            {{ isEn ? tab.en : tab.zh }}
+            <span class="gr-mon-sprite"><img :src="spriteUrl(member.id)" alt="" loading="lazy" /></span>
+            <strong class="gr-mon-name">{{ monDisplayName(member.id) }}</strong>
+            <span class="gr-mon-tags">
+              <span v-for="tag in member.training" :key="tag" class="gr-mon-tag">{{ tag }}</span>
+            </span>
+          </button>
+        </div>
+      </section>
+    </aside>
+
+    <section class="gr-card gr-stage-picker">
+      <h2 id="growth-milestones" class="gr-title gr-stage-heading">{{ isEn ? 'Milestones' : '养成节点' }}</h2>
+      <div ref="stageControls" class="gr-stage-controls">
+        <button
+          ref="stageTrigger"
+          type="button"
+          role="combobox"
+          class="gr-stage-trigger"
+          aria-labelledby="growth-milestones growth-current-stage"
+          aria-controls="growth-stage-menu"
+          :aria-expanded="stageMenuOpen"
+          :aria-activedescendant="stageMenuOpen ? `growth-stage-option-${highlightedStageIndex}` : undefined"
+          @click="stagePicker.toggle"
+          @keydown="stagePicker.onKeydown"
+          @blur="stagePicker.close"
+        >
+          <span class="gr-stage-trigger-text">
+            <span id="growth-current-stage" class="gr-stage-name">
+              <strong>{{ activeStageChoice.label }}</strong>
+              <span v-if="activeStageChoice.target">· {{ activeStageChoice.target }}</span>
+            </span>
+            <span v-if="activeStageChoice.status" class="gr-stage-status">{{ activeStageChoice.status }}</span>
+          </span>
+          <svg class="gr-stage-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <button
+          v-if="!progressSnapshot.isInitial"
+          type="button"
+          class="gr-clear-btn"
+          @click="stagePicker.choose(0)"
+        >
+          ↺ {{ isEn ? 'Reset' : '恢复初始节点' }}
+        </button>
+        <ul
+          v-show="stageMenuOpen"
+          id="growth-stage-menu"
+          ref="stageMenu"
+          class="gr-stage-menu"
+          role="listbox"
+          aria-labelledby="growth-milestones"
+        >
+          <li
+            v-for="(choice, index) in stageChoices"
+            :id="`growth-stage-option-${index}`"
+            :key="choice.key"
+            class="gr-stage-option"
+            role="option"
+            :aria-selected="activeStageKey === choice.key"
+            :class="{ 'is-highlighted': highlightedStageIndex === index }"
+            @mousedown.prevent
+            @click="stagePicker.choose(index)"
+          >
+            <span class="gr-stage-check" aria-hidden="true">{{ activeStageKey === choice.key ? '✓' : '' }}</span>
+            <span class="gr-stage-name">
+              <strong>{{ choice.label }}</strong>
+              <span v-if="choice.target">· {{ choice.target }}</span>
+            </span>
+            <span v-if="choice.status" class="gr-stage-status">{{ choice.status }}</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="resource-squads" class="gr-card gr-base-card">
+      <h2 class="gr-title">{{ resourceHeading }}</h2>
+
+      <div class="gr-kpi-grid">
+        <div class="gr-kpi">
+          <div class="gr-kpi-lbl">{{ isEn ? 'Daily Shard-Equiv' : '地下日等效碎片' }}</div>
+          <div class="gr-kpi-val">
+            {{ progressSnapshot.kpi.ugDailyShards.toLocaleString() }}
+            <span v-if="progressSnapshot.kpi.ugDailyShards > progressSnapshot.baseKpi.ugDailyShards" class="gr-kpi-delta">
+              +{{ (progressSnapshot.kpi.ugDailyShards - progressSnapshot.baseKpi.ugDailyShards).toLocaleString() }}
+            </span>
+          </div>
+        </div>
+        <div class="gr-kpi">
+          <div class="gr-kpi-lbl">{{ isEn ? 'Bloc Weekday Steady Stage 5' : '方块工作日稳拿第 5 段' }}</div>
+          <div class="gr-kpi-val">
+            {{ progressSnapshot.kpi.blocSteadyR5Count }} / {{ data.baseline.blocTotalCount }}
+            <span v-if="progressSnapshot.kpi.blocSteadyR5Count > progressSnapshot.baseKpi.blocSteadyR5Count" class="gr-kpi-delta">
+              +{{ progressSnapshot.kpi.blocSteadyR5Count - progressSnapshot.baseKpi.blocSteadyR5Count }}
+            </span>
+          </div>
+        </div>
+        <div class="gr-kpi">
+          <div class="gr-kpi-lbl">{{ isEn ? 'Daily Blocks (Mono / Rainbow)' : '方块日均掉落（单色 / 彩虹）' }}</div>
+          <div class="gr-kpi-val">
+            {{ progressSnapshot.kpi.blocDailyCubes }} / {{ progressSnapshot.kpi.blocDailyRainbow }}
+            <span
+              v-if="progressSnapshot.kpi.blocDailyCubes > progressSnapshot.baseKpi.blocDailyCubes || progressSnapshot.kpi.blocDailyRainbow > progressSnapshot.baseKpi.blocDailyRainbow"
+              class="gr-kpi-delta"
+            >
+              +{{ (progressSnapshot.kpi.blocDailyCubes - progressSnapshot.baseKpi.blocDailyCubes).toFixed(1) }}
+              / +{{ (progressSnapshot.kpi.blocDailyRainbow - progressSnapshot.baseKpi.blocDailyRainbow).toFixed(2) }}
+            </span>
+          </div>
+        </div>
+        <div class="gr-kpi">
+          <div class="gr-kpi-lbl">{{ isEn ? 'Candy Factory Avg Daily XP' : '糖果工厂日均经验' }}</div>
+          <div class="gr-kpi-val">
+            {{ formatXp(progressSnapshot.kpi.candyDailyXp) }}
+            <span v-if="progressSnapshot.kpi.candyDailyXp > progressSnapshot.baseKpi.candyDailyXp" class="gr-kpi-delta">
+              +{{ formatXp(progressSnapshot.kpi.candyDailyXp - progressSnapshot.baseKpi.candyDailyXp) }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="gr-preview-bar">
+        <h3 id="growth-team-preview" class="gr-preview-label">{{ isEn ? 'Team Preview' : '副本阵容预览' }}</h3>
+        <button
+          type="button"
+          class="gr-preview-toggle"
+          aria-controls="growth-preview-panels"
+          :aria-expanded="previewExpanded"
+          @click="togglePreview"
+        >
+          {{ previewExpanded ? (isEn ? 'Collapse ▴' : '收起 ▴') : (isEn ? 'Expand ▾' : '展开 ▾') }}
+        </button>
+        <div class="pc-seg gr-resource-tabs" role="tablist" aria-labelledby="growth-team-preview">
+          <button
+            v-for="(tab, index) in resourceTabs"
+            :id="`resource-tab-${tab.key}`"
+            :key="tab.key"
+            type="button"
+            role="tab"
+            class="pc-seg-btn"
+            :class="{ active: baselineTab === tab.key }"
+            :aria-selected="baselineTab === tab.key"
+            aria-controls="growth-resource-panel"
+            :tabindex="baselineTab === tab.key ? 0 : -1"
+            @click="showResourceTab(tab.key)"
+            @keydown="onResourceTabKeydown($event, index)"
+          >
+            <span class="gr-resource-tab-name">{{ isEn ? tab.en : tab.zh }}</span>
+            <span class="gr-resource-tab-meta">
+              ({{ isEn ? tab.countEn : tab.countZh }})
+              <span
+                v-if="progressSnapshot.updates[tab.key]"
+                class="gr-tab-update"
+                :title="isEn ? `${progressSnapshot.updates[tab.key]} updated` : `${progressSnapshot.updates[tab.key]} 项更新`"
+              >+{{ progressSnapshot.updates[tab.key] }}</span>
+            </span>
           </button>
         </div>
       </div>
 
-      <div class="gr-kpi-grid">
-        <div class="gr-kpi">
-          <div class="gr-kpi-lbl">{{ isEn ? 'Max Expected Daily Shards' : '地下期望最大日碎片' }}</div>
-          <div class="gr-kpi-val">{{ data.baseline.ugTotalDailyShards.toLocaleString() }}</div>
-          <div class="gr-kpi-note">{{ isEn ? '12 teams across 6 themes' : '6 个主题，共 12 队' }}</div>
-        </div>
-        <div class="gr-kpi">
-          <div class="gr-kpi-lbl">{{ isEn ? 'Bloc Weekday Steady Stage 5' : '方块工作日稳拿第 5 段首领' }}</div>
-          <div class="gr-kpi-val">{{ data.baseline.blocSteadyR5Count }} / {{ data.baseline.blocTotalCount }}</div>
-          <div class="gr-kpi-note">{{ isEn ? `Weekend ${weekendCount}/16 · steady = ≥80% reach Stage 5` : `周末 ${weekendCount}/16 · 稳拿指至少 80% 样本到达第 5 段` }}</div>
-        </div>
-        <div class="gr-kpi">
-          <div class="gr-kpi-lbl">{{ isEn ? 'Opening Pokéblock Daily Yield' : '开局方块日均掉落' }}</div>
-          <div class="gr-kpi-val">{{ data.baseline.blocAvgDailyCubes }} / {{ data.baseline.blocAvgDailyRainbow }}</div>
-          <div class="gr-kpi-note">{{ isEn ? 'Mono blocks/d · Rainbow blocks/d' : '单色方块/天 · 彩虹方块/天' }}</div>
-        </div>
-        <div class="gr-kpi">
-          <div class="gr-kpi-lbl">{{ isEn ? 'Candy Factory Avg Daily XP' : '糖果工厂 18 关日均经验' }}</div>
-          <div class="gr-kpi-val">{{ formatXp(data.baseline.candyAvgDailyXp) }}</div>
-          <div class="gr-kpi-note">{{ isEn ? 'Average across 18 types' : '18 个属性关的平均值' }}</div>
-        </div>
-      </div>
-
-      <!-- 可展开三副本开局详单 -->
-      <div v-if="baselineTab === 'ug'" class="gr-detail-panel">
-        <div class="gr-detail-grid gr-ug-grid">
-          <div v-for="(u, i) in data.baseline.ugDetails" :key="i" class="gr-mini-card">
-            <div class="gr-mini-top">
-              <strong>{{ isEn ? u.themeEn : u.themeZh }}</strong>
-              <span class="gr-badge-num">{{ u.avgClearedFloors }} {{ isEn ? 'F' : '层' }} · {{ u.dailyShards }} {{ isEn ? 'shards/d' : '碎片/天' }}</span>
-            </div>
-            <div class="gr-mon-row">
-              <button v-for="m in u.team" :key="m.id" type="button" class="gr-chip-mon" @click="openQuickDex(m.id)">
-                <img :src="spriteUrl(m.id)" :alt="m.nameZh" loading="lazy" />
-                <span>{{ monDisplayName(m.id, m.nameZh) }}</span>
+      <div v-show="previewExpanded" id="growth-preview-panels">
+        <div
+          id="growth-resource-panel"
+          class="gr-detail-panel"
+          role="tabpanel"
+          :aria-labelledby="`resource-tab-${baselineTab}`"
+        >
+          <template v-if="previewExpanded">
+            <div ref="resourceControls" class="gr-stage-controls">
+              <button
+                ref="resourceTrigger"
+                type="button"
+                role="combobox"
+                class="gr-stage-trigger"
+                :aria-labelledby="`resource-tab-${baselineTab} growth-current-resource`"
+                aria-controls="growth-resource-menu"
+                :aria-expanded="resourceMenuOpen"
+                :aria-activedescendant="resourceMenuOpen ? `growth-resource-option-${highlightedResourceIndex}` : undefined"
+                @click="resourcePicker.toggle"
+                @keydown="resourcePicker.onKeydown"
+                @blur="resourcePicker.close"
+              >
+                <span id="growth-current-resource" class="gr-stage-trigger-text gr-resource-choice">
+                  <img v-if="activeResource.bossId" :src="spriteUrl(activeResource.bossId)" alt="" />
+                  <strong v-if="baselineTab !== 'candy'">{{ activeResource.label }}</strong>
+                  <span
+                    v-for="type in activeResource.types"
+                    :key="type"
+                    class="pc-type-pill"
+                    :data-type="type"
+                    :style="{ backgroundColor: typeMap[type].color, color: getTypeTextColor(type) }"
+                  >{{ typeName(type) }}</span>
+                  <span class="gr-resource-summary">{{ activeResource.summary }}</span>
+                  <span v-if="activeResource.updated" class="gr-upd-pill">{{ isEn ? 'Updated' : '已换队' }}</span>
+                </span>
+                <svg class="gr-stage-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
               </button>
+              <ul
+                v-show="resourceMenuOpen"
+                id="growth-resource-menu"
+                ref="resourceMenu"
+                class="gr-stage-menu"
+                role="listbox"
+                :aria-labelledby="`resource-tab-${baselineTab}`"
+              >
+                <li
+                  v-for="(option, index) in resourceOptions"
+                  :id="`growth-resource-option-${index}`"
+                  :key="option.key"
+                  class="gr-stage-option"
+                  role="option"
+                  :aria-selected="activeResource.key === option.key"
+                  :class="{ 'is-highlighted': highlightedResourceIndex === index }"
+                  @mousedown.prevent
+                  @click="resourcePicker.choose(index)"
+                >
+                  <span class="gr-stage-check" aria-hidden="true">{{ activeResource.key === option.key ? '✓' : '' }}</span>
+                  <span class="gr-resource-choice">
+                    <img v-if="option.bossId" :src="spriteUrl(option.bossId)" alt="" loading="lazy" />
+                    <strong v-if="baselineTab !== 'candy'">{{ option.label }}</strong>
+                    <span
+                      v-for="type in option.types"
+                      :key="type"
+                      class="pc-type-pill"
+                      :data-type="type"
+                      :style="{ backgroundColor: typeMap[type].color, color: getTypeTextColor(type) }"
+                    >{{ typeName(type) }}</span>
+                    <span class="gr-resource-summary">{{ option.summary }}</span>
+                  </span>
+                  <span v-if="option.updated" class="gr-upd-pill">{{ isEn ? 'Updated' : '已换队' }}</span>
+                </li>
+              </ul>
             </div>
-          </div>
-        </div>
-      </div>
 
-      <div v-else-if="baselineTab === 'candy'" class="gr-detail-panel">
-        <div class="gr-candy-table">
-          <div v-for="c in data.baseline.candyDetails" :key="c.type" class="gr-candy-row">
-            <span class="gr-candy-type">{{ typeName(c.type) }}</span>
-            <span class="gr-candy-flr">{{ c.avgFloors }} {{ isEn ? 'F' : '层' }}</span>
-            <span class="gr-candy-xp">{{ formatXp(c.dailyXp) }} XP</span>
-            <div class="gr-candy-team">
-              <button v-for="m in c.team" :key="m.id" type="button" class="gr-chip-mon sm" @click="openQuickDex(m.id)">
-                <img :src="spriteUrl(m.id)" :alt="m.nameZh" loading="lazy" />
-                <span>{{ monDisplayName(m.id, m.nameZh) }}</span>
-              </button>
+            <div :key="activeResource.key" class="gr-mini-card" :class="{ 'gr-card-updated': activeResource.updated }">
+              <div v-if="activeResource.bossId" class="gr-mini-top">
+                <button type="button" class="gr-boss-link" @click="openQuickDex(activeResource.bossId)">
+                  <img :src="spriteUrl(activeResource.bossId)" alt="" />
+                  <strong>{{ activeResource.label }}</strong>
+                </button>
+                <span class="gr-st-pill" :class="activeResource.bossStatus">{{ activeResource.summary }}</span>
+                <span class="gr-mini-meta">{{ activeResource.loot }}</span>
+              </div>
+              <div :class="{ 'gr-cavern-teams': baselineTab === 'ug' }">
+                <div
+                  v-for="(team, index) in activeResource.teams"
+                  :key="index"
+                  :class="{ 'gr-cavern-slot': baselineTab === 'ug', 'is-slot-updated': team.updated }"
+                >
+                  <div v-if="team.detail" class="gr-slot-meta">
+                    <span class="gr-slot-label">{{ isEn ? `Team ${index + 1}` : (index === 0 ? '一队' : '二队') }}</span>
+                    <span class="gr-slot-stat">{{ team.detail }}</span>
+                  </div>
+                  <div class="gr-team-grid" :class="`gr-team-grid-${baselineTab}`">
+                    <button
+                      v-for="member in team.team"
+                      :key="member.id"
+                      type="button"
+                      class="gr-mon-card"
+                      :class="{ 'gr-arrival': member.isNew }"
+                      @click="openQuickDex(member.id)"
+                    >
+                      <span class="gr-mon-sprite">
+                        <img :src="spriteUrl(member.id)" alt="" loading="lazy" />
+                      </span>
+                      <strong class="gr-mon-name">{{ monDisplayName(member.id, member.nameZh) }}</strong>
+                      <span class="gr-mon-tags">
+                        <span v-for="tag in member.training" :key="tag" class="gr-mon-tag">{{ tag }}</span>
+                        <span v-if="member.isNew" class="gr-new-tag">{{ isEn ? 'New' : '新' }}</span>
+                      </span>
+                    </button>
+                  </div>
+                  <div v-if="team.updated" class="gr-replaced-line">
+                    <span v-if="team.replaced.length">{{ isEn ? 'Replaced:' : '换下：' }} {{ team.replaced.map(id => monDisplayName(id)).join(isEn ? ', ' : '、') }}</span>
+                    <span v-if="team.unlockedBy" class="gr-unlock-tag">
+                      {{ isEn ? `After unlocking ${monDisplayName(team.unlockedBy)}` : `解锁 ${monDisplayName(team.unlockedBy)} 触发` }}
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      </div>
-
-      <div v-else-if="baselineTab === 'bloc'" class="gr-detail-panel">
-        <div class="gr-bloc-grid">
-          <div v-for="b in data.baseline.blocDetails" :key="b.bossId" class="gr-mini-card">
-            <div class="gr-mini-top">
-              <button type="button" class="gr-boss-link" @click="openQuickDex(b.bossId)">
-                <img :src="spriteUrl(b.bossId)" :alt="b.nameZh" loading="lazy" />
-                <strong>{{ monDisplayName(b.bossId, b.nameZh) }}</strong>
-              </button>
-              <span class="gr-st-pill" :class="b.status">
-                {{ isEn ? 'Stage 5 · weekday / weekend' : '第 5 段 · 工作日 / 周末' }} {{ b.weekdayR5Pct }}% / {{ b.weekendR5Pct }}%
-              </span>
-            </div>
-            <div class="gr-mini-meta">
-              {{ isEn ? `Cubes ${b.avgCubesPerDay}/d · Rainbow ${b.avgRainbowPerDay}/d` : `单色 ${b.avgCubesPerDay}/天 · 彩虹 ${b.avgRainbowPerDay}/天` }}
-            </div>
-          </div>
+          </template>
         </div>
       </div>
     </section>
 
-    <!-- 2. 四轨横向目标顺序流 -->
     <section class="gr-card">
-      <div class="gr-flow-head">
-        <div>
-          <h2 class="gr-title">
-            {{ isEn ? 'Training order' : '养成顺序' }}
-          </h2>
-          <p class="gr-sub">
-            {{
-              isEn
-                ? 'Follow each row from left to right. Open a Taste before feeding matching cubes.'
-                : '每条线从左往右看。先用彩虹方块开口味，再喂单色方块。'
-            }}
-          </p>
-        </div>
+      <div class="gr-section-head">
+        <h2 class="gr-title">
+          {{ isEn ? 'Training Order' : '养成顺序' }}
+          <span class="gr-title-context">· {{ activeStageLabel }}</span>
+        </h2>
         <div class="gr-nav-btns">
-          <button type="button" class="gr-step-btn" @click="scrollStep(-1)">‹ {{ isEn ? 'Prev' : '前一段' }}</button>
-          <button type="button" class="gr-step-btn" @click="scrollStep(1)">{{ isEn ? 'Next' : '下一段' }} ›</button>
+          <button
+            type="button"
+            class="gr-step-btn"
+            :aria-label="isEn ? 'Scroll left' : '向左滚动'"
+            :disabled="!canScrollLeft"
+            @click="scrollStep(-1)"
+          >‹</button>
+          <button
+            type="button"
+            class="gr-step-btn"
+            :aria-label="isEn ? 'Scroll right' : '向右滚动'"
+            :disabled="!canScrollRight"
+            @click="scrollStep(1)"
+          >›</button>
         </div>
       </div>
 
-      <!-- 重大质变里程碑快跳 + 跨线选中摘要 -->
-      <div class="gr-toolbar">
-        <details>
-          <summary>{{ isEn ? 'Training and drop assumptions' : '养成和掉落怎么算' }}</summary>
-          <p>{{ isEn ? 'Rolling the specified Favorite and Disliked stats together costs 19.2 Rainbow blocks on average. Stop as soon as both match.' : '同时抽中指定的喜欢和嫌弃属性，平均消耗 19.2 颗彩虹方块。两项都对即可停手。' }}</p>
-          <p>{{ isEn ? 'The route assumes each rank is trained back to Lv.100 before battle. Weekday flavors are equally weighted; weekend drops count twice per week.' : '模拟按每次进阶后练回 100 级出战。工作日五种口味等权，周末掉落按每周两天加权。' }}</p>
-        </details>
-        <div v-for="form in openingForms" :key="form" class="gr-trace-bar">
-          <strong>{{ isEn ? 'Starting form' : '开局形态' }}</strong>
-          <span>{{ monDisplayName(form, '') }}</span>
-        </div>
-        <h3 id="progress" class="gr-index-title">{{ isEn ? 'Find your progress' : '定位进度' }}</h3>
-        <div class="gr-ms-bar" role="group" aria-labelledby="progress">
-          <button v-for="point in checkpoints" :key="point.number" type="button" class="gr-ms-pill" :class="{ 'gr-form-pill': point.isForm }" :title="point.isForm ? challengeLabel(point.id) : undefined" @click="jumpToStep(point.node)">
-            <span>{{ checkpointLabel(point.number) }}</span>
-            <strong>{{ point.isForm ? (isEn ? `Unlock ${monDisplayName(point.id, '')}` : `解锁 ${monDisplayName(point.id, '')}`) : `${monDisplayName(point.id, '')} R5` }}</strong>
-          </button>
-        </div>
+      <div v-if="stageClearTeams.length" class="gr-stage-goal">
+        <section
+          v-for="{ clear, team, tasteNotes } in stageClearTeams"
+          :id="`growth-clear-${clear.id}`"
+          :key="clear.id"
+          :aria-labelledby="`growth-clear-title-${clear.id}`"
+          class="gr-clear-team gr-stage-clear"
+          tabindex="-1"
+        >
+          <div class="gr-clear-head">
+            <h3 :id="`growth-clear-title-${clear.id}`">{{ challengeLabel(clear.id) }}</h3>
+            <span class="gr-win-rate">{{ verifiedWinRate(clear) }}</span>
+            <span
+              v-for="bossId in viewedStage?.r5BossIds"
+              :key="bossId"
+              class="gr-st-pill steady"
+            >{{ monDisplayName(bossId) }} R5</span>
+          </div>
+          <div class="gr-team-grid gr-team-grid-six">
+            <button
+              v-for="member in team"
+              :key="member.id"
+              type="button"
+              class="gr-mon-card"
+              @click="openQuickDex(member.id)"
+            >
+              <span class="gr-mon-sprite"><img :src="spriteUrl(member.id)" alt="" loading="lazy" /></span>
+              <strong class="gr-mon-name">{{ monDisplayName(member.id) }}</strong>
+              <span class="gr-mon-tags">
+                <span v-for="tag in member.training" :key="tag" class="gr-mon-tag">{{ tag }}</span>
+              </span>
+            </button>
+          </div>
+          <p v-for="note in tasteNotes" :key="note" class="gr-clear-note">{{ note }}</p>
+        </section>
+      </div>
 
-        <div v-if="highlightedMonSummary" class="gr-trace-bar">
-          <span class="gr-trace-title">
-            {{ isEn ? 'Tracing:' : '当前追踪：' }} <strong>{{ highlightedMonSummary.name }}</strong>
+      <div v-if="highlightedMonSummary" class="gr-trace-bar">
+        <span class="gr-trace-title">
+          {{ isEn ? 'Selected:' : '当前选中：' }} <strong>{{ highlightedMonSummary.name }}</strong>
+        </span>
+        <span v-if="selectedStep">{{ stepLabel(selectedStep) }} · {{ formatActionShort(selectedStep) }}</span>
+        <span class="gr-trace-chip">💎 {{ highlightedMonSummary.gemText }}</span>
+        <span class="gr-trace-chip">🌈 {{ highlightedMonSummary.openText }}</span>
+        <span class="gr-trace-chip">🧊 {{ highlightedMonSummary.cubeText }}</span>
+        <button type="button" class="gr-sync-jump" @click="scrollToYields">
+          ↑ {{ isEn ? 'View Yields' : '查看收益' }}
+        </button>
+        <button type="button" class="gr-clear-btn" @click="clearStep">
+          ✕ {{ isEn ? 'Clear node' : '取消单点选中' }}
+        </button>
+        <div v-if="selectedGates.length" class="gr-mon-row gr-trace-gates">
+          <span v-for="form in selectedGates" :key="form" class="gr-challenge-pill">
+            {{ challengeLabel(form) }}
           </span>
-          <template v-if="selectedStep">
-            <span>{{ stepLabel(selectedStep) }} · {{ formatActionShort(selectedStep) }}</span>
-            <span v-for="form in selectedStep.eliteUses" :key="form">{{ challengeLabel(form) }}</span>
-          </template>
-          <span class="gr-trace-chip">💎 {{ highlightedMonSummary.gemText }}</span>
-          <span class="gr-trace-chip">🌈 {{ highlightedMonSummary.openText }}</span>
-          <span class="gr-trace-chip">🧊 {{ highlightedMonSummary.cubeText }}</span>
-          <button type="button" class="gr-clear-btn" @click="selectedMonId = null">✕ {{ isEn ? 'Clear' : '取消追踪' }}</button>
         </div>
       </div>
 
-      <!-- 横向四轨滚动画布（支持边缘渐隐提示 + 按住拖拽滚动） -->
       <div class="gr-scroll-frame" :class="{ 'fade-left': canScrollLeft, 'fade-right': canScrollRight }">
         <div
           ref="scrollEl"
@@ -437,22 +1371,23 @@ const colMarkers = computed(() => {
           @mousedown="onTrackPointerDown"
           @mousemove="onTrackPointerMove"
         >
-          <div class="gr-grid" :style="{ '--cols': data.grid.totalCols }">
-            <!-- 顶部轻量步序刻度 -->
+          <div
+            class="gr-grid"
+            :style="{ '--cols': trackLayout.colCount, '--rows': trackLayout.tracks.length }"
+          >
             <div class="gr-sticky-cell gr-corner">
               {{ isEn ? 'Tracks \\ Order →' : '资源线 \\ 先后次序 →' }}
             </div>
             <div
-              v-for="c in colMarkers"
-              :key="'h_' + c"
+              v-for="colIdx in trackLayout.colCount"
+              :key="colIdx"
               class="gr-col-hd"
-              :style="{ gridColumn: c + 1, gridRow: 1 }"
+              :style="{ gridColumn: colIdx + 1, gridRow: 1 }"
             >
-              {{ c === 1 || c % 5 === 0 ? `#${c}` : '·' }}
+              {{ colIdx === 1 || colIdx % 5 === 0 ? `#${colIdx}` : '·' }}
             </div>
 
-            <!-- 4 条并行轨道 -->
-            <template v-for="(tr, rIdx) in trackConfigs" :key="tr.key">
+            <template v-for="(tr, rIdx) in trackLayout.tracks" :key="tr.key">
               <div
                 class="gr-sticky-cell gr-rail-head"
                 :class="'track-' + tr.key"
@@ -462,14 +1397,12 @@ const colMarkers = computed(() => {
                 <div class="gr-rail-sub">{{ tr.sub }}</div>
               </div>
 
-              <!-- 轨道底线背景条 -->
               <div
                 class="gr-rail-bg"
                 :class="'track-' + tr.key"
-                :style="{ gridColumn: `2 / ${data.grid.totalCols + 2}`, gridRow: rIdx + 2 }"
+                :style="{ gridColumn: `2 / ${tr.railEnd + 2}`, gridRow: rIdx + 2 }"
               />
 
-              <!-- 各目标卡片 -->
               <div
                 v-for="node in tr.nodes"
                 :key="node.uid"
@@ -481,36 +1414,51 @@ const colMarkers = computed(() => {
                     'is-match': activeHighlightId === node.id,
                     'is-dim': activeHighlightId !== null && activeHighlightId !== node.id,
                     'has-ms': node.milestones.length > 0 || node.clears.length > 0,
-                    'is-selected': selectedMonId !== null && selectedStep?.uid === node.uid
+                    'is-selected': selectedStep?.uid === node.uid
                   }
                 ]"
-                :style="{ gridColumn: node.col + 1, gridRow: rIdx + 2 }"
+                :style="{ gridColumn: (trackLayout.localCols.get(node.uid) ?? 1) + 1, gridRow: rIdx + 2 }"
                 @mouseenter="hoveredMonId = node.id"
                 @mouseleave="hoveredMonId = null"
-                role="button" tabindex="0"
-                @keydown.enter.self="selectStep(node)" @keydown.space.self.prevent="selectStep(node)"
                 @click="onNodeClick(node)"
               >
                 <div class="gr-node-top">
                   <span class="gr-seq">{{ node.seq }}</span>
                   <img
                     :src="spriteUrl(node.id)"
-                    :alt="node.nameZh"
+                    :alt="monDisplayName(node.id, node.nameZh)"
                     class="gr-sprite"
                     loading="lazy"
                     draggable="false"
                     @click.stop="openQuickDex(node.id)"
                   />
                 </div>
-                <div class="gr-node-name" :title="monDisplayName(node.id, node.nameZh)">
+                <button
+                  type="button"
+                  class="gr-node-name"
+                  :title="monDisplayName(node.id, node.nameZh)"
+                  @click.stop="$event.detail ? onNodeClick(node) : selectStep(node)"
+                >
                   {{ monDisplayName(node.id, node.nameZh) }}
-                </div>
+                </button>
                 <div class="gr-node-act">{{ formatActionShort(node) }}</div>
                 <div class="gr-purposes">
                   <span v-for="mode in node.benefits" :key="mode" class="gr-purpose" :class="`gr-purpose-${mode}`">{{ benefitLabel(mode) }}</span>
-                  <span v-if="node.eliteUses.length" class="gr-purpose gr-purpose-elite" :title="node.eliteUses.map(challengeLabel).join(' / ')">{{ isEn ? 'Elite' : '精英挑战' }}</span>
+                  <span
+                    v-for="form in node.eliteUses"
+                    :key="form"
+                    class="gr-purpose gr-purpose-elite"
+                    :title="challengeLabel(form)"
+                  >{{ monDisplayName(form) }}</span>
                 </div>
-                <span v-for="form in node.clears" :key="form" class="gr-ms-tag">{{ checkpointLabel(formNumbers.get(form)!) }}</span>
+                <button
+                  v-for="form in node.clears"
+                  :key="form"
+                  type="button"
+                  class="gr-ms-tag gr-ms-button"
+                  :aria-label="`${clearLabel(form)} · ${challengeLabel(form)}`"
+                  @click.stop="focusStageClear(form)"
+                >{{ clearLabel(form) }}</button>
                 <div v-for="ms in node.milestones" :key="ms.bossId" class="gr-ms-tag">
                   {{ checkpointLabel(ms.number) }}
                 </div>
@@ -520,55 +1468,36 @@ const colMarkers = computed(() => {
         </div>
       </div>
     </section>
-
-    <section class="gr-card">
-      <div class="gr-card-head">
-        <div>
-          <h2 class="gr-title">
-            {{ isEn ? 'Dungeon teams after unlocking a form' : '解锁形态后可换用的副本队伍' }}
-          </h2>
-          <a :href="withBase(localePath('/guide/legendary-route'))">{{ isEn ? 'Acquisition order for other Legendaries →' : '其他传说宝可梦的获取顺序 → 从零神兽' }}</a>
-        </div>
-      </div>
-
-      <div class="gr-elite-grid">
-          <details v-for="entry in growthRouteData.clears.filter(clear => clear.squads.length)" :key="entry.id" class="gr-elite-card">
-            <summary>{{ entry.opening ? (isEn ? 'Start' : '开局') : checkpointLabel(entry.number!) }} · {{ monDisplayName(entry.id, '') }}</summary>
-            <p v-for="squad in entry.squads" :key="squad.bucket + squad.ids.join(',')">
-              <strong>{{ dungeonLabel(squad.bucket) }}</strong><br>
-              {{ squad.ids.map((id: number) => monDisplayName(id, '')).join(' / ') }}
-            </p>
-          </details>
-      </div>
-      <p v-for="entry in growthRouteData.clears.filter(clear => !clear.squads.length)" :key="entry.id" class="gr-sub">
-        {{ monDisplayName(entry.id, '') }} · {{ isEn ? 'No dungeon gain at unlock' : '首通时无副本增益' }}<template v-if="entry.prerequisiteFor"> · {{ isEn ? 'Required for' : '下一形态' }} {{ monDisplayName(entry.prerequisiteFor, '') }}</template>
-      </p>
-      <p v-if="collectionDrives.length" class="gr-sub">
-        {{ isEn ? 'Optional drive collection' : '可选卡带收集' }} · {{ collectionDrives.map(form => monDisplayName(form.id, form.nameZh)).join(' → ') }}
-      </p>
-    </section>
   </div>
 </template>
 
 <style scoped>
-.gr-scope {
+.gr-eligibility {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px 16px;
-  padding: 12px 16px;
+  gap: 4px 16px;
+  padding: 8px 12px;
   background: var(--vp-c-brand-soft);
-  border: 1px solid color-mix(in srgb, var(--vp-c-brand-1) 24%, transparent);
-  border-inline-start: 4px solid var(--vp-c-brand-1);
   border-radius: var(--pc-r-md);
-  font-size: var(--pc-fs-md);
+  font-size: var(--pc-fs-sm);
+}
+
+.gr-related-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  font-size: var(--pc-fs-xs);
 }
 
 .gr-wrap {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
   margin-top: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .gr-card {
@@ -577,14 +1506,18 @@ const colMarkers = computed(() => {
   border-radius: var(--pc-r-lg);
   box-shadow: var(--pc-shadow-xs);
   padding: 18px 20px;
+  min-width: 0;
 }
 
-.gr-card-head,
-.gr-flow-head {
+.gr-base-card {
+  scroll-margin-top: calc(var(--vp-nav-height) + 24px);
+}
+
+.gr-section-head {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 14px 16px;
+  align-items: center;
+  gap: 6px 12px;
   flex-wrap: wrap;
 }
 
@@ -598,37 +1531,267 @@ const colMarkers = computed(() => {
   color: var(--vp-c-text-1);
 }
 
-.gr-sub {
-  margin: 4px 0 0;
+.gr-title-context {
   font-size: var(--pc-fs-sm);
+  font-weight: 600;
   color: var(--pc-muted);
-  line-height: 1.55;
 }
 
-.gr-step-btn {
-  height: 32px;
-  padding: 0 12px;
-  border-radius: var(--pc-r-md);
+.gr-card.gr-stage-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  padding-block: 10px;
+}
+
+.gr-stage-heading {
+  flex: none;
+  font-size: var(--pc-fs-md) !important;
+}
+
+.gr-stage-controls {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gr-stage-controls > .gr-clear-btn {
+  flex: none;
+  margin: 0;
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+
+.gr-stage-trigger {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 9px;
   border: 1px solid var(--pc-border);
+  border-radius: var(--pc-r-md);
   background: var(--pc-surface);
   color: var(--vp-c-text-1);
   font-size: var(--pc-fs-sm);
-  font-weight: 600;
+  line-height: 1.35;
+  text-align: start;
   cursor: pointer;
-  box-shadow: var(--pc-shadow-xs);
-  transition: border-color 0.16s var(--pc-ease), color 0.16s var(--pc-ease), background-color 0.16s var(--pc-ease);
 }
 
-.gr-step-btn:hover {
+.gr-stage-trigger:hover,
+.gr-stage-trigger[aria-expanded='true'] {
   border-color: var(--vp-c-brand-1);
+}
+
+.gr-stage-trigger:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+.gr-stage-trigger-text {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  min-width: 0;
+}
+
+.gr-stage-chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--pc-muted);
+  transition: transform 0.16s var(--pc-ease);
+}
+
+.gr-stage-trigger[aria-expanded='true'] .gr-stage-chevron {
+  transform: rotate(180deg);
+}
+
+.gr-wrap .gr-stage-menu {
+  position: absolute;
+  z-index: 10;
+  inset-block-start: calc(100% + 4px);
+  inset-inline: 0;
+  max-height: min(21rem, 50vh);
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-r-md);
+  background: var(--pc-surface);
+  box-shadow: var(--pc-shadow-md);
+  list-style: none;
+}
+
+.gr-stage-menu > .gr-stage-option {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin: 0;
+  padding: 5px 7px;
+  border-radius: var(--pc-r-sm);
+  font-size: var(--pc-fs-sm);
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.gr-stage-option:hover,
+.gr-stage-option.is-highlighted {
+  background: var(--vp-c-bg-soft);
+  box-shadow: inset 0 0 0 1px var(--pc-border-strong);
+}
+
+.gr-stage-option[aria-selected='true'] {
+  background: var(--vp-c-brand-soft);
   color: var(--vp-c-brand-1);
+}
+
+.gr-stage-check {
+  font-weight: 700;
+  text-align: center;
+}
+
+.gr-stage-name {
+  min-width: 0;
+}
+
+.gr-stage-status {
+  font-size: var(--pc-fs-xs);
+  color: var(--pc-muted);
+  white-space: nowrap;
+}
+
+.gr-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-r-md);
+  background: var(--vp-c-bg-soft);
+}
+
+.gr-preview-bar .gr-preview-label {
+  margin: 0;
+  font-size: var(--pc-fs-md);
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+}
+
+.gr-preview-toggle,
+.gr-opening-toggle {
+  padding: 5px 10px;
+  border: 1px solid var(--pc-border-strong);
+  border-radius: var(--pc-r-md);
+  background: var(--pc-surface);
+  color: var(--vp-c-text-1);
+  font-size: var(--pc-fs-sm);
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.gr-preview-toggle {
+  margin-inline-start: auto;
+}
+
+.gr-opening-toggle {
+  padding: 2px 7px;
+  font-size: var(--pc-fs-xs);
+}
+
+.gr-preview-toggle:hover,
+.gr-opening-toggle:hover,
+.gr-boss-link:hover {
+  color: var(--vp-c-brand-1);
+}
+
+.gr-preview-toggle:hover,
+.gr-opening-toggle:hover {
+  border-color: var(--vp-c-brand-1);
+}
+
+.gr-preview-toggle:focus-visible,
+.gr-opening-toggle:focus-visible,
+.gr-mon-card:focus-visible,
+.gr-boss-link:focus-visible,
+.gr-node-name:focus-visible,
+.gr-ms-button:focus-visible,
+.gr-stage-clear:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+.gr-resource-tabs {
+  max-width: 100%;
+}
+
+.gr-resource-tabs .pc-seg-btn {
+  height: auto;
+  min-height: 30px;
+  padding: 4px 8px;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.gr-resource-tabs .pc-seg-btn.active {
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+}
+
+.gr-resource-tabs .pc-seg-btn:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -2px;
+}
+
+.gr-tab-update {
+  display: inline-block;
+  margin-inline-start: 3px;
+  padding: 1px 4px;
+  border-radius: var(--pc-r-pill);
+  background: var(--pc-ok-bg);
+  color: var(--pc-ok);
+  font-size: var(--pc-fs-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .gr-resource-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .gr-resource-tabs .pc-seg-btn {
+    padding-inline: 3px;
+    font-size: 11px;
+    overflow-wrap: normal;
+  }
+
+  .gr-resource-tab-name,
+  .gr-resource-tab-meta {
+    display: block;
+  }
 }
 
 .gr-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 14px;
+  gap: 10px;
+  margin-top: 12px;
 }
 
 @media (max-width: 900px) {
@@ -638,11 +1801,14 @@ const colMarkers = computed(() => {
 }
 
 .gr-kpi {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   background: var(--pc-surface);
   border: 1px solid var(--pc-border);
   border-radius: var(--pc-r-md);
   box-shadow: var(--pc-shadow-xs);
-  padding: 12px 14px;
+  padding: 10px 14px;
 }
 
 .gr-kpi-lbl {
@@ -652,68 +1818,161 @@ const colMarkers = computed(() => {
 }
 
 .gr-kpi-val {
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 800;
   color: var(--vp-c-text-1);
-  margin: 4px 0 3px;
-  line-height: 1.2;
+  margin: 4px 0 0;
+  line-height: 1.25;
   font-variant-numeric: tabular-nums;
 }
 
-.gr-kpi-note {
+.gr-kpi-delta {
+  display: inline-block;
   font-size: var(--pc-fs-xs);
-  color: var(--vp-c-text-3);
-  line-height: 1.4;
+  font-weight: 700;
+  color: var(--pc-ok);
+  margin-left: 4px;
 }
 
 .gr-detail-panel {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--pc-border);
+  margin-top: 10px;
 }
 
-.gr-detail-grid,
-.gr-bloc-grid {
+.gr-resource-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 3px 6px;
+}
+
+.gr-resource-choice img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.gr-resource-summary {
+  color: var(--pc-muted);
+  font-size: var(--pc-fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.gr-cavern-teams {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
-@media (max-width: 960px) {
-  .gr-detail-grid,
-  .gr-bloc-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.gr-cavern-slot {
+  padding: 8px;
+  border-radius: var(--pc-r-md);
+  background: var(--vp-c-bg-soft);
+  border: 1px solid color-mix(in srgb, var(--pc-border) 70%, transparent);
+}
+
+.gr-cavern-slot.is-slot-updated {
+  border-color: color-mix(in srgb, var(--pc-ok) 50%, var(--pc-border));
+  background: color-mix(in srgb, var(--pc-ok-bg) 35%, var(--vp-c-bg-soft));
+}
+
+.gr-slot-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: var(--pc-fs-xs);
+}
+
+.gr-slot-label {
+  font-weight: 700;
+  color: var(--vp-c-text-2);
+}
+
+.gr-slot-stat {
+  font-weight: 600;
+  color: var(--vp-c-brand-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.gr-team-grid {
+  display: grid;
+  gap: 10px;
+}
+
+.gr-team-grid-ug {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.gr-team-grid-candy,
+.gr-team-grid-six {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.gr-team-grid-bloc {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+@media (max-width: 1100px) {
+  .gr-cavern-teams {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gr-team-grid-candy,
+  .gr-team-grid-six {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .gr-team-grid-bloc {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 600px) {
-  .gr-detail-grid,
-  .gr-bloc-grid {
-    grid-template-columns: 1fr;
+@media (max-width: 750px) {
+  .gr-team-grid-bloc {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 540px) {
+  .gr-team-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 }
 
 .gr-mini-card {
+  margin-top: 8px;
   background: var(--pc-surface);
   border: 1px solid var(--pc-border);
   border-radius: var(--pc-r-md);
   padding: 10px 12px;
 }
 
+.gr-card-updated {
+  border-color: color-mix(in srgb, var(--pc-ok) 50%, var(--pc-border));
+  background: color-mix(in srgb, var(--pc-ok-bg) 30%, var(--pc-surface));
+}
+
 .gr-mini-top {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 6px;
+  gap: 4px 8px;
+  margin-bottom: 10px;
   font-size: var(--pc-fs-sm);
 }
 
-.gr-badge-num {
-  font-size: var(--pc-fs-xs);
-  color: var(--vp-c-brand-1);
+.gr-upd-pill {
+  padding: 1px 7px;
+  border-radius: var(--pc-r-pill);
+  background: var(--pc-ok-bg);
+  color: var(--pc-ok);
+  font-size: 11px;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .gr-mon-row {
@@ -722,81 +1981,94 @@ const colMarkers = computed(() => {
   gap: 5px;
 }
 
-.gr-chip-mon {
-  display: inline-flex;
+.gr-mon-card {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 5px;
-  padding: 2px 8px 2px 5px;
-  border-radius: var(--pc-r-sm);
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 5px;
+  border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg-soft);
+  background: var(--pc-card-bg);
   color: var(--vp-c-text-1);
-  font-size: var(--pc-fs-xs);
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.16s var(--pc-ease), color 0.16s var(--pc-ease);
+  line-height: 1.25;
+  text-align: center;
+  transition: background 0.16s var(--pc-ease), border-color 0.16s var(--pc-ease), box-shadow 0.16s var(--pc-ease);
 }
 
-.gr-chip-mon:hover {
+.gr-mon-card:hover {
+  background: var(--vp-c-bg-soft);
   border-color: var(--vp-c-brand-1);
+  box-shadow: var(--pc-shadow-xs);
   color: var(--vp-c-brand-1);
 }
 
-.gr-chip-mon img {
-  width: 22px;
-  height: 22px;
+.gr-mon-sprite {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--pc-r-md);
+  background: color-mix(in srgb, var(--vp-c-text-2) 7%, var(--vp-c-bg-soft));
+}
+
+.gr-mon-sprite img {
+  width: 54px;
+  height: 54px;
   object-fit: contain;
   image-rendering: pixelated;
 }
 
-.gr-candy-table {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+.gr-mon-name {
+  font-size: 13px;
+  font-weight: 700;
 }
 
-@media (max-width: 900px) {
-  .gr-candy-table {
-    grid-template-columns: 1fr;
-  }
-}
-
-.gr-candy-row {
+.gr-mon-tags {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  background: var(--pc-surface);
-  border: 1px solid var(--pc-border);
-  border-radius: var(--pc-r-md);
   flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  margin-top: auto;
 }
 
-.gr-candy-type {
-  font-weight: 700;
-  font-size: var(--pc-fs-sm);
-  min-width: 44px;
+.gr-mon-card.gr-arrival {
+  border-color: var(--pc-ok);
+  background: color-mix(in srgb, var(--pc-ok-bg) 45%, var(--pc-card-bg));
 }
 
-.gr-candy-flr {
+.gr-mon-tag,
+.gr-new-tag {
+  padding: 2px 6px;
+  border-radius: var(--pc-r-pill);
+  font-size: 11px;
   font-weight: 700;
+}
+
+.gr-mon-tag {
+  background: var(--vp-c-brand-soft);
   color: var(--vp-c-brand-1);
-  font-size: var(--pc-fs-sm);
-  min-width: 52px;
   font-variant-numeric: tabular-nums;
 }
 
-.gr-candy-xp {
+.gr-new-tag {
+  background: var(--pc-ok-bg);
+  color: var(--pc-ok);
+}
+
+.gr-replaced-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  width: 100%;
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--pc-border);
   font-size: var(--pc-fs-xs);
   color: var(--pc-muted);
-  min-width: 72px;
-  font-variant-numeric: tabular-nums;
-}
-
-.gr-candy-team {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
 }
 
 .gr-boss-link {
@@ -812,15 +2084,10 @@ const colMarkers = computed(() => {
   min-width: 0;
 }
 
-.gr-boss-link strong {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .gr-boss-link img {
-  width: 28px;
-  height: 28px;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
   object-fit: contain;
   image-rendering: pixelated;
 }
@@ -858,76 +2125,98 @@ const colMarkers = computed(() => {
 .gr-nav-btns {
   display: flex;
   gap: 6px;
+  flex-wrap: wrap;
 }
 
-.gr-toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.gr-toolbar details {
-  font-size: var(--pc-fs-sm);
-  color: var(--pc-muted);
-}
-
-.gr-toolbar details summary {
-  cursor: pointer;
-  font-weight: 600;
+.gr-step-btn {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: var(--pc-r-md);
+  border: 1px solid var(--pc-border);
+  background: var(--pc-surface);
   color: var(--vp-c-text-1);
-  user-select: none;
+  font-size: var(--pc-fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--pc-shadow-xs);
+  transition: border-color 0.16s var(--pc-ease), color 0.16s var(--pc-ease);
 }
 
-.gr-ms-bar,
+.gr-step-btn:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
+
+.gr-stage-goal {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.gr-clear-team {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-r-md);
+  background: var(--pc-surface);
+}
+
+.gr-opening-clear {
+  flex: 1 1 100%;
+  margin-top: 4px;
+}
+
+.gr-stage-clear {
+  scroll-margin-top: calc(var(--vp-nav-height) + 24px);
+}
+
+.gr-clear-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: 8px;
+}
+
+.gr-clear-head h3 {
+  margin: 0;
+  font-size: var(--pc-fs-sm);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.gr-win-rate {
+  padding: 2px 8px;
+  border-radius: var(--pc-r-pill);
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+  font-size: var(--pc-fs-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.gr-clear-team .gr-clear-note {
+  margin: 7px 0 0;
+  color: var(--pc-muted);
+  font-size: var(--pc-fs-xs);
+  line-height: 1.4;
+}
+
 .gr-trace-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 8px;
+  margin-top: 10px;
   padding: 9px 12px;
   border-radius: var(--pc-r-md);
+  border: 1px solid color-mix(in srgb, var(--vp-c-brand-1) 45%, var(--pc-border));
   background: var(--pc-surface);
-  border: 1px solid var(--pc-border);
   font-size: var(--pc-fs-sm);
 }
 
-.gr-index-title {
-  margin: 4px 0 0 !important;
-  font-size: var(--pc-fs-md) !important;
-  font-weight: 700 !important;
-  color: var(--vp-c-text-1) !important;
-  scroll-margin-top: calc(var(--vp-nav-height) + 48px);
-}
-
-.gr-ms-bar .gr-form-pill {
-  color: var(--vp-c-brand-1);
-  border-color: color-mix(in srgb, var(--vp-c-brand-1) 45%, var(--pc-border));
-  background: var(--vp-c-brand-soft);
-  text-decoration: none;
-}
-
-.gr-ms-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: var(--pc-r-pill);
-  border: 1px solid color-mix(in srgb, var(--pc-warn) 42%, var(--pc-border));
-  background: var(--pc-warn-bg);
-  color: var(--vp-c-text-1);
-  font-size: var(--pc-fs-xs);
-  cursor: pointer;
-  transition: background-color 0.16s var(--pc-ease), transform 0.16s var(--pc-ease);
-}
-
-.gr-ms-pill:hover {
-  transform: translateY(-1px);
-  border-color: var(--pc-warn);
-}
-
-.gr-ms-bar .gr-form-pill:hover {
-  border-color: var(--vp-c-brand-1);
+.gr-trace-gates {
+  flex-basis: 100%;
 }
 
 .gr-trace-chip {
@@ -956,8 +2245,39 @@ const colMarkers = computed(() => {
   color: var(--vp-c-brand-1);
 }
 
-/* 横向四轨滚动画布：边缘渐隐提示 + 按住拖拽滚动 */
+.gr-sync-jump {
+  padding: 3px 10px;
+  border-radius: var(--pc-r-pill);
+  border: 1px solid color-mix(in srgb, var(--pc-ok) 50%, var(--pc-border));
+  background: var(--pc-ok-bg);
+  color: var(--pc-ok);
+  font-size: var(--pc-fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gr-unlock-tag {
+  color: var(--vp-c-brand-1);
+  font-weight: 600;
+}
+
+.gr-challenge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: var(--pc-r-pill);
+  border: 1px solid color-mix(in srgb, var(--vp-c-brand-1) 45%, var(--pc-border));
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+  font-size: var(--pc-fs-xs);
+  font-weight: 700;
+}
+
+/* Horizontal track canvas */
 .gr-scroll-frame {
+  --rail: 132px;
+  --node-width: 136px;
   position: relative;
   margin-top: 12px;
   border: 1px solid var(--pc-border);
@@ -981,7 +2301,7 @@ const colMarkers = computed(() => {
 }
 
 .gr-scroll-frame::before {
-  left: 152px;
+  left: var(--rail);
   background: linear-gradient(to right, var(--pc-surface), transparent);
 }
 
@@ -990,10 +2310,7 @@ const colMarkers = computed(() => {
   background: linear-gradient(to left, var(--pc-surface), transparent);
 }
 
-.gr-scroll-frame.fade-left::before {
-  opacity: 1;
-}
-
+.gr-scroll-frame.fade-left::before,
 .gr-scroll-frame.fade-right::after {
   opacity: 1;
 }
@@ -1011,9 +2328,9 @@ const colMarkers = computed(() => {
 
 .gr-grid {
   display: grid;
-  grid-template-columns: 152px repeat(var(--cols), 162px);
-  grid-template-rows: 28px repeat(4, minmax(156px, auto));
-  column-gap: 10px;
+  grid-template-columns: var(--rail) repeat(var(--cols), var(--node-width));
+  grid-template-rows: auto repeat(var(--rows, 4), minmax(138px, auto));
+  column-gap: 8px;
   row-gap: 10px;
   padding: 10px 18px 12px 0;
   width: max-content;
@@ -1073,23 +2390,13 @@ const colMarkers = computed(() => {
   pointer-events: none;
 }
 
-.gr-rail-bg.track-gem {
-  background: rgba(59, 130, 246, 0.055);
-}
-.gr-rail-bg.track-rainbow {
-  background: rgba(245, 158, 11, 0.065);
-}
-.gr-rail-bg.track-spicy {
-  background: rgba(239, 68, 68, 0.055);
-}
-.gr-rail-bg.track-dry {
-  background: rgba(99, 102, 241, 0.055);
-}
+.gr-rail-bg.track-gem { background: rgba(59, 130, 246, 0.055); }
+.gr-rail-bg.track-rainbow { background: rgba(245, 158, 11, 0.065); }
+.gr-rail-bg.track-spicy { background: rgba(239, 68, 68, 0.055); }
+.gr-rail-bg.track-dry { background: rgba(99, 102, 241, 0.055); }
 
 .gr-node {
   position: relative;
-  scroll-margin-inline-start: 162px;
-  scroll-margin-block-start: calc(var(--vp-nav-height) + 48px);
   z-index: 2;
   background: var(--pc-surface);
   border: 1.5px solid var(--pc-border);
@@ -1105,18 +2412,10 @@ const colMarkers = computed(() => {
   transition: transform 0.16s var(--pc-ease), box-shadow 0.16s var(--pc-ease), opacity 0.16s var(--pc-ease), border-color 0.16s var(--pc-ease);
 }
 
-.gr-node.track-gem {
-  border-color: rgba(59, 130, 246, 0.36);
-}
-.gr-node.track-rainbow {
-  border-color: rgba(245, 158, 11, 0.44);
-}
-.gr-node.track-spicy {
-  border-color: rgba(239, 68, 68, 0.36);
-}
-.gr-node.track-dry {
-  border-color: rgba(99, 102, 241, 0.36);
-}
+.gr-node.track-gem { border-color: rgba(59, 130, 246, 0.36); }
+.gr-node.track-rainbow { border-color: rgba(245, 158, 11, 0.44); }
+.gr-node.track-spicy { border-color: rgba(239, 68, 68, 0.36); }
+.gr-node.track-dry { border-color: rgba(99, 102, 241, 0.36); }
 
 .gr-node:hover {
   transform: translateY(-2px);
@@ -1164,7 +2463,6 @@ const colMarkers = computed(() => {
   font-size: var(--pc-fs-xs);
   line-height: 1.35;
   font-weight: 600;
-  white-space: nowrap;
 }
 
 .gr-purpose-ug { color: var(--vp-c-indigo-1); background: var(--vp-c-indigo-soft); }
@@ -1205,11 +2503,9 @@ const colMarkers = computed(() => {
   font-weight: 700;
   color: var(--vp-c-text-1);
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   margin-top: 5px;
   line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .gr-node-act {
@@ -1237,32 +2533,23 @@ const colMarkers = computed(() => {
   word-break: break-word;
 }
 
-.gr-elite-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 14px;
+.gr-ms-button:hover {
+  background: var(--pc-warn);
+  color: #fff;
 }
 
-@media (max-width: 900px) {
-  .gr-elite-grid {
-    grid-template-columns: 1fr;
+@media (max-width: 540px) {
+  .gr-card {
+    padding: 12px;
   }
-}
 
-.gr-elite-card {
-  scroll-margin-top: calc(var(--vp-nav-height) + 48px);
-  background: var(--pc-surface);
-  border: 1px solid var(--pc-border);
-  border-radius: var(--pc-r-md);
-  padding: 12px 14px;
-  font-size: var(--pc-fs-sm);
-}
+  .gr-scroll-frame {
+    --rail: 94px;
+    --node-width: 118px;
+  }
 
-.gr-elite-card summary {
-  cursor: pointer;
-  font-weight: 700;
-  color: var(--vp-c-text-1);
-  user-select: none;
+  .gr-sticky-cell {
+    padding-inline: 6px;
+  }
 }
 </style>

@@ -1,0 +1,3875 @@
+{
+  "generatedAt": "2026-12-03T05:17:21.272Z",
+  "gameVersion": "v0.5.21",
+  "challengeSha256": "6348B51393268C7A5E35FE9EDBA095B7B0D0C5B734B4AB38AF3092FEF52FA8D9",
+  "trials": 200,
+  "unlockMinWins": 20,
+  "backupMinWins": 10,
+  "gates": {
+    "649/1": {
+      "formId": 64903,
+      "foeId": 649,
+      "tier": 1,
+      "prereqId": null,
+      "recommended": [
+        {
+          "optionId": "649e1_136-467-555-609-637-643_v1",
+          "sourceCompKey": "136,467,555,609,637,643",
+          "sourceVariantIdx": 1,
+          "sourceWinRate": 18,
+          "costSummary": "全员裸面板 R0",
+          "ids": [
+            643,
+            637,
+            136,
+            609,
+            467,
+            555
+          ],
+          "builds": [
+            {
+              "id": 643,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 637,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 555,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 55,
+          "trials": 200,
+          "winRate": 27.5,
+          "seedSetId": "growth-gates-7526784"
+        },
+        {
+          "optionId": "649e1_136-157-467-609-637-643_v1",
+          "sourceCompKey": "136,157,467,609,637,643",
+          "sourceVariantIdx": 1,
+          "sourceWinRate": 31,
+          "costSummary": "全员裸面板 R0",
+          "ids": [
+            643,
+            637,
+            136,
+            609,
+            467,
+            157
+          ],
+          "builds": [
+            {
+              "id": 643,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 637,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            }
+          ],
+          "wins": 36,
+          "trials": 200,
+          "winRate": 18,
+          "seedSetId": "growth-gates-7526784"
+        },
+        {
+          "optionId": "649e1_136-157-250-467-609-637_v3",
+          "sourceCompKey": "136,157,250,467,609,637",
+          "sourceVariantIdx": 3,
+          "sourceWinRate": 21,
+          "costSummary": "共 1 阶宝石(含传说1) · 0 闪 · 0 口味 · 5 裸R0",
+          "ids": [
+            250,
+            637,
+            136,
+            609,
+            467,
+            157
+          ],
+          "builds": [
+            {
+              "id": 250,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 637,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            }
+          ],
+          "wins": 58,
+          "trials": 200,
+          "winRate": 29,
+          "seedSetId": "growth-gates-7526784"
+        },
+        {
+          "optionId": "649e1_136-157-467-485-609-637_v2",
+          "sourceCompKey": "136,157,467,485,609,637",
+          "sourceVariantIdx": 2,
+          "sourceWinRate": 14,
+          "costSummary": "共 2 阶宝石(含传说1) · 0 闪 · 0 口味 · 4 裸R0",
+          "ids": [
+            485,
+            637,
+            136,
+            609,
+            467,
+            157
+          ],
+          "builds": [
+            {
+              "id": 485,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 637,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            }
+          ],
+          "wins": 29,
+          "trials": 200,
+          "winRate": 14.5,
+          "seedSetId": "growth-gates-7526784"
+        },
+        {
+          "optionId": "649e1_106-136-229-609-637-47901_v2",
+          "sourceCompKey": "106,136,229,609,637,47901",
+          "sourceVariantIdx": 2,
+          "sourceWinRate": 13,
+          "costSummary": "共 3 阶宝石(0传说阶) · 0 闪 · 0 口味 · 3 裸R0",
+          "ids": [
+            637,
+            136,
+            609,
+            47901,
+            229,
+            106
+          ],
+          "builds": [
+            {
+              "id": 637,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 47901,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 229,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 106,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 29,
+          "trials": 200,
+          "winRate": 14.5,
+          "seedSetId": "growth-gates-7526784"
+        },
+        {
+          "optionId": "649e1_59-136-157-467-555-609_v1",
+          "sourceCompKey": "59,136,157,467,555,609",
+          "sourceVariantIdx": 1,
+          "sourceWinRate": 24,
+          "costSummary": "共 4 阶宝石(0传说阶) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            136,
+            609,
+            467,
+            157,
+            555,
+            59
+          ],
+          "builds": [
+            {
+              "id": 136,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 555,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 59,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 44,
+          "trials": 200,
+          "winRate": 22,
+          "seedSetId": "growth-gates-7526784"
+        }
+      ],
+      "lowRateBackups": [
+        {
+          "optionId": "649e1_59-157-467-500-555-637_v3",
+          "sourceCompKey": "59,157,467,500,555,637",
+          "sourceVariantIdx": 3,
+          "sourceWinRate": 12,
+          "costSummary": "共 4 阶宝石(0传说阶) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            637,
+            467,
+            157,
+            555,
+            59,
+            500
+          ],
+          "builds": [
+            {
+              "id": 637,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 555,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 59,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 500,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 12,
+          "trials": 200,
+          "winRate": 6,
+          "seedSetId": "growth-gates-7526784"
+        }
+      ]
+    },
+    "649/2": {
+      "formId": 64901,
+      "foeId": 649,
+      "tier": 2,
+      "prereqId": 64903,
+      "recommended": [
+        {
+          "optionId": "649e2_136-157-467-555-609-643_v2",
+          "sourceCompKey": "136,157,467,555,609,643",
+          "sourceVariantIdx": 2,
+          "sourceWinRate": 20,
+          "costSummary": "共 5 阶宝石(含传说1) · 0 闪 · 0 口味 · 3 裸R0",
+          "ids": [
+            643,
+            136,
+            609,
+            467,
+            157,
+            555
+          ],
+          "builds": [
+            {
+              "id": 643,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 555,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 59,
+          "trials": 200,
+          "winRate": 29.5,
+          "seedSetId": "growth-gates-7527808"
+        },
+        {
+          "optionId": "649e2_136-467-555-609-637-643_v4",
+          "sourceCompKey": "136,467,555,609,637,643",
+          "sourceVariantIdx": 4,
+          "sourceWinRate": 96,
+          "costSummary": "共 4 阶宝石(含传说4) · 0 闪 · 0 口味 · 5 裸R0",
+          "ids": [
+            643,
+            637,
+            136,
+            609,
+            467,
+            555
+          ],
+          "builds": [
+            {
+              "id": 643,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 637,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 555,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 195,
+          "trials": 200,
+          "winRate": 97.5,
+          "seedSetId": "growth-gates-7527808"
+        },
+        {
+          "optionId": "649e2_136-157-467-609-637-643_v4",
+          "sourceCompKey": "136,157,467,609,637,643",
+          "sourceVariantIdx": 4,
+          "sourceWinRate": 93,
+          "costSummary": "共 7 阶宝石(含传说2) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            643,
+            637,
+            136,
+            609,
+            467,
+            157
+          ],
+          "builds": [
+            {
+              "id": 643,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 637,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            }
+          ],
+          "wins": 182,
+          "trials": 200,
+          "winRate": 91,
+          "seedSetId": "growth-gates-7527808"
+        },
+        {
+          "optionId": "649e2_106-136-229-609-637-47901_v2",
+          "sourceCompKey": "106,136,229,609,637,47901",
+          "sourceVariantIdx": 2,
+          "sourceWinRate": 20,
+          "costSummary": "共 8 阶宝石(0传说阶) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            637,
+            136,
+            609,
+            47901,
+            229,
+            106
+          ],
+          "builds": [
+            {
+              "id": 637,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 47901,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 229,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 106,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 31,
+          "trials": 200,
+          "winRate": 15.5,
+          "seedSetId": "growth-gates-7527808"
+        },
+        {
+          "optionId": "649e2_136-157-467-485-609-637_v4",
+          "sourceCompKey": "136,157,467,485,609,637",
+          "sourceVariantIdx": 4,
+          "sourceWinRate": 81,
+          "costSummary": "共 11 阶宝石(含传说2) · 0 闪 · 0 口味",
+          "ids": [
+            485,
+            637,
+            136,
+            609,
+            467,
+            157
+          ],
+          "builds": [
+            {
+              "id": 485,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 637,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            }
+          ],
+          "wins": 168,
+          "trials": 200,
+          "winRate": 84,
+          "seedSetId": "growth-gates-7527808"
+        },
+        {
+          "optionId": "649e2_136-157-467-555-609-637_v3",
+          "sourceCompKey": "136,157,467,555,609,637",
+          "sourceVariantIdx": 3,
+          "sourceWinRate": 85,
+          "costSummary": "共 9 阶宝石(0传说阶) · 0 闪 · 0 口味 · 3 裸R0",
+          "ids": [
+            637,
+            136,
+            609,
+            467,
+            157,
+            555
+          ],
+          "builds": [
+            {
+              "id": 637,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 555,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 179,
+          "trials": 200,
+          "winRate": 89.5,
+          "seedSetId": "growth-gates-7527808"
+        }
+      ],
+      "lowRateBackups": [
+        {
+          "optionId": "649e2_136-157-467-609-637-643_v3",
+          "sourceCompKey": "136,157,467,609,637,643",
+          "sourceVariantIdx": 3,
+          "sourceWinRate": 7,
+          "costSummary": "共 4 阶宝石(含传说1) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            643,
+            637,
+            136,
+            609,
+            467,
+            157
+          ],
+          "builds": [
+            {
+              "id": 643,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 637,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            }
+          ],
+          "wins": 12,
+          "trials": 200,
+          "winRate": 6,
+          "seedSetId": "growth-gates-7527808"
+        },
+        {
+          "optionId": "649e2_136-157-467-555-609-637_v2",
+          "sourceCompKey": "136,157,467,555,609,637",
+          "sourceVariantIdx": 2,
+          "sourceWinRate": 3,
+          "costSummary": "共 7 阶宝石(0传说阶) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            637,
+            136,
+            609,
+            467,
+            157,
+            555
+          ],
+          "builds": [
+            {
+              "id": 637,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 555,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 13,
+          "trials": 200,
+          "winRate": 6.5,
+          "seedSetId": "growth-gates-7527808"
+        }
+      ]
+    },
+    "649/3": {
+      "formId": 64902,
+      "foeId": 649,
+      "tier": 3,
+      "prereqId": 64901,
+      "recommended": [
+        {
+          "optionId": "649e3_136-157-467-494-609-637_v3",
+          "sourceCompKey": "136,157,467,494,609,637",
+          "sourceVariantIdx": 3,
+          "sourceWinRate": 31,
+          "costSummary": "共 12 阶宝石(含传说3) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            494,
+            637,
+            136,
+            609,
+            467,
+            157
+          ],
+          "builds": [
+            {
+              "id": 494,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 637,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            }
+          ],
+          "wins": 48,
+          "trials": 200,
+          "winRate": 24,
+          "seedSetId": "growth-gates-7528832"
+        },
+        {
+          "optionId": "649e3_136-157-467-555-637-643_v2",
+          "sourceCompKey": "136,157,467,555,637,643",
+          "sourceVariantIdx": 2,
+          "sourceWinRate": 86,
+          "costSummary": "共 14 阶宝石(含传说3) · 0 闪 · 0 口味 · 1 裸R0",
+          "ids": [
+            643,
+            637,
+            136,
+            467,
+            157,
+            555
+          ],
+          "builds": [
+            {
+              "id": 643,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 637,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 467,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 555,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 171,
+          "trials": 200,
+          "winRate": 85.5,
+          "seedSetId": "growth-gates-7528832"
+        },
+        {
+          "optionId": "649e3_106-136-229-609-637-47901_v2",
+          "sourceCompKey": "106,136,229,609,637,47901",
+          "sourceVariantIdx": 2,
+          "sourceWinRate": 80,
+          "costSummary": "共 12 阶宝石(0传说阶) · 0 闪 · 0 口味 · 3 裸R0",
+          "ids": [
+            637,
+            136,
+            609,
+            47901,
+            229,
+            106
+          ],
+          "builds": [
+            {
+              "id": 637,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 47901,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 229,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 106,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 153,
+          "trials": 200,
+          "winRate": 76.5,
+          "seedSetId": "growth-gates-7528832"
+        },
+        {
+          "optionId": "649e3_136-157-467-555-609-637_v3",
+          "sourceCompKey": "136,157,467,555,609,637",
+          "sourceVariantIdx": 3,
+          "sourceWinRate": 80,
+          "costSummary": "共 14 阶宝石(0传说阶) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            637,
+            136,
+            609,
+            467,
+            157,
+            555
+          ],
+          "builds": [
+            {
+              "id": 637,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 555,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 157,
+          "trials": 200,
+          "winRate": 78.5,
+          "seedSetId": "growth-gates-7528832"
+        },
+        {
+          "optionId": "649e3_136-157-467-609-637-643_v4",
+          "sourceCompKey": "136,157,467,609,637,643",
+          "sourceVariantIdx": 4,
+          "sourceWinRate": 100,
+          "costSummary": "共 18 阶宝石(含传说3) · 0 闪 · 0 口味",
+          "ids": [
+            643,
+            637,
+            136,
+            609,
+            467,
+            157
+          ],
+          "builds": [
+            {
+              "id": 643,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 637,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            }
+          ],
+          "wins": 200,
+          "trials": 200,
+          "winRate": 100,
+          "seedSetId": "growth-gates-7528832"
+        },
+        {
+          "optionId": "649e3_59-157-467-500-555-609_v3",
+          "sourceCompKey": "59,157,467,500,555,609",
+          "sourceVariantIdx": 3,
+          "sourceWinRate": 93,
+          "costSummary": "共 16 阶宝石(0传说阶) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            609,
+            467,
+            157,
+            555,
+            59,
+            500
+          ],
+          "builds": [
+            {
+              "id": 609,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 555,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 59,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 500,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 182,
+          "trials": 200,
+          "winRate": 91,
+          "seedSetId": "growth-gates-7528832"
+        }
+      ],
+      "lowRateBackups": [
+        {
+          "optionId": "649e3_136-157-467-609-637-643_v3",
+          "sourceCompKey": "136,157,467,609,637,643",
+          "sourceVariantIdx": 3,
+          "sourceWinRate": 11,
+          "costSummary": "共 11 阶宝石(含传说2) · 0 闪 · 0 口味",
+          "ids": [
+            643,
+            637,
+            136,
+            609,
+            467,
+            157
+          ],
+          "builds": [
+            {
+              "id": 643,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 637,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            }
+          ],
+          "wins": 19,
+          "trials": 200,
+          "winRate": 9.5,
+          "seedSetId": "growth-gates-7528832"
+        },
+        {
+          "optionId": "649e3_136-157-467-555-609-637_v2",
+          "sourceCompKey": "136,157,467,555,609,637",
+          "sourceVariantIdx": 2,
+          "sourceWinRate": 11,
+          "costSummary": "共 12 阶宝石(0传说阶) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            637,
+            136,
+            609,
+            467,
+            157,
+            555
+          ],
+          "builds": [
+            {
+              "id": 637,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 555,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 18,
+          "trials": 200,
+          "winRate": 9,
+          "seedSetId": "growth-gates-7528832"
+        },
+        {
+          "optionId": "649e3_59-136-157-500-555-637_v2",
+          "sourceCompKey": "59,136,157,500,555,637",
+          "sourceVariantIdx": 2,
+          "sourceWinRate": 11,
+          "costSummary": "共 15 阶宝石(0传说阶) · 0 闪 · 0 口味 · 1 裸R0",
+          "ids": [
+            637,
+            136,
+            157,
+            555,
+            59,
+            500
+          ],
+          "builds": [
+            {
+              "id": 637,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 157,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 555,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 59,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 500,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 15,
+          "trials": 200,
+          "winRate": 7.5,
+          "seedSetId": "growth-gates-7528832"
+        }
+      ]
+    },
+    "649/4": {
+      "formId": 64904,
+      "foeId": 649,
+      "tier": 4,
+      "prereqId": 64902,
+      "recommended": [
+        {
+          "optionId": "649e4_136-467-555-609-637-643_v3",
+          "sourceCompKey": "136,467,555,609,637,643",
+          "sourceVariantIdx": 3,
+          "sourceWinRate": 84,
+          "costSummary": "共 15 阶宝石(含传说4) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            643,
+            637,
+            136,
+            609,
+            467,
+            555
+          ],
+          "builds": [
+            {
+              "id": 643,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 637,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 555,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 152,
+          "trials": 200,
+          "winRate": 76,
+          "seedSetId": "growth-gates-7529856"
+        },
+        {
+          "optionId": "649e4_106-136-229-609-637-47901_v4",
+          "sourceCompKey": "106,136,229,609,637,47901",
+          "sourceVariantIdx": 4,
+          "sourceWinRate": 99,
+          "costSummary": "共 19 阶宝石(0传说阶) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            637,
+            136,
+            609,
+            47901,
+            229,
+            106
+          ],
+          "builds": [
+            {
+              "id": 637,
+              "r": 5,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 5,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 5,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 47901,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 229,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 106,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 192,
+          "trials": 200,
+          "winRate": 96,
+          "seedSetId": "growth-gates-7529856"
+        },
+        {
+          "optionId": "649e4_136-157-467-609-637-643_v5",
+          "sourceCompKey": "136,157,467,609,637,643",
+          "sourceVariantIdx": 5,
+          "sourceWinRate": 100,
+          "costSummary": "共 24 阶宝石(含传说4) · 0 闪 · 0 口味",
+          "ids": [
+            643,
+            637,
+            136,
+            609,
+            467,
+            157
+          ],
+          "builds": [
+            {
+              "id": 643,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 637,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            }
+          ],
+          "wins": 200,
+          "trials": 200,
+          "winRate": 100,
+          "seedSetId": "growth-gates-7529856"
+        },
+        {
+          "optionId": "649e4_59-157-467-500-555-609_v2",
+          "sourceCompKey": "59,157,467,500,555,609",
+          "sourceVariantIdx": 2,
+          "sourceWinRate": 84,
+          "costSummary": "共 20 阶宝石(0传说阶) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            609,
+            467,
+            157,
+            555,
+            59,
+            500
+          ],
+          "builds": [
+            {
+              "id": 609,
+              "r": 5,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 5,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 157,
+              "r": 5,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 555,
+              "r": 5,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 59,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 500,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 174,
+          "trials": 200,
+          "winRate": 87,
+          "seedSetId": "growth-gates-7529856"
+        },
+        {
+          "optionId": "649e4_59-136-467-555-609-637_v3",
+          "sourceCompKey": "59,136,467,555,609,637",
+          "sourceVariantIdx": 3,
+          "sourceWinRate": 69,
+          "costSummary": "共 24 阶宝石(0传说阶) · 0 闪 · 0 口味",
+          "ids": [
+            637,
+            136,
+            609,
+            467,
+            555,
+            59
+          ],
+          "builds": [
+            {
+              "id": 637,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 555,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 59,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 119,
+          "trials": 200,
+          "winRate": 59.5,
+          "seedSetId": "growth-gates-7529856"
+        },
+        {
+          "optionId": "649e4_59-136-157-500-555-637_v2",
+          "sourceCompKey": "59,136,157,500,555,637",
+          "sourceVariantIdx": 2,
+          "sourceWinRate": 90,
+          "costSummary": "共 22 阶宝石(0传说阶) · 0 闪 · 0 口味 · 1 裸R0",
+          "ids": [
+            637,
+            136,
+            157,
+            555,
+            59,
+            500
+          ],
+          "builds": [
+            {
+              "id": 637,
+              "r": 5,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 5,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 157,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 555,
+              "r": 5,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 59,
+              "r": 5,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 500,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 182,
+          "trials": 200,
+          "winRate": 91,
+          "seedSetId": "growth-gates-7529856"
+        }
+      ],
+      "lowRateBackups": [
+        {
+          "optionId": "649e4_106-136-229-609-637-47901_v2",
+          "sourceCompKey": "106,136,229,609,637,47901",
+          "sourceVariantIdx": 2,
+          "sourceWinRate": 5,
+          "costSummary": "共 16 阶宝石(0传说阶) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            637,
+            136,
+            609,
+            47901,
+            229,
+            106
+          ],
+          "builds": [
+            {
+              "id": 637,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 47901,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 229,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 106,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 11,
+          "trials": 200,
+          "winRate": 5.5,
+          "seedSetId": "growth-gates-7529856"
+        },
+        {
+          "optionId": "649e4_59-136-467-555-609-637_v1",
+          "sourceCompKey": "59,136,467,555,609,637",
+          "sourceVariantIdx": 1,
+          "sourceWinRate": 6,
+          "costSummary": "共 19 阶宝石(0传说阶) · 0 闪 · 0 口味 · 1 裸R0",
+          "ids": [
+            637,
+            136,
+            609,
+            467,
+            555,
+            59
+          ],
+          "builds": [
+            {
+              "id": 637,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 136,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 609,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 467,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 555,
+              "r": 4,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 59,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 12,
+          "trials": 200,
+          "winRate": 6,
+          "seedSetId": "growth-gates-7529856"
+        }
+      ]
+    },
+    "643/1": {
+      "formId": 64602,
+      "foeId": 643,
+      "tier": 1,
+      "prereqId": null,
+      "recommended": [
+        {
+          "optionId": "643e1_248-260-382-409-464-526_v3",
+          "sourceCompKey": "248,260,382,409,464,526",
+          "sourceVariantIdx": 3,
+          "sourceWinRate": 30,
+          "costSummary": "共 6 阶宝石(含传说1) · 0 闪 · 0 口味",
+          "ids": [
+            382,
+            409,
+            248,
+            526,
+            260,
+            464
+          ],
+          "builds": [
+            {
+              "id": 382,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 409,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 248,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 526,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 260,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 464,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 58,
+          "trials": 200,
+          "winRate": 29,
+          "seedSetId": "growth-gates-7465344"
+        },
+        {
+          "optionId": "643e1_248-260-409-464-526-567_v3",
+          "sourceCompKey": "248,260,409,464,526,567",
+          "sourceVariantIdx": 3,
+          "sourceWinRate": 28,
+          "costSummary": "共 5 阶宝石(0传说阶) · 0 闪 · 0 口味 · 3 裸R0",
+          "ids": [
+            409,
+            248,
+            526,
+            260,
+            464,
+            567
+          ],
+          "builds": [
+            {
+              "id": 409,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 248,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 526,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 260,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 464,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 567,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 56,
+          "trials": 200,
+          "winRate": 28,
+          "seedSetId": "growth-gates-7465344"
+        },
+        {
+          "optionId": "643e1_248-260-409-464-483-526_v2",
+          "sourceCompKey": "248,260,409,464,483,526",
+          "sourceVariantIdx": 2,
+          "sourceWinRate": 90,
+          "costSummary": "共 6 阶宝石(0传说阶) · 0 闪 · 0 口味 · 3 裸R0",
+          "ids": [
+            483,
+            409,
+            248,
+            526,
+            260,
+            464
+          ],
+          "builds": [
+            {
+              "id": 483,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 409,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 248,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 526,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 260,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 464,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 183,
+          "trials": 200,
+          "winRate": 91.5,
+          "seedSetId": "growth-gates-7465344"
+        },
+        {
+          "optionId": "643e1_130-248-409-464-567-623_v2",
+          "sourceCompKey": "130,248,409,464,567,623",
+          "sourceVariantIdx": 2,
+          "sourceWinRate": 40,
+          "costSummary": "共 6 阶宝石(0传说阶) · 0 闪 · 0 口味 · 3 裸R0",
+          "ids": [
+            409,
+            248,
+            464,
+            567,
+            623,
+            130
+          ],
+          "builds": [
+            {
+              "id": 409,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 248,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 464,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 567,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 623,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 130,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 74,
+          "trials": 200,
+          "winRate": 37,
+          "seedSetId": "growth-gates-7465344"
+        },
+        {
+          "optionId": "643e1_143-260-409-445-464-500_v1",
+          "sourceCompKey": "143,260,409,445,464,500",
+          "sourceVariantIdx": 1,
+          "sourceWinRate": 20,
+          "costSummary": "共 6 阶宝石(0传说阶) · 0 闪 · 0 口味 · 3 裸R0",
+          "ids": [
+            409,
+            260,
+            464,
+            143,
+            445,
+            500
+          ],
+          "builds": [
+            {
+              "id": 409,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 260,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 464,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 143,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 445,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 500,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 27,
+          "trials": 200,
+          "winRate": 13.5,
+          "seedSetId": "growth-gates-7465344"
+        },
+        {
+          "optionId": "643e1_248-260-383-464-526-567_v6",
+          "sourceCompKey": "248,260,383,464,526,567",
+          "sourceVariantIdx": 6,
+          "sourceWinRate": 91,
+          "costSummary": "共 7 阶宝石(含传说1) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            383,
+            248,
+            526,
+            260,
+            464,
+            567
+          ],
+          "builds": [
+            {
+              "id": 383,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 248,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 526,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 260,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 464,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 567,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 194,
+          "trials": 200,
+          "winRate": 97,
+          "seedSetId": "growth-gates-7465344"
+        }
+      ],
+      "lowRateBackups": [
+        {
+          "optionId": "643e1_248-260-383-464-526-567_v4",
+          "sourceCompKey": "248,260,383,464,526,567",
+          "sourceVariantIdx": 4,
+          "sourceWinRate": 11,
+          "costSummary": "共 6 阶宝石(含传说1) · 0 闪 · 0 口味",
+          "ids": [
+            383,
+            248,
+            526,
+            260,
+            464,
+            567
+          ],
+          "builds": [
+            {
+              "id": 383,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 248,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 526,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 260,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 464,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 567,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 18,
+          "trials": 200,
+          "winRate": 9,
+          "seedSetId": "growth-gates-7465344"
+        },
+        {
+          "optionId": "643e1_248-260-409-464-526-567_v2",
+          "sourceCompKey": "248,260,409,464,526,567",
+          "sourceVariantIdx": 2,
+          "sourceWinRate": 9,
+          "costSummary": "共 4 阶宝石(0传说阶) · 0 闪 · 4 天然味(0颗) · 2 裸R0",
+          "ids": [
+            409,
+            248,
+            526,
+            260,
+            464,
+            567
+          ],
+          "builds": [
+            {
+              "id": 409,
+              "r": 1,
+              "t": 1,
+              "cubesFed": 0,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 248,
+              "r": 1,
+              "t": 1,
+              "cubesFed": 0,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 526,
+              "r": 1,
+              "t": 1,
+              "cubesFed": 0,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 260,
+              "r": 1,
+              "t": 1,
+              "cubesFed": 0,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 464,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 567,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 13,
+          "trials": 200,
+          "winRate": 6.5,
+          "seedSetId": "growth-gates-7465344"
+        }
+      ]
+    },
+    "644/1": {
+      "formId": 64601,
+      "foeId": 644,
+      "tier": 1,
+      "prereqId": null,
+      "recommended": [
+        {
+          "optionId": "644e1_76-208-464-471-483-530_v3",
+          "sourceCompKey": "76,208,464,471,483,530",
+          "sourceVariantIdx": 3,
+          "sourceWinRate": 20,
+          "costSummary": "共 4 阶宝石(含传说1) · 0 闪 · 0 口味 · 3 裸R0",
+          "ids": [
+            483,
+            208,
+            464,
+            530,
+            471,
+            76
+          ],
+          "builds": [
+            {
+              "id": 483,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 208,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 464,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 530,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 471,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 76,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 25,
+          "trials": 200,
+          "winRate": 12.5,
+          "seedSetId": "growth-gates-7475584"
+        },
+        {
+          "optionId": "644e1_76-208-383-464-471-530_v2",
+          "sourceCompKey": "76,208,383,464,471,530",
+          "sourceVariantIdx": 2,
+          "sourceWinRate": 12,
+          "costSummary": "共 5 阶宝石(含传说1) · 0 闪 · 0 口味 · 1 裸R0",
+          "ids": [
+            383,
+            208,
+            464,
+            530,
+            471,
+            76
+          ],
+          "builds": [
+            {
+              "id": 383,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 208,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 464,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 530,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 471,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 76,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 20,
+          "trials": 200,
+          "winRate": 10,
+          "seedSetId": "growth-gates-7475584"
+        },
+        {
+          "optionId": "644e1_76-208-232-450-464-471_v3",
+          "sourceCompKey": "76,208,232,450,464,471",
+          "sourceVariantIdx": 3,
+          "sourceWinRate": 35,
+          "costSummary": "共 7 阶宝石(0传说阶) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            208,
+            464,
+            471,
+            76,
+            450,
+            232
+          ],
+          "builds": [
+            {
+              "id": 208,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 464,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 471,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 76,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 450,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 232,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 61,
+          "trials": 200,
+          "winRate": 30.5,
+          "seedSetId": "growth-gates-7475584"
+        },
+        {
+          "optionId": "644e1_76-208-289-389-464-471_v5",
+          "sourceCompKey": "76,208,289,389,464,471",
+          "sourceVariantIdx": 5,
+          "sourceWinRate": 79,
+          "costSummary": "共 12 阶宝石(0传说阶) · 0 闪 · 0 口味",
+          "ids": [
+            208,
+            464,
+            471,
+            76,
+            389,
+            289
+          ],
+          "builds": [
+            {
+              "id": 208,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 464,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 471,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 76,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 389,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 289,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 180,
+          "trials": 200,
+          "winRate": 90,
+          "seedSetId": "growth-gates-7475584"
+        },
+        {
+          "optionId": "644e1_76-208-232-389-450-471_v4",
+          "sourceCompKey": "76,208,232,389,450,471",
+          "sourceVariantIdx": 4,
+          "sourceWinRate": 95,
+          "costSummary": "共 10 阶宝石(0传说阶) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            208,
+            471,
+            76,
+            450,
+            232,
+            389
+          ],
+          "builds": [
+            {
+              "id": 208,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 471,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 76,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 450,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 232,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 389,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 184,
+          "trials": 200,
+          "winRate": 92,
+          "seedSetId": "growth-gates-7475584"
+        },
+        {
+          "optionId": "644e1_76-232-389-450-464-471_v3",
+          "sourceCompKey": "76,232,389,450,464,471",
+          "sourceVariantIdx": 3,
+          "sourceWinRate": 98,
+          "costSummary": "共 11 阶宝石(0传说阶) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            464,
+            471,
+            76,
+            450,
+            232,
+            389
+          ],
+          "builds": [
+            {
+              "id": 464,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 471,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 76,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 450,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 232,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 389,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 194,
+          "trials": 200,
+          "winRate": 97,
+          "seedSetId": "growth-gates-7475584"
+        }
+      ],
+      "lowRateBackups": [
+        {
+          "optionId": "644e1_76-208-232-389-450-471_v3",
+          "sourceCompKey": "76,208,232,389,450,471",
+          "sourceVariantIdx": 3,
+          "sourceWinRate": 10,
+          "costSummary": "共 7 阶宝石(0传说阶) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            208,
+            471,
+            76,
+            450,
+            232,
+            389
+          ],
+          "builds": [
+            {
+              "id": 208,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 471,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 76,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 450,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 232,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 389,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 19,
+          "trials": 200,
+          "winRate": 9.5,
+          "seedSetId": "growth-gates-7475584"
+        }
+      ]
+    },
+    "487/1": {
+      "formId": 48701,
+      "foeId": 487,
+      "tier": 1,
+      "prereqId": null,
+      "recommended": [
+        {
+          "optionId": "487e1_131-365-471-483-584-47903_v3",
+          "sourceCompKey": "131,365,471,483,584,47903",
+          "sourceVariantIdx": 3,
+          "sourceWinRate": 64,
+          "costSummary": "共 6 阶宝石(含传说2) · 0 闪 · 0 口味 · 3 裸R0",
+          "ids": [
+            483,
+            471,
+            131,
+            365,
+            584,
+            47903
+          ],
+          "builds": [
+            {
+              "id": 483,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 471,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 131,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 365,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 584,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 47903,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            }
+          ],
+          "wins": 124,
+          "trials": 200,
+          "winRate": 62,
+          "seedSetId": "growth-gates-5867904"
+        },
+        {
+          "optionId": "487e1_131-289-365-471-584-47903_v2",
+          "sourceCompKey": "131,289,365,471,584,47903",
+          "sourceVariantIdx": 2,
+          "sourceWinRate": 17,
+          "costSummary": "共 7 阶宝石(0传说阶) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            471,
+            131,
+            365,
+            584,
+            47903,
+            289
+          ],
+          "builds": [
+            {
+              "id": 471,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 131,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 365,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 584,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 47903,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 289,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 34,
+          "trials": 200,
+          "winRate": 17,
+          "seedSetId": "growth-gates-5867904"
+        },
+        {
+          "optionId": "487e1_131-289-468-553-615-47903_v2",
+          "sourceCompKey": "131,289,468,553,615,47903",
+          "sourceVariantIdx": 2,
+          "sourceWinRate": 12,
+          "costSummary": "共 8 阶宝石(0传说阶) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            615,
+            131,
+            47903,
+            289,
+            468,
+            553
+          ],
+          "builds": [
+            {
+              "id": 615,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 131,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 47903,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 289,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 468,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 553,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 23,
+          "trials": 200,
+          "winRate": 11.5,
+          "seedSetId": "growth-gates-5867904"
+        },
+        {
+          "optionId": "487e1_131-365-378-471-584-615_v3",
+          "sourceCompKey": "131,365,378,471,584,615",
+          "sourceVariantIdx": 3,
+          "sourceWinRate": 63,
+          "costSummary": "共 11 阶宝石(含传说1) · 0 闪 · 0 口味",
+          "ids": [
+            378,
+            615,
+            471,
+            131,
+            365,
+            584
+          ],
+          "builds": [
+            {
+              "id": 378,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 615,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 471,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 131,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 365,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 584,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            }
+          ],
+          "wins": 137,
+          "trials": 200,
+          "winRate": 68.5,
+          "seedSetId": "growth-gates-5867904"
+        },
+        {
+          "optionId": "487e1_131-365-471-486-584-615_v5",
+          "sourceCompKey": "131,365,471,486,584,615",
+          "sourceVariantIdx": 5,
+          "sourceWinRate": 90,
+          "costSummary": "共 12 阶宝石(含传说2) · 0 闪 · 0 口味",
+          "ids": [
+            486,
+            615,
+            471,
+            131,
+            365,
+            584
+          ],
+          "builds": [
+            {
+              "id": 486,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 615,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 471,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 131,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 365,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 584,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            }
+          ],
+          "wins": 171,
+          "trials": 200,
+          "winRate": 85.5,
+          "seedSetId": "growth-gates-5867904"
+        },
+        {
+          "optionId": "487e1_131-289-365-584-614-47903_v4",
+          "sourceCompKey": "131,289,365,584,614,47903",
+          "sourceVariantIdx": 4,
+          "sourceWinRate": 92,
+          "costSummary": "共 12 阶宝石(0传说阶) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            131,
+            365,
+            584,
+            47903,
+            289,
+            614
+          ],
+          "builds": [
+            {
+              "id": 131,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 365,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 584,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 47903,
+              "r": 3,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 289,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 614,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 187,
+          "trials": 200,
+          "winRate": 93.5,
+          "seedSetId": "growth-gates-5867904"
+        }
+      ],
+      "lowRateBackups": [
+        {
+          "optionId": "487e1_289-471-584-614-615-47903_v1",
+          "sourceCompKey": "289,471,584,614,615,47903",
+          "sourceVariantIdx": 1,
+          "sourceWinRate": 3,
+          "costSummary": "共 6 阶宝石(0传说阶) · 0 闪 · 0 口味 · 3 裸R0",
+          "ids": [
+            615,
+            471,
+            584,
+            47903,
+            289,
+            614
+          ],
+          "builds": [
+            {
+              "id": 615,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 471,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 584,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 47903,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 289,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 614,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 12,
+          "trials": 200,
+          "winRate": 6,
+          "seedSetId": "growth-gates-5867904"
+        },
+        {
+          "optionId": "487e1_131-289-365-584-614-47903_v2",
+          "sourceCompKey": "131,289,365,584,614,47903",
+          "sourceVariantIdx": 2,
+          "sourceWinRate": 6,
+          "costSummary": "共 7 阶宝石(0传说阶) · 0 闪 · 0 口味 · 2 裸R0",
+          "ids": [
+            131,
+            365,
+            584,
+            47903,
+            289,
+            614
+          ],
+          "builds": [
+            {
+              "id": 131,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 365,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 584,
+              "r": 2,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 47903,
+              "r": 1,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "spa",
+              "penalty": "atk"
+            },
+            {
+              "id": 289,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            },
+            {
+              "id": 614,
+              "r": 0,
+              "t": 0,
+              "cubesFed": -1,
+              "boost": "atk",
+              "penalty": "spa"
+            }
+          ],
+          "wins": 14,
+          "trials": 200,
+          "winRate": 7,
+          "seedSetId": "growth-gates-5867904"
+        }
+      ]
+    }
+  }
+}
