@@ -148,15 +148,17 @@ for (const p of pokedexRaw) {
   let fullNameEn =
     p.id === 90025
       ? 'Pikachu (Special)'
-      : p.id === 64601
-        ? 'Black Kyurem'
-        : p.id === 64602
-          ? 'White Kyurem'
-          : p.nameEn && !/[\u4e00-\u9fff]/.test(p.nameEn)
-            ? p.nameEn
-            : formEn && !enBase.includes(formEn)
-              ? `${enBase} (${formEn})`
-              : enBase;
+      : p.id === 90125
+        ? 'Holiday Pikachu'
+        : p.id === 64601
+          ? 'Black Kyurem'
+          : p.id === 64602
+            ? 'White Kyurem'
+            : p.nameEn && !/[\u4e00-\u9fff]/.test(p.nameEn)
+              ? p.nameEn
+              : formEn && !enBase.includes(formEn)
+                ? `${enBase} (${formEn})`
+                : enBase;
   if (p.id === 49307) fullNameEn = 'Arceus (Poison)';
   if (p.id === 49312) fullNameEn = 'Arceus (Rock)';
   fullNameEn = cleanFormNameEn(fullNameEn).replace(/^Kyurem \((Black Kyurem|White Kyurem)\)$/, '$1');
@@ -1104,7 +1106,14 @@ function buildEvolutionsMd(rawText, isEn = false) {
         continue;
       }
       if (line.startsWith('- 特殊个体 ID：')) {
-        out.push('- Special Form ID: Pikachu (#90025)');
+        const items = line
+          .slice('- 特殊个体 ID：'.length)
+          .split('、')
+          .map((s) => {
+            const id = parsePokeRef(s);
+            return id ? `${pokeNameEnById(id)} (#${id})` : s;
+          });
+        out.push(`- Special Form IDs: ${items.join(', ')}`);
         continue;
       }
     }
@@ -1733,6 +1742,7 @@ for (const [srcRel, dstName, transform] of refTransforms) {
     if (p.id === 49307) nameZh = '阿尔宙斯（毒）';
     if (p.id === 49312) nameZh = '阿尔宙斯（岩石）';
     if (p.id === 90025) nameZh = '皮卡丘（特别个体）';
+    if (p.id === 90125) nameZh = '圣诞皮卡丘';
     nameZh = cleanFormName(nameZh)
       .replace(/^酋雷姆[（(](暗黑酋雷姆|焰白酋雷姆)[）)]$/, '$1');
 
@@ -1762,8 +1772,20 @@ for (const [srcRel, dstName, transform] of refTransforms) {
       catchKind = 'legend';
     }
 
-    const habitats = [...(wildPlacesByMon.get(p.id) || wildPlacesByMon.get(p.num) || [])].slice(0, 3);
-    const habitatsEn = [...(wildPlacesEnByMon.get(p.id) || wildPlacesEnByMon.get(p.num) || [])].slice(0, 3);
+    const isSpecialMon = Boolean(g.SPECIALS?.has?.(p.id) || p.id >= 90000);
+    let habitats = isSpecialMon
+      ? [...(wildPlacesByMon.get(p.id) || [])].slice(0, 3)
+      : [...(wildPlacesByMon.get(p.id) || wildPlacesByMon.get(p.num) || [])].slice(0, 3);
+    let habitatsEn = isSpecialMon
+      ? [...(wildPlacesEnByMon.get(p.id) || [])].slice(0, 3)
+      : [...(wildPlacesEnByMon.get(p.id) || wildPlacesEnByMon.get(p.num) || [])].slice(0, 3);
+    if (p.id === 90025 && habitats.length === 0) {
+      habitats = ['非正常捕获流程（Unique 特殊个体，不可野生刷新/孵蛋/交易）'];
+      habitatsEn = ['Not obtainable normally (Unique special form; no wild spawns, breeding, or trading)'];
+    } else if (p.id === 90125 && habitats.length === 0) {
+      habitats = ['降临节日历限定（12月1日~24日登录开启，锁非闪、不可孵蛋/交易）'];
+      habitatsEn = ['Advent Calendar exclusive (Dec 1–24 login gift; shiny-locked, unbreedable & untradeable)'];
+    }
     if (catchKind === 'wild' && habitats.length === 0 && evoFromMap.has(p.id)) {
       catchKind = 'evo';
     }
@@ -1783,6 +1805,7 @@ for (const [srcRel, dstName, transform] of refTransforms) {
         : (m.effectivePowerOverride ?? m.signaturePower ?? m.power ?? 0);
       const power = Math.round(rawPow * 10) / 10;
       if (power <= 0) continue;
+      const acc = g.Game?.moveAcc ? g.Game.moveAcc(key, { id: p.id }) : 100;
       seenMoveKeys.add(key);
       learnedMoves.push({
         lv,
@@ -1792,7 +1815,8 @@ for (const [srcRel, dstName, transform] of refTransforms) {
         typeZh: m.typeZh,
         typeEn: typeMap[m.type]?.en || m.type,
         cat: m.cat,
-        power
+        power,
+        acc
       });
     }
 
@@ -1801,14 +1825,14 @@ for (const [srcRel, dstName, transform] of refTransforms) {
       .filter((m, i, arr) => arr.findIndex((x) => x.nameZh === m.nameZh) === i)
       .slice(0, 4);
 
-    // 按实际最高威力招式与面板计算合法口味推荐（原版单只总上限 +20%，最多双味分摊；辣=物攻 酸=物防 涩=特攻 苦=特防 甜=速度）
+    // 按实际最高本系期望威力招式（威力×本系×原版命中曲线）与面板计算合法口味推荐（原版单只总上限 +20%，最多双味分摊；辣=物攻 酸=物防 涩=特攻 苦=特防 甜=速度）
     const st = p.stats || { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
     const pTypes = p.types || [];
     let bestPhys = 0;
     let bestSpec = 0;
     for (const m of learnedMoves) {
       const stab = pTypes.includes(m.type) ? 1.5 : 1;
-      const effP = m.power * stab;
+      const effP = m.power * stab * ((m.acc ?? 100) / 100);
       if (m.cat === 'phys' && effP > bestPhys) bestPhys = effP;
       if (m.cat === 'spec' && effP > bestSpec) bestSpec = effP;
     }
@@ -1844,7 +1868,21 @@ for (const [srcRel, dstName, transform] of refTransforms) {
         sub: altStatEn,
         hate: 'Spicy (Atk -20%)'
       };
-    } else if (st.atk >= st.spa) {
+    } else if (physScore === specScore) {
+      const preferAtk = st.atk >= st.spa;
+      tasteRec = {
+        role: '双刀均衡',
+        main: preferAtk ? '辣（物攻 +20%）' : '涩（特攻 +20%）',
+        sub: altStat,
+        hate: preferAtk ? '涩（特攻 -20%）' : '辣（物攻 -20%）'
+      };
+      tasteRecEn = {
+        role: 'Mixed (Balanced)',
+        main: preferAtk ? 'Spicy (Atk +20%)' : 'Dry (SpA +20%)',
+        sub: altStatEn,
+        hate: preferAtk ? 'Dry (SpA -20%)' : 'Spicy (Atk -20%)'
+      };
+    } else if (physScore > specScore) {
       tasteRec = {
         role: '双刀偏物攻',
         main: '辣（物攻 +20%）',
@@ -1893,8 +1931,18 @@ for (const [srcRel, dstName, transform] of refTransforms) {
       habitats,
       habitatsEn,
       legendInfo: legendInfoMap.get(p.id) || (isLegOrMyth ? legendInfoMap.get(p.num) : null) || null,
-      formNote: p.id === 90025 ? '特别个体（无法进化）' : formatFormNote(p),
-      formNoteEn: p.id === 90025 ? 'Special Form (cannot evolve)' : formatFormNoteEn(p),
+      formNote:
+        p.id === 90025
+          ? '特别个体（无法进化、不可孵蛋/交易）'
+          : p.id === 90125
+            ? '降临节日历限定（无法进化、锁非闪、不可孵蛋/交易）'
+            : formatFormNote(p),
+      formNoteEn:
+        p.id === 90025
+          ? 'Special Form (cannot evolve, breed, or trade)'
+          : p.id === 90125
+            ? 'Advent Calendar Exclusive (cannot evolve, shiny-locked, untradeable)'
+            : formatFormNoteEn(p),
       topMoves: topMoves.map(({ lv, nameZh: mn, nameEn: mne, type, typeZh, typeEn, power }) => ({
         lv,
         nameZh: mn,

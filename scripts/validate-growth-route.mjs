@@ -5,6 +5,7 @@ const readJson = (name) => JSON.parse(readFileSync(new URL(name, dataDir), 'utf8
 const trials = 200;
 const unlockMinWins = 20;
 const backupMinWins = 10;
+const tasteLabels = ['无口味', '+10.0%', '+13.4%', '+16.2%', '+18.4%', '+20.0%'];
 const expectedGates = new Map([
   ['649/1', 64903], ['649/2', 64901], ['649/3', 64902], ['649/4', 64904],
   ['643/1', 64602], ['644/1', 64601], ['487/1', 48701]
@@ -49,9 +50,49 @@ function checkChanges(value, label, required) {
   return changes.length;
 }
 
-const route = readJson('growth-route.json');
+const route = process.argv[2] === '-' ? JSON.parse(readFileSync(0, 'utf8')) : readJson('growth-route.json');
 const bosses = new Map(readJson('legend-challenges.json').bosses.map(boss => [boss.foeId, boss]));
-const v2 = route.schemaVersion === 2 || route.gates != null;
+const v2 = route.schemaVersion >= 2 || route.gates != null;
+const v3 = route.schemaVersion >= 3;
+
+function checkPrerequisiteGroup(prerequisites, group) {
+  const label = `prerequisites.${group}Ids`;
+  const entries = list(prerequisites?.[`${group}Ids`], label);
+  check(prerequisites?.[`${group}Count`] === entries.length,
+    `prerequisites.${group}Count must match ${label}.length (${entries.length})`);
+  return entries.map((entry, index) => {
+    const id = entry?.id;
+    check(Number.isInteger(id) && id > 0, `${label}[${index}].id must be a positive integer`);
+    return id;
+  });
+}
+
+const openingIds = new Set();
+const prerequisiteIds = new Set();
+let prereqRegular;
+let prereqLegend;
+if (v3) {
+  const { prerequisites } = route;
+  const regular = checkPrerequisiteGroup(prerequisites, 'regular');
+  const legend = checkPrerequisiteGroup(prerequisites, 'legend');
+  const bench = checkPrerequisiteGroup(prerequisites, 'benchLegend');
+  prereqRegular = regular.length;
+  prereqLegend = legend.length;
+  check(prerequisites?.totalCount === prereqRegular + prereqLegend,
+    'prerequisites.totalCount must equal regularCount + legendCount');
+  for (const id of [...regular, ...legend]) openingIds.add(id);
+  for (const id of [...regular, ...legend, ...bench]) {
+    check(!prerequisiteIds.has(id), `prerequisites contains duplicate Pokémon ID ${id}`);
+    prerequisiteIds.add(id);
+  }
+}
+
+function checkOpeningCoverage(ids, label) {
+  for (const id of ids) {
+    check(openingIds.has(id), `${label} Pokémon ${id} is missing from prerequisites.regularIds or prerequisites.legendIds`);
+  }
+}
+
 const startingForms = new Set(list(route.startingForms, 'startingForms'));
 const baseline = {};
 for (const [mode, spec] of Object.entries({
@@ -62,8 +103,12 @@ for (const [mode, spec] of Object.entries({
   const entries = list(route.baseline?.[mode], `baseline.${mode}`);
   check(entries.length === spec.expectedCount, `baseline.${mode} must have ${spec.expectedCount} entries; got ${entries.length}`);
   for (const [index, entry] of entries.entries()) {
-    check(Array.isArray(entry.team) && isTeam(entry.team.map(member => member?.id), spec.teamSize),
-      `baseline.${mode}[${index}].team must contain ${spec.teamSize} members; got ${entry.team?.length ?? 0}`);
+    const teamIds = Array.isArray(entry.team) ? entry.team.map(member => member?.id) : null;
+    const label = `baseline.${mode}[${index}].team`;
+    if (check(isTeam(teamIds, spec.teamSize),
+      `${label} must contain ${spec.teamSize} members; got ${teamIds?.length ?? 0}`) && v3) {
+      checkOpeningCoverage(teamIds, label);
+    }
   }
   baseline[mode] = entries.length;
 }
@@ -80,6 +125,16 @@ const kpiFields = {
   blocSteadyR5Count: { whole: true, max: baseline.blocDetails }
 };
 
+function checkTowerKpi(kpi, label) {
+  for (const key of ['towerAvgFloor', 'towerWeeklyBp']) {
+    const value = kpi?.[key];
+    check(Number.isFinite(value) && value >= 0, `${label}.${key} must be a nonnegative finite number; got ${value}`);
+  }
+  check([0, 1, 2, 3].includes(kpi?.towerEggs), `${label}.towerEggs must be 0, 1, 2 or 3; got ${kpi?.towerEggs}`);
+}
+
+if (v3) checkTowerKpi(route.baseline, 'baseline');
+
 function checkNodeKpi(node, label) {
   const { kpi } = node;
   if (!check(kpi != null && typeof kpi === 'object' && !Array.isArray(kpi), `${label}.kpi must be an object`)) return;
@@ -93,6 +148,7 @@ function checkNodeKpi(node, label) {
       check(value <= max, `${location} must not exceed the number of Bloc bosses (${max}); got ${value}`);
     }
   }
+  if (v3) checkTowerKpi(kpi, `${label}.kpi`);
 }
 
 const routeGates = list(v2 ? route.gates : route.eliteSprints, v2 ? 'gates' : 'eliteSprints');
@@ -110,6 +166,7 @@ for (const gate of routeGates) {
   if (v2) {
     const memberIds = list(gate.members, `${label}.members`).map(member => member.id);
     check(isTeam(memberIds) && new Set(memberIds).size === 6, `${label}.members must contain six distinct IDs`);
+    if (v3 && gate.opening) checkOpeningCoverage(memberIds, `${label}.members`);
     checkResult(gate, gate.isLowRateBackup ? backupMinWins : unlockMinWins,
       gate.isLowRateBackup ? unlockMinWins - 1 : trials, label);
     check(!gate.isLowRateBackup || !gate.unlocked || startingForms.has(gate.id), `${label} cannot unlock from a low-rate backup`);
@@ -121,19 +178,64 @@ for (const gate of routeGates) {
 
 const trackCounts = {};
 const nodesByUid = new Map();
+const gemNodesByUid = new Map();
 const rainbowCols = new Map();
 const unlockNodes = new Map();
-for (const track of ['gem', 'rainbow', 'spicy', 'dry']) {
+const expTowerIds = new Set();
+let expRelevelNodes = 0;
+let expTowerNodes = 0;
+let lastNode;
+let finalSteadyR5 = route.baseline?.blocSteadyR5Count;
+const tracks = ['gem', 'rainbow', 'spicy', 'dry'];
+if (v3 && Object.hasOwn(route.grid?.tracks ?? {}, 'exp')) tracks.push('exp');
+
+for (const track of tracks) {
   const nodes = list(route.grid?.tracks?.[track], `grid.tracks.${track}`);
   trackCounts[track] = nodes.length;
   let previousCol = 0;
+  let previousSeq = 0;
   for (const [index, node] of nodes.entries()) {
     checkNodeKpi(node, `grid.tracks.${track}[${index}] (${node.uid})`);
+    if (Number.isSafeInteger(node.kpi?.blocSteadyR5Count)) {
+      finalSteadyR5 = Math.max(finalSteadyR5, node.kpi.blocSteadyR5Count);
+    }
     check(Number.isInteger(node.col) && node.col > previousCol && node.col <= route.grid.totalCols,
       `${node.uid}.col must be within the grid and strictly after ${previousCol}; got ${node.col}`);
     previousCol = node.col;
+    if (v3 && (!lastNode || node.col >= lastNode.col)) lastNode = node;
     check(!nodesByUid.has(node.uid), `Duplicate node UID ${node.uid}`);
     nodesByUid.set(node.uid, node);
+    if (track === 'gem') gemNodesByUid.set(node.uid, node);
+    if (track === 'exp') {
+      const { expKind = 'tower_level' } = node;
+      check(node.track === 'exp', `${node.uid}.track must be exp`);
+      check(Number.isInteger(node.seq) && node.seq > previousSeq,
+        `${node.uid}.seq must be strictly after ${previousSeq}; got ${node.seq}`);
+      previousSeq = node.seq;
+      check(Number.isInteger(node.id) && node.id > 0, `${node.uid}.id must be a positive integer`);
+      if (expKind === 'rank_relevel') {
+        expRelevelNodes++;
+        check(node.fromLabel === 'Lv.5' && node.toLabel === 'Lv.100',
+          `${node.uid} must re-level Lv.5 to Lv.100 on the exp track`);
+        const gemNode = gemNodesByUid.get(node.afterGemUid);
+        if (check(typeof node.afterGemUid === 'string' && gemNode?.track === 'gem',
+          `${node.uid}.afterGemUid must reference a gem node; got ${node.afterGemUid}`)) {
+          check(node.col > gemNode.col, `${node.uid} must follow ${gemNode.uid} in a later column`);
+          check(node.id === gemNode.id, `${node.uid}.id must match ${gemNode.uid}.id (${gemNode.id})`);
+        }
+        check(Number.isInteger(node.targetRank) && node.targetRank >= 1 && node.targetRank <= 5,
+          `${node.uid}.targetRank must be an integer from 1 to 5; got ${node.targetRank}`);
+      } else if (expKind === 'tower_level') {
+        expTowerNodes++;
+        check(node.fromLabel === 'Lv.1' && node.toLabel === 'Lv.100',
+          `${node.uid} must train Lv.1 to Lv.100 on the exp track`);
+        check(!expTowerIds.has(node.id), `${node.uid} trains Pokémon ${node.id} for Battle Tower more than once`);
+        check(!prerequisiteIds.has(node.id), `${node.uid} trains prerequisite Pokémon ${node.id} for Battle Tower`);
+        expTowerIds.add(node.id);
+      } else {
+        check(false, `${node.uid}.expKind must be rank_relevel or tower_level; got ${expKind}`);
+      }
+    }
     if (track === 'rainbow') rainbowCols.set(node.id, node.col);
     if (track === 'spicy' || track === 'dry') {
       check(node.col > rainbowCols.get(node.id), `${node.uid} must follow the rainbow node for form ${node.id}`);
@@ -143,6 +245,57 @@ for (const track of ['gem', 'rainbow', 'spicy', 'dry']) {
       check(!unlockNodes.has(formId), `Form ${formId} has more than one unlock node`);
       unlockNodes.set(formId, node);
     }
+  }
+}
+
+if (v3 && Object.hasOwn(route.grid ?? {}, 'towerMilestones')) {
+  const floors = [80, 150, 200];
+  const milestones = list(route.grid.towerMilestones, 'grid.towerMilestones');
+  check(milestones.length === floors.length && milestones.every((milestone, index) => milestone?.floor === floors[index]),
+    'grid.towerMilestones must list 80F, 150F and 200F in order');
+  let previousCol = 0;
+  for (const milestone of milestones) {
+    if (!milestone?.achieved) continue;
+    const label = `grid.towerMilestones ${milestone.floor}F`;
+    if (milestone.opening) {
+      check((milestone.atCol == null || milestone.atCol === 0) && milestone.atUid == null,
+        `${label} opening achievement must be at the initial node`);
+    } else {
+      const node = nodesByUid.get(milestone.atUid);
+      check(node != null && milestone.atCol === node.col,
+        `${label} must reference its achievement node and column`);
+    }
+    const col = milestone.opening ? 0 : milestone.atCol;
+    check(Number.isInteger(col) && col >= previousCol,
+      `${label} must be achieved at or after column ${previousCol}; got ${col}`);
+    previousCol = col;
+  }
+}
+
+function checkClearTraining(clear, clearCol, label) {
+  const builds = list(clear.builds, `${label}.builds`);
+  const ids = builds.map(build => build?.id);
+  if (!check(isTeam(ids) && new Set(ids).size === 6, `${label}.builds must contain six distinct members`)) return;
+
+  const trained = new Map(ids.map(id => [id, { rank: 0, taste: 0 }]));
+  for (const node of nodesByUid.values()) {
+    const state = trained.get(node.id);
+    if (!state || node.col > clearCol) continue;
+    if (node.track === 'gem') {
+      const rank = /^R([0-5])$/.exec(node.toLabel);
+      if (rank) state.rank = Math.max(state.rank, Number(rank[1]));
+    } else if (node.track !== 'exp') {
+      state.taste = Math.max(state.taste, tasteLabels.indexOf(node.toLabel));
+    }
+  }
+
+  for (const build of builds) {
+    const { rank, taste } = trained.get(build.id);
+    const at = `${label} member ${build.id} at ${clear.after ?? 'opening'} (col ${clearCol})`;
+    check(Number.isInteger(build.r) && build.r >= 0 && rank >= build.r,
+      `${at} requires rank R${build.r}; route has R${rank}`);
+    check(Number.isInteger(build.t) && build.t >= 0 && taste >= build.t,
+      `${at} requires taste tier ${build.t}; route has tier ${taste}`);
   }
 }
 
@@ -159,9 +312,14 @@ for (const clear of clears) {
   }
   if (clear.opening) {
     startingForms.add(clear.id);
+    if (v3) checkOpeningCoverage(list(clear.builds, `${label}.builds`).map(build => build?.id), `${label}.builds`);
+    checkClearTraining(clear, 0, label);
   } else {
-    check(nodesByUid.has(clear.after) && unlockNodes.get(clear.id)?.uid === clear.after,
-      `${label}.after must reference its unlock node; got ${clear.after}`);
+    const clearNode = nodesByUid.get(clear.after);
+    if (check(clearNode && unlockNodes.get(clear.id)?.uid === clear.after,
+      `${label}.after must reference its unlock node; got ${clear.after}`)) {
+      checkClearTraining(clear, clearNode.col, label);
+    }
   }
   if (v2) checkResult(clear, unlockMinWins, trials, label);
   squadChanges += checkChanges(clear.squadChanges, `${label}.squadChanges`, v2);
@@ -225,7 +383,18 @@ function validateSidecar() {
 const sidecar = validateSidecar();
 const summary = {
   valid: errors.length === 0,
-  route: { schemaVersion: route.schemaVersion ?? 1, baseline, tracks: trackCounts, gates: routeGates.length, clears: clears.length, dungeonChanges, squadChanges },
+  route: {
+    schemaVersion: route.schemaVersion ?? 1, baseline, tracks: trackCounts, gates: routeGates.length,
+    clears: clears.length, dungeonChanges, squadChanges, finalSteadyR5,
+    unlockedCount: routeGates.filter(gate => gate.unlocked).length,
+    totalNodes: nodesByUid.size,
+    ...(v3 ? {
+      prereqRegular, prereqLegend, expNodes: trackCounts.exp ?? 0, expRelevelNodes, expTowerNodes,
+      towerStartFloor: route.baseline?.towerAvgFloor ?? null,
+      towerEndFloor: (lastNode ? lastNode.kpi : route.baseline)?.towerAvgFloor ?? null,
+      towerEggsEnd: (lastNode ? lastNode.kpi : route.baseline)?.towerEggs ?? null
+    } : {})
+  },
   sidecar,
   errors
 };

@@ -23,6 +23,32 @@ interface NodeKpi {
   blocDailyCubes: number;
   blocDailyRainbow: number;
   blocSteadyR5Count: number;
+  towerAvgFloor?: number | null;
+  towerWeeklyBp?: number;
+  towerEggs?: number;
+  bpWeeklyCubes?: number;
+  bpWeeklyCandy?: number;
+}
+
+interface PrerequisiteMon {
+  id: number;
+  nameZh: string;
+}
+
+interface Prerequisites {
+  regularCount: number;
+  legendCount: number;
+  benchLegendCount: number;
+  regularIds: PrerequisiteMon[];
+  legendIds: PrerequisiteMon[];
+  benchLegendIds: PrerequisiteMon[];
+}
+
+interface TowerMilestone {
+  floor: 80 | 150 | 200;
+  achieved: boolean;
+  opening: boolean;
+  atUid: string | null;
 }
 
 interface MilestoneBadge {
@@ -34,12 +60,11 @@ interface MilestoneBadge {
 
 interface TrackNode {
   uid: string;
-  track: 'gem' | 'rainbow' | 'spicy' | 'dry';
+  track: 'gem' | 'rainbow' | 'spicy' | 'dry' | 'exp';
   seq: number;
   col: number;
   id: number;
   nameZh: string;
-  main: string | null;
   fromLabel: string;
   toLabel: string;
   milestones: MilestoneBadge[];
@@ -48,6 +73,11 @@ interface TrackNode {
   clears: number[];
   eliteUses: number[];
   kpi?: NodeKpi | null;
+  expKind?: 'rank_relevel' | 'tower_level';
+  afterGemUid?: string;
+  targetRank?: number;
+  rankLabel?: string;
+  relevelCost?: { expM: number; rareCandies: number };
 }
 
 interface BattleResult {
@@ -102,13 +132,39 @@ interface RouteStage {
   startCol: number;
   endCol: number;
   endNode: TrackNode;
+  milestoneNodeUids: Set<string>;
   numbers: number[];
   unlockIds: number[];
   r5BossIds: number[];
+  towerFloors: number[];
   swapCount: number;
 }
 
 const data = growthRouteData as any;
+const prerequisites = data.prerequisites as Prerequisites | undefined;
+const prerequisiteGroups = computed(() => prerequisites ? [
+  {
+    key: 'regular',
+    title: isEn.value
+      ? `Regular Pokémon · Train to Lv. 100 (${prerequisites.regularCount})`
+      : `常规宝可梦 · 需提前练满 Lv.100（${prerequisites.regularCount} 只）`,
+    members: prerequisites.regularIds
+  },
+  {
+    key: 'legend',
+    title: isEn.value
+      ? `Legendary and Mythical Pokémon · Caught at Lv. 100 (${prerequisites.legendCount} starters)`
+      : `传说与幻兽 · 实捕即 Lv.100（${prerequisites.legendCount} 只上阵）`,
+    members: prerequisites.legendIds
+  },
+  {
+    key: 'bench',
+    title: isEn.value
+      ? `Zero-to-All Legendaries · Battle Tower Bench (${prerequisites.benchLegendCount})`
+      : `从零神兽满级板凳 · 参与对战塔（${prerequisites.benchLegendCount} 只）`,
+    members: prerequisites.benchLegendIds
+  }
+] : []);
 const pIndex = pokemonIndex as Record<string, { num: number; nameZh: string; nameEn?: string }>;
 const typeMap = metaData.types as Record<string, { color: string }>;
 const cavernTypes: Record<string, string[]> = {
@@ -185,25 +241,51 @@ function pairLabel(pair: string[]) {
 function formatActionShort(n: TrackNode) {
   if (n.track === 'rainbow') return pairLabel(n.pair);
   if (n.track === 'gem') return `${n.fromLabel}→${n.toLabel}`;
+  if (n.track === 'exp') return `${n.fromLabel} → ${n.toLabel}`;
   return `${tasteLabel(n.fromLabel)}→${tasteLabel(n.toLabel)}`;
 }
 
 function benefitLabel(mode: string) {
   const names: Record<string, string[]> = {
-    ug: ['地下通道', 'Underground'], candy: ['糖果工厂', 'Candy Factory'], bloc: ['方块首领', 'Block Boss']
+    ug: ['地下通道', 'Underground'], candy: ['糖果工厂', 'Candy Factory'], bloc: ['方块首领', 'Block Boss'],
+    tower: ['对战塔', 'Battle Tower']
   };
   return names[mode][Number(isEn.value)];
 }
 
+function expBadgeLabel(node: TrackNode) {
+  if (node.expKind !== 'rank_relevel') return benefitLabel('tower');
+  const rank = node.rankLabel || `R${node.targetRank}`;
+  return isEn.value ? `${rank} Re-level` : `${rank} 重练`;
+}
+
+const expNodes: TrackNode[] = data.grid.tracks.exp ?? [];
 const allTrackNodes: TrackNode[] = [
   ...data.grid.tracks.gem,
   ...data.grid.tracks.rainbow,
   ...data.grid.tracks.spicy,
-  ...data.grid.tracks.dry
+  ...data.grid.tracks.dry,
+  ...expNodes
 ].sort((a: TrackNode, b: TrackNode) => a.col - b.col);
 
 const nodesByUid = new Map<string, TrackNode>(allTrackNodes.map(node => [node.uid, node]));
 const maxCol = allTrackNodes.reduce((m, n) => Math.max(m, n.col), 1);
+const openingTowerFloors: number[] = [];
+const towerFloorsByUid = new Map<string, number[]>();
+for (const milestone of (data.grid.towerMilestones ?? []) as TowerMilestone[]) {
+  if (!milestone.achieved) continue;
+  if (milestone.opening) {
+    openingTowerFloors.push(milestone.floor);
+  } else if (milestone.atUid) {
+    const floors = towerFloorsByUid.get(milestone.atUid) ?? [];
+    floors.push(milestone.floor);
+    towerFloorsByUid.set(milestone.atUid, floors);
+  }
+}
+
+function towerLabel(floors: number[]) {
+  return `${benefitLabel('tower')} ${floors.map(floor => `${floor}F`).join(' / ')}`;
+}
 
 const clears = data.clears as Clear[];
 const clearsById = new Map(clears.map(clear => [clear.id, clear]));
@@ -245,12 +327,16 @@ const openingClearTeam = computed(() => openingGate.members.map(member => ({
 })));
 
 function stepLabel(node: TrackNode) {
-  const names = { gem: ['宝石', 'Gem'], rainbow: ['彩虹', 'Rainbow'], spicy: ['辣方块', 'Spicy'], dry: ['涩方块', 'Dry'] };
+  const names = {
+    gem: ['宝石', 'Gem'], rainbow: ['彩虹', 'Rainbow'], spicy: ['辣方块', 'Spicy'], dry: ['涩方块', 'Dry'],
+    exp: ['经验', 'EXP']
+  };
   return `${names[node.track][Number(isEn.value)]} #${node.seq}`;
 }
 
-function checkpointLabel(number: number) {
-  return isEn.value ? `Milestone ${number}` : `节点 ${number}`;
+function checkpointLabel(first: number, last = first) {
+  const range = first === last ? String(first) : `${first}–${last}`;
+  return isEn.value ? `Milestone ${range}` : `节点 ${range}`;
 }
 
 function clearLabel(id: number) {
@@ -261,12 +347,15 @@ function clearLabel(id: number) {
 // Build ordered route stages by grouping milestones that occur on the same column
 const rawMilestones = [
   ...clears.filter(c => !c.opening && c.after).map(c => ({
-    number: c.number!, isForm: true, id: c.id, node: nodesByUid.get(c.after!)!, swapCount: c.squadChanges?.length ?? 0
+    number: c.number!, kind: 'form', id: c.id, node: nodesByUid.get(c.after!)!, swapCount: c.squadChanges?.length ?? 0
   })),
   ...data.grid.milestones.map((m: any) => ({
-    number: m.number as number, isForm: false, id: m.bossId as number, node: nodesByUid.get(m.uid)!, swapCount: 0
-  }))
-].sort((a, b) => a.node.col - b.node.col || a.number - b.number);
+    number: m.number as number, kind: 'bloc', id: m.bossId as number, node: nodesByUid.get(m.uid)!, swapCount: 0
+  })),
+  ...[...towerFloorsByUid].flatMap(([uid, floors]) => floors.map(floor => ({
+    number: null, kind: 'tower', id: floor, node: nodesByUid.get(uid)!, swapCount: 0
+  })))
+].sort((a, b) => a.node.col - b.node.col || (a.number ?? Infinity) - (b.number ?? Infinity));
 
 const stages: RouteStage[] = [];
 {
@@ -287,43 +376,52 @@ const stages: RouteStage[] = [];
       startCol: prevEnd + 1,
       endCol,
       endNode: items[items.length - 1].node,
-      numbers: items.map(i => i.number).sort((a, b) => a - b),
-      unlockIds: items.filter(i => i.isForm).map(i => i.id),
-      r5BossIds: items.filter(i => !i.isForm).map(i => i.id),
+      milestoneNodeUids: new Set(items.map(item => item.node.uid)),
+      numbers: items.flatMap(item => item.number == null ? [] : [item.number]).sort((a, b) => a - b),
+      unlockIds: items.filter(item => item.kind === 'form').map(item => item.id),
+      r5BossIds: items.filter(item => item.kind === 'bloc').map(item => item.id),
+      towerFloors: items.filter(item => item.kind === 'tower').map(item => item.id),
       swapCount: items.reduce((s, i) => s + i.swapCount, 0)
     });
     prevEnd = endCol;
   });
 }
 
-function stageBadgeRange(stage: RouteStage) {
-  const nums = stage.numbers;
-  const range = nums.length === 1 ? String(nums[0]) : `${nums[0]}–${nums[nums.length - 1]}`;
-  return isEn.value ? `Milestone ${range}` : `节点 ${range}`;
+function stageR5Label(ids: number[]) {
+  if (ids.length === 1) return `${monDisplayName(ids[0])} R5`;
+  return isEn.value ? `${ids.length} bosses at R5` : `${ids.length} 只首领 R5`;
 }
 
-function stageTitleText(stage: RouteStage) {
+function stageTitleText(stage: RouteStage, detailed = false) {
   const parts: string[] = [];
-  for (const bossId of stage.r5BossIds) {
-    parts.push(`${monDisplayName(bossId)} R5`);
+  if (stage.r5BossIds.length) {
+    parts.push(detailed ? stage.r5BossIds.map(id => `${monDisplayName(id)} R5`).join(', ') : stageR5Label(stage.r5BossIds));
   }
-  for (const formId of stage.unlockIds) {
-    parts.push(isEn.value ? `Unlock ${monDisplayName(formId)}` : `解锁 ${monDisplayName(formId)}`);
+  if (stage.unlockIds.length) {
+    const forms = !detailed && stage.unlockIds.length > 1
+      ? (isEn.value ? `${stage.unlockIds.length} forms` : `${stage.unlockIds.length} 个形态`)
+      : stage.unlockIds.map(id => monDisplayName(id)).join(', ');
+    parts.push(isEn.value ? `Unlock ${forms}` : `解锁 ${forms}`);
   }
-  return parts.join(isEn.value ? ' & ' : ' + ');
+  return parts.join(' · ');
 }
 
 const stageChoices = computed(() => [
-  { key: 'opening', label: isEn.value ? 'Initial Node: Bare R0' : '初始节点：裸 R0', target: '', status: '' },
+  {
+    key: 'opening', label: isEn.value ? 'Initial Node: Bare R0' : '初始节点：裸 R0',
+    target: '', detail: '', status: '', towerFloors: openingTowerFloors
+  },
   ...stages.map(stage => ({
     key: stage.key,
-    label: stageBadgeRange(stage),
+    label: stage.numbers.length ? checkpointLabel(stage.numbers[0], stage.numbers.at(-1)!) : towerLabel(stage.towerFloors),
     target: stageTitleText(stage),
+    detail: stageTitleText(stage, true),
+    towerFloors: stage.numbers.length ? stage.towerFloors : [],
     status: stage.swapCount
-      ? (isEn.value ? `${stage.swapCount} swaps` : `${stage.swapCount}队换人`)
-      : (isEn.value ? 'Training update' : '练度更新')
+      ? (isEn.value ? `${stage.swapCount} swaps` : `${stage.swapCount} 队换人`)
+      : ''
   })),
-  { key: 'all', label: isEn.value ? 'Full Route' : '全程总览', target: '', status: '' }
+  { key: 'all', label: isEn.value ? 'Full Route' : '全程总览', target: '', detail: '', status: '', towerFloors: [] }
 ]);
 
 const activeStageChoice = computed(() => stageChoices.value.find(stage => stage.key === activeStageKey.value)!);
@@ -343,6 +441,7 @@ const viewedStage = computed<RouteStage | null>(() => {
   if (activeStageKey.value === 'opening') return stages[0] ?? null;
   return stages.find(s => s.key === activeStageKey.value) ?? stages[0] ?? null;
 });
+const viewedR5BossIds = computed(() => viewedStage.value?.r5BossIds ?? []);
 
 const stageClearTeams = computed(() => (viewedStage.value?.unlockIds ?? []).map(id => {
   const clear = clearsById.get(id)!;
@@ -353,7 +452,7 @@ const stageClearTeams = computed(() => (viewedStage.value?.unlockIds ?? []).map(
     const taste = clearTastePcts[build.t];
     const pair = gate.members.find(member => member.id === build.id)!.pair;
     const routeTaste = allTrackNodes.filter(node =>
-      node.id === build.id && node.track !== 'gem' && (node.col < endNode.col || node.uid === endNode.uid)
+      node.id === build.id && node.track !== 'gem' && node.track !== 'exp' && node.col <= endNode.col
     ).at(-1)?.toLabel ?? '';
     if (routeTaste && routeTaste !== taste) {
       const name = monDisplayName(build.id);
@@ -383,8 +482,10 @@ const progressSnapshot = computed(() => {
   const activeCol = activeNode?.col ?? 0;
   const isInitial = activeNode === null;
   const isFullSnapshot = activeStageKey.value === 'all' && !selectedStep.value;
+  const stageMilestones = selectedStep.value ? null : viewedStage.value?.milestoneNodeUids;
   const includesNode = (node: TrackNode) =>
-    node.col < activeCol || node.uid === activeNode?.uid || (isFullSnapshot && node.col === activeCol);
+    node.col < activeCol || node.uid === activeNode?.uid ||
+    (node.col === activeCol && (isFullSnapshot || stageMilestones?.has(node.uid)));
 
   // 1. Live KPIs (from node.kpi when available, falling back to baseline)
   const baseKpi: NodeKpi = {
@@ -392,9 +493,17 @@ const progressSnapshot = computed(() => {
     candyDailyXp: data.baseline.candyAvgDailyXp,
     blocDailyCubes: data.baseline.blocAvgDailyCubes,
     blocDailyRainbow: data.baseline.blocAvgDailyRainbow,
-    blocSteadyR5Count: data.baseline.blocSteadyR5Count
+    blocSteadyR5Count: data.baseline.blocSteadyR5Count,
+    towerAvgFloor: data.baseline.towerAvgFloor,
+    towerWeeklyBp: data.baseline.towerWeeklyBp,
+    towerEggs: data.baseline.towerEggs
   };
-  const kpi = activeNode?.kpi ?? baseKpi;
+  const nodeKpi = activeNode?.kpi ?? baseKpi;
+  const kpi = isFullSnapshot ? {
+    ...nodeKpi,
+    blocSteadyR5Count: allTrackNodes.reduce((count, node) =>
+      Math.max(count, node.kpi?.blocSteadyR5Count ?? 0), baseKpi.blocSteadyR5Count)
+  } : nodeKpi;
   const rawShardsEst = Math.round((kpi.ugDailyShards / Math.max(1, baseKpi.ugDailyShards)) * 197);
 
   // 2. Per-Pokémon cumulative Rank & Taste state up to activeCol
@@ -402,7 +511,7 @@ const progressSnapshot = computed(() => {
   if (!isInitial) {
     for (const node of allTrackNodes) {
       if (node.col > activeCol) break;
-      if (!includesNode(node)) continue;
+      if (!includesNode(node) || node.track === 'exp') continue;
       const cur = trained.get(node.id) ?? { rank: 0, taste: '' };
       if (node.track === 'gem') {
         const parsed = Number(node.toLabel.replace(/^R/i, ''));
@@ -557,6 +666,31 @@ const progressSnapshot = computed(() => {
   };
 });
 
+const towerDelta = computed(() => {
+  const { kpi, baseKpi } = progressSnapshot.value;
+  return kpi.towerAvgFloor != null && baseKpi.towerAvgFloor != null
+    ? kpi.towerAvgFloor - baseKpi.towerAvgFloor
+    : 0;
+});
+
+function bpConversion(kpi: NodeKpi) {
+  const parts: string[] = [];
+  if (kpi.bpWeeklyCubes != null) {
+    parts.push(isEn.value ? `${kpi.bpWeeklyCubes} mono blocks` : `${kpi.bpWeeklyCubes} 颗单色方块`);
+  }
+  if (kpi.bpWeeklyCandy != null) {
+    parts.push(isEn.value ? `${kpi.bpWeeklyCandy} Rare Candy` : `${kpi.bpWeeklyCandy} 颗神奇糖果`);
+  }
+  return parts.length ? (isEn.value ? `BP/week → ${parts.join(' · ')}` : `周 BP → ${parts.join(' · ')}`) : '';
+}
+const activeBpConversion = computed(() => bpConversion(progressSnapshot.value.kpi));
+
+function towerEggLabel(eggs: number) {
+  const floor = [0, 80, 150, 200][eggs];
+  const reward = isEn.value ? `${eggs} Shiny ${eggs === 1 ? 'Egg' : 'Eggs'}/wk` : `${eggs} 闪蛋/周`;
+  return floor ? `${floor}F → ${reward}` : reward;
+}
+
 const previewSelection = ref<Record<ResourceMode, string>>({
   ug: progressSnapshot.value.ugGroups[0].theme,
   candy: progressSnapshot.value.candy[0].type,
@@ -599,8 +733,9 @@ const resourceOptions = computed<ResourceOption[]>(() => {
         label: monDisplayName(boss.bossId, boss.nameZh),
         types: [],
         bossId: boss.bossId,
-        summary: boss.reachedR5Milestone != null
-          ? (isEn.value ? `Steady Stage 5 (#${boss.reachedR5Milestone})` : `节点 #${boss.reachedR5Milestone} 稳拿第 5 段`)
+        summary: boss.status === 'steady'
+          ? (isEn.value ? 'Steady Stage 5' : '稳拿第 5 段') +
+            (boss.reachedR5Milestone != null ? ` (#${boss.reachedR5Milestone})` : '')
           : (isEn.value
             ? `Stage 5 · weekday ${boss.weekdayR5Pct}% / weekend ${boss.weekendR5Pct}%`
             : `第 5 段 · 工作日 ${boss.weekdayR5Pct}% / 周末 ${boss.weekendR5Pct}%`),
@@ -660,6 +795,7 @@ const trackLayout = computed(() => {
   const rainbowNodes = filterTrack('rainbow');
   const spicyNodes = filterTrack('spicy');
   const dryNodes = filterTrack('dry');
+  const localExpNodes = expNodes.filter(node => node.col >= minCol && node.col <= maxLocalCol);
 
   const localCols = new Map<string, number>();
 
@@ -687,9 +823,15 @@ const trackLayout = computed(() => {
     };
     packMono(spicyNodes);
     packMono(dryNodes);
+    let expCol = 0;
+    for (const node of localExpNodes) {
+      const gemCol = node.afterGemUid ? localCols.get(node.afterGemUid) : undefined;
+      expCol = Math.max(expCol, gemCol ?? 0) + 1;
+      localCols.set(node.uid, expCol);
+    }
   }
 
-  const allConfigs = [
+  const allConfigs: { key: TrackNode['track']; icon: string; title: string; sub: string; nodes: TrackNode[] }[] = [
     {
       key: 'gem' as const,
       icon: '💎',
@@ -719,15 +861,23 @@ const trackLayout = computed(() => {
       nodes: dryNodes
     }
   ];
+  if (expNodes.length) {
+    allConfigs.push({
+      key: 'exp',
+      icon: '🍬',
+      title: isEn.value ? 'EXP & Re-level Track' : '经验练级线',
+      sub: isEn.value ? 'Rank Re-level · Tower Roster' : '升阶重练 · 对战塔扩充',
+      nodes: localExpNodes
+    });
+  }
 
-  // Hide completely empty tracks inside a local stage so there are zero wasted blank rows
-  const tracks = isFull ? allConfigs : allConfigs.filter(t => t.nodes.length > 0);
+  const tracks = allConfigs.filter(track => isFull || track.key === 'exp' || track.nodes.length > 0);
   const colCount = Math.max(1, ...[...localCols.values()]);
 
   return {
     tracks: tracks.map(track => ({
       ...track,
-      railEnd: isFull ? colCount : localCols.get(track.nodes[track.nodes.length - 1].uid)!
+      railEnd: isFull || !track.nodes.length ? colCount : localCols.get(track.nodes.at(-1)!.uid)!
     })),
     localCols, colCount, stage
   };
@@ -779,15 +929,7 @@ function useRoutePicker(count: () => number, selectedIndex: () => number, select
   async function highlight(index: number) {
     highlighted.value = Math.min(Math.max(index, 0), count() - 1);
     await nextTick();
-    const list = menu.value;
-    if (!open.value || !list) return;
-    const option = list.children[highlighted.value] as HTMLElement;
-    const bottom = option.offsetTop + option.offsetHeight;
-    if (option.offsetTop < list.scrollTop) {
-      list.scrollTop = option.offsetTop;
-    } else if (bottom > list.scrollTop + list.clientHeight) {
-      list.scrollTop = bottom - list.clientHeight;
-    }
+    if (open.value) menu.value?.children[highlighted.value]?.scrollIntoView({ block: 'nearest' });
   }
 
   function show() {
@@ -1002,6 +1144,34 @@ onUnmounted(() => {
       </section>
     </aside>
 
+    <details v-if="prerequisites" class="gr-card gr-prerequisites">
+      <summary>
+        <strong>{{ isEn ? 'Route Prerequisite: Lv. 100 Roster' : '路线开启前提：Lv.100 必备阵容' }}</strong>
+        <span>
+          {{ isEn
+            ? `Train ${prerequisites.regularCount} regular Pokémon to Lv. 100. Catch ${prerequisites.legendCount + prerequisites.benchLegendCount} at Lv. 100 (${prerequisites.legendCount} starters, ${prerequisites.benchLegendCount} Battle Tower reserves). All others start at Lv. 1.`
+            : `先练满 ${prerequisites.regularCount} 只常规宝可梦。实捕即 Lv.100 的传说与形态共 ${prerequisites.legendCount + prerequisites.benchLegendCount} 只（${prerequisites.legendCount} 只上阵、${prerequisites.benchLegendCount} 只对战塔板凳）。其余默认 Lv.1。` }}
+        </span>
+        <span class="gr-prereq-toggle gr-prereq-expand">{{ isEn ? 'Expand ▾' : '展开 ▾' }}</span>
+        <span class="gr-prereq-toggle gr-prereq-collapse">{{ isEn ? 'Collapse ▴' : '收起 ▴' }}</span>
+      </summary>
+      <section v-for="group in prerequisiteGroups" :key="group.key" class="gr-prereq-group">
+        <h3>{{ group.title }}</h3>
+        <div class="gr-team-grid gr-prereq-grid">
+          <button
+            v-for="member in group.members"
+            :key="member.id"
+            type="button"
+            class="gr-mon-card"
+            @click="openQuickDex(member.id)"
+          >
+            <span class="gr-mon-sprite"><img :src="spriteUrl(member.id)" alt="" loading="lazy" /></span>
+            <strong class="gr-mon-name">{{ monDisplayName(member.id, member.nameZh) }}</strong>
+          </button>
+        </div>
+      </section>
+    </details>
+
     <section class="gr-card gr-stage-picker">
       <h2 id="growth-milestones" class="gr-title gr-stage-heading">{{ isEn ? 'Milestones' : '养成节点' }}</h2>
       <div ref="stageControls" class="gr-stage-controls">
@@ -1019,9 +1189,12 @@ onUnmounted(() => {
           @blur="stagePicker.close"
         >
           <span class="gr-stage-trigger-text">
-            <span id="growth-current-stage" class="gr-stage-name">
+            <span id="growth-current-stage" class="gr-stage-name" :title="activeStageChoice.detail || undefined">
               <strong>{{ activeStageChoice.label }}</strong>
               <span v-if="activeStageChoice.target">· {{ activeStageChoice.target }}</span>
+            </span>
+            <span v-if="activeStageChoice.towerFloors.length" class="gr-tower-badge">
+              {{ towerLabel(activeStageChoice.towerFloors) }}
             </span>
             <span v-if="activeStageChoice.status" class="gr-stage-status">{{ activeStageChoice.status }}</span>
           </span>
@@ -1057,10 +1230,11 @@ onUnmounted(() => {
             @click="stagePicker.choose(index)"
           >
             <span class="gr-stage-check" aria-hidden="true">{{ activeStageKey === choice.key ? '✓' : '' }}</span>
-            <span class="gr-stage-name">
+            <span class="gr-stage-name" :title="choice.detail || undefined">
               <strong>{{ choice.label }}</strong>
               <span v-if="choice.target">· {{ choice.target }}</span>
             </span>
+            <span v-if="choice.towerFloors.length" class="gr-tower-badge">{{ towerLabel(choice.towerFloors) }}</span>
             <span v-if="choice.status" class="gr-stage-status">{{ choice.status }}</span>
           </li>
         </ul>
@@ -1070,7 +1244,7 @@ onUnmounted(() => {
     <section id="resource-squads" class="gr-card gr-base-card">
       <h2 class="gr-title">{{ resourceHeading }}</h2>
 
-      <div class="gr-kpi-grid">
+      <div class="gr-kpi-grid" :class="{ 'has-tower': progressSnapshot.kpi.towerAvgFloor != null }">
         <div class="gr-kpi">
           <div class="gr-kpi-lbl">{{ isEn ? 'Daily Shard-Equiv' : '地下日等效碎片' }}</div>
           <div class="gr-kpi-val">
@@ -1101,6 +1275,7 @@ onUnmounted(() => {
               / +{{ (progressSnapshot.kpi.blocDailyRainbow - progressSnapshot.baseKpi.blocDailyRainbow).toFixed(2) }}
             </span>
           </div>
+          <div v-if="activeBpConversion" class="gr-kpi-sub">{{ activeBpConversion }}</div>
         </div>
         <div class="gr-kpi">
           <div class="gr-kpi-lbl">{{ isEn ? 'Candy Factory Avg Daily XP' : '糖果工厂日均经验' }}</div>
@@ -1108,6 +1283,21 @@ onUnmounted(() => {
             {{ formatXp(progressSnapshot.kpi.candyDailyXp) }}
             <span v-if="progressSnapshot.kpi.candyDailyXp > progressSnapshot.baseKpi.candyDailyXp" class="gr-kpi-delta">
               +{{ formatXp(progressSnapshot.kpi.candyDailyXp - progressSnapshot.baseKpi.candyDailyXp) }}
+            </span>
+          </div>
+        </div>
+        <div v-if="progressSnapshot.kpi.towerAvgFloor != null" class="gr-kpi">
+          <div class="gr-kpi-lbl">{{ isEn ? 'Battle Tower Avg Floor' : '对战塔预期层数' }}</div>
+          <div class="gr-kpi-val">
+            {{ progressSnapshot.kpi.towerAvgFloor.toFixed(1) }}{{ isEn ? 'F' : ' 层' }}
+            <span v-if="towerDelta >= 0.05" class="gr-kpi-delta">+{{ towerDelta.toFixed(1) }}</span>
+          </div>
+          <div class="gr-kpi-badges">
+            <span v-if="progressSnapshot.kpi.towerWeeklyBp != null" class="gr-tower-badge">
+              {{ progressSnapshot.kpi.towerWeeklyBp.toLocaleString(isEn ? 'en-US' : 'zh-CN') }} {{ isEn ? 'BP/wk' : 'BP/周' }}
+            </span>
+            <span v-if="progressSnapshot.kpi.towerEggs != null" class="gr-tower-badge">
+              {{ towerEggLabel(progressSnapshot.kpi.towerEggs) }}
             </span>
           </div>
         </div>
@@ -1317,10 +1507,10 @@ onUnmounted(() => {
             <h3 :id="`growth-clear-title-${clear.id}`">{{ challengeLabel(clear.id) }}</h3>
             <span class="gr-win-rate">{{ verifiedWinRate(clear) }}</span>
             <span
-              v-for="bossId in viewedStage?.r5BossIds"
-              :key="bossId"
+              v-if="viewedR5BossIds.length && clear.id === viewedStage?.unlockIds[0]"
               class="gr-st-pill steady"
-            >{{ monDisplayName(bossId) }} R5</span>
+              :title="viewedR5BossIds.map(id => monDisplayName(id)).join(', ')"
+            >{{ stageR5Label(viewedR5BossIds) }}</span>
           </div>
           <div class="gr-team-grid gr-team-grid-six">
             <button
@@ -1411,9 +1601,10 @@ onUnmounted(() => {
                 :class="[
                   'track-' + node.track,
                   {
+                    'is-relevel': node.expKind === 'rank_relevel',
                     'is-match': activeHighlightId === node.id,
                     'is-dim': activeHighlightId !== null && activeHighlightId !== node.id,
-                    'has-ms': node.milestones.length > 0 || node.clears.length > 0,
+                    'has-ms': node.milestones.length > 0 || node.clears.length > 0 || towerFloorsByUid.has(node.uid),
                     'is-selected': selectedStep?.uid === node.uid
                   }
                 ]"
@@ -1442,8 +1633,22 @@ onUnmounted(() => {
                   {{ monDisplayName(node.id, node.nameZh) }}
                 </button>
                 <div class="gr-node-act">{{ formatActionShort(node) }}</div>
+                <span
+                  v-if="node.relevelCost"
+                  class="gr-kpi-sub"
+                  :title="isEn
+                    ? `${node.relevelCost.expM}M XP · ${node.relevelCost.rareCandies} Rare Candy`
+                    : `${node.relevelCost.expM} 百万经验 · ${node.relevelCost.rareCandies} 颗神奇糖果`"
+                >{{ isEn ? 'Retrain Lv. 5 → 100' : '重练 Lv.5 → 100' }}</span>
                 <div class="gr-purposes">
-                  <span v-for="mode in node.benefits" :key="mode" class="gr-purpose" :class="`gr-purpose-${mode}`">{{ benefitLabel(mode) }}</span>
+                  <span
+                    v-if="node.track === 'exp'"
+                    class="gr-purpose"
+                    :class="node.expKind === 'rank_relevel' ? 'gr-purpose-relevel' : 'gr-purpose-tower'"
+                  >{{ expBadgeLabel(node) }}</span>
+                  <template v-else>
+                    <span v-for="mode in node.benefits" :key="mode" class="gr-purpose" :class="`gr-purpose-${mode}`">{{ benefitLabel(mode) }}</span>
+                  </template>
                   <span
                     v-for="form in node.eliteUses"
                     :key="form"
@@ -1459,9 +1664,16 @@ onUnmounted(() => {
                   :aria-label="`${clearLabel(form)} · ${challengeLabel(form)}`"
                   @click.stop="focusStageClear(form)"
                 >{{ clearLabel(form) }}</button>
-                <div v-for="ms in node.milestones" :key="ms.bossId" class="gr-ms-tag">
-                  {{ checkpointLabel(ms.number) }}
+                <div
+                  v-if="node.milestones.length"
+                  class="gr-ms-tag"
+                  :title="node.milestones.map(ms => monDisplayName(ms.bossId)).join(', ')"
+                >
+                  {{ checkpointLabel(node.milestones[0].number, node.milestones.at(-1)!.number) }}
                 </div>
+                <span v-if="towerFloorsByUid.has(node.uid)" class="gr-tower-badge gr-node-tower">
+                  {{ towerLabel(towerFloorsByUid.get(node.uid)!) }}
+                </span>
               </div>
             </template>
           </div>
@@ -1661,13 +1873,36 @@ onUnmounted(() => {
 }
 
 .gr-stage-name {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
   min-width: 0;
+}
+
+.gr-stage-name > strong {
+  flex: none;
+}
+
+.gr-stage-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .gr-stage-status {
   font-size: var(--pc-fs-xs);
   color: var(--pc-muted);
   white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .gr-card.gr-stage-picker {
+    flex-wrap: wrap;
+  }
+
+  .gr-stage-picker .gr-stage-controls {
+    flex-basis: 100%;
+  }
 }
 
 .gr-preview-bar {
@@ -1794,10 +2029,81 @@ onUnmounted(() => {
   margin-top: 12px;
 }
 
+.gr-kpi-grid.has-tower {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+@media (max-width: 1200px) {
+  .gr-kpi-grid.has-tower {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 900px) {
-  .gr-kpi-grid {
+  .gr-kpi-grid,
+  .gr-kpi-grid.has-tower {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.gr-kpi-sub,
+.gr-tower-badge {
+  font-size: var(--pc-fs-xs);
+  line-height: 1.35;
+}
+
+.gr-kpi-sub {
+  color: var(--pc-muted);
+  margin-top: 4px;
+}
+
+.gr-kpi-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.gr-tower-badge {
+  color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+  border-radius: var(--pc-r-sm);
+  padding: 2px 5px;
+}
+
+.gr-node-tower {
+  margin-top: 4px;
+}
+
+.gr-prerequisites > summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  list-style: none;
+  cursor: pointer;
+  font-size: var(--pc-fs-sm);
+}
+
+.gr-prerequisites > summary::-webkit-details-marker,
+.gr-prerequisites[open] .gr-prereq-expand,
+.gr-prerequisites:not([open]) .gr-prereq-collapse {
+  display: none;
+}
+
+.gr-prereq-toggle {
+  margin-left: auto;
+  color: var(--vp-c-brand-1);
+  white-space: nowrap;
+}
+
+.gr-prereq-group > h3 {
+  margin: 14px 0 6px;
+  font-size: var(--pc-fs-sm);
+}
+
+.gr-prereq-grid {
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
 }
 
 .gr-kpi {
@@ -2394,6 +2700,7 @@ onUnmounted(() => {
 .gr-rail-bg.track-rainbow { background: rgba(245, 158, 11, 0.065); }
 .gr-rail-bg.track-spicy { background: rgba(239, 68, 68, 0.055); }
 .gr-rail-bg.track-dry { background: rgba(99, 102, 241, 0.055); }
+.gr-rail-bg.track-exp { background: var(--vp-c-brand-soft); }
 
 .gr-node {
   position: relative;
@@ -2416,6 +2723,8 @@ onUnmounted(() => {
 .gr-node.track-rainbow { border-color: rgba(245, 158, 11, 0.44); }
 .gr-node.track-spicy { border-color: rgba(239, 68, 68, 0.36); }
 .gr-node.track-dry { border-color: rgba(99, 102, 241, 0.36); }
+.gr-node.track-exp { border-color: var(--vp-c-brand-soft); }
+.gr-node.is-relevel { border-color: color-mix(in srgb, var(--pc-purple) 45%, transparent); }
 
 .gr-node:hover {
   transform: translateY(-2px);
@@ -2468,6 +2777,8 @@ onUnmounted(() => {
 .gr-purpose-ug { color: var(--vp-c-indigo-1); background: var(--vp-c-indigo-soft); }
 .gr-purpose-candy { color: var(--pc-purple); background: var(--pc-purple-bg); }
 .gr-purpose-bloc { color: var(--pc-ok); background: var(--pc-ok-bg); }
+.gr-purpose-tower { color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
+.gr-purpose-relevel { color: var(--pc-purple); background: var(--pc-purple-bg); }
 .gr-purpose-elite { color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
 
 .gr-node-top {

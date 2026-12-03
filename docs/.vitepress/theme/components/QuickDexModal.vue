@@ -101,13 +101,6 @@ const STAT_META = [
 const monName = (p: { nameZh: string; nameEn?: string }) => (isEn.value ? p.nameEn || p.nameZh : p.nameZh);
 const monGenus = (p: DexEntry) => (isEn.value ? p.genusEn || '' : p.genusZh || '');
 const monFlavor = (p: DexEntry) => (isEn.value ? p.flavorEn || p.flavorZh : p.flavorZh);
-const monTaste = (p: DexEntry) => {
-  const general = isEn.value ? p.tasteRecEn || p.tasteRec : p.tasteRec;
-  const pair = (growth.tastePairs as Record<string, string[]>)[p.id];
-  if (!general || !route.path.includes('/guide/growth-route') || !pair) return general;
-  const label = (key: string) => STAT_META.find(stat => stat.key === key)![isEn.value ? 'en' : 'zh'];
-  return { ...general, role: t('养成路线', 'Growth Route'), main: `${label(pair[0])} +20%`, hate: `${label(pair[1])} −20%`, sub: '—' };
-};
 const monFormNote = (p: DexEntry) => (isEn.value ? p.formNoteEn ?? p.formNote : p.formNote);
 const monHabitats = (p: DexEntry) => (isEn.value ? (p.habitatsEn?.length ? p.habitatsEn : p.habitats) : p.habitats);
 
@@ -135,6 +128,28 @@ const isMounted = ref(false);
 const selectedMon = computed<DexEntry | null>(() => {
   if (quickDexId.value === null) return null;
   return byIdMap.get(quickDexId.value) || null;
+});
+
+const dexTaste = computed(() => isEn.value ? selectedMon.value?.tasteRecEn : selectedMon.value?.tasteRec);
+const routeTaste = computed(() => {
+  const mon = selectedMon.value;
+  if (!mon || !/\/guide\/growth-route(?:\.html|\/)?$/.test(route.path)) return null;
+  const pair = (growth.tastePairs as Record<string, string[]> | undefined)?.[mon.id];
+  if (!pair) return null;
+
+  const flavors: Record<string, [string, string]> = {
+    atk: ['辣', 'Spicy'], spa: ['涩', 'Dry'], def: ['酸', 'Sour'], spd: ['苦', 'Bitter'], spe: ['甜', 'Sweet']
+  };
+  const [boost, penalty] = pair;
+  if (mon.tasteRec?.main.split('（')[0] === flavors[boost][0] &&
+      mon.tasteRec.hate.split('（')[0] === flavors[penalty][0]) return null;
+
+  const describe = (key: string, modifier: string) => {
+    const stat = STAT_META.find(entry => entry.key === key)!;
+    const [zh, en] = flavors[key];
+    return t(`${zh}（${stat.zh} ${modifier}）`, `${en} (${stat.en} ${modifier})`);
+  };
+  return { boost: describe(boost, '+20%'), penalty: describe(penalty, '−20%') };
 });
 
 const isOnPokedexPage = computed(() => route.path.includes('/reference/pokedex'));
@@ -363,23 +378,23 @@ onUnmounted(() => {
                 </div>
 
                 <!-- 口味推荐 -->
-                <div v-if="monTaste(selectedMon)" class="qd-card-block qd-taste-card">
+                <div v-if="dexTaste" class="qd-card-block qd-taste-card">
                   <div class="qd-sec-head">
-                    <span class="qd-sec-title">{{ t('口味推荐', 'Recommended Taste') }}</span>
-                    <span class="pc-badge pc-badge-ok">{{ monTaste(selectedMon)!.role }}</span>
+                    <span class="qd-sec-title">{{ t('图鉴推荐', 'Pokédex Recommendation') }}</span>
+                    <span class="pc-badge pc-badge-ok">{{ dexTaste.role }}</span>
                   </div>
                   <div class="qd-taste-lines">
                     <div class="qd-taste-row">
                       <span class="qd-taste-k">{{ t('首选单满', 'Primary') }}</span>
-                      <strong>{{ monTaste(selectedMon)!.main }}</strong>
+                      <strong>{{ dexTaste.main }}</strong>
                     </div>
                     <div class="qd-taste-row">
                       <span class="qd-taste-k">{{ t('备选分摊', 'Secondary') }}</span>
-                      <span>{{ monTaste(selectedMon)!.sub }}</span>
+                      <span>{{ dexTaste.sub }}</span>
                     </div>
                     <div class="qd-taste-row">
                       <span class="qd-taste-k">{{ t('建议嫌弃', 'Disliked') }}</span>
-                      <span>{{ monTaste(selectedMon)!.hate }}</span>
+                      <span>{{ dexTaste.hate }}</span>
                     </div>
                   </div>
                   <details class="qd-taste-details">
@@ -387,12 +402,27 @@ onUnmounted(() => {
                     <p class="qd-taste-note">
                       {{
                         t(
-                          '用彩虹能量方块开口味必带 1 项天然喜欢（+10.0%）与 1 项嫌弃（-20.0%）。同味起步再喂 1 颗为 +10.9%、6 颗 +14.9%、16 颗封顶 +20.0%（从其他天然味改喂主攻需 10 颗起至 25 颗封顶）；最多双味且正向合计 ≤ +20%，将嫌弃洗到废攻即零副作用。',
-                          'Rainbow Pokéblock rolls 1 natural Favorite (+10.0%) and 1 Disliked (-20.0%) stat. Feeding matching blocks gives +10.9% (1), +14.9% (6), up to +20.0% cap (16 cubes, or 10–25 cubes if switching off natural favorite). Keep Disliked on the unused attack stat for zero penalty.'
+                          '彩虹能量方块开启口味后，随机获得 1 项喜欢（+10.0%）和 1 项嫌弃（−20.0%）。喂同味方块，1 颗升到 +10.9%，6 颗升到 +14.9%，16 颗升到 +20.0%。改喂其他口味需 10 颗起步，25 颗封顶。最多 2 项属性获得加成，合计不超过 +20%。',
+                          'A Rainbow Pokéblock rolls one Favorite (+10.0%) and one Disliked stat (−20.0%). Feeding matching blocks gives +10.9% at 1, +14.9% at 6, and +20.0% at 16. Switching flavors takes 10 blocks to start and 25 to cap. Up to two stats can be boosted, for a combined maximum of +20%.'
                         )
                       }}
                     </p>
                   </details>
+                </div>
+                <div v-if="routeTaste" class="qd-card-block qd-taste-card">
+                  <div class="qd-sec-head">
+                    <span class="qd-sec-title">{{ t('路线实测配方', 'Growth Route Build') }}</span>
+                  </div>
+                  <div class="qd-taste-lines">
+                    <div class="qd-taste-row">
+                      <span class="qd-taste-k">{{ t('主升', 'Boost') }}</span>
+                      <strong>{{ routeTaste.boost }}</strong>
+                    </div>
+                    <div class="qd-taste-row">
+                      <span class="qd-taste-k">{{ t('嫌弃', 'Penalty') }}</span>
+                      <span>{{ routeTaste.penalty }}</span>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
