@@ -59,6 +59,27 @@ interface MilestoneBadge {
   nameZh: string;
 }
 
+type CavernTheme = 'flooded' | 'volcanic' | 'crystal' | 'dark' | 'ancient' | 'galleries';
+
+type ImpactTag =
+  | { kind: 'gate' | 'bloc_r5' | 'bloc_push'; key: number; nameZh?: string }
+  | { kind: 'ug'; key: CavernTheme }
+  | { kind: 'candy' | 'relevel' | 'tower'; key: string };
+
+interface ImpactDetails {
+  bloc: {
+    bossId: number;
+    nameZh: string;
+    beforePct: number;
+    afterPct: number;
+    reachedR5: boolean;
+    deltaRbWeekly: number;
+    deltaCubesWeekly: number;
+  }[];
+  ug: { theme: CavernTheme; deltaShardsDaily: number; beforeFloor: number; afterFloor: number }[];
+  candy: { type: string; deltaXpDaily: number }[];
+}
+
 interface TrackNode {
   uid: string;
   track: 'gem' | 'rainbow' | 'spicy' | 'dry' | 'exp';
@@ -71,6 +92,9 @@ interface TrackNode {
   milestones: MilestoneBadge[];
   pair: string[];
   benefits: string[];
+  impactTags?: ImpactTag[];
+  impactDetails?: ImpactDetails;
+  bundleKind?: 'rank2' | 'rank3';
   clears: number[];
   eliteUses: number[];
   kpi?: NodeKpi | null;
@@ -321,6 +345,50 @@ function expBadgeLabel(node: TrackNode) {
   if (node.expKind !== 'rank_relevel') return benefitLabel('tower');
   const rank = node.rankLabel || `R${node.targetRank}`;
   return isEn.value ? `${rank} Re-level` : `${rank} 重练`;
+}
+
+const cavernShortNames: Record<CavernTheme, [string, string]> = {
+  flooded: ['浸水暗道', 'Flooded'],
+  volcanic: ['熔岩洞窟', 'Volcanic'],
+  crystal: ['水晶洞窟', 'Crystal'],
+  dark: ['幽暗洞穴', 'Dark'],
+  ancient: ['太古遗迹', 'Ancient'],
+  galleries: ['晶壁回廊', 'Galleries']
+};
+
+const cavernShortName = (theme: CavernTheme) => cavernShortNames[theme][Number(isEn.value)];
+const candyImpactLabel = (type: string) => isEn.value ? `Candy · ${typeName(type)}` : `工厂·${typeName(type)}`;
+
+function impactBadge(tag: ImpactTag): { kind: string; label: string } {
+  switch (tag.kind) {
+    case 'gate': {
+      const name = monDisplayName(tag.key, tag.nameZh);
+      return { kind: 'elite', label: isEn.value ? `Unlock · ${name}` : `解锁·${name}` };
+    }
+    case 'bloc_r5':
+    case 'bloc_push': {
+      const name = monDisplayName(tag.key, tag.nameZh);
+      const reached = tag.kind === 'bloc_r5';
+      const status = isEn.value ? (reached ? 'R5' : 'Push') : (reached ? '稳5阶' : '冲5阶');
+      return { kind: 'bloc', label: isEn.value ? `${name} · ${status}` : `${name}·${status}` };
+    }
+    case 'ug':
+      return { kind: 'ug', label: cavernShortName(tag.key) };
+    case 'candy':
+      return { kind: 'candy', label: candyImpactLabel(tag.key) };
+    case 'relevel':
+      return { kind: 'relevel', label: isEn.value ? `${tag.key} Re-level` : `${tag.key} 重练` };
+    case 'tower':
+      return { kind: 'tower', label: benefitLabel('tower') };
+  }
+}
+
+function nodeBadges(node: TrackNode) {
+  if (node.impactTags) return node.impactTags.slice(0, 2).map(impactBadge);
+  const badges = node.track === 'exp'
+    ? [{ kind: node.expKind === 'rank_relevel' ? 'relevel' : 'tower', label: expBadgeLabel(node) }]
+    : node.benefits.map(mode => ({ kind: mode, label: benefitLabel(mode) }));
+  return [...badges, ...node.eliteUses.map(id => ({ kind: 'elite', label: monDisplayName(id) }))].slice(0, 2);
 }
 
 const expNodes: TrackNode[] = data.grid.tracks.exp ?? [];
@@ -967,6 +1035,45 @@ const highlightedMonSummary = computed(() => {
 const selectedGates = computed(() =>
   selectedStep.value ? [...new Set([...selectedStep.value.clears, ...selectedStep.value.eliteUses])] : []
 );
+
+const deltaSign = (value: number) => value < 0 ? '−' : value > 0 ? '+' : '';
+const signedFixed = (value: number, digits: number) => `${deltaSign(value)}${Math.abs(value).toFixed(digits)}`;
+
+const selectedImpacts = computed<{ key: string; label: string; title?: string; tone?: string }[]>(() => {
+  const node = selectedStep.value;
+  const details = node?.impactDetails;
+  if (!details || node?.track === 'exp') return [];
+  const english = isEn.value;
+  return [
+    ...details.bloc.map(impact => {
+      const name = monDisplayName(impact.bossId, impact.nameZh);
+      const rate = `${impact.beforePct.toFixed(1)}%→${impact.afterPct.toFixed(1)}%`;
+      const parts = [`${name} ${rate}`];
+      if (impact.reachedR5) parts.push(english ? 'R5' : '稳5阶');
+      if (impact.deltaRbWeekly) {
+        parts.push(`${signedFixed(impact.deltaRbWeekly, 2)} ${english ? 'rainbow/wk' : '彩虹/周'}`);
+      }
+      if (impact.deltaCubesWeekly) {
+        parts.push(`${signedFixed(impact.deltaCubesWeekly, 2)} ${english ? 'cubes/wk' : '方块/周'}`);
+      }
+      return {
+        key: `bloc/${impact.bossId}`,
+        label: parts.join(' · '),
+        title: english ? 'Weekday R5 rate' : '工作日 5 阶达标率'
+      };
+    }),
+    ...details.ug.map(impact => ({
+      key: `ug/${impact.theme}`,
+      label: `${cavernShortName(impact.theme)} ${signedFixed(impact.deltaShardsDaily, 1)} ${english ? 'shards/d' : '碎片/日'}`
+        + ` · ${impact.beforeFloor.toFixed(1)}→${impact.afterFloor.toFixed(1)}F`
+    })),
+    ...details.candy.map(impact => ({
+      key: `candy/${impact.type}`,
+      label: `${candyImpactLabel(impact.type)} ${deltaSign(impact.deltaXpDaily)}${formatXp(Math.abs(impact.deltaXpDaily))} ${english ? 'XP/d' : 'XP/日'}`,
+      tone: impact.deltaXpDaily > 0 ? 'gain' : impact.deltaXpDaily < 0 ? 'dip' : ''
+    }))
+  ];
+});
 
 function clearStep() {
   selectedStep.value = null;
@@ -1694,6 +1801,20 @@ onUnmounted(() => {
           </span>
         </div>
       </div>
+      <ul
+        v-if="selectedImpacts.length"
+        class="gr-trace-impacts"
+        role="list"
+        :aria-label="isEn ? 'Selected node impacts' : '当前节点影响'"
+      >
+        <li
+          v-for="impact in selectedImpacts"
+          :key="impact.key"
+          class="gr-trace-chip"
+          :class="impact.tone && `gr-impact-${impact.tone}`"
+          :title="impact.title"
+        >{{ impact.label }}</li>
+      </ul>
 
       <div class="gr-scroll-frame" :class="{ 'fade-left': canScrollLeft, 'fade-right': canScrollRight }">
         <div
@@ -1775,7 +1896,10 @@ onUnmounted(() => {
                 >
                   {{ monDisplayName(node.id, node.nameZh) }}
                 </button>
-                <div class="gr-node-act">{{ formatActionShort(node) }}</div>
+                <div class="gr-node-act">
+                  {{ formatActionShort(node) }}
+                  <span v-if="node.track === 'gem' && node.bundleKind" class="gr-node-focus">{{ isEn ? 'Focus' : '集中' }}</span>
+                </div>
                 <span
                   v-if="node.relevelCost"
                   class="gr-kpi-sub"
@@ -1783,21 +1907,14 @@ onUnmounted(() => {
                     ? `${node.relevelCost.expM}M XP · ${node.relevelCost.rareCandies} Rare Candy`
                     : `${node.relevelCost.expM} 百万经验 · ${node.relevelCost.rareCandies} 颗神奇糖果`"
                 >{{ isEn ? 'Retrain Lv. 5 → 100' : '重练 Lv.5 → 100' }}</span>
-                <div class="gr-purposes">
+                <div v-if="node.impactTags?.length !== 0" class="gr-purposes">
                   <span
-                    v-if="node.track === 'exp'"
+                    v-for="badge in nodeBadges(node)"
+                    :key="`${badge.kind}/${badge.label}`"
                     class="gr-purpose"
-                    :class="node.expKind === 'rank_relevel' ? 'gr-purpose-relevel' : 'gr-purpose-tower'"
-                  >{{ expBadgeLabel(node) }}</span>
-                  <template v-else>
-                    <span v-for="mode in node.benefits" :key="mode" class="gr-purpose" :class="`gr-purpose-${mode}`">{{ benefitLabel(mode) }}</span>
-                  </template>
-                  <span
-                    v-for="form in node.eliteUses"
-                    :key="form"
-                    class="gr-purpose gr-purpose-elite"
-                    :title="challengeLabel(form)"
-                  >{{ monDisplayName(form) }}</span>
+                    :class="`gr-purpose-${badge.kind}`"
+                    :title="badge.label"
+                  >{{ badge.label }}</span>
                 </div>
                 <button
                   v-for="form in node.clears"
@@ -2850,6 +2967,23 @@ onUnmounted(() => {
   font-size: var(--pc-fs-xs);
 }
 
+.gr-trace-impacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 5px;
+  margin: 5px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gr-trace-impacts > li {
+  margin: 0;
+  line-height: 1.35;
+}
+
+.gr-impact-gain { color: var(--pc-ok); background: var(--pc-ok-bg); }
+.gr-impact-dip { color: var(--pc-warn); background: var(--pc-warn-bg); }
+
 .gr-clear-btn {
   margin-left: auto;
   background: var(--pc-surface);
@@ -3089,6 +3223,29 @@ onUnmounted(() => {
   font-size: var(--pc-fs-xs);
   line-height: 1.35;
   font-weight: 600;
+}
+
+.gr-purposes .gr-purpose {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  padding: 1px 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gr-node-focus {
+  padding: 0 3px;
+  border-radius: var(--pc-r-sm);
+  color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.gr-node-act:has(.gr-node-focus) {
+  white-space: nowrap;
 }
 
 .gr-purpose-ug { color: var(--vp-c-indigo-1); background: var(--vp-c-indigo-soft); }

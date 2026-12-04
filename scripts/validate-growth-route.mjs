@@ -54,6 +54,33 @@ const route = process.argv[2] === '-' ? JSON.parse(readFileSync(0, 'utf8')) : re
 const bosses = new Map(readJson('legend-challenges.json').bosses.map(boss => [boss.foeId, boss]));
 const v2 = route.schemaVersion >= 2 || route.gates != null;
 const v3 = route.schemaVersion >= 3;
+const v4 = route.schemaVersion >= 4;
+
+if (v4) {
+  const { v4Meta, prerequisites } = route;
+  check(v4Meta?.inventoryConserved === true, 'v4Meta.inventoryConserved must be true');
+  for (const key of ['minExpBankM', 'minRareCandyBank', 'minRealShardBank']) {
+    const value = v4Meta?.[key];
+    check(Number.isFinite(value) && value >= 0, `v4Meta.${key} must be a nonnegative finite number; got ${value}`);
+  }
+  check(prerequisites?.regularCount === v4Meta?.node0RegularCount,
+    'prerequisites.regularCount must equal v4Meta.node0RegularCount');
+}
+
+const impactTagKinds = new Set(['gate', 'bloc_r5', 'bloc_push', 'ug', 'candy', 'relevel', 'tower']);
+
+function checkNodeImpacts(node, label, track) {
+  const tags = list(node.impactTags, `${label}.impactTags`);
+  check(tags.length <= 2, `${label}.impactTags must contain at most two tags; got ${tags.length}`);
+  for (const [index, tag] of tags.entries()) {
+    check(impactTagKinds.has(tag?.kind), `${label}.impactTags[${index}].kind is invalid; got ${tag?.kind}`);
+  }
+  if (track !== 'exp') {
+    for (const mode of ['ug', 'bloc', 'candy']) {
+      list(node.impactDetails?.[mode], `${label}.impactDetails.${mode}`);
+    }
+  }
+}
 
 function checkPrerequisiteGroup(prerequisites, group) {
   const label = `prerequisites.${group}Ids`;
@@ -195,7 +222,9 @@ for (const track of tracks) {
   let previousCol = 0;
   let previousSeq = 0;
   for (const [index, node] of nodes.entries()) {
-    checkNodeKpi(node, `grid.tracks.${track}[${index}] (${node.uid})`);
+    const label = `grid.tracks.${track}[${index}] (${node.uid})`;
+    checkNodeKpi(node, label);
+    if (v4) checkNodeImpacts(node, label, track);
     if (Number.isSafeInteger(node.kpi?.blocSteadyR5Count)) {
       finalSteadyR5 = Math.max(finalSteadyR5, node.kpi.blocSteadyR5Count);
     }

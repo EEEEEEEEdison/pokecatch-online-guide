@@ -33,6 +33,121 @@ const UG_THEME_META = {
   galleries: { zh: '晶壁回廊', en: 'Gem Galleries' }
 };
 
+const round1 = (v) => Math.round((Number(v) || 0) * 10) / 10;
+const round2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
+
+function mergeImpactDetails(node, ev) {
+  const src = ev?.impactDetails;
+  if (!src) return;
+  const dst = (node.impactDetails ??= { ug: [], bloc: [], candy: [] });
+  for (const u of src.ug || []) {
+    const prev = dst.ug.find((x) => x.theme === u.theme);
+    if (prev) {
+      prev.deltaShardsDaily = round1(prev.deltaShardsDaily + (u.deltaShardsDaily || 0));
+      prev.afterFloor = round1(u.afterFloor ?? prev.afterFloor);
+    } else {
+      dst.ug.push({
+        theme: u.theme,
+        deltaShardsDaily: round1(u.deltaShardsDaily),
+        beforeFloor: round1(u.beforeFloor),
+        afterFloor: round1(u.afterFloor)
+      });
+    }
+  }
+  for (const b of src.bloc || []) {
+    const prev = dst.bloc.find((x) => x.bossId === b.bossId);
+    if (prev) {
+      prev.afterPct = round1(b.afterPct ?? prev.afterPct);
+      prev.reachedR5 = Boolean(prev.reachedR5 || b.reachedR5);
+      prev.deltaRbWeekly = round2(prev.deltaRbWeekly + (b.deltaRbWeekly || 0));
+      prev.deltaCubesWeekly = round2(prev.deltaCubesWeekly + (b.deltaCubesWeekly || 0));
+    } else {
+      dst.bloc.push({
+        bossId: b.bossId,
+        nameZh: b.nameZh,
+        beforePct: round1(b.beforePct),
+        afterPct: round1(b.afterPct),
+        reachedR5: Boolean(b.reachedR5),
+        deltaRbWeekly: round2(b.deltaRbWeekly),
+        deltaCubesWeekly: round2(b.deltaCubesWeekly)
+      });
+    }
+  }
+  for (const c of src.candy || []) {
+    const prev = dst.candy.find((x) => x.type === c.type);
+    if (prev) {
+      prev.deltaXpDaily = Math.round(prev.deltaXpDaily + (c.deltaXpDaily || 0));
+    } else {
+      dst.candy.push({
+        type: c.type,
+        deltaXpDaily: Math.round(c.deltaXpDaily || 0)
+      });
+    }
+  }
+}
+
+function buildImpactTags(node, byId) {
+  if (node.track === 'exp') {
+    return [
+      node.expKind === 'rank_relevel'
+        ? { kind: 'relevel', key: node.rankLabel || `R${node.targetRank || 1}` }
+        : { kind: 'tower', key: 'tower' }
+    ];
+  }
+  const tags = [];
+  const seen = new Set();
+  const pushTag = (tag) => {
+    const sig = `${tag.kind}:${tag.key}`;
+    if (seen.has(sig) || tags.length >= 2) return;
+    seen.add(sig);
+    tags.push(tag);
+  };
+
+  if (node.forGate) {
+    pushTag({ kind: 'gate', key: node.forGate, nameZh: byId.get(node.forGate)?.nameZh || String(node.forGate) });
+  }
+  for (const m of node.milestones || []) {
+    if (m.type === 'bloc_r5') {
+      pushTag({ kind: 'bloc_r5', key: m.bossId, nameZh: m.nameZh });
+    }
+  }
+  const imp = node.impactDetails || { ug: [], bloc: [], candy: [] };
+  for (const b of imp.bloc || []) {
+    if (b.reachedR5) {
+      pushTag({ kind: 'bloc_r5', key: b.bossId, nameZh: b.nameZh });
+    }
+  }
+
+  const ranked = [];
+  for (const b of imp.bloc || []) {
+    if (b.reachedR5) continue;
+    const pctJump = (b.afterPct || 0) - (b.beforePct || 0);
+    if (pctJump >= 3 || (b.deltaRbWeekly || 0) >= 0.05 || (b.deltaCubesWeekly || 0) >= 0.25) {
+      const score = (b.deltaRbWeekly || 0) * 150 + (b.deltaCubesWeekly || 0) * 20 + Math.max(0, pctJump) * 2.5;
+      ranked.push({ score, tag: { kind: 'bloc_push', key: b.bossId, nameZh: b.nameZh } });
+    }
+  }
+  for (const u of imp.ug || []) {
+    const floorJump = (u.afterFloor || 0) - (u.beforeFloor || 0);
+    if ((u.deltaShardsDaily || 0) >= 5 || floorJump >= 0.5) {
+      ranked.push({ score: Math.max(0, u.deltaShardsDaily || 0) * 2.2 + Math.max(0, floorJump) * 15, tag: { kind: 'ug', key: u.theme } });
+    }
+  }
+  for (const c of imp.candy || []) {
+    if ((c.deltaXpDaily || 0) >= 250000) {
+      ranked.push({ score: (c.deltaXpDaily || 0) / 140000, tag: { kind: 'candy', key: c.type } });
+    }
+  }
+  ranked.sort((a, b) => b.score - a.score);
+  for (const item of ranked) pushTag(item.tag);
+
+  if (tags.length === 0 && (node.eliteUses || []).length > 0) {
+    const gid = node.eliteUses[0];
+    pushTag({ kind: 'gate', key: gid, nameZh: byId.get(gid)?.nameZh || String(gid) });
+  }
+  return tags;
+}
+
 function optionGapScore(builds, stateMap) {
   let score = 0;
   for (const b of builds) {
@@ -63,42 +178,102 @@ function main() {
   }
 
   const enrichNames = (names) => names.map((n) => ({ id: byNameZh.get(n) || 0, nameZh: n }));
+  const enrichIds = (ids) => ids.map((id) => ({ id, nameZh: byId.get(id)?.nameZh || String(id) }));
 
-  // 1. 开局三大资源玩法完整初始 6 人阵容与基准数据
-  const ugDetails = [...baseline.ugDetails]
-    .sort((a, b) => b.dailyShards - a.dailyShards)
-    .map((u) => ({
-      theme: u.theme,
-      themeZh: UG_THEME_META[u.theme]?.zh || u.theme,
-      themeEn: UG_THEME_META[u.theme]?.en || u.theme,
-      startFloor: u.startFloor,
-      avgClearedFloors: u.avgClearedFloors,
-      dailyShards: u.dailyShards,
-      team: enrichNames(u.team)
-    }));
+  // 1. 开局三大资源玩法完整初始阵容与基准数据（v4 优先直接读取 parallel-timeline.json 中的 K=35 实测 initialTeams）
+  const baseCandyFloorRef = new Map((baseline.candyDetails || []).map((c) => [c.type, c]));
+  const initTeams = timeline.baseline?.initialTeams || null;
 
-  const candyDetails = [...baseline.candyDetails]
-    .sort((a, b) => b.avgFloors - a.avgFloors)
-    .map((c) => ({
-      type: c.type,
-      avgFloors: c.avgFloors,
-      dailyXp: c.dailyXp,
-      team: enrichNames(c.team)
-    }));
+  const ugDetails = initTeams
+    ? initTeams
+        .filter((t) => t.mode === 'ug')
+        .map((t) => ({
+          theme: t.bucket,
+          themeZh: UG_THEME_META[t.bucket]?.zh || t.bucket,
+          themeEn: UG_THEME_META[t.bucket]?.en || t.bucket,
+          startFloor: t.start,
+          avgClearedFloors: round1(t.output?.avgFloor ?? 100),
+          dailyShards: Math.round(t.output?.val ?? 0),
+          team: enrichIds(t.ids)
+        }))
+        .sort((a, b) => b.dailyShards - a.dailyShards)
+    : [...baseline.ugDetails]
+        .sort((a, b) => b.dailyShards - a.dailyShards)
+        .map((u) => ({
+          theme: u.theme,
+          themeZh: UG_THEME_META[u.theme]?.zh || u.theme,
+          themeEn: UG_THEME_META[u.theme]?.en || u.theme,
+          startFloor: u.startFloor,
+          avgClearedFloors: u.avgClearedFloors,
+          dailyShards: u.dailyShards,
+          team: enrichNames(u.team)
+        }));
 
-  const blocDetails = [...baseline.blocDetails]
-    .sort((a, b) => b.weekdayR5Pct - a.weekdayR5Pct || b.weekdayAvgStep - a.weekdayAvgStep)
-    .map((b) => ({
-      bossId: b.bossId,
-      nameZh: b.name,
-      weekdayAvgStep: b.weekdayAvgStep,
-      weekdayR5Pct: b.weekdayR5Pct,
-      weekendR5Pct: b.weekendR5Pct,
-      avgCubesPerDay: b.avgCubesPerDay,
-      avgRainbowPerDay: b.avgRainbowPerDay,
-      status: b.weekdayR5Pct >= 80 ? 'steady' : b.weekdayR5Pct > 0 ? 'partial' : b.weekdayAvgStep >= 6.9 ? 'stuck7' : 'stuck6',
-      team: enrichNames(b.team)
-    }));
+  const candyDetails = initTeams
+    ? initTeams
+        .filter((t) => t.mode === 'candy')
+        .map((t) => {
+          const dailyXp = Math.round(t.output?.val ?? 0);
+          const ref = baseCandyFloorRef.get(t.bucket);
+          const avgFloors =
+            t.output?.avgFloor != null
+              ? round1(t.output.avgFloor)
+              : ref && ref.dailyXp > 0
+                ? round1(ref.avgFloors * (dailyXp / ref.dailyXp))
+                : round1(dailyXp / 550000);
+          return {
+            type: t.bucket,
+            avgFloors,
+            dailyXp,
+            team: enrichIds(t.ids)
+          };
+        })
+        .sort((a, b) => b.dailyXp - a.dailyXp || b.avgFloors - a.avgFloors)
+    : [...baseline.candyDetails]
+        .sort((a, b) => b.avgFloors - a.avgFloors)
+        .map((c) => ({
+          type: c.type,
+          avgFloors: c.avgFloors,
+          dailyXp: c.dailyXp,
+          team: enrichNames(c.team)
+        }));
+
+  const blocDetails = initTeams
+    ? initTeams
+        .filter((t) => t.mode === 'bloc')
+        .map((t) => {
+          const bossId = Number(t.bucket);
+          const meta = t.output?.blocMeta || {};
+          const weekdayR5Pct = round1((meta.wdR5Rate ?? 0) * 100);
+          const weekendR5Pct = round1((meta.weR5Rate ?? 0) * 100);
+          const weekdayAvgStep = round2(meta.weekdayAvgStep ?? 0);
+          return {
+            bossId,
+            nameZh: byId.get(bossId)?.nameZh || String(bossId),
+            weekdayAvgStep,
+            weekdayR5Pct,
+            weekendR5Pct,
+            weekdayR5GapPct: round1((meta.weekdayR5Gap ?? 0) * 100),
+            avgCubesPerDay: round2(t.output?.val ?? 0),
+            avgRainbowPerDay: round2(meta.rbAvg ?? 0),
+            status: weekdayR5Pct >= 80 ? 'steady' : weekdayR5Pct > 0 ? 'partial' : weekdayAvgStep >= 6.9 ? 'stuck7' : 'stuck6',
+            team: enrichIds(t.ids)
+          };
+        })
+        .sort((a, b) => b.weekdayR5Pct - a.weekdayR5Pct || b.weekdayAvgStep - a.weekdayAvgStep)
+    : [...baseline.blocDetails]
+        .sort((a, b) => b.weekdayR5Pct - a.weekdayR5Pct || b.weekdayAvgStep - a.weekdayAvgStep)
+        .map((b) => ({
+          bossId: b.bossId,
+          nameZh: b.name,
+          weekdayAvgStep: b.weekdayAvgStep,
+          weekdayR5Pct: b.weekdayR5Pct,
+          weekendR5Pct: b.weekendR5Pct,
+          avgCubesPerDay: b.avgCubesPerDay,
+          avgRainbowPerDay: b.avgRainbowPerDay,
+          status: b.weekdayR5Pct >= 80 ? 'steady' : b.weekdayR5Pct > 0 ? 'partial' : b.weekdayAvgStep >= 6.9 ? 'stuck7' : 'stuck6',
+          team: enrichNames(b.team)
+        }));
 
   // 2. 构建 5 条资源轨道（含经验·对战塔练级线 `exp`，允许不跨里程碑/解锁的相邻同宠步骤合并）
   const rawEvents = timeline.events;
@@ -377,6 +552,9 @@ function main() {
       for (const [mode, amount] of Object.entries(ev.dw || {})) {
         benefits[mode] = (benefits[mode] || 0) + amount;
       }
+      mergeImpactDetails(lastActionRef, ev);
+      if (ev.forGate && !lastActionRef.forGate) lastActionRef.forGate = ev.forGate;
+      if (ev.bundleKind && !lastActionRef.bundleKind) lastActionRef.bundleKind = ev.bundleKind;
     }
     stampKpi(lastActionRef);
   }
@@ -715,48 +893,83 @@ function main() {
     };
   });
 
-  const cleanNode = (n) => ({
-    uid: n.uid,
-    track: n.track,
-    seq: n.seq,
-    col: n.col,
-    id: n.id,
-    nameZh: n.nameZh,
-    main: n.main || null,
-    pair: tastePair(n.id, byId),
-    benefits: Object.entries(n.benefits || {})
-      .filter(([, total]) => total > 0)
-      .map(([mode]) => mode),
-    clears: n.clears,
-    eliteUses: n.eliteUses,
-    fromLabel: n.fromLabel,
-    toLabel: n.toLabel,
-    ...(n.expKind ? { expKind: n.expKind } : {}),
-    ...(n.afterGemUid ? { afterGemUid: n.afterGemUid } : {}),
-    ...(n.targetRank != null ? { targetRank: n.targetRank } : {}),
-    ...(n.rankLabel ? { rankLabel: n.rankLabel } : {}),
-    ...(n.relevelCost ? { relevelCost: n.relevelCost } : {}),
-    ...(n.expCostM != null ? { expCostM: n.expCostM } : {}),
-    ...(n.rareCandies != null ? { rareCandies: n.rareCandies } : {}),
-    milestones: n.milestones,
-    kpi: n.kpi || null
-  });
+  const cleanNode = (n) => {
+    const imp = n.impactDetails
+      ? {
+          ug: [...(n.impactDetails.ug || [])].sort((a, b) => Math.abs(b.deltaShardsDaily) - Math.abs(a.deltaShardsDaily)),
+          bloc: [...(n.impactDetails.bloc || [])].sort(
+            (a, b) =>
+              Number(b.reachedR5) - Number(a.reachedR5) ||
+              Math.abs((b.afterPct - b.beforePct)) - Math.abs((a.afterPct - a.beforePct)) ||
+              Math.abs(b.deltaRbWeekly) - Math.abs(a.deltaRbWeekly)
+          ),
+          candy: [...(n.impactDetails.candy || [])].sort((a, b) => Math.abs(b.deltaXpDaily) - Math.abs(a.deltaXpDaily))
+        }
+      : null;
+    return {
+      uid: n.uid,
+      track: n.track,
+      seq: n.seq,
+      col: n.col,
+      id: n.id,
+      nameZh: n.nameZh,
+      main: n.main || null,
+      pair: tastePair(n.id, byId),
+      benefits: Object.entries(n.benefits || {})
+        .filter(([, total]) => total > 0)
+        .map(([mode]) => mode),
+      impactTags: buildImpactTags(n, byId),
+      ...(imp ? { impactDetails: imp } : {}),
+      ...(n.forGate ? { forGate: n.forGate } : {}),
+      ...(n.bundleKind ? { bundleKind: n.bundleKind } : {}),
+      clears: n.clears,
+      eliteUses: n.eliteUses,
+      fromLabel: n.fromLabel,
+      toLabel: n.toLabel,
+      ...(n.expKind ? { expKind: n.expKind } : {}),
+      ...(n.afterGemUid ? { afterGemUid: n.afterGemUid } : {}),
+      ...(n.targetRank != null ? { targetRank: n.targetRank } : {}),
+      ...(n.rankLabel ? { rankLabel: n.rankLabel } : {}),
+      ...(n.relevelCost ? { relevelCost: n.relevelCost } : {}),
+      ...(n.expCostM != null ? { expCostM: n.expCostM } : {}),
+      ...(n.rareCandies != null ? { rareCandies: n.rareCandies } : {}),
+      milestones: n.milestones,
+      kpi: n.kpi || null
+    };
+  };
+
+  const ugTotalDailyShards = initTeams
+    ? Math.round(timeline.baseline.weeklyShards / 7)
+    : baseline.ugTotalDailyShards;
+  const candyAvgDailyXp = initTeams
+    ? Math.round(timeline.baseline.weeklyXp / 7)
+    : baseline.candyAvgDailyXp;
+  const blocAvgDailyCubes = initTeams
+    ? round1(timeline.baseline.weeklyCubesTotal / 7)
+    : baseline.blocAvgDailyCubes;
+  const blocAvgDailyRainbow = initTeams
+    ? round2(timeline.baseline.dailyRates?.candyPerDay ?? (timeline.baseline.weeklyMysteryCandy / 7))
+    : baseline.blocAvgDailyRainbow;
+  const blocSteadyR5Count = initTeams
+    ? timeline.baseline.r5BossesCount
+    : baseline.blocSteadyR5Count;
 
   const payload = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     gameVersion: gateData.gameVersion || 'v0.5.21',
     generatedAt: new Date().toISOString(),
+    v4Meta: timeline.v4Meta || null,
     startingForms,
     prerequisites,
     clears,
     tastePairs: Object.fromEntries(pokedex.filter((mon) => mon.tasteRec).map((mon) => [mon.id, tastePair(mon.id, byId)])),
     baseline: {
-      ugTotalDailyShards: baseline.ugTotalDailyShards,
-      candyAvgDailyXp: baseline.candyAvgDailyXp,
+      ugTotalDailyShards,
+      candyAvgDailyXp,
       candyDailyRareCandies: timeline.baseline?.candyDailyRareCandies ?? 25,
-      blocAvgDailyCubes: baseline.blocAvgDailyCubes,
-      blocAvgDailyRainbow: baseline.blocAvgDailyRainbow,
-      blocSteadyR5Count: baseline.blocSteadyR5Count,
+      blocAvgDailyCubes,
+      blocAvgDailyRainbow,
+      blocSteadyR5Count,
       blocTotalCount: blocDetails.length,
       towerAvgFloor: timeline.baseline?.towerAvgFloor ?? 0,
       towerWeeklyBp: timeline.baseline?.towerWeeklyBp ?? 0,
@@ -793,7 +1006,7 @@ function main() {
 
   fs.writeFileSync(OUT_PATH, JSON.stringify(payload, null, 2), 'utf8');
   console.log(
-    `Generated growth-route.json (v3, ${payload.gameVersion}) -> totalCols=${totalCols}, gem=${trackLists.gem.length}, rainbow=${trackLists.rainbow.length}, spicy=${trackLists.spicy.length}, dry=${trackLists.dry.length}, exp=${trackLists.exp.length}, prereq=${prerequisites.regularCount}reg+${prerequisites.legendCount}leg+${prerequisites.benchLegendCount}bench, milestones=${milestones.length}, clears=${clears.length}`
+    `Generated growth-route.json (v4, ${payload.gameVersion}) -> totalCols=${totalCols}, gem=${trackLists.gem.length}, rainbow=${trackLists.rainbow.length}, spicy=${trackLists.spicy.length}, dry=${trackLists.dry.length}, exp=${trackLists.exp.length}, prereq=${prerequisites.regularCount}reg+${prerequisites.legendCount}leg+${prerequisites.benchLegendCount}bench, milestones=${milestones.length}, clears=${clears.length}`
   );
 }
 
