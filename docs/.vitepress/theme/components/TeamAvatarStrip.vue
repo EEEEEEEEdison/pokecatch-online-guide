@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed } from 'vue';
 import PokemonSlot from './PokemonSlot.vue';
-import { initTeamIconSize, teamIconSize, type TeamIconSizeKey } from '../utils/pageContext';
+import type { TeamIconSizeKey } from '../utils/pageContext';
 import { useLocale } from '../utils/i18n';
 
 const { t } = useLocale();
@@ -22,11 +22,8 @@ const props = withDefaults(
   }
 );
 
-onMounted(() => {
-  initTeamIconSize();
-});
-
-const effectiveSize = computed<TeamIconSizeKey>(() => props.size ?? teamIconSize.value);
+// 图标尺寸控件已全站移除，默认固定中号
+const effectiveSize = computed<TeamIconSizeKey>(() => props.size ?? 'md');
 </script>
 
 <template>

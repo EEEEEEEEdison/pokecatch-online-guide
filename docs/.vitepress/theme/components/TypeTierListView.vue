@@ -5,9 +5,7 @@ import metaData from '../../data/meta.json';
 import {
   typeBuild,
   typeCategory,
-  typeDim,
-  type TypeBuildKey,
-  type TypeDimKey
+  typeDim
 } from '../utils/pageContext';
 import { openQuickDex } from '../utils/quickDex';
 import { getTypeTextColor } from '../utils/typeColor';
@@ -76,23 +74,6 @@ const rawData = typeTiersData as unknown as {
 };
 
 const typeMap = metaData.types as Record<string, { key: string; zh: string; color: string }>;
-
-const buildOptions = computed<{ key: TypeBuildKey; label: string }[]>(() => [
-  { key: 'r0', label: t('裸 R0', 'Base R0') },
-  { key: 'max', label: t('满配 R5', 'Maxed R5') }
-]);
-
-const categoryOptions = computed<{ key: 'all' | 'regular' | 'legend'; label: string }[]>(() => [
-  { key: 'all', label: t('全部', 'All') },
-  { key: 'regular', label: t('仅常规', 'Regular') },
-  { key: 'legend', label: t('仅传说', 'Legendary') }
-]);
-
-const dimOptions = computed<{ key: TypeDimKey; label: string }[]>(() => [
-  { key: 'combo', label: t('二维综合', '2D Combo') },
-  { key: 'dpr', label: t('只看输出', 'DPR Only') },
-  { key: 'surv', label: t('只看生存', 'Survival Only') }
-]);
 
 const offLabels = computed(() => ['4×', '2×', '1×', t('抗', 'Res')]);
 const defLabels = computed(() => [t('被克', 'Weak'), '1×', t('抗', 'Res')]);
@@ -290,7 +271,7 @@ const hoveredNode = computed(() =>
 );
 
 function spriteSrc(mon: TypePokemon): string {
-  return `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${mon.spriteId}.png`;
+  return `${import.meta.env.BASE_URL}sprites/pokemon/${mon.spriteId}.png`;
 }
 
 function onSpriteError(e: Event, mon: TypePokemon) {
@@ -298,12 +279,12 @@ function onSpriteError(e: Event, mon: TypePokemon) {
   if (!img) return;
   if (!img.dataset.fallbackMirror) {
     img.dataset.fallbackMirror = '1';
-    img.src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${mon.spriteId}.png`;
+    img.src = `${import.meta.env.BASE_URL}sprites/pokemon/${mon.spriteId}.png`;
     return;
   }
   if (!img.dataset.fallbackBase && mon.spriteId !== mon.num) {
     img.dataset.fallbackBase = '1';
-    img.src = `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${mon.num}.png`;
+    img.src = `${import.meta.env.BASE_URL}sprites/pokemon/${mon.num}.png`;
   }
 }
 
@@ -345,54 +326,9 @@ const maxListSurv = computed(() => Math.max(0.1, ...activeList.value.map((i) => 
       </div>
     </div>
 
-    <!-- 控制条（移动端视角/档位切换 + 坐标缩放与图例） -->
+    <!-- 控制条（坐标缩放与图例） -->
     <div class="pc-panel tt-bar-panel">
       <div class="tt-toolbar">
-        <div class="tt-ctrl-group pc-mobile-only">
-          <div class="pc-tabs" role="tablist" :aria-label="t('切换维度视角', 'Switch view')">
-            <button
-              v-for="opt in dimOptions"
-              :key="opt.key"
-              type="button"
-              class="pc-tab"
-              :class="{ active: dim === opt.key }"
-              @click="dim = opt.key"
-            >
-              {{ opt.label }}
-            </button>
-          </div>
-        </div>
-
-        <div class="tt-ctrl-group pc-mobile-only">
-          <div class="pc-tabs" role="tablist" :aria-label="t('切换养成档位', 'Switch build tier')">
-            <button
-              v-for="b in buildOptions"
-              :key="b.key"
-              type="button"
-              class="pc-tab"
-              :class="{ active: build === b.key }"
-              @click="build = b.key"
-            >
-              {{ b.label }}
-            </button>
-          </div>
-        </div>
-
-        <div class="tt-ctrl-group pc-mobile-only">
-          <div class="pc-tabs" role="tablist" :aria-label="t('按常规或传说筛选', 'Filter regular vs legendary')">
-            <button
-              v-for="c in categoryOptions"
-              :key="c.key"
-              type="button"
-              class="pc-tab"
-              :class="{ active: category === c.key }"
-              @click="category = c.key"
-            >
-              {{ c.label }}
-            </button>
-          </div>
-        </div>
-
         <div v-if="dim === 'combo'" class="tt-ctrl-group">
           <div class="pc-tabs" role="tablist" :aria-label="t('切换坐标范围', 'Switch plot range')">
             <button type="button" class="pc-tab" :class="{ active: zoomMode === 'full' }" @click="zoomMode = 'full'">

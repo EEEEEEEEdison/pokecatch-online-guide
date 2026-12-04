@@ -4,14 +4,12 @@ import PokemonSlot from './PokemonSlot.vue';
 import { secretCategory, type SecretCategoryKey } from '../utils/pageContext';
 import { useLocale } from '../utils/i18n';
 
-const { t, tf, isEn } = useLocale();
+const { t, tf, isEn, localePath } = useLocale();
 
 type CategoryMeta = {
   key: Exclude<SecretCategoryKey, 'all'>;
   title: string;
   titleEn: string;
-  badge: string;
-  badgeEn: string;
 };
 
 interface SecretItem {
@@ -34,15 +32,18 @@ interface SecretItem {
   methodEn: string[];
   note?: string;
   noteEn?: string;
+  link?: string;
+  linkLabel?: string;
+  linkLabelEn?: string;
   statusTag?: { label: string; labelEn: string; tone: 'ok' | 'warn' | 'neutral' | 'purple' };
   pokemonIds: number[];
 }
 
 const CATEGORIES: CategoryMeta[] = [
-  { key: 'riddles', title: '石碑门扉谜题（6 处）', titleEn: 'Tablet Door Riddles (6)', badge: '密文破译', badgeEn: 'Cipher Puzzle' },
-  { key: 'mechanics', title: '隐藏机关与遮蔽剧情（5 项）', titleEn: 'Hidden Mechanisms & Veiled Events (5)', badge: '机关 / 道具', badgeEn: 'Mechanism / Key Item' },
-  { key: 'collection', title: '特殊条件收集与形态（9 项）', titleEn: 'Special Collections & Forms (9)', badge: '限定条件', badgeEn: 'Special Condition' },
-  { key: 'easter', title: '隐藏成就、机制与彩蛋（4 项）', titleEn: 'Hidden Achievements & Easter Eggs (4)', badge: '机制 / 彩蛋', badgeEn: 'Mechanics / Easter Egg' }
+  { key: 'riddles', title: '石碑门扉谜题（6 处）', titleEn: 'Tablet Door Riddles (6)' },
+  { key: 'mechanics', title: '隐藏机关与遮蔽剧情（5 项）', titleEn: 'Hidden Mechanisms & Veiled Events (5)' },
+  { key: 'collection', title: '特殊条件收集与形态（9 项）', titleEn: 'Special Collections & Forms (9)' },
+  { key: 'easter', title: '隐藏成就、机制与彩蛋（4 项）', titleEn: 'Hidden Achievements & Easter Eggs (4)' }
 ];
 
 const BRAILLE_MAP: { ch: string; br: string }[] = [
@@ -113,8 +114,6 @@ const SECRETS: SecretItem[] = [
       'Click the "Wait" button and stay in the room for 120 seconds (2 minutes).',
       'Once the timer completes, the door opens automatically.'
     ],
-    note: '源码计时常量 RIDDLE_WAIT 为 120,000 毫秒（2 分钟）。',
-    noteEn: 'Source timer constant RIDDLE_WAIT is 120,000 ms (2 minutes).',
     pokemonIds: [378]
   },
   {
@@ -255,8 +254,8 @@ const SECRETS: SecretItem[] = [
       'Click the poster to peel it back and reveal a hidden button behind it.',
       'Click the red switch within 5 seconds to trigger the Rocket Grunt scene and unlock "Social › Black Market".'
     ],
-    note: '当前游戏配置 MARKET.OPEN 为 false，游戏内会提示“海报后面的通道被砌死了 / 黑市关门了”。',
-    noteEn: 'Currently MARKET.OPEN is set to false, so the game reports the passage behind the poster is bricked shut.',
+    note: '当前版本黑市已关闭，游戏内会提示“海报后面的通道被砌死了 / 黑市关门了”。',
+    noteEn: 'The Black Market is closed in the current version; the game reports the passage behind the poster is bricked shut.',
     pokemonIds: [137]
   },
   {
@@ -271,8 +270,8 @@ const SECRETS: SecretItem[] = [
     prereq: '推进主线至 Ch.5 宝可梦塔',
     prereqEn: 'Reach Ch.5 Pokémon Tower',
     method: [
-      '初次进入 Ch.5 宝可梦塔时，幽灵系野生宝可梦与山顶的 Lv.45 嘎啦嘎啦处于隐蔽遮蔽状态（veil）。',
-      '前往 Ch.6 金黄市击败火箭队基地，自动取得关键道具「西尔佛检视镜」（silph-scope）。',
+      '初次进入 Ch.5 宝可梦塔时，幽灵系野生宝可梦与山顶的 Lv.45 嘎啦嘎啦处于隐蔽遮蔽状态。',
+      '前往 Ch.6 金黄市击败火箭队基地，自动取得关键道具「西尔佛检视镜」。',
       '返回 Ch.5 宝可梦塔即可显形并捕获幽灵系与嘎啦嘎啦，完成后获赠 Lv.30 卡拉卡拉。'
     ],
     methodEn: [
@@ -295,7 +294,7 @@ const SECRETS: SecretItem[] = [
     prereqEn: 'Reach Ch.38 (Feather Badge)',
     method: [
       '变隐龙（#352）在上述三条道路默认隐形，不会出现在常规遇敌中。',
-      '推进 Ch.38 剧情与大吾交互，触发“大吾给你看了他的得文侦测镜”（devon-scope）。',
+      '推进 Ch.38 剧情与大吾交互，触发“大吾给你看了他的得文侦测镜”。',
       '解锁后即可在 119、120、123 号道路正常遇到并捕获变隐龙。'
     ],
     methodEn: [
@@ -319,7 +318,7 @@ const SECRETS: SecretItem[] = [
     method: [
       '浅滩洞窟的潮汐每 3 小时在涨潮与退潮之间切换一次（地图和顶部状态栏会显示下次退潮时间）。',
       '仅在「退潮」时段可进入隐藏区域「冰之间」。',
-      '退潮进入冰之间可遇到冰系宝可梦，并有 10% 概率掉落丑丑鱼的进化道具「美丽鳞片」（prism-scale）。'
+      '退潮进入冰之间可遇到冰系宝可梦，并有 10% 概率掉落丑丑鱼的进化道具「美丽鳞片」。'
     ],
     methodEn: [
       'Shoal Cave tides alternate between High Tide and Low Tide every 3 hours (countdown shown on map/HUD).',
@@ -362,20 +361,23 @@ const SECRETS: SecretItem[] = [
     regionEn: 'Sinnoh',
     location: 'Ch.52 209号道路 · 灵魂之塔',
     locationEn: 'Ch.52 Route 209 · Hallowed Tower',
-    prereq: '抵达神奥 Ch.52，收集 108 个灵魂',
-    prereqEn: 'Reach Sinnoh Ch.52 & collect 108 Souls',
+    prereq: '捕齐全部 16 种幽灵宝可梦图鉴，推进至神奥 Ch.52，收集 108 个灵魂',
+    prereqEn: 'Register all 16 Ghost-type species in Pokédex, reach Sinnoh Ch.52 & collect 108 Souls',
     method: [
-      '在神奥地区任意野外路线击败野生「幽灵」属性宝可梦，每次有 20% 概率掉落 1 个「灵魂」（soul）。',
-      '累计集齐 108 个灵魂后，在「夜晚」时段前往 Ch.52 灵魂之塔。',
-      '触发“108个灵魂苏醒”事件并挑战 Lv.30 花岩怪；首次完成任务后，209号道路也会解锁花岩怪野生池（1%）。'
+      '先集齐全部 16 种非神兽幽灵属性宝可梦图鉴（鬼斯、鬼斯通、耿鬼、梦妖、梦妖魔、勾魂眼、怨影娃娃、诅咒娃娃、夜巡灵、彷徨夜灵、黑夜魔灵、脱壳忍者、飘飘球、随风球、雪妖女、洛托姆）。',
+      '之后在神奥地区主线野生战斗击败野生「幽灵」属性宝可梦，每次有 20% 概率掉落 1 个「灵魂」（推荐夜晚挂 #50 森林徽章森之洋馆或 #52 铺石徽章迷失塔，在线效率最高）。',
+      '累计集齐 108 个灵魂后，在「夜晚」（20:00~07:59）前往 Ch.52 灵魂之塔触发 Lv.30 花岩怪；首次捕获后，209号道路解锁花岩怪野生池（夜晚 1%），同时培育屋开放孵蛋（v0.5.21）。'
     ],
     methodEn: [
-      'Defeat wild Ghost-type Pokémon on any Sinnoh route for a 20% chance to drop 1 Soul.',
-      'After collecting 108 Souls, visit Hallowed Tower on Route 209 (Ch.52) at Night.',
-      'Clear the static Lv.30 Spiritomb battle to permanently unlock 1% wild Spiritomb spawns on Route 209.'
+      'First register all 16 non-Legendary Ghost-type Pokémon in your Pokédex (Gastly through Rotom).',
+      'Then defeat wild Ghost-type Pokémon on Sinnoh story routes for a 20% chance per KO to drop 1 Soul (fastest at #50 Forest Badge Night / #52 Cobble Badge Night).',
+      'With 108 Souls held at Night (20:00–07:59), visit Hallowed Tower on Ch.52 Route 209 to fight Lv.30 Spiritomb and unlock 1% night wild spawns + Day Care breeding (v0.5.21).'
     ],
-    note: '未满 108 个灵魂或白天时段均无法触发灵魂之塔静态战。',
-    noteEn: 'Cannot be triggered during Day or before reaching 108 Souls.',
+    note: '未集齐 16 种幽灵图鉴前不会掉灵魂；未满 108 颗灵魂或白天时段均无法触发灵魂之塔静态战。',
+    noteEn: 'Souls do not drop before all 16 Ghost-types are registered; Tower battle requires Night and 108 Souls.',
+    link: '/guide/farming?tab=soul',
+    linkLabel: '查看神奥各图刷花岩怪灵魂效率排行 →',
+    linkLabelEn: 'View Spiritomb Soul Farming Efficiency Table →',
     pokemonIds: [442]
   },
   {
@@ -396,7 +398,8 @@ const SECRETS: SecretItem[] = [
       '• 清洗（洗衣机 #47902）：Ch.53 213号道路 + 下雨或雷暴。',
       '• 切割（割草机 #47905）：Ch.53 自豪的后院 + 白天。',
       '• 结冰（冰箱 #47903）：Ch.56 217号道路 + 夜晚 + 暴风雪。',
-      '• 加热（微波炉 #47901）：Ch.66 227号道路 + 大晴天或火山灰。'
+      '• 加热（微波炉 #47901）：Ch.66 227号道路 + 大晴天或火山灰。',
+      '完成对应任务后：在各自地点与天气/时段条件下野生遭遇率提升至约 5%（v0.5.21），且培育屋开放孵蛋（各电器形态孵出同形态）。'
     ],
     methodEn: [
       'Step 1 (Base): Visit Ch.50 Old Chateau at Night to battle & catch Lv.20 Rotom (#479).',
@@ -405,7 +408,8 @@ const SECRETS: SecretItem[] = [
       '• Wash (#47902): Ch.53 Route 213 + Rain or Storm.',
       '• Mow (#47905): Ch.53 Trophy Garden + Day.',
       '• Frost (#47903): Ch.56 Route 217 + Night + Blizzard/Snow.',
-      '• Heat (#47901): Ch.66 Route 227 + Sunny or Volcanic Ash.'
+      '• Heat (#47901): Ch.66 Route 227 + Sunny or Volcanic Ash.',
+      'After completing each quest, wild encounter rate in its conditions rises to ~5% and Day Care breeding unlocks (each form hatches the same form, v0.5.21).'
     ],
     pokemonIds: [479, 47901, 47902, 47903, 47904, 47905]
   },
@@ -473,7 +477,7 @@ const SECRETS: SecretItem[] = [
     prereq: '通关合众联盟',
     prereqEn: 'Clear Unova League',
     method: [
-      '击败合众联盟冠军后，在「大晴天」（sun）天气下前往 Ch.70 荒野名胜区。',
+      '击败合众联盟冠军后，在「大晴天」天气下前往 Ch.70 荒野名胜区。',
       '首次大晴天访问必定发现一颗炙热的燃烧虫蛋（自动送入培育屋或队列等待）。',
       '此外，大晴天时荒野名胜区野生池也有 1% 概率直接遇到燃烧虫。'
     ],
@@ -496,11 +500,11 @@ const SECRETS: SecretItem[] = [
     prereq: '抵达合众 Ch.73 喷射徽章',
     prereqEn: 'Reach Unova Ch.73 (Jet Badge)',
     method: [
-      '在 Ch.73 吹寄洞穴刷图探险，每次前进有 10% 概率拾取 1 颗「断牙」（axew-fang）。',
+      '在 Ch.73 吹寄洞穴刷图探险，每次前进有 10% 概率拾取 1 颗「断牙」。',
       '累计拾取 10 颗断牙后，在洞穴深处触发牙牙（#610）巢穴静态遭遇战。'
     ],
     methodEn: [
-      'Explore Ch.73 Mistralton Cave — each step has a 10% chance to drop 1 Broken Fang (axew-fang).',
+      'Explore Ch.73 Mistralton Cave — each step has a 10% chance to drop 1 Broken Fang.',
       'After collecting 10 Broken Fangs, trigger the static Axew (#610) lair battle.'
     ],
     pokemonIds: [610]
@@ -621,12 +625,12 @@ const SECRETS: SecretItem[] = [
     prereqEn: 'Reach Unova to unlock Flavor system',
     method: [
       '每只宝可梦固定有 1 个喜欢的口味（对应能力 +10%）和 1 个讨厌的口味（对应能力 -20%），初始全部显示为「???」。',
-      '喂食 1 颗「彩虹宝可方块」（mystery-candy）即可揭晓其喜恶口味；再次喂彩虹方块可重新随机抽取。',
+      '喂食 1 颗「彩虹宝可方块」即可揭晓其喜恶口味；再次喂彩虹方块可重新随机抽取。',
       '喂食对应颜色的宝可方块可将对应能力继续提升至最多 +20%（最多提升 2 项能力）。'
     ],
     methodEn: [
       'Each Pokémon has 1 Favorite flavor (+10% stat) and 1 Disliked flavor (-20% stat), initially hidden as "???".',
-      'Feed 1 Rainbow Pokéblock (mystery-candy) to reveal them; feeding another rerolls them.',
+      'Feed 1 Rainbow Pokéblock to reveal them; feeding another rerolls them.',
       'Feed matching-color Pokéblocks to boost up to 2 stats by up to +20% each.'
     ],
     note: '一旦把宝可梦与其他玩家在线交易，接收方的口味记录会重置回「???」。',
@@ -646,17 +650,17 @@ const SECRETS: SecretItem[] = [
     prereqEn: 'Changelog v0.5.13 Easter Egg',
     statusTag: { label: '暂不可学（上限 Lv.100）', labelEn: 'Unobtainable (Cap Lv.100)', tone: 'neutral' },
     method: [
-      'v0.5.13 更新日志提示“A secret awaits Shuckle and Bidoof…”。在游戏源码技能学习表 learnAll 中，两者在 Lv.101 各有 1 个专属彩蛋技能：',
-      '• 壶壶（#213）：Lv.101 学会「剧毒」（toxic）。',
-      '• 大牙狸（#399）：Lv.101 学会专属招式「成为神」（become-god）—— 一般属性物理招式，威力 999、命中 100。'
+      'v0.5.13 更新日志提示“A secret awaits Shuckle and Bidoof…”。两者在 Lv.101 各有 1 个专属彩蛋技能：',
+      '• 壶壶（#213）：Lv.101 学会「剧毒」。',
+      '• 大牙狸（#399）：Lv.101 学会专属招式「成为神」—— 一般属性物理招式，威力 999、命中 100。'
     ],
     methodEn: [
-      'Changelog v0.5.13 hinted "A secret awaits Shuckle and Bidoof…". Both have a secret Lv.101 entry in learnAll:',
+      'Changelog v0.5.13 hinted "A secret awaits Shuckle and Bidoof…". Both have a secret Lv.101 move:',
       '• Shuckle (#213): Learns Toxic at Lv.101.',
-      '• Bidoof (#399): Learns "become-god" at Lv.101 — 999 Power, 100% Accuracy Normal physical move.'
+      '• Bidoof (#399): Learns "Become God" at Lv.101 — 999 Power, 100% Accuracy Normal physical move.'
     ],
-    note: '目前游戏等级上限 CONFIG.MAX_LEVEL 锁定为 100 级，正常流程暂时无法升到 101 级学会这两招，可在招式表预览。',
-    noteEn: 'CONFIG.MAX_LEVEL is capped at 100, so neither move can be unlocked in normal play (visible in Dex only).',
+    note: '目前等级上限为 100 级，正常流程无法学会这两招，可在招式表预览。',
+    noteEn: 'The level cap is 100, so neither move can be learned in normal play (visible in the move list only).',
     pokemonIds: [213, 399]
   },
   {
@@ -672,16 +676,42 @@ const SECRETS: SecretItem[] = [
     prereqEn: 'Not obtainable through normal gameplay',
     statusTag: { label: 'Unique 稀有度', labelEn: 'Unique Rarity', tone: 'purple' },
     method: [
-      '在游戏常量 a.SPECIALS 中注册的唯一特殊个体，名为 Pika\'Squette（#90025），基于皮卡丘（#025）。',
-      '拥有全游戏独有的粉色「独一无二」（unique）稀有度标记，具有独立立绘与异色立绘资源。',
-      '源码中限制 unique 宝可梦无法在野外刷新、不可放入培育屋繁殖，也无法在黑市或交换板交易。'
+      '特殊个体 Pika\'Squette（#90025），基于皮卡丘（#025）。',
+      '拥有全游戏独有的粉色「独一无二」稀有度标记，具有独立立绘与异色立绘。',
+      '独一无二宝可梦不会在野外刷新，不可放入培育屋繁殖，也无法在黑市或交换板交易。'
     ],
     methodEn: [
-      'Registered under a.SPECIALS as a one-of-a-kind special Pokémon (#90025), based on Pikachu (#025).',
-      'Features a unique pink "unique" rarity tag and custom regular + shiny artwork.',
-      'Source restricts unique Pokémon from wild spawns, Daycare breeding, Black Market, and trading.'
+      'A special unique Pokémon (#90025) based on Pikachu (#025).',
+      'Features a unique pink "Unique" rarity tag and custom regular + shiny artwork.',
+      'Unique Pokémon never spawn in the wild and cannot be bred, sold on the Black Market, or traded.'
     ],
     pokemonIds: [90025]
+  },
+  {
+    id: 'east-holiday-pikachu',
+    category: 'easter',
+    title: '降临节日历限定：圣诞皮卡丘（#90125）',
+    titleEn: 'Advent Calendar Exclusive: Holiday Pikachu (#90125)',
+    region: '特殊',
+    regionEn: 'Special',
+    location: '降临节日历 · 全图鉴特殊编号 #90125',
+    locationEn: 'Advent Calendar · Pokédex Special Entry #90125',
+    prereq: '12月1日~24日登录账号并开启活动',
+    prereqEn: 'Sign in during Dec 1–24 while Advent Calendar is active',
+    statusTag: { label: '节日限定 · Unique', labelEn: 'Seasonal Unique', tone: 'purple' },
+    method: [
+      'v0.5.21 新增的特殊个体「圣诞皮卡丘」（法文 Pikachu de Noël，#90125），属性为电 + 冰，种族值 380（HP 45 / 攻 60 / 防 50 / 特攻 70 / 特防 60 / 速 95）。',
+      '拥有独立学习表，可学会十万伏特、打雷、冰冻光束与暴风雪等电/冰双本高威力招式。',
+      '随 12月1日~24日「降临节日历」活动投放（截止 12月31日补领），锁非闪，且无法进化、孵蛋或交易。'
+    ],
+    methodEn: [
+      'Added in v0.5.21: Holiday Pikachu (#90125), Electric/Ice typing, 380 BST (45/60/50/70/60/95).',
+      'Features a custom Electric/Ice learnset including Thunderbolt, Thunder, Ice Beam, and Blizzard.',
+      'Distributed via the Dec 1–24 Advent Calendar (claimable until Dec 31); shiny-locked and cannot evolve, breed, or trade.'
+    ],
+    note: '当前版本活动尚未开启，官方开启后才能领取。',
+    noteEn: 'The event is not yet active in the current version; it can be claimed once officially enabled.',
+    pokemonIds: [90125]
   }
 ];
 
@@ -690,18 +720,6 @@ const activeCategory = secretCategory;
 const showBrailleTable = ref(false);
 
 const normalizedQuery = computed(() => query.value.trim().toLowerCase());
-
-const categoryCounts = computed(() => {
-  const map: Record<SecretCategoryKey, number> = {
-    all: SECRETS.length,
-    riddles: 0,
-    mechanics: 0,
-    collection: 0,
-    easter: 0
-  };
-  for (const item of SECRETS) map[item.category]++;
-  return map;
-});
 
 const visibleGroups = computed(() => {
   const q = normalizedQuery.value;
@@ -746,32 +764,6 @@ function clearSearch() {
 
 <template>
   <div class="secrets-wrap">
-    <!-- 移动端分类切换（桌面端由顶栏切换） -->
-    <div class="pc-tabs pc-mobile-only" role="tablist" :aria-label="t('解密分类切换', 'Switch secrets category')" style="margin-bottom: 12px;">
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeCategory === 'all'"
-        class="pc-tab"
-        :class="{ active: activeCategory === 'all' }"
-        @click="activeCategory = 'all'"
-      >
-        {{ t('全部', 'All') }} ({{ categoryCounts.all }})
-      </button>
-      <button
-        v-for="cat in CATEGORIES"
-        :key="cat.key"
-        type="button"
-        role="tab"
-        :aria-selected="activeCategory === cat.key"
-        class="pc-tab"
-        :class="{ active: activeCategory === cat.key }"
-        @click="activeCategory = cat.key"
-      >
-        {{ isEn ? cat.titleEn.replace(/\s*\(.*\)/, '') : cat.title.replace(/（.*）/, '') }} ({{ categoryCounts[cat.key] }})
-      </button>
-    </div>
-
     <!-- 搜索与汇总 -->
     <div class="pc-panel secrets-toolbar">
       <div class="secrets-search-row">
@@ -787,7 +779,6 @@ function clearSearch() {
         </button>
       </div>
       <div class="secrets-stats">
-        <span>{{ tf('共收录 {n} 项游戏解密、隐藏机关与彩蛋机制', '{n} puzzles, hidden mechanisms & Easter eggs documented', { n: SECRETS.length }) }}</span>
         <button type="button" class="braille-toggle-btn" @click="showBrailleTable = !showBrailleTable">
           {{ showBrailleTable ? t('收起盲文对照表', 'Hide Braille Table') : t('查看盲文 A–Z 对照表', 'View Braille A–Z Table') }}
         </button>
@@ -818,7 +809,6 @@ function clearSearch() {
     <section v-for="group in visibleGroups" :key="group.key" class="secrets-group">
       <div class="pc-section-title">
         <span>{{ isEn ? group.titleEn : group.title }}</span>
-        <span class="pc-meta">{{ tf('{n} 项', '{n} entries', { n: group.items.length }) }} · {{ isEn ? group.badgeEn : group.badge }}</span>
       </div>
 
       <div class="secrets-grid">
@@ -864,6 +854,9 @@ function clearSearch() {
           <div v-if="item.note" class="sc-note">
             <strong>{{ t('说明：', 'Note: ') }}</strong>{{ isEn ? item.noteEn || item.note : item.note }}
           </div>
+          <a v-if="item.link" :href="localePath(item.link)" class="sc-link">
+            {{ isEn ? item.linkLabelEn || item.linkLabel : item.linkLabel }}
+          </a>
         </article>
       </div>
     </section>
@@ -1137,6 +1130,19 @@ function clearSearch() {
   font-size: var(--pc-fs-xs);
   line-height: 1.5;
   color: var(--pc-muted);
+}
+
+.sc-link {
+  display: inline-flex;
+  align-self: flex-start;
+  font-size: var(--pc-fs-xs);
+  font-weight: 700;
+  color: var(--vp-c-brand-1);
+  text-decoration: none;
+}
+
+.sc-link:hover {
+  text-decoration: underline;
 }
 
 .secrets-empty {

@@ -177,7 +177,7 @@ function catDisplayLabel(p: DexEntry): string {
 
 function spriteUrl(p: DexEntry) {
   const targetId = FORM_SPRITE_ID[p.id] ?? p.num;
-  return `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${targetId}.png`;
+  return `${import.meta.env.BASE_URL}sprites/pokemon/${targetId}.png`;
 }
 
 function getTypeColor(key: string) {
@@ -411,7 +411,7 @@ onUnmounted(() => {
                 </div>
                 <div v-if="routeTaste" class="qd-card-block qd-taste-card">
                   <div class="qd-sec-head">
-                    <span class="qd-sec-title">{{ t('路线实测配方', 'Growth Route Build') }}</span>
+                    <span class="qd-sec-title">{{ t('路线配方', 'Growth Route Build') }}</span>
                   </div>
                   <div class="qd-taste-lines">
                     <div class="qd-taste-row">

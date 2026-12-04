@@ -5,4 +5,6 @@ search: false
 
 # Rank-Up Priority
 
+<TopContextBar />
+
 <RankPriorityView />

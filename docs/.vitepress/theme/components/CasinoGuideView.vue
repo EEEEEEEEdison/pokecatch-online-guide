@@ -65,7 +65,7 @@ function fmtGold(n: number) {
 }
 
 function shinySpriteUrl(id: number) {
-  return `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/shiny/${id}.png`;
+  return `${import.meta.env.BASE_URL}sprites/pokemon/shiny/${id}.png`;
 }
 
 const filteredCasinos = computed(() => {
@@ -86,30 +86,30 @@ const goldenRules = computed(() => [
   {
     title: t('全倍率期望完全相等', 'Identical EV Across All Multipliers'),
     desc: tf(
-      '单注 2,500 ₽、默认全开 5 线。×1 到 ×250 长期单价均为 {g} ₽/币（每 100 万 ≈ {c} 币），无隐藏爆率差异。',
-      '2,500 ₽ base bet across 5 fixed paylines. From ×1 to ×250, expected cost is {g} ₽/Coin (~{c} Coins per 1M) with zero hidden rate differences.',
+      '×1 到 ×250 均为 {g} ₽/币（每 100 万 ≈ {c} 币）。',
+      '×1 to ×250 all cost {g} ₽/Coin (~{c} Coins per 1M).',
       { g: casinoData.slots.goldPerCoin.toLocaleString(), c: casinoData.slots.coinsPer1MGold }
     )
   },
   {
     title: t('预算至少切够 200 转', 'Budget for At Least 200 Spins'),
     desc: t(
-      '7-7-7（1/400）与 BAR（1/200）贡献 38.1% 总代币。小预算强开高倍会因转数太少吃不到大奖，中位数血亏。',
-      '7-7-7 (1/400) and BAR (1/200) generate 38.1% of all Coins. Over-betting a small bankroll misses jackpots and crashes your median return.'
+      '小预算开高倍转数太少，容易吃不到 7-7-7 / BAR 大奖而亏损。',
+      'Over-betting a small bankroll misses 7-7-7 / BAR jackpots and loses Coins.'
     )
   },
   {
     title: t('够钱优先选 ≥×10 档', 'Use ≥×10 Once You Can Afford 200 Spins'),
     desc: t(
-      '×10 起动画提速 2×~5× 并自动跳过皮卡丘演出；预算 ≥1.5 亿开 ×250，单位时间产币速度是 ×1 的 1,250 倍。',
-      '×10 and above speed up reels 2×–5× and auto-skip the Pikachu intro. At ≥150M Gold, ×250 farms Coins 1,250× faster per second than ×1.'
+      '×10 起动画提速 2×~5× 并自动跳过皮卡丘演出；预算 ≥1.5 亿开 ×250。',
+      '×10 and above speed up reels 2×–5× and auto-skip the Pikachu intro. At ≥150M Gold, use ×250.'
     )
   },
   {
     title: t('弹珠机绝不产代币', 'Pachinko Never Pays Back Coins'),
     desc: t(
-      '弹珠机只消耗代币（5 币/球）永不返币。缺代币只能转老虎机（开自动，或旋转中再点按钮秒跳停轮）。',
-      'Pachinko strictly spends Coins (5/ball) and never refunds Coins. Farm Coins in Slots first (use Auto or click Spin mid-roll to snap-stop reels).'
+      '弹珠机 5 币/球，不返币。缺代币只能转老虎机（开自动，或旋转中再点按钮立即停轮）。',
+      'Pachinko costs 5 Coins/ball and never refunds Coins. Farm Coins in Slots (use Auto or click Spin mid-roll to stop reels).'
     )
   }
 ]);
@@ -117,47 +117,12 @@ const goldenRules = computed(() => [
 
 <template>
   <div class="casino-wrap">
-    <!-- 移动端板块切换（桌面端由顶栏切换） -->
-    <div class="pc-tabs pc-mobile-only" role="tablist" :aria-label="t('游戏城板块切换', 'Switch Game Corner section')" style="margin-bottom: 12px;">
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === 'slots'"
-        class="pc-tab"
-        :class="{ active: activeTab === 'slots' }"
-        @click="activeTab = 'slots'"
-      >
-        {{ t('老虎机省钱', 'Slot EV Optimizer') }}
-      </button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === 'prizes'"
-        class="pc-tab"
-        :class="{ active: activeTab === 'prizes' }"
-        @click="activeTab = 'prizes'"
-      >
-        {{ t('5 区奖品避坑', '5-Region Prizes') }}
-      </button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === 'pachi'"
-        class="pc-tab"
-        :class="{ active: activeTab === 'pachi' }"
-        @click="activeTab = 'pachi'"
-      >
-        {{ t('弹珠机保底', 'Pachinko Pity') }}
-      </button>
-    </div>
-
     <!-- Tab 1：老虎机省钱攻略 -->
     <template v-if="activeTab === 'slots'">
       <!-- 交互式预算→最优倍率速算器 -->
       <div class="pc-panel">
         <div class="pc-section-title" style="margin-bottom: 12px;">
           <span>{{ t('预算 → 最优倍率速算器', 'Bankroll → Optimal Multiplier Calculator') }}</span>
-          <span class="pc-meta">{{ tf('精确期望：{g} ₽ / 代币 · 100 万 ≈ {c} 币', 'Exact EV: {g} ₽/Coin · 1M ≈ {c} Coins', { g: casinoData.slots.goldPerCoin.toLocaleString(), c: casinoData.slots.coinsPer1MGold }) }}</span>
         </div>
 
         <div class="calc-box">
@@ -233,11 +198,10 @@ const goldenRules = computed(() => [
         </div>
       </div>
 
-      <!-- 100 万金币预算各倍率实测对比表 -->
+      <!-- 100 万金币预算各倍率对比表 -->
       <div class="pc-panel">
         <div class="pc-section-title" style="margin-bottom: 12px;">
-          <span>{{ t('为什么小预算不能开高倍？（100 万金币预算 20,000 次模拟实测）', 'Why High Multipliers Hurt Small Budgets (20,000-Run Simulation @ 1M Gold)') }}</span>
-          <span class="pc-meta">{{ t('同样花 100 万，中位数到手从 892 币跌至 0 币', 'Same 1M Gold spent — median return drops to 0 at ×250') }}</span>
+          <span>{{ t('100 万金币各倍率对比', '1M Gold by Multiplier') }}</span>
         </div>
 
         <div class="pc-table-wrap">
@@ -249,7 +213,7 @@ const goldenRules = computed(() => [
                 <th>{{ t('100 万可转', 'Spins / 1M') }}</th>
                 <th>{{ t('动画速度', 'Anim Speed') }}</th>
                 <th>{{ t('期望均值', 'Mean EV') }}</th>
-                <th>{{ t('实际中位数 (P50)', 'Median (P50)') }}</th>
+                <th>{{ t('中位数 (P50)', 'Median (P50)') }}</th>
                 <th>{{ t('保底 (P10)', 'Floor (P10)') }}</th>
                 <th>{{ t('颗粒无收率', 'Zero Return%') }}</th>
                 <th>{{ t('建议起手金币', 'Safe Bankroll') }}</th>
@@ -282,35 +246,6 @@ const goldenRules = computed(() => [
           </table>
         </div>
 
-        <details class="pc-details" style="margin-top: 12px;">
-          <summary>{{ tf('老虎机全 8,000 种组合中奖期望明细（单转中奖率 {pct}%）', 'All 8,000 Slot Reel Combos & Payout Breakdown (Hit Rate {pct}%)', { pct: casinoData.slots.hitRatePct }) }}</summary>
-          <div class="pc-table-wrap">
-            <table class="pc-table">
-              <thead>
-                <tr>
-                  <th>{{ t('中奖图案', 'Winning Pattern') }}</th>
-                  <th>{{ t('1 倍赔付', '×1 Payout') }}</th>
-                  <th>{{ t('单转触发期望概率', 'Hit Probability') }}</th>
-                  <th>{{ t('单转贡献代币', 'EV Contribution') }}</th>
-                  <th>{{ t('占总产出比例', 'Share of EV') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="s in casinoData.slots.symbolBreakdown" :key="s.key">
-                  <td><strong>{{ isEn ? s.labelEn || s.label : s.label }}</strong></td>
-                  <td class="pc-num">{{ s.pay }} {{ t('币', 'Coins') }}</td>
-                  <td class="pc-num">{{ s.probPct }}%</td>
-                  <td class="pc-num">{{ s.evContrib }}</td>
-                  <td class="pc-num">
-                    <span class="pc-badge" :class="s.sharePct >= 14 ? 'pc-badge-warn' : 'pc-badge-neutral'">
-                      {{ s.sharePct }}%
-                    </span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </details>
       </div>
     </template>
 
@@ -499,7 +434,7 @@ const goldenRules = computed(() => [
             <thead>
               <tr>
                 <th>{{ t('入洞奖励档位', 'Hole Drop Tier') }}</th>
-                <th>{{ t('掉落道具与精确权重', 'Items & Drop Rates') }}</th>
+                <th>{{ t('掉落道具与权重', 'Items & Drop Rates') }}</th>
               </tr>
             </thead>
             <tbody>

@@ -24,6 +24,7 @@ import RankPriorityView from './components/RankPriorityView.vue';
 import ShinyPriorityView from './components/ShinyPriorityView.vue';
 import GrowthRouteView from './components/GrowthRouteView.vue';
 import SecretsGuideView from './components/SecretsGuideView.vue';
+import TopContextBar from './components/TopContextBar.vue';
 import './custom.css';
 
 export default {
@@ -53,5 +54,6 @@ export default {
     app.component('ShinyPriorityView', ShinyPriorityView);
     app.component('GrowthRouteView', GrowthRouteView);
     app.component('SecretsGuideView', SecretsGuideView);
+    app.component('TopContextBar', TopContextBar);
   }
 } satisfies Theme;

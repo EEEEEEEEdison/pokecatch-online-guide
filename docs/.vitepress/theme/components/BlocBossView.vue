@@ -87,7 +87,7 @@ const FORM_SPRITE_ID: Record<number, number> = {
 
 function spriteUrl(id: number) {
   const sid = FORM_SPRITE_ID[id] ?? (id > 1000 ? Math.floor(id / 100) : id);
-  return `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${sid}.png`;
+  return `${import.meta.env.BASE_URL}sprites/pokemon/${sid}.png`;
 }
 
 function shortName(name: string) {
@@ -120,15 +120,7 @@ async function copyNames(key: string, label: string, ids: number[], names: strin
   <div class="bb-wrap">
     <!-- 顶部规则与选人铁律收进折叠条，让首领选择与 10 人配队直接进入首屏 -->
     <details class="pc-details bb-rules-fold">
-      <summary>
-        {{
-          tf(
-            '玩法规则与选人铁律：每日 1 次 150 秒 · 10 人同时输出 · 攻速固定忽略速度（平日 {wd} 阶 / 周末 {we} 阶）',
-            'Rules & Core Tip: 1× Daily 150s · 10 Active Slots · Fixed Attack Speed ({wd} Weekday / {we} Weekend Stages)',
-            { wd: data.mechanics.weekdaySteps, we: data.mechanics.weekendSteps }
-          )
-        }}
-      </summary>
+      <summary>{{ t('玩法规则与选人铁律', 'Rules & Core Tip') }}</summary>
       <div class="bb-mech-grid" style="margin-top: 12px;">
         <div class="pc-kpi">
           <div class="pc-kpi-label">{{ t('解锁与节奏', 'Unlock & Format') }}</div>
@@ -158,8 +150,8 @@ async function copyNames(key: string, label: string, ids: number[], names: strin
       <div class="bb-speed-note">
         <strong>{{ t('选人铁律', 'Core Rule') }}</strong>{{ t('：', ': ') }}{{
           t(
-            data.mechanics.speedNote + '传说与幻兽按非异色实测，口味按图鉴推荐单味 +20%（嫌弃废攻 -20%）。',
-            'Attack intervals are fixed (1.1s basic / 12s ×3 Ult) — Speed is ignored; pick purely by Atk/SpA, bulk, and resistances. Legendaries/Mythicals are tested Non-Shiny with +20% primary Taste.'
+            data.mechanics.speedNote,
+            'Attack intervals are fixed (1.1s basic / 12s ×3 Ult) — Speed is ignored; pick purely by Atk/SpA, bulk, and resistances.'
           )
         }}
       </div>

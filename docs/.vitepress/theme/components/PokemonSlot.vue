@@ -113,7 +113,7 @@ const primaryColor = computed(() => types.value[0]?.color || '#7c8696');
 const primaryTextColor = computed(() => getTypeTextColor(types.value[0]?.key || ''));
 const spriteUrl = computed(() => {
   const targetId = imgStage.value === 0 && mappedFormSpriteId.value ? mappedFormSpriteId.value : dexNum.value;
-  return `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${targetId}.png`;
+  return `${import.meta.env.BASE_URL}sprites/pokemon/${targetId}.png`;
 });
 
 function onImgError() {

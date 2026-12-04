@@ -4,7 +4,7 @@ const base = process.env.SITE_BASE || '/';
 
 export default defineConfig({
   base,
-  lastUpdated: true,
+  lastUpdated: false,
   cleanUrls: true,
 
   head: [

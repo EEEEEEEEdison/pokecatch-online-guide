@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import pokedexFull from '../../data/pokedex-full.json';
 import metaData from '../../data/meta.json';
 import { getTypeTextColor } from '../utils/typeColor';
-import { pokedexRegion, type PokedexRegionKey } from '../utils/pageContext';
+import { pokedexRegion } from '../utils/pageContext';
 import { openQuickDex } from '../utils/quickDex';
 import { useLocale } from '../utils/i18n';
 
@@ -75,15 +75,6 @@ const FORM_SPRITE_ID: Record<number, number> = {
   64601: 10022,
   64602: 10023
 };
-
-const regionList = computed<{ key: PokedexRegionKey; label: string }[]>(() => [
-  { key: 'all', label: t('全部', 'All') },
-  { key: 'kanto', label: regionName('kanto') },
-  { key: 'johto', label: regionName('johto') },
-  { key: 'hoenn', label: regionName('hoenn') },
-  { key: 'sinnoh', label: regionName('sinnoh') },
-  { key: 'unova', label: regionName('unova') }
-]);
 
 const catOptions = computed(() => [
   { key: 'all' as const, label: t('全部', 'All') },
@@ -239,7 +230,7 @@ const hasMore = computed(() => visibleList.value.length < filteredList.value.len
 
 function spriteUrl(p: DexEntry) {
   const targetId = FORM_SPRITE_ID[p.id] ?? p.num;
-  return `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${targetId}.png`;
+  return `${import.meta.env.BASE_URL}sprites/pokemon/${targetId}.png`;
 }
 
 function getTypeColor(key: string) {
@@ -302,22 +293,6 @@ function clearFilters() {
 
 <template>
   <div class="dex-wrap">
-    <!-- 移动端地区切换（桌面端由顶栏直接切换） -->
-    <div class="pc-tabs pc-mobile-only" role="tablist" :aria-label="t('按地区筛选图鉴', 'Filter Pokédex by region')" style="margin-bottom: 12px;">
-      <button
-        v-for="r in regionList"
-        :key="r.key"
-        type="button"
-        role="tab"
-        :aria-selected="regionFilter === r.key"
-        class="pc-tab"
-        :class="{ active: regionFilter === r.key }"
-        @click="regionFilter = r.key"
-      >
-        {{ r.label }}
-      </button>
-    </div>
-
     <!-- 分类、属性、排序与搜索控制面板 -->
     <div class="pc-panel">
       <div class="dex-controls">
@@ -375,12 +350,6 @@ function clearFilters() {
             <strong>{{ filteredList.length }}</strong> matches
           </template>
         </span>
-        <details class="dex-formula-fold">
-          <summary>{{ t('捕获率口径', 'Catch rate formula') }}</summary>
-          <span class="pc-meta">
-            {{ t('单球基础公式：野生上限 60% · 传说 1.18% · 游走 4.0%', '1-ball base: Wild cap 60% · Legend 1.18% · Roam 4.0%') }}
-          </span>
-        </details>
       </div>
     </div>
 
@@ -467,26 +436,6 @@ function clearFilters() {
   margin-top: 10px;
   padding-top: 10px;
   border-top: 1px solid var(--pc-border);
-}
-
-.dex-formula-fold {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--pc-fs-xs);
-  color: var(--pc-muted);
-}
-
-.dex-formula-fold summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--vp-c-text-2);
-  user-select: none;
-}
-
-.dex-formula-fold summary:hover {
-  color: var(--vp-c-brand-1);
 }
 
 .dex-grid {

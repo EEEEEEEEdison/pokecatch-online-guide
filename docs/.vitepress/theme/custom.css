@@ -186,6 +186,12 @@
   }
 }
 
+/* 去文档化：隐藏搜索快捷键键帽与文档翻页页脚 */
+.DocSearch-Button-Keys,
+.VPDocFooter {
+  display: none !important;
+}
+
 /* 修复移动端全屏菜单抽屉透底问题 */
 .VPNavScreen {
   background-color: var(--vp-c-bg) !important;

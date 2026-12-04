@@ -49,7 +49,9 @@ function trBreedNoteText(note: string): string {
   if (!isEn.value || !note) return note;
   const fixed: Record<string, string> = {
     '培育屋可孵蛋（异色亲代 1/16，配靛莓果 1/8）': 'Breedable in Daycare (1/16 Shiny parent, 1/8 with Belue Berry)',
+    '完成任务后培育屋可孵蛋（异色亲代 1/16，配靛莓果 1/8）': 'Breedable after quest completion (1/16 Shiny parent, 1/8 with Belue Berry)',
     '传说不可孵蛋（优先宝石升阶）': 'Legendaries cannot breed (prioritize Gem Rank upgrades)',
+    '培育屋禁产蛋名单（仅野生/定点刷闪）': 'Unbreedable list (wild / static Shiny only)',
     '仅产霏欧纳蛋，无法通过孵蛋产出玛纳霏本体': 'Produces Phione Eggs only; cannot breed Manaphy itself',
     '无法生蛋（只能野生或活动/系统直接刷闪）': 'Cannot breed (wild/event/system Shiny only)'
   };
@@ -201,19 +203,6 @@ function clearFilters() {
       <!-- 优先级榜单 -->
       <template v-if="effectiveListType !== 'growth'">
         <div class="pc-controls">
-          <div class="pc-seg pc-mobile-only" role="group" :aria-label="t('按梯度筛选', 'Filter by tier')">
-            <button
-              v-for="tierKey in (['all', 'T0', 'T1', 'T2'] as const)"
-              :key="tierKey"
-              type="button"
-              class="pc-seg-btn"
-              :class="{ active: tierFilter === tierKey }"
-              @click="tierFilter = tierKey"
-            >
-              {{ tierKey === 'all' ? t('全部梯度', 'All Tiers') : tierKey }}
-            </button>
-          </div>
-
           <input
             v-model="query"
             class="pc-input"
@@ -293,6 +282,7 @@ function clearFilters() {
             h: priorityData.pensionMechanics.hatchTimeHours
           }) }}</li>
           <li><strong>{{ t('糖果与经验产出', 'Candy & EXP Output') }}</strong>{{ t('：', ': ') }}{{ tf('产出周期 CANDY_MIN 已由 10 分钟缩短至 {m} 分钟，家族经验与糖果产出速度翻倍。', 'CANDY_MIN interval shortened from 10 min to {m} min, doubling family EXP and Candy yield.', { m: priorityData.pensionMechanics.candyIntervalMin }) }}</li>
+          <li><strong>{{ t('双百变怪与任务宠孵蛋（v0.5.20~v0.5.21）', '2nd Ditto & Quest Breeding (v0.5.20–v0.5.21)') }}</strong>{{ t('：', ': ') }}{{ t('百变怪永久拥有 2 个槽位（第 2 只作为普通亲代产百变怪蛋并赚取家族经验）；花岩怪、洛托姆及其 5 种形态完成各自任务后均已开放孵蛋，洛托姆形态孵出同形态。', 'Ditto permanently has 2 slots (the 2nd acts as a regular parent laying Ditto Eggs & earning family EXP). Spiritomb, Rotom, and all 5 Rotom forms can breed once their quests are completed, and Rotom forms hatch the same form.') }}</li>
           <li><strong>{{ t('禁止产蛋名单', 'Unbreedable List') }}</strong>{{ t('：', ': ') }}{{ isEn ? priorityData.pensionMechanics.noEggNames.map((n) => trTerm(n)).join(', ') + ' (plus standard Legendaries & Mythicals; Manaphy produces Phione Eggs).' : priorityData.pensionMechanics.noEggNames.join('、') + '（以及常规传说/幻兽；玛纳霏可产霏欧纳蛋）。' }}</li>
         </ul>
       </div>

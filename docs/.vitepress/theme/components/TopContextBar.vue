@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute } from 'vitepress';
 import chaptersData from '../../data/chapters.json';
 import { useLocale } from '../utils/i18n';
@@ -75,10 +75,36 @@ const pageKind = computed(() => {
   if (p.endsWith('/reference/secrets')) return 'secrets';
   return 'other';
 });
+
+// 吸顶位置：桌面端紧贴顶栏，移动端紧贴“目录”栏（存在时）
+const stickyTop = ref('var(--vp-nav-height, 64px)');
+
+function updateStickyTop() {
+  const desktop = window.matchMedia('(min-width: 960px)').matches;
+  const nav = document.querySelector<HTMLElement>('.VPNavBar');
+  const local = document.querySelector<HTMLElement>('.VPLocalNav');
+  const localH = local && getComputedStyle(local).display !== 'none' ? local.offsetHeight : 0;
+  const navH = desktop ? nav?.offsetHeight ?? 64 : 0;
+  stickyTop.value = `${navH + localH}px`;
+}
+
+onMounted(() => {
+  updateStickyTop();
+  window.addEventListener('resize', updateStickyTop, { passive: true });
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', updateStickyTop);
+});
 </script>
 
 <template>
-  <div v-if="pageKind !== 'other'" class="top-ctx-bar" :aria-label="t('当前页面快捷切换', 'Page Quick Controls')">
+  <div
+    v-if="pageKind !== 'other'"
+    class="top-ctx-bar"
+    :style="{ top: stickyTop }"
+    :aria-label="t('当前页面快捷切换', 'Page Quick Controls')"
+  >
     <!-- 地区开荒：顶栏切换 5 大地区 -->
     <template v-if="pageKind === 'progression'">
       <div class="ctx-group" role="tablist" :aria-label="t('切换冒险地区', 'Select Region')">
@@ -98,7 +124,7 @@ const pageKind = computed(() => {
       </div>
     </template>
 
-    <!-- 挂机资源：顶栏切换 刷经验 / 刷金币 / 刷靛莓果 -->
+    <!-- 挂机资源：顶栏切换 刷经验 / 刷金币 / 刷靛莓果 / 花岩怪灵魂 -->
     <template v-else-if="pageKind === 'farming'">
       <div class="ctx-group" role="tablist" :aria-label="t('切换挂机目标', 'Select Farming Goal')">
         <button
@@ -130,6 +156,16 @@ const pageKind = computed(() => {
           @click="farmingTab = 'belue'"
         >
           {{ t('刷靛莓果', 'Belue Berry') }}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="farmingTab === 'soul'"
+          class="ctx-btn"
+          :class="{ active: farmingTab === 'soul' }"
+          @click="farmingTab = 'soul'"
+        >
+          {{ t('花岩怪灵魂', 'Spiritomb Souls') }}
         </button>
       </div>
     </template>
@@ -395,10 +431,15 @@ const pageKind = computed(() => {
 
 <style scoped>
 .top-ctx-bar {
+  position: sticky;
+  z-index: 20;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin-right: 12px;
+  gap: 8px;
+  margin: -6px 0 8px;
+  padding: 8px 0;
+  background: var(--vp-c-bg);
 }
 
 .ctx-link {
@@ -423,6 +464,9 @@ const pageKind = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 3px;
   border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
@@ -463,15 +507,9 @@ const pageKind = computed(() => {
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 640px) {
   .ctx-btn {
-    padding: 0 8px;
-  }
-}
-
-@media (max-width: 959px) {
-  .top-ctx-bar {
-    display: none;
+    padding: 0 9px;
   }
 }
 </style>

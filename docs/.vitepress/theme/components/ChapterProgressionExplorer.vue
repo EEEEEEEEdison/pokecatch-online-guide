@@ -5,11 +5,8 @@ import { getTypeTextColor } from '../utils/typeColor';
 import { useLocale } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
 import {
-  initTeamIconSize,
   progressionRegion,
-  teamIconSize,
-  type RegionKey,
-  type TeamIconSizeKey
+  type RegionKey
 } from '../utils/pageContext';
 import PokemonSlot from './PokemonSlot.vue';
 import TeamAvatarStrip from './TeamAvatarStrip.vue';
@@ -123,12 +120,6 @@ const STORAGE_KEY = 'pc-progression-choices-v4';
 
 const REGIONS: RegionKey[] = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova'];
 
-const ICON_SIZES: { key: TeamIconSizeKey; zh: string; en: string }[] = [
-  { key: 'sm', zh: '小', en: 'S' },
-  { key: 'md', zh: '中', en: 'M' },
-  { key: 'lg', zh: '大', en: 'L' }
-];
-
 const chapters = (chaptersData as { chapters: ChapterEntry[] }).chapters || [];
 const sourceDict = (chaptersData as { sourceDict?: string[] }).sourceDict || [];
 const sourceDictEn = (chaptersData as { sourceDictEn?: string[] }).sourceDictEn || [];
@@ -187,7 +178,6 @@ function initDefaultChoices() {
 initDefaultChoices();
 
 onMounted(() => {
-  initTeamIconSize();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -439,7 +429,7 @@ function getTypeLabel(typeKey: string) {
 }
 
 function spriteUrl(dexId: number) {
-  return `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${dexId}.png`;
+  return `${import.meta.env.BASE_URL}sprites/pokemon/${dexId}.png`;
 }
 
 function formatXp(xp?: number) {
@@ -552,10 +542,6 @@ function rankLabel(tm: TeamEntry) {
   return tm.isTied ? tf('并列 #{r}', 'Tied #{r}', { r }) : `#${r}`;
 }
 
-function selectRegion(key: RegionKey) {
-  activeRegion.value = key;
-}
-
 function selectChapter(chapterNo: number) {
   selectedChapterNo.value = chapterNo;
 }
@@ -645,22 +631,6 @@ async function copyTeam(label: string, t: TeamEntry) {
 
 <template>
   <div class="chap-wrap">
-    <!-- 移动端地区切换兜底（桌面端由顶栏直接切换地区） -->
-    <div class="pc-tabs pc-mobile-only" role="tablist" :aria-label="t('选择冒险地区', 'Select Region')" style="margin-bottom: 12px;">
-      <button
-        v-for="r in REGIONS"
-        :key="r"
-        type="button"
-        role="tab"
-        class="pc-tab"
-        :class="{ active: activeRegion === r }"
-        :aria-selected="activeRegion === r"
-        @click="selectRegion(r)"
-      >
-        {{ regionName(r) }} ({{ regionCounts[r] || 0 }})
-      </button>
-    </div>
-
     <!-- 1. 开荒配置（独立面板，默认展开，可随时收起） -->
     <div v-if="currentRegionMeta" class="pc-panel">
       <div class="config-block">
@@ -767,11 +737,6 @@ async function copyTeam(label: string, t: TeamEntry) {
                         {{ t('联盟 Lv.100', 'League Lv.100') }}
                         <strong>{{ currentRegionMeta.branchSummary[makeBranchKey(currentStarterId, fc.item)].leagueLv100WinRate }}%</strong>
                       </span>
-                      <span class="fossil-stat-sep" aria-hidden="true">·</span>
-                      <span class="fossil-stat-pair">
-                        {{ t('压力', 'Stress') }} Lv.{{ currentRegionMeta.branchSummary[makeBranchKey(currentStarterId, fc.item)].leagueStressLevel }}
-                        <strong>{{ currentRegionMeta.branchSummary[makeBranchKey(currentStarterId, fc.item)].leagueStressWinRate }}%</strong>
-                      </span>
                     </template>
                   </div>
                 </div>
@@ -790,13 +755,6 @@ async function copyTeam(label: string, t: TeamEntry) {
                     allowHardMons
                       ? t('已启用（含联系绳 / 地下道具 / 游戏城 / 交换）', 'Enabled (Link Cord / Underground / Casino / Trade)')
                       : t('已停用（仅野生 / 赠送 / 游戏币商店）', 'Disabled (Wild / Gift / Gold Shop only)')
-                  }}
-                </span>
-                <span class="pc-meta">
-                  {{
-                    allowHardMons
-                      ? t('开放联系绳进化（胡地/怪力等）、地下通道道具、游戏城与 NPC 交换', 'Includes Linking Cord evolutions, Underground items, Game Corner, and NPC trades')
-                      : t('保留游戏币可买进化石与主线拾取道具，排除联系绳与游戏城等', 'Keeps shop evolution stones and story items; excludes Linking Cord and Game Corner')
                   }}
                 </span>
               </span>
@@ -927,10 +885,6 @@ async function copyTeam(label: string, t: TeamEntry) {
             {{ regionName(currentItem.ch.region) }} · {{ tf('第 {n} 章', 'Chapter {n}', { n: currentItem.ch.chapterNo }) }}
             <template v-if="currentItem.ch.isLeague"> · {{ t('联盟不切队', 'No-Swap League') }}</template>
             <template v-else-if="currentItem.ch.isPostLeague"> · {{ t('联盟后终局章（跨区合池）', 'Post-League (Cross-Region Pool)') }}</template>
-            <template v-else> · {{ tf('合法池 {n} 种', 'Legal pool: {n}', { n: currentItem.br.legalPoolSize }) }}</template>
-            <template v-if="currentBranchSummary && !currentItem.ch.isPostLeague">
-              · {{ tf('跨章平均沿用 {n}/6 只', 'Avg kept: {n}/6 per ch.', { n: currentBranchSummary.avgKept }) }}
-            </template>
           </div>
           <h2 class="hero-title">
             {{ chName(currentItem.ch) }}
@@ -1015,9 +969,9 @@ async function copyTeam(label: string, t: TeamEntry) {
             </span>
             <span
               class="buddy-legend-chip"
-              :title="t('按原版伙伴公式（+30% 经验 + 稀有度送糖）逐位实测推图深度排序：优先将 ♥伙伴① 设为伙伴，能让队伍以最高效率推进更远关卡', 'Tested per slot with Buddy (+30% Exp & rarity candy drops): set ♥ Buddy ① first for maximum stage push efficiency')"
+              :title="t('优先把 ♥伙伴① 设为伙伴', 'Set ♥ Buddy ① first')"
             >
-              {{ t('♥ 伙伴①→⑥ 推图伙伴顺位', '♥ Buddy ①→⑥ Priority') }}
+              {{ t('♥ 伙伴顺位 ①→⑥', '♥ Buddy Priority ①→⑥') }}
             </span>
           </div>
           <button
@@ -1048,39 +1002,22 @@ async function copyTeam(label: string, t: TeamEntry) {
         </div>
       </div>
 
-      <!-- 本阶段配队 Top 10（图标尺寸可配置：小 / 中 / 大） -->
+      <!-- 本阶段配队 Top 10 -->
       <div v-if="rawTeams.length || leagueDefaultTeam" class="pc-section-box">
         <div class="pc-section-title">
           <div class="section-title-left">
             <span>{{ tf('本阶段配队 Top {n}', 'Top {n} Teams', { n: rawTeams.length }) }}</span>
-            <span class="pc-meta">
+            <span v-if="leagueDefaultTeam" class="pc-meta">
               {{
-                leagueDefaultTeam
-                  ? tf('默认全 {n} 章同队，单章可任选', 'Default {n}-ch. no-swap team; single-chapter options below', {
-                      n: leagueDefaultTeam.leagueChapterCount || 5
-                    })
-                  : t('通关率 ≥ 80% 最低总经验排序', 'Sorted by lowest total Exp with ≥ 80% win rate')
-              }}<template v-if="onlyEasyObtain"> · {{ tf('已筛出 {n} 套', '{n} shown', { n: allTeams.length }) }}</template>
+                tf('默认全 {n} 章同队，单章可任选', 'Default {n}-ch. no-swap team; single-chapter options below', {
+                  n: leagueDefaultTeam.leagueChapterCount || 5
+                })
+              }}
             </span>
+            <span v-if="onlyEasyObtain" class="pc-meta">{{ tf('已筛出 {n} 套', '{n} shown', { n: allTeams.length }) }}</span>
           </div>
 
           <div class="schemes-controls">
-            <div class="size-control">
-              <span class="pc-meta">{{ t('图标', 'Size') }}</span>
-              <div class="pc-seg" role="group" :aria-label="t('配队图标尺寸', 'Team icon size')">
-                <button
-                  v-for="sz in ICON_SIZES"
-                  :key="sz.key"
-                  type="button"
-                  class="pc-seg-btn size-seg-btn"
-                  :class="{ active: teamIconSize === sz.key }"
-                  @click="teamIconSize = sz.key"
-                >
-                  {{ isEn ? sz.en : sz.zh }}
-                </button>
-              </div>
-            </div>
-
             <label class="ease-filter">
               <input v-model="onlyEasyObtain" type="checkbox" />
               <span>{{ t('仅无季节/天气限制', 'No season/weather lock') }}</span>
@@ -1141,6 +1078,7 @@ async function copyTeam(label: string, t: TeamEntry) {
             :buddy-ranks="buddyPlanForTeam(leagueDefaultTeam).ranks"
             :buddy-tips="buddyPlanForTeam(leagueDefaultTeam).tips"
             show-order
+            size="md"
           />
         </div>
 
@@ -1205,6 +1143,7 @@ async function copyTeam(label: string, t: TeamEntry) {
               :buddy-ranks="buddyPlanForTeam(tm).ranks"
               :buddy-tips="buddyPlanForTeam(tm).tips"
               show-order
+              size="md"
             />
           </div>
         </div>
@@ -1756,18 +1695,6 @@ async function copyTeam(label: string, t: TeamEntry) {
   gap: 10px 14px;
 }
 
-.size-control {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.size-seg-btn {
-  height: 26px;
-  padding: 0 9px;
-  font-size: var(--pc-fs-xs);
-}
-
 .ease-filter {
   display: inline-flex;
   align-items: center;
@@ -1920,10 +1847,6 @@ async function copyTeam(label: string, t: TeamEntry) {
 .fossil-stat-pair strong {
   color: var(--vp-c-text-1);
   font-weight: 700;
-}
-
-.fossil-stat-sep {
-  opacity: 0.5;
 }
 
 /* 收起地图时的单行横向快捷章节条 */

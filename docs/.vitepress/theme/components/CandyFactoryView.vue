@@ -1,12 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 import candyData from '../../data/candy-factory.json';
-import {
-  candyGoal,
-  initTeamIconSize,
-  teamIconSize,
-  type TeamIconSizeKey
-} from '../utils/pageContext';
+import { candyGoal } from '../utils/pageContext';
 import { getTypeTextColor } from '../utils/typeColor';
 import { openQuickDex } from '../utils/quickDex';
 import { useLocale } from '../utils/i18n';
@@ -161,27 +156,18 @@ const data = candyData as unknown as {
   candyShop: ShopRow[];
 };
 
-const ICON_SIZES: { key: TeamIconSizeKey; zh: string; en: string }[] = [
-  { key: 'sm', zh: '小', en: 'S' },
-  { key: 'md', zh: '中', en: 'M' },
-  { key: 'lg', zh: '大', en: 'L' }
-];
-
-const BASE_TEAM_TEXT_EN: Record<string, { tierTag: string; title: string; note: string }> = {
+const BASE_TEAM_TEXT_EN: Record<string, { tierTag: string; title: string }> = {
   'non-legend': {
     tierTag: '0-Legend Transition',
-    title: 'Pure Non-Legendary 6-Mon Team',
-    note: 'Bare R0 averages 53.7F across all 18 types (weakest Steel 48F, 9/18 at 100%); +20% 1-Taste hits 16/18 reliable 50F clears.'
+    title: 'Pure Non-Legendary 6-Mon Team'
   },
   mixed: {
     tierTag: 'Half-Legend Transition',
-    title: '3 Legendaries + 3 Regulars Team',
-    note: '3 core Legendaries + 3 versatile regulars clear 50F at 100% across all 18 types even at Bare R0 for all 25 daily Rare Candies.'
+    title: '3 Legendaries + 3 Regulars Team'
   },
   legend: {
     tierTag: 'Recommended No-Swap',
-    title: 'Premium Universal 6-Mon Team (No Daily Swap)',
-    note: 'Clears 50F at 100% across all 18 types at Bare R0 (0 Shiny, 0 Taste, 0 Rank), and scales strongly into high floors.'
+    title: 'Premium Universal 6-Mon Team (No Daily Swap)'
   }
 };
 
@@ -195,10 +181,6 @@ function trMilestoneTag(tag: string) {
     .replace('25 神奇糖满额', '25 Rare Candy Cap')
     .replace('特大糖×2', 'XL Candy ×2');
 }
-
-onMounted(() => {
-  initTeamIconSize();
-});
 
 const activeGoal = candyGoal;
 const baseTier = ref<TierKey>('r0');
@@ -225,8 +207,6 @@ const activeSubs = computed<SubMon[]>(() =>
   highKind.value === 'legend' ? currentType.value.legSubs : currentType.value.nonLegSubs
 );
 
-const currentSpecSummary = computed(() => data.specSummary[highTier.value]);
-
 const sortedTypesByFloor = computed(() => {
   const tk = highTier.value;
   return [...data.types].sort((a, b) => {
@@ -235,8 +215,6 @@ const sortedTypesByFloor = computed(() => {
     return fb - fa;
   });
 });
-
-const bestHighType = computed(() => sortedTypesByFloor.value[0]);
 
 function shortName(name: string) {
   return name
@@ -326,30 +304,6 @@ function perTypeCellClass(pt: UnivPerType) {
 
 <template>
   <div class="cf-wrap">
-    <!-- 移动端双目标切换（桌面端与顶栏同步） -->
-    <div class="pc-tabs pc-mobile-only" role="tablist" :aria-label="t('切换糖果工厂攻略目标', 'Candy Factory Goal')" style="margin-bottom: 12px;">
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeGoal === 'baseline'"
-        class="pc-tab"
-        :class="{ active: activeGoal === 'baseline' }"
-        @click="activeGoal = 'baseline'"
-      >
-        {{ t('50 层低保', '50F Safe Clear') }}
-      </button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeGoal === 'high'"
-        class="pc-tab"
-        :class="{ active: activeGoal === 'high' }"
-        @click="activeGoal = 'high'"
-      >
-        {{ t('冲击高层', 'High-Floor Push') }}
-      </button>
-    </div>
-
     <!-- ==================== 目标 1：50 层低保 ==================== -->
     <template v-if="activeGoal === 'baseline'">
       <!-- 核心规则收进首行折叠条，让推荐配队直接进首屏 -->
@@ -389,10 +343,7 @@ function perTypeCellClass(pt: UnivPerType) {
       <!-- 3 档免换队低保通用阵容 -->
       <div class="pc-panel">
         <div class="pc-section-title" style="margin-bottom: 14px;">
-          <div>
-            <span>{{ t('全 18 属性通用低保配队（3 档门槛）', 'Universal 50F Teams Across All 18 Types (3 Tiers)') }}</span>
-            <span class="pc-meta" style="margin-left: 8px;">{{ t('传说锁非闪 · 口味按图鉴单味 +20%', 'Legendaries Non-Shiny · +20% primary Taste') }}</span>
-          </div>
+          <span>{{ t('全 18 属性通用低保配队', 'Universal 50F Teams Across All 18 Types') }}</span>
           <div class="cf-controls">
             <div class="pc-seg" role="group" :aria-label="t('切换参考练度', 'Build Tier')">
               <button
@@ -405,21 +356,6 @@ function perTypeCellClass(pt: UnivPerType) {
               >
                 {{ trTierLabel(tl.label) }}
               </button>
-            </div>
-            <div class="size-control">
-              <span class="pc-meta">{{ t('图标', 'Size') }}</span>
-              <div class="pc-seg" role="group" :aria-label="t('配队图标尺寸', 'Team icon size')">
-                <button
-                  v-for="sz in ICON_SIZES"
-                  :key="sz.key"
-                  type="button"
-                  class="pc-seg-btn size-seg-btn"
-                  :class="{ active: teamIconSize === sz.key }"
-                  @click="teamIconSize = sz.key"
-                >
-                  {{ isEn ? sz.en : sz.zh }}
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -464,10 +400,10 @@ function perTypeCellClass(pt: UnivPerType) {
               :names="bt.ids.map((id, i) => pokeName(id, shortName(bt.namesZh[i])))"
               :captions="buildCaptions(bt.flavors, bt.isLegendFlags, baseTier)"
               show-order
+              size="md"
             />
 
             <div class="cf-foot-row">
-              <span class="cf-note">{{ isEn ? BASE_TEAM_TEXT_EN[bt.id]?.note || bt.note : bt.note }}</span>
               <button
                 type="button"
                 class="cf-expand-btn"
@@ -497,14 +433,14 @@ function perTypeCellClass(pt: UnivPerType) {
       <div class="pc-panel">
         <div class="pc-section-title" style="margin-bottom: 12px;">
           <span>{{ t('商店经验糖果与卖店价值对照', 'Shop Exp. Candy Efficiency & Sell Value') }}</span>
-          <span class="pc-meta">{{ t('v0.5.191 实装经验为基数 ×0.6 · 8 徽章特大糖性价比是 S 糖 12.5 倍', '8-Badge Mega XL Candy gives 12.5× better XP/Gold than Exp. Candy S') }}</span>
+          <span class="pc-meta">{{ t('8 徽章特大糖性价比是 S 糖 12.5 倍', '8-Badge Mega XL Candy gives 12.5× better XP/Gold than Exp. Candy S') }}</span>
         </div>
         <div class="pc-table-wrap">
           <table class="pc-table">
             <thead>
               <tr>
                 <th>{{ t('道具', 'Item') }}</th>
-                <th>{{ t('单颗实得经验', 'Actual XP') }}</th>
+                <th>{{ t('单颗经验', 'XP') }}</th>
                 <th>{{ t('商店买入价', 'Shop Price') }}</th>
                 <th>{{ t('每金币经验', 'XP / Gold') }}</th>
                 <th>{{ t('卖店回收价', 'Sell Price') }}</th>
@@ -535,7 +471,7 @@ function perTypeCellClass(pt: UnivPerType) {
       <!-- 每日 18 属性选择器与专属冲层配队 -->
       <div id="cf-high-detail" class="pc-panel">
         <div class="pc-section-title" style="margin-bottom: 12px;">
-          <span>{{ t('按今日属性选冲层 6 人队（全 18 属性轮换）', 'Select Daily Type for High-Floor Push (18 Types)') }}</span>
+          <span>{{ t('按今日属性选冲层 6 人队', 'High-Floor Team by Daily Type') }}</span>
           <div class="cf-controls">
             <div class="pc-seg" role="group" :aria-label="t('切换含传说或纯非传说', 'Toggle Legendary / 0-Legend')">
               <button
@@ -566,21 +502,6 @@ function perTypeCellClass(pt: UnivPerType) {
               >
                 {{ trTierLabel(tl.label) }}
               </button>
-            </div>
-            <div class="size-control">
-              <span class="pc-meta">{{ t('图标', 'Size') }}</span>
-              <div class="pc-seg" role="group" :aria-label="t('配队图标尺寸', 'Team icon size')">
-                <button
-                  v-for="sz in ICON_SIZES"
-                  :key="sz.key"
-                  type="button"
-                  class="pc-seg-btn size-seg-btn"
-                  :class="{ active: teamIconSize === sz.key }"
-                  @click="teamIconSize = sz.key"
-                >
-                  {{ isEn ? sz.en : sz.zh }}
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -616,7 +537,6 @@ function perTypeCellClass(pt: UnivPerType) {
               >
                 {{ tf('{tp}属性日', '{tp} Day', { tp: typeName(currentType.type, currentType.typeZh) }) }}
               </span>
-              <span class="pc-meta">{{ tf('敌池 {n} 种终极形态', '{n} final-stage enemies', { n: currentType.enemy.poolSize }) }}</span>
               <div class="cf-counter-chips">
                 <span class="pc-meta">{{ t('进攻优先：', 'Best Offense: ') }}</span>
                 <span
@@ -685,6 +605,7 @@ function perTypeCellClass(pt: UnivPerType) {
               :names="activeHighTeam.ids.map((id, i) => pokeName(id, shortName(activeHighTeam.namesZh[i])))"
               :captions="buildCaptions(activeHighTeam.flavors, activeHighTeam.isLegendFlags, highTier)"
               show-order
+              size="md"
             />
 
             <!-- 4 档练度速览条 -->
@@ -708,7 +629,7 @@ function perTypeCellClass(pt: UnivPerType) {
           <div v-if="activeSubs.length" class="cf-subs-box">
             <div class="cf-subs-head">
               <strong>{{ t('缺人平替候选', 'Substitutes') }} ({{ highKind === 'legend' ? t('传说替补', 'Legendary') : t('非传说替补', 'Non-Legendary') }})</strong>
-              <span class="pc-meta">{{ t('数字为 R2 单卡推层基准', 'Solo R2 floor benchmark') }}</span>
+              <span class="pc-meta">{{ t('数字为 R2 单卡层数', 'Solo R2 floor') }}</span>
             </div>
             <div class="cf-subs-grid">
               <PokemonSlot
@@ -790,13 +711,7 @@ function perTypeCellClass(pt: UnivPerType) {
           @click="showTypeRanking = !showTypeRanking"
         >
           <div class="cf-collapse-head-left">
-            <strong class="cf-collapse-title">{{ t('全 18 属性冲层难易排行与特化收益', 'All 18 Types Difficulty Ranking & Specialization Gain') }}</strong>
-            <span class="pc-meta">
-              {{ t('当前练度下，按属性特化比通用队平均多推', 'Type-specialized teams gain avg') }}
-              <strong>+{{ highKind === 'legend' ? currentSpecSummary.legFloorGain : currentSpecSummary.nonLegFloorGain }}F</strong>
-              ({{ t('特大糖', 'Mega XL') }}
-              <strong>{{ highKind === 'legend' ? currentSpecSummary.univLegAvgBig : currentSpecSummary.univNonLegAvgBig }} → {{ highKind === 'legend' ? currentSpecSummary.specLegAvgBig : currentSpecSummary.specNonLegAvgBig }}</strong>)
-            </span>
+            <strong class="cf-collapse-title">{{ t('全 18 属性冲层难易排行', 'All 18 Types Difficulty Ranking') }}</strong>
           </div>
           <span class="cf-collapse-state">{{ showTypeRanking ? t('收起', 'Hide') : t('展开', 'Show') }}</span>
         </button>
@@ -858,68 +773,6 @@ function perTypeCellClass(pt: UnivPerType) {
   gap: 2px;
 }
 
-/* 双目标切换卡 */
-.cf-goal-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 6px;
-}
-
-@media (max-width: 760px) {
-  .cf-goal-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.cf-goal-card {
-  text-align: left;
-  padding: 14px 16px;
-  border-radius: var(--pc-r-lg);
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg-soft);
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
-}
-
-.cf-goal-card:hover {
-  border-color: var(--vp-c-brand-1);
-}
-
-.cf-goal-card.active {
-  background: var(--vp-c-bg);
-  border-color: var(--vp-c-brand-1);
-  box-shadow: inset 3px 0 0 var(--vp-c-brand-1);
-}
-
-.cf-goal-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--pc-fs-md);
-  color: var(--vp-c-text-1);
-}
-
-.cf-goal-num {
-  font-size: var(--pc-fs-xs);
-  font-weight: 700;
-  color: var(--vp-c-brand-1);
-  background: var(--vp-c-brand-soft);
-  padding: 1px 7px;
-  border-radius: var(--pc-r-pill);
-}
-
-.cf-goal-desc {
-  margin: 0;
-  font-size: var(--pc-fs-xs);
-  color: var(--pc-muted);
-  line-height: 1.55;
-}
-
 /* 4 格 KPI */
 .cf-kpi-grid {
   display: grid;
@@ -944,17 +797,6 @@ function perTypeCellClass(pt: UnivPerType) {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-
-.size-control {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.size-seg-btn {
-  padding: 2px 9px;
-  font-size: var(--pc-fs-xs);
 }
 
 .cf-list {
@@ -1018,12 +860,6 @@ function perTypeCellClass(pt: UnivPerType) {
   gap: 8px;
   padding-top: 8px;
   border-top: 1px dashed var(--pc-border);
-}
-
-.cf-note {
-  font-size: var(--pc-fs-xs);
-  color: var(--pc-muted);
-  line-height: 1.5;
 }
 
 .cf-expand-btn {

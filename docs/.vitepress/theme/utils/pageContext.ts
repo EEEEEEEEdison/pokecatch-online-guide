@@ -1,8 +1,8 @@
-import { ref, watch } from 'vue';
+import { ref } from 'vue';
 
 export type RegionKey = 'kanto' | 'johto' | 'hoenn' | 'sinnoh' | 'unova';
 export type PokedexRegionKey = 'all' | RegionKey;
-export type FarmingTabKey = 'exp' | 'gold' | 'belue';
+export type FarmingTabKey = 'exp' | 'gold' | 'belue' | 'soul';
 export type CandyGoalKey = 'baseline' | 'high';
 export type CasinoTabKey = 'slots' | 'prizes' | 'pachi';
 export type TierFilterKey = 'all' | 'T0' | 'T1' | 'T2';
@@ -20,8 +20,6 @@ export type TypeDimKey = 'combo' | 'dpr' | 'surv';
 export type UndergroundThemeKey = 'flooded' | 'volcanic' | 'crystal' | 'dark' | 'ancient' | 'galleries';
 export type SecretCategoryKey = 'all' | 'riddles' | 'mechanics' | 'collection' | 'easter';
 export type TeamIconSizeKey = 'sm' | 'md' | 'lg';
-
-const ICON_SIZE_STORAGE = 'pc-team-icon-size-v1';
 
 export const progressionRegion = ref<RegionKey>('kanto');
 export const pokedexRegion = ref<PokedexRegionKey>('all');
@@ -43,28 +41,14 @@ export const typeBuild = ref<TypeBuildKey>('r0');
 export const typeDim = ref<TypeDimKey>('combo');
 export const undergroundTheme = ref<UndergroundThemeKey>('flooded');
 export const secretCategory = ref<SecretCategoryKey>('all');
-export const teamIconSize = ref<TeamIconSizeKey>('md');
 
-let iconSizeLoaded = false;
+const FARMING_TABS: readonly FarmingTabKey[] = ['exp', 'gold', 'belue', 'soul'];
 
-export function initTeamIconSize() {
-  if (iconSizeLoaded || typeof window === 'undefined') return;
-  iconSizeLoaded = true;
-  try {
-    const saved = localStorage.getItem(ICON_SIZE_STORAGE);
-    if (saved === 'sm' || saved === 'md' || saved === 'lg') {
-      teamIconSize.value = saved;
-    }
-  } catch {
-    // 忽略无本地存储环境
+export function syncFarmingTabFromUrl() {
+  if (typeof window === 'undefined') return;
+  const params = new URLSearchParams(window.location.search);
+  const tab = params.get('tab') || window.location.hash.replace(/^#/, '');
+  if ((FARMING_TABS as readonly string[]).includes(tab)) {
+    farmingTab.value = tab as FarmingTabKey;
   }
 }
-
-watch(teamIconSize, (val) => {
-  if (typeof window === 'undefined') return;
-  try {
-    localStorage.setItem(ICON_SIZE_STORAGE, val);
-  } catch {
-    // 忽略无本地存储环境
-  }
-});

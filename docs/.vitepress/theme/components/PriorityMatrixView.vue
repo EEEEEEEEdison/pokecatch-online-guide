@@ -10,12 +10,10 @@ import {
   priorityRankStage,
   priorityResSub,
   priorityTopN,
-  type PriorityDimKey,
   type PriorityEndSubKey,
   type PriorityRankCostKey,
   type PriorityRankStageKey,
-  type PriorityResSubKey,
-  type PriorityTopN
+  type PriorityResSubKey
 } from '../utils/pageContext';
 import { openQuickDex } from '../utils/quickDex';
 import { getTypeTextColor } from '../utils/typeColor';
@@ -84,13 +82,6 @@ interface SystemPayload {
 const props = defineProps<{
   system: PrioritySystemKey;
 }>();
-
-const TOP_N_OPTIONS: PriorityTopN[] = [10, 20, 30, 50, 100];
-const dimOptions = computed<{ key: PriorityDimKey; label: string }[]>(() => [
-  { key: 'combo', label: t('二维综合', '2D Combo') },
-  { key: 'end', label: t('只看终局', 'Endgame Only') },
-  { key: 'res', label: t('只看资源', 'Resource Only') }
-]);
 
 const rawData = priority2d as unknown as {
   systems: Record<PrioritySystemKey, SystemPayload>;
@@ -313,14 +304,14 @@ const hoveredNode = computed(() =>
 );
 
 function spriteSrc(item: PriorityItem): string {
-  return `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${item.spriteId}.png`;
+  return `${import.meta.env.BASE_URL}sprites/pokemon/${item.spriteId}.png`;
 }
 
 function onSpriteError(e: Event, item: PriorityItem) {
   const img = e.target as HTMLImageElement | null;
   if (!img || img.dataset.fallbackDone) return;
   img.dataset.fallbackDone = '1';
-  img.src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${item.spriteId}.png`;
+  img.src = `${import.meta.env.BASE_URL}sprites/pokemon/${item.spriteId}.png`;
 }
 
 function ringClass(item: PriorityItem): string {
@@ -382,53 +373,12 @@ function scoreBarColor(score: number): string {
             </button>
           </div>
         </div>
-        <span class="pm-score-lbl">
-          {{
-            rankStage === 'r0'
-              ? t('全图候选 · 1 颗宝石', 'Full Pool · 1 Gem')
-              : tf('仅统计三副本最优解上场主力 · {n} 颗宝石', 'Optimal-Roster Active Only · {n} Gems', { n: activeRankStageMeta.gems })
-          }}
-        </span>
       </div>
     </div>
 
-    <!-- 移动端切换条 + 二维图坐标范围与图例条 -->
+    <!-- 二维图坐标范围与图例条 -->
     <div v-if="dim === 'combo'" class="pc-panel pm-bar-panel">
       <div class="pm-toolbar">
-        <div class="pm-ctrl-group pc-mobile-only">
-          <div class="pc-tabs" role="tablist" :aria-label="t('切换视角', 'Switch view')">
-            <button
-              v-for="opt in dimOptions"
-              :key="opt.key"
-              type="button"
-              class="pc-tab"
-              role="tab"
-              :aria-selected="dim === opt.key"
-              :class="{ active: dim === opt.key }"
-              @click="dim = opt.key"
-            >
-              {{ opt.label }}
-            </button>
-          </div>
-        </div>
-
-        <div class="pm-ctrl-group pc-mobile-only">
-          <div class="pc-tabs" role="tablist" :aria-label="t('切换数量', 'Switch count')">
-            <button
-              v-for="n in TOP_N_OPTIONS"
-              :key="n"
-              type="button"
-              class="pc-tab"
-              role="tab"
-              :aria-selected="topN === n"
-              :class="{ active: topN === n }"
-              @click="topN = n"
-            >
-              {{ n }}
-            </button>
-          </div>
-        </div>
-
         <div class="pm-ctrl-group">
           <div class="pc-tabs" role="tablist" :aria-label="t('切换坐标范围', 'Switch plot range')">
             <button type="button" class="pc-tab" :class="{ active: zoomMode === 'full' }" @click="zoomMode = 'full'">
@@ -470,7 +420,7 @@ function scoreBarColor(score: number): string {
       </div>
     </div>
 
-    <!-- 单维度细分切换 + 移动端控制条 -->
+    <!-- 单维度细分切换 -->
     <div v-else class="pc-panel pm-bar-panel">
       <div class="pm-toolbar">
         <div class="pm-ctrl-group">
@@ -526,38 +476,6 @@ function scoreBarColor(score: number): string {
               @click="rankCost = opt.key"
             >
               {{ opt.label }}
-            </button>
-          </div>
-        </div>
-        <div class="pm-ctrl-group pc-mobile-only">
-          <div class="pc-tabs" role="tablist" :aria-label="t('切换视角', 'Switch view')">
-            <button
-              v-for="opt in dimOptions"
-              :key="opt.key"
-              type="button"
-              class="pc-tab"
-              role="tab"
-              :aria-selected="dim === opt.key"
-              :class="{ active: dim === opt.key }"
-              @click="dim = opt.key"
-            >
-              {{ opt.label }}
-            </button>
-          </div>
-        </div>
-        <div class="pm-ctrl-group pc-mobile-only">
-          <div class="pc-tabs" role="tablist" :aria-label="t('切换数量', 'Switch count')">
-            <button
-              v-for="n in TOP_N_OPTIONS"
-              :key="n"
-              type="button"
-              class="pc-tab"
-              role="tab"
-              :aria-selected="topN === n"
-              :class="{ active: topN === n }"
-              @click="topN = n"
-            >
-              {{ n }}
             </button>
           </div>
         </div>
@@ -723,7 +641,6 @@ function scoreBarColor(score: number): string {
                 <span>{{ t('终局', 'End') }} <b>{{ Math.round(hoveredNode.item.end) }}</b></span>
                 <span>{{ t('资源', 'Res') }} <b>{{ Math.round(effRes(hoveredNode.item)) }}</b></span>
               </div>
-              <div class="pm-tip-hint">{{ t('点击查看临时图鉴', 'Click for Quick Pokédex') }}</div>
             </div>
           </div>
         </div>
@@ -839,17 +756,6 @@ function scoreBarColor(score: number): string {
         </div>
       </div>
     </section>
-
-    <div v-if="dim !== 'end'" class="pc-panel pm-bar-panel">
-      <div class="pm-toolbar">
-        <span>{{ tf('{total} 只参评 · 当前展示 {shown} 只', '{total} evaluated · showing {shown}', { total: rankedItems.length, shown: topSlice.length }) }}</span>
-        <details><summary>{{ t('横轴怎么算', 'How Resource Score Works') }}</summary>
-          <p>{{ t('横轴融合「资源主力底盘（50%）」与「单项养成边际增幅（50%）」。边际部分固定在 R0 普通无口味起步基线上，只对当前宝可梦做单项养成，按奇偶交叉折计算地下（16 局同步层随机数+精确期望掉落）、方块（40 局）与糖果（16 局同步层随机数）的每周真实增产；精英挑战计入纵轴终局分。', 'The Resource axis blends stock farming strength (50%) with single-upgrade marginal gain (50%). Marginal gain starts from an R0 normal, unflavored baseline, upgrading one Pokémon at a time across cross-validated Underground (16 per-floor-synced runs with exact expected loot), Cube Boss (40 runs), and Candy Factory (16 synced runs) weekly outputs; Elite challenges count toward the Endgame axis.') }}</p>
-          <p>{{ t('同副本内所有队伍均按相对最弱入选槽位的连续竞争力（r^6）平滑折算，不做一刀切截断；地下、方块与糖果各自按实测第 1 名为满分并经开方压缩等权汇总，再融合底盘拉满到 0~100。', 'All teams receive smooth continuous competitiveness weighting (r^6 vs the weakest selected slot) without a hard cutoff. Underground, Cubes, and Candy are each scaled to 100 at their #1 observed gain with square-root damping for equal weighting, then blended with Stock and normalized to 0–100.') }}</p>
-          <p v-if="props.system === 'rank'">{{ t('进阶优先在 R0→R1 测评全图鉴（1 颗宝石），R1→R2 至 R4→R5 仅统计各副本当下最优阵容实际登场的宝可梦单阶增量与 2~5 颗宝石耗时；「增产」与「底盘」完全解耦展示，计入造价模式会在「50% 底盘 + 50% 增产」底座上乘以对数等待系数 1 / (1 + 0.2 × ln(天数 / 最快天数))，也可一键切换「不计造价」。', 'Rank-Up Priority evaluates the full pool for R0→R1 (1 gem), and restricts R1→R2 through R4→R5 to Pokémon active in each stage’s optimal dungeon lineups (2–5 gems). Stock and Gain show pure resource strength; With Cost multiplies the 50/50 base by 1 / (1 + 0.2 × ln(days / minDays)), or toggle Ignore Cost for pure ceiling gain.') }}</p>
-        </details>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -1127,11 +1033,6 @@ function scoreBarColor(score: number): string {
 
 .pm-tip-metrics b {
   color: var(--vp-c-text-1);
-}
-
-.pm-tip-hint {
-  font-size: var(--pc-fs-xs);
-  color: var(--vp-c-text-3);
 }
 
 /* 榜单 */

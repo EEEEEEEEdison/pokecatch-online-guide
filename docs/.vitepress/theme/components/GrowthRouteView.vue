@@ -326,7 +326,7 @@ const tasteLabel = (value: string) => (isEn.value && value === '无口味' ? 'No
 function spriteUrl(id: number) {
   const num = pIndex[String(id)]?.num ?? id;
   const target = FORM_SPRITE_ID[id] ?? num;
-  return `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${target}.png`;
+  return `${import.meta.env.BASE_URL}sprites/pokemon/${target}.png`;
 }
 
 function pairLabel(pair: string[]) {
@@ -472,9 +472,8 @@ function challengeLabel(id: number) {
   return isEn.value ? `${bossLabel(gate)} → Unlock ${form}` : `${bossLabel(gate)} → 解锁 ${form}`;
 }
 
-function verifiedWinRate({ winRate, wins, trials }: BattleResult) {
-  const result = `${winRate}% (${wins}/${trials})`;
-  return isEn.value ? `Verified ${result}` : `实测 ${result}`;
+function winRateLabel({ winRate }: BattleResult) {
+  return isEn.value ? `Win rate ${winRate}%` : `胜率 ${winRate}%`;
 }
 
 function clearTraining(rank: number, taste: string, pair: string[]) {
@@ -627,23 +626,12 @@ const viewedR5BossIds = computed(() => viewedStage.value?.r5BossIds ?? []);
 const stageClearTeams = computed(() => (viewedStage.value?.unlockIds ?? []).map(id => {
   const clear = clearsById.get(id)!;
   const gate = forms.get(id)!;
-  const endNode = nodesByUid.get(clear.after!)!;
-  const tasteNotes: string[] = [];
   const team = clear.builds.map(build => {
     const taste = clearTastePcts[build.t];
     const pair = gate.members.find(member => member.id === build.id)!.pair;
-    const routeTaste = allTrackNodes.filter(node =>
-      node.id === build.id && node.track !== 'gem' && node.track !== 'exp' && node.col <= endNode.col
-    ).at(-1)?.toLabel ?? '';
-    if (routeTaste && routeTaste !== taste) {
-      const name = monDisplayName(build.id);
-      tasteNotes.push(isEn.value
-        ? `${name} has ${routeTaste} Taste at this milestone. The trial used ${taste || 'no Taste'}.`
-        : `${name}在本节点的口味为 ${routeTaste}，实测配置为${taste ? ` ${taste}` : '无口味'}。`);
-    }
     return { id: build.id, training: clearTraining(build.r, taste, pair) };
   });
-  return { clear, team, tasteNotes };
+  return { clear, team };
 }));
 
 // Active progress node driving Top KPIs & Resource Mode Squads
@@ -1368,7 +1356,7 @@ onUnmounted(() => {
       >
         <div class="gr-clear-head">
           <h3 id="growth-opening-clear-title">{{ challengeLabel(openingGate.id) }}</h3>
-          <span class="gr-win-rate">{{ verifiedWinRate(openingGate) }}</span>
+          <span class="gr-win-rate">{{ winRateLabel(openingGate) }}</span>
         </div>
         <div class="gr-team-grid gr-team-grid-six">
           <button
@@ -1388,30 +1376,13 @@ onUnmounted(() => {
       </section>
     </aside>
 
-    <details v-if="isV5" class="gr-card gr-route-rules">
-      <summary>{{ isEn ? 'Route Rules' : '规则说明' }}</summary>
-      <p v-if="data.v5Meta.ugRule === 'uid'">
-        {{ isEn
-          ? 'Each form ID can enter the Underground once per day. Different forms can enter on the same day.'
-          : '地下通道同一形态 ID 每天只能派遣一次。不同形态可在同一天派遣。' }}
-      </p>
-      <p v-else>
-        {{ isEn
-          ? 'This route uses the conservative lineup rule. In the game, each form ID can enter once per day.'
-          : '本路线采用保守配队。游戏按形态 ID 限制，同一形态每天只能派遣一次。' }}
-      </p>
-      <p>{{ isEn
-        ? 'Deep runs can start dynamically at 100F or 150F once those entry floors are unlocked.'
-        : '解锁 100F 和 150F 入口后，深层探索会按队伍动态选择起点。' }}</p>
-    </details>
-
     <details v-if="prerequisites" class="gr-card gr-prerequisites">
       <summary>
         <strong>{{ isEn ? 'Route Prerequisite: Lv. 100 Roster' : '路线开启前提：Lv.100 必备阵容' }}</strong>
         <span>
           {{ isEn
-            ? `Train ${prerequisites.regularCount} regular Pokémon to Lv. 100. Catch ${prerequisites.legendCount + prerequisites.benchLegendCount} at Lv. 100 (${prerequisites.legendCount} starters, ${prerequisites.benchLegendCount} Battle Tower reserves). All others start at Lv. 1.`
-            : `先练满 ${prerequisites.regularCount} 只常规宝可梦。实捕即 Lv.100 的传说与形态共 ${prerequisites.legendCount + prerequisites.benchLegendCount} 只（${prerequisites.legendCount} 只上阵、${prerequisites.benchLegendCount} 只对战塔板凳）。其余默认 Lv.1。` }}
+            ? `Train ${prerequisites.regularCount} regular Pokémon to Lv. 100. Catch ${prerequisites.legendCount + prerequisites.benchLegendCount} at Lv. 100 (${prerequisites.legendCount} starters, ${prerequisites.benchLegendCount} Battle Tower reserves).`
+            : `先练满 ${prerequisites.regularCount} 只常规宝可梦。实捕即 Lv.100 的传说与形态共 ${prerequisites.legendCount + prerequisites.benchLegendCount} 只（${prerequisites.legendCount} 只上阵、${prerequisites.benchLegendCount} 只对战塔板凳）。` }}
         </span>
         <span v-if="markedTotalCount > 0" class="gr-prereq-progress">
           {{ isEn
@@ -1424,11 +1395,6 @@ onUnmounted(() => {
         <span class="gr-prereq-toggle gr-prereq-collapse">{{ isEn ? 'Collapse ▴' : '收起 ▴' }}</span>
       </summary>
       <div class="gr-prereq-toolbar">
-        <span class="gr-prereq-hint">
-          {{ isEn
-            ? 'Click any card to mark it as Lv. 100 (saved locally). Click "i" for Pokédex details.'
-            : '点击宝可梦卡片可标记「已练到 Lv.100」（自动保存在本地）；点左上角「i」可查看图鉴。' }}
-        </span>
         <div class="gr-prereq-actions">
           <button
             type="button"
@@ -1837,7 +1803,7 @@ onUnmounted(() => {
 
       <div v-if="stageClearTeams.length" class="gr-stage-goal">
         <section
-          v-for="{ clear, team, tasteNotes } in stageClearTeams"
+          v-for="{ clear, team } in stageClearTeams"
           :id="`growth-clear-${clear.id}`"
           :key="clear.id"
           :aria-labelledby="`growth-clear-title-${clear.id}`"
@@ -1846,7 +1812,7 @@ onUnmounted(() => {
         >
           <div class="gr-clear-head">
             <h3 :id="`growth-clear-title-${clear.id}`">{{ challengeLabel(clear.id) }}</h3>
-            <span class="gr-win-rate">{{ verifiedWinRate(clear) }}</span>
+            <span class="gr-win-rate">{{ winRateLabel(clear) }}</span>
             <span
               v-if="viewedR5BossIds.length && clear.id === viewedStage?.unlockIds[0]"
               class="gr-st-pill steady"
@@ -1868,7 +1834,6 @@ onUnmounted(() => {
               </span>
             </button>
           </div>
-          <p v-for="note in tasteNotes" :key="note" class="gr-clear-note">{{ note }}</p>
         </section>
       </div>
 
@@ -2434,19 +2399,6 @@ onUnmounted(() => {
   background: var(--vp-c-default-soft);
 }
 
-.gr-route-rules {
-  font-size: var(--pc-fs-sm);
-}
-
-.gr-route-rules > summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.gr-wrap .gr-route-rules > p {
-  margin: 6px 0 0;
-}
-
 .gr-prerequisites > summary {
   display: flex;
   align-items: center;
@@ -2492,11 +2444,6 @@ onUnmounted(() => {
   background: var(--vp-c-bg-soft);
   border: 1px solid var(--pc-border);
   font-size: var(--pc-fs-xs);
-}
-
-.gr-prereq-hint {
-  color: var(--pc-muted);
-  line-height: 1.4;
 }
 
 .gr-prereq-actions {
@@ -3045,13 +2992,6 @@ onUnmounted(() => {
   font-size: var(--pc-fs-xs);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-
-.gr-clear-team .gr-clear-note {
-  margin: 7px 0 0;
-  color: var(--pc-muted);
-  font-size: var(--pc-fs-xs);
-  line-height: 1.4;
 }
 
 .gr-trace-bar {

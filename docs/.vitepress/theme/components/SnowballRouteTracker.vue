@@ -4,7 +4,6 @@ import { withBase } from 'vitepress';
 import snowballData from '../../data/snowball.json';
 import pokedexFull from '../../data/pokedex-full.json';
 import challengesData from '../../data/legend-challenges.json';
-import { initTeamIconSize, teamIconSize, type TeamIconSizeKey } from '../utils/pageContext';
 import { openQuickDex } from '../utils/quickDex';
 import { useLocale } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
@@ -127,12 +126,6 @@ const liveElitePrereqs = computed(() =>
   })
 );
 
-const ICON_SIZES: { key: TeamIconSizeKey; zh: string; en: string }[] = [
-  { key: 'sm', zh: '小', en: 'S' },
-  { key: 'md', zh: '中', en: 'M' },
-  { key: 'lg', zh: '大', en: 'L' }
-];
-
 const STORAGE_KEY = 'pc-snowball-caught-v1';
 const REGION_KEYS = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova'] as const;
 
@@ -205,7 +198,6 @@ const expandedWaves = ref<Set<string>>(new Set());
 const expandAllOverride = ref(false);
 
 onMounted(() => {
-  initTeamIconSize();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -419,10 +411,6 @@ function resetProgress() {
 
 <template>
   <div class="snowball-wrap">
-    <div class="pc-scope-bar">
-      <span>{{ t('按裸面板顺序从零抓齐 60 只神兽。', 'Zero-to-all capture order for all 60 Legendaries on bare stats.') }}</span>
-      <a :href="withBase(localePath('/guide/legendary-challenges'))">{{ t('查单只神兽精英 I~V 配队 → 神兽挑战', 'Single-boss Elite I–V teams → Legendary Bosses') }}</a>
-    </div>
     <!-- 第一阶段：方案切换 + 4 只核心起步非传说 -->
     <div class="pc-panel">
       <div v-if="plans.length > 1" class="plan-switcher">
@@ -598,21 +586,6 @@ function resetProgress() {
             <span class="stage-title">{{ t('第二阶段：53 只无精英锁神兽分波路线', 'Stage 2: 53 Un-gated Legendaries by Wave') }}</span>
             <span class="pc-meta">{{ tf('显示 {n} 步', 'Showing {n}', { n: filteredMainSteps.length }) }}</span>
           </div>
-          <div class="size-control">
-            <span class="pc-meta">{{ t('图标', 'Size') }}</span>
-            <div class="pc-seg" role="group" :aria-label="t('配队图标尺寸', 'Team icon size')">
-              <button
-                v-for="sz in ICON_SIZES"
-                :key="sz.key"
-                type="button"
-                class="pc-seg-btn size-seg-btn"
-                :class="{ active: teamIconSize === sz.key }"
-                @click="teamIconSize = sz.key"
-              >
-                {{ isEn ? sz.en : sz.zh }}
-              </button>
-            </div>
-          </div>
         </div>
 
         <div v-if="!waveGroups.length" class="pc-empty">
@@ -641,8 +614,7 @@ function resetProgress() {
                 class="step-row"
                 :class="{
                   caught: isCaught(s.foeId),
-                  ready: !isCaught(s.foeId) && getMissingPrereqs(s.prereqs).length === 0,
-                  'size-lg': teamIconSize === 'lg'
+                  ready: !isCaught(s.foeId) && getMissingPrereqs(s.prereqs).length === 0
                 }"
               >
                 <!-- 已捕获行：自动收起为精简一行 -->
@@ -730,6 +702,7 @@ function resetProgress() {
                         :names="s.teamIds.map((id, i) => pokeName(id, s.teamNamesZh[i]))"
                         :highlights="s.teamIds.map((id, i) => Boolean(normalizedQuery && ((s.teamNamesZh[i] || '').toLowerCase().includes(normalizedQuery) || pokeName(id).toLowerCase().includes(normalizedQuery))))"
                         show-order
+                        size="md"
                       />
                     </div>
                   </div>
@@ -758,14 +731,6 @@ function resetProgress() {
             <div class="elite-prereq-block">
               <div class="elite-prereq-head">
                 <strong>{{ t('精英前置战最低首通配置（7 战）', 'Lowest-cost first clears for the 7 Elite prerequisites') }}</strong>
-                <span class="pc-meta">
-                  {{
-                    t(
-                      '来自神兽挑战。每队最多 1 只传说或幻兽，仅限非闪光形态。',
-                      'From Legendary Challenges. Each team can include one non-Shiny Legendary or Mythical.'
-                    )
-                  }}
-                </span>
               </div>
 
               <div class="elite-prereq-list">
@@ -791,6 +756,7 @@ function resetProgress() {
                     :names="e.ids.map((id, i) => pokeName(id, e.namesZh[i]))"
                     :captions="e.captions"
                     show-order
+                    size="md"
                   />
                 </div>
               </div>
@@ -870,7 +836,7 @@ function resetProgress() {
                       <span class="pc-badge pc-badge-warn">{{ t('需先过上方精英前置', 'Clear Elite Prereq First') }}</span>
                     </div>
                     <div class="col-team">
-                      <TeamAvatarStrip :ids="s.teamIds" :names="s.teamIds.map((id, i) => pokeName(id, s.teamNamesZh[i]))" show-order />
+                      <TeamAvatarStrip :ids="s.teamIds" :names="s.teamIds.map((id, i) => pokeName(id, s.teamNamesZh[i]))" show-order size="md" />
                     </div>
                   </div>
                 </template>
@@ -988,18 +954,6 @@ function resetProgress() {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 8px;
-}
-
-.size-control {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.size-seg-btn {
-  height: 26px;
-  padding: 0 9px;
-  font-size: var(--pc-fs-xs);
 }
 
 .stage-title {
@@ -1157,11 +1111,6 @@ function resetProgress() {
 .col-team {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-.step-row.size-lg .col-team {
-  flex: 1 0 100%;
-  width: 100%;
 }
 
 .spawn-chip {

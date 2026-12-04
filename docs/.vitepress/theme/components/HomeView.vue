@@ -2,8 +2,10 @@
 import { computed } from 'vue';
 import { withBase } from 'vitepress';
 import metaData from '../../data/meta.json';
+import { version as siteVersion } from '../../../../package.json';
 import { useLocale } from '../utils/i18n';
 import { openQuickDex } from '../utils/quickDex';
+import SiteFooterLine from './SiteFooterLine.vue';
 
 interface HomeCard {
   spriteId: number;
@@ -29,9 +31,7 @@ interface StageMon {
 const { t, tf, localePath } = useLocale();
 
 const spriteUrl = (id: number) =>
-  `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${id}.png`;
-
-const syncedDate = (metaData.syncedAt || '').slice(0, 10);
+  `${import.meta.env.BASE_URL}sprites/pokemon/${id}.png`;
 
 const stageMons: StageMon[] = [
   { id: 6, nameZh: '喷火龙', nameEn: 'Charizard', accent: '#EE8130' },
@@ -62,10 +62,10 @@ const teamCards: HomeCard[] = [
     titleZh: '挂机资源',
     titleEn: 'AFK Farming',
     link: '/guide/farming',
-    descZh: '高效率带练升级地图、纯刷金币排行、刷靛莓果指南与挂机必开设置。',
-    descEn: 'Top Exp carry spots, pure Gold stages, Belue Berry rates, and recommended AFK settings.',
-    metaZh: '经验 · 金币 · 靛莓果',
-    metaEn: 'Exp · Gold · Belue Berry'
+    descZh: '高效率带练升级地图、纯刷金币排行、刷靛莓果与花岩怪灵魂指南。',
+    descEn: 'Top Exp carry spots, pure Gold stages, Belue Berry & Spiritomb Soul rates, and AFK settings.',
+    metaZh: '经验 · 金币 · 靛莓果 · 灵魂',
+    metaEn: 'Exp · Gold · Belue · Souls'
   },
   {
     spriteId: 384,
@@ -229,9 +229,9 @@ const cardDesc = (c: HomeCard) => t(c.descZh, c.descEn);
 const cardMeta = (c: HomeCard) => t(c.metaZh, c.metaEn);
 
 const versionLabel = computed(() =>
-  tf('v{ver} · Build {build}', 'v{ver} · Build {build}', {
+  tf('游戏版本 v{ver} · 网站版本 v{site}', 'Game v{ver} · Site v{site}', {
     ver: metaData.gameVersion,
-    build: metaData.build
+    site: siteVersion
   })
 );
 </script>
@@ -245,8 +245,8 @@ const versionLabel = computed(() =>
         <p class="home-sub">
           {{
             t(
-              '基于完整战斗模拟的地区开荒、异色推荐、全神兽攻略与 728 项互动图鉴。',
-              'Simulation-verified progression teams, Shiny priority, full legendary guides, and a 728-entry interactive Pokédex.'
+              '地区开荒、异色推荐、全神兽攻略与 728 项互动图鉴。',
+              'Progression teams, Shiny priority, full legendary guides, and a 728-entry interactive Pokédex.'
             )
           }}
         </p>
@@ -260,12 +260,6 @@ const versionLabel = computed(() =>
           </a>
         </div>
         <div class="home-hero-facts">
-          <span><strong>728</strong> {{ t('图鉴条目', 'Dex Entries') }}</span>
-          <span class="fact-sep" aria-hidden="true">·</span>
-          <span><strong>84</strong> {{ t('主线章节', 'Chapters') }}</span>
-          <span class="fact-sep" aria-hidden="true">·</span>
-          <span><strong>60</strong> {{ t('神兽攻略', 'Legendaries') }}</span>
-          <span class="fact-sep" aria-hidden="true">·</span>
           <span>{{ versionLabel }}</span>
         </div>
       </div>
@@ -391,56 +385,7 @@ const versionLabel = computed(() =>
       </div>
     </section>
 
-    <!-- 底部评测规则与来源信息 -->
-    <footer class="home-footnote">
-      <details class="home-rules-card">
-        <summary>{{ t('评测基准与规则说明', 'Simulation Baseline & Rules') }}</summary>
-        <ul class="home-rules-list">
-          <li>
-            <strong>{{ t('练度基准', 'Stat Baseline') }}</strong>：{{
-              t(
-                '开荒与无精英锁神兽均按 Lv.100 / 当章上限裸面板（非闪光、Rank 0、无口味、无树果 Buff）完整战斗验证。',
-                'Progression and un-gated Legendaries are verified at chapter cap / Lv.100 with bare stats (Non-Shiny, Rank 0, Neutral Taste, No Berry Buffs).'
-              )
-            }}
-          </li>
-          <li>
-            <strong>{{ t('合法与互斥', 'Legality & Exclusions') }}</strong>：{{
-              t(
-                '开荒路线严格遵循跨区隔离、直系进化链唯一、等级同步进化及所选御三家/化石互斥，单章按通关率 ≥ 80% 最低总经验排序。',
-                'Routes enforce regional isolation, unique evolution lines, level-synced evolutions, and starter/fossil choices, ranked by lowest total Exp with ≥ 80% win rate.'
-              )
-            }}
-          </li>
-          <li>
-            <strong>{{ t('联盟与精英', 'Leagues & Elites') }}</strong>：{{
-              t(
-                '五地区四天王至冠军默认提供全联盟不换人统一队；全神兽第 3 阶段 7 只特殊形态需先通过限 1 传说精英前置战。',
-                'All 5 regional Leagues default to a single no-swap team from Elite Four to Champion; the 7 special-form Legendaries require clearing 1-Legendary Elite prereq battles.'
-              )
-            }}
-          </li>
-          <li>
-            <strong>{{ t('捕获率口径', 'Catch Rate Formula') }}</strong>：{{
-              t(
-                '普通野生按 min(60%, captureRate × 0.6 / 255)，传说区域基础 1.18%（3/255），游走传说固定 4.0%。',
-                'Regular wild uses min(60%, captureRate × 0.6 / 255), Legendary zones use base 1.18% (3/255), and Roaming Legendaries are fixed at 4.0%.'
-              )
-            }}
-          </li>
-        </ul>
-      </details>
-
-      <div class="home-source-line">
-        <span>{{ t('游戏来源：', 'Game Source: ') }}<a href="https://pokecatch-online.app/" target="_blank" rel="noopener noreferrer">pokecatch-online.app</a></span>
-        <span>·</span>
-        <span>{{ versionLabel }}</span>
-        <template v-if="syncedDate">
-          <span>·</span>
-          <span>{{ tf('同步于 {date}', 'Synced {date}', { date: syncedDate }) }}</span>
-        </template>
-      </div>
-    </footer>
+    <SiteFooterLine />
   </div>
 </template>
 
@@ -564,15 +509,6 @@ const versionLabel = computed(() =>
   font-size: var(--pc-fs-sm);
   color: var(--pc-muted);
   font-variant-numeric: tabular-nums;
-}
-
-.home-hero-facts strong {
-  color: var(--vp-c-text-1);
-  font-weight: 700;
-}
-
-.fact-sep {
-  opacity: 0.45;
 }
 
 /* 右侧互动图鉴展台 */
@@ -871,60 +807,5 @@ const versionLabel = computed(() =>
   .home-card.is-featured {
     grid-column: span 1;
   }
-}
-
-.home-footnote {
-  margin-top: 28px;
-  padding-top: 20px;
-  border-top: 1px solid var(--pc-border);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.home-rules-card {
-  border: 1px solid var(--pc-border);
-  border-radius: var(--pc-r-md);
-  background: var(--pc-surface);
-  box-shadow: var(--pc-shadow-xs);
-  padding: 12px 16px;
-}
-
-.home-rules-card summary {
-  cursor: pointer;
-  font-size: var(--pc-fs-sm);
-  font-weight: 600;
-  color: var(--vp-c-text-1);
-  user-select: none;
-}
-
-.home-rules-list {
-  margin: 10px 0 2px;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: var(--pc-fs-xs);
-  line-height: 1.65;
-  color: var(--pc-muted);
-}
-
-.home-source-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  font-size: var(--pc-fs-xs);
-  color: var(--pc-muted);
-}
-
-.home-source-line a {
-  color: var(--pc-muted);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.home-source-line a:hover {
-  color: var(--vp-c-brand-1);
 }
 </style>

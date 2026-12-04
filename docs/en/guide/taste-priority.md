@@ -5,4 +5,6 @@ search: false
 
 # Flavor Priority
 
+<TopContextBar />
+
 <TastePriorityView />

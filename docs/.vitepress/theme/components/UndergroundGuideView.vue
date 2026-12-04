@@ -10,7 +10,7 @@ import { useLocale } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
 import PokemonSlot from './PokemonSlot.vue';
 
-const { isEn, t, tf, pokeName, typeName } = useLocale();
+const { t, tf, pokeName, typeName } = useLocale();
 const { trFlavor, trUgTheme } = useDomainI18n();
 
 interface PoolMon {
@@ -211,7 +211,7 @@ function spriteUrl(id: number) {
   const formId = FORM_SPRITE_ID[id];
   const dexNum = pokedex[String(id)]?.num ?? id;
   const targetId = stage === 0 && formId ? formId : dexNum;
-  return `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${targetId}.png`;
+  return `${import.meta.env.BASE_URL}sprites/pokemon/${targetId}.png`;
 }
 
 function onSpriteError(id: number) {
@@ -225,22 +225,6 @@ function onSpriteError(id: number) {
 
 <template>
   <div class="ug-wrap">
-    <!-- 移动端 6 副本切换（桌面端已上移至顶栏） -->
-    <div class="pc-tabs pc-mobile-only" role="tablist" :aria-label="t('选择地下通道副本', 'Select Underground Theme')">
-      <button
-        v-for="th in data.themes"
-        :key="th.key"
-        type="button"
-        role="tab"
-        :aria-selected="undergroundTheme === th.key"
-        class="pc-tab"
-        :class="{ active: undergroundTheme === th.key }"
-        @click="undergroundTheme = th.key"
-      >
-        {{ trUgTheme(th.shortZh) }}
-      </button>
-    </div>
-
     <!-- 当前副本概览与二级横幅 -->
     <div class="pc-panel ug-head-panel">
       <div class="ug-theme-summary">
@@ -294,7 +278,6 @@ function onSpriteError(id: number) {
           @click="viewMode = 'push'"
         >
           <strong>{{ t('冲层配置', 'Optimal Push Teams') }}</strong>
-          <span>{{ t('每副本 2 队（全 6 副本 36 只互不重复）· 裸 R0 与满配 R5 对比', '2 teams/theme (36 unique across 6 themes) · Bare R0 vs Maxed R5') }}</span>
         </button>
 
         <button
@@ -306,7 +289,6 @@ function onSpriteError(id: number) {
           @click="viewMode = 'pool'"
         >
           <strong>{{ t('懒人有啥上啥', 'Flexible Pool Picks') }}</strong>
-          <span>{{ tf('共 {n} 只 · 手头有哪只任选 3 只出战', '{n} candidates · pick any 3 you own', { n: activePool.length }) }}</span>
         </button>
       </div>
     </div>
@@ -329,7 +311,7 @@ function onSpriteError(id: number) {
               :class="{ active: includeLegend }"
               @click="includeLegend = true"
             >
-              {{ t('含传说（全池混编）', 'With Legendaries') }}
+              {{ t('含传说', 'With Legendaries') }}
             </button>
             <button
               type="button"
@@ -337,7 +319,7 @@ function onSpriteError(id: number) {
               :class="{ active: !includeLegend }"
               @click="includeLegend = false"
             >
-              {{ t('不含传说（纯非传说）', '0-Legendary') }}
+              {{ t('不含传说', '0-Legendary') }}
             </button>
           </div>
         </div>
@@ -347,29 +329,16 @@ function onSpriteError(id: number) {
       <div v-if="viewMode === 'push'" class="ug-push-wrap">
         <details v-if="activeSchedule" class="pc-details ug-sched-details">
           <summary>
-            {{
-              tf(
-                '全 6 副本 12 趟排班与收益汇总（{n} 碎片等值 · 4 槽 × 3 轮最长 {d}，24h 内打完）',
-                '12-Trip Schedule & Total Yield ({n} Shard Eq. · Longest 4×3 slot {d})',
-                { n: activeSchedule.totalShardEq, d: formatDuration(activeSchedule.maxSlotMin) }
-              )
-            }}
+            {{ tf('全 6 副本 12 趟排班（{n} 碎片等值）', '12-Trip Schedule ({n} Shard Eq.)', { n: activeSchedule.totalShardEq }) }}
           </summary>
           <div class="ug-sched-kpis" style="margin-bottom: 12px;">
             <div class="pc-kpi">
-              <div class="pc-kpi-label">{{ t('全 6 副本 12 趟总收益', '12-Trip Total Yield') }}</div>
+              <div class="pc-kpi-label">{{ t('12 趟总收益', '12-Trip Total Yield') }}</div>
               <div class="pc-kpi-val ok">{{ tf('{n} 碎片等值', '{n} Shard Eq.', { n: activeSchedule.totalShardEq }) }}</div>
-              <div class="pc-meta">{{ t('36 只互不重复，每副本 2 队', '36 unique · 2 teams/theme') }}</div>
             </div>
             <div class="pc-kpi">
-              <div class="pc-kpi-label">{{ t('4 槽 × 3 轮最长槽位', 'Longest Slot (4×3)') }}</div>
+              <div class="pc-kpi-label">{{ t('最长槽位耗时', 'Longest Slot') }}</div>
               <div class="pc-kpi-val">{{ formatDuration(activeSchedule.maxSlotMin) }}</div>
-              <div class="pc-meta">{{ tf('4 槽均摊 {d} · 远低于 24 小时', 'Avg {d}/slot · under 24h', { d: formatDuration(Math.round(activeSchedule.totalDurationMin / 4)) }) }}</div>
-            </div>
-            <div class="pc-kpi">
-              <div class="pc-kpi-label">{{ t('最坏 3 趟同槽耗时', 'Worst 3-Trip Slot') }}</div>
-              <div class="pc-kpi-val">{{ formatDuration(activeSchedule.worst3Min) }}</div>
-              <div class="pc-meta">{{ t('任意 3 队撞槽仍可在 24 小时内打完', 'Any 3 trips still finish within 24h') }}</div>
             </div>
           </div>
           <div class="ug-slots-grid">
@@ -387,16 +356,6 @@ function onSpriteError(id: number) {
             </div>
           </div>
         </details>
-
-        <div v-else class="ug-push-note pc-meta">
-          {{
-            tf(
-              '满 4 槽每日共 {n} 趟、轮转覆盖 6 大副本（每副本约 2 趟），全 6 副本共 12 队 36 只宝可梦跨副本互不重复。两支队伍按单趟「碎片 + 晶洞折算碎片」总期望最大搭配（最高 500 层）。',
-              '4 slots allow {n} daily trips across 6 themes (2 teams each, 36 unique Pokémon total), optimized for max shard + geode value (up to 500F).',
-              { n: data.stamina.maxDailyTrips }
-            )
-          }}
-        </div>
 
         <div class="ug-teams-grid">
           <article
@@ -720,11 +679,6 @@ function onSpriteError(id: number) {
   font-weight: 700;
 }
 
-.ug-sub-banner span {
-  font-size: var(--pc-fs-xs);
-  color: var(--pc-muted);
-}
-
 .ug-sub-banner:hover:not(.active) {
   border-color: var(--vp-c-brand-1);
 }
@@ -733,10 +687,6 @@ function onSpriteError(id: number) {
   border-color: var(--vp-c-brand-1);
   background: var(--vp-c-brand-1);
   color: #ffffff;
-}
-
-.ug-sub-banner.active span {
-  color: rgba(255, 255, 255, 0.88);
 }
 
 /* 内容面板头 + 开关组 */
@@ -809,22 +759,9 @@ function onSpriteError(id: number) {
   gap: 14px;
 }
 
-.ug-push-note {
-  padding: 8px 12px;
-  border-radius: var(--pc-r-sm);
-  border: 1px dashed var(--pc-border);
-  background: var(--vp-c-bg);
-}
-
-.ug-sched-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
 .ug-sched-kpis {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -1020,25 +957,6 @@ function onSpriteError(id: number) {
   font-weight: 800;
   color: var(--vp-c-text-1);
   font-variant-numeric: tabular-nums;
-}
-
-.ug-dex-btn {
-  height: 24px;
-  padding: 0 8px;
-  border-radius: var(--pc-r-sm);
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg-soft);
-  color: var(--pc-muted);
-  font-size: var(--pc-fs-xs);
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
-}
-
-.ug-dex-btn:hover {
-  border-color: var(--vp-c-brand-1);
-  background: var(--vp-c-brand-1);
-  color: #ffffff;
 }
 
 .ug-mon-main {

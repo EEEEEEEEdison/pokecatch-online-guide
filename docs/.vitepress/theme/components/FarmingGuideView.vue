@@ -14,9 +14,8 @@ const SHORT_TIPS = [
   { title: '每日额外收益', desc: '糖果工厂每天最多掉落 25 颗神奇糖果。主线挂机时也可派队伍去地下通道远征。' }
 ];
 
-const { onlineAnimStepMs, onlineFastStepMs, offlineMaxHours } = farmingData.mechanics;
-const timing = `${onlineAnimStepMs.toLocaleString('en-US')} / ${onlineFastStepMs} ms`;
 const rates = farmingData.farmingBench;
+const ONLINE_LEGEND = '在线数值：开动画 / 关动画';
 
 function shortCarryName(name: string) {
   return name.replace(/^酋雷姆[（(](焰白酋雷姆|暗黑酋雷姆)[）)]$/, '$1');
@@ -30,8 +29,7 @@ const expCards = computed(() =>
       ...row,
       carryNames: row.carryNamesZh.map(shortCarryName),
       stable: !hasDefeats && !hasSkips,
-      stabilityLabel: hasDefeats ? (hasSkips ? '有败退和跳过' : '有败退') : hasSkips ? '有首领跳过' : '样本未见败退或跳过',
-      riskText: row.wipeRisk.map(({ defeats, skips, attempts }) => `${defeats} 败退、${skips} 跳过 / ${attempts} 局`).join(' · '),
+      stabilityLabel: hasDefeats ? (hasSkips ? '有败退和跳过' : '有败退') : hasSkips ? '有首领跳过' : '稳定',
     };
   })
 );
@@ -39,54 +37,13 @@ const expCards = computed(() =>
 
 <template>
   <div class="farm-wrap">
-    <!-- 移动端三栏切换（桌面端由顶栏切换） -->
-    <div class="pc-tabs pc-mobile-only" role="tablist" aria-label="挂机目标切换" style="margin-bottom: 12px;">
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === 'exp'"
-        class="pc-tab"
-        :class="{ active: activeTab === 'exp' }"
-        @click="activeTab = 'exp'"
-      >
-        刷经验
-      </button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === 'gold'"
-        class="pc-tab"
-        :class="{ active: activeTab === 'gold' }"
-        @click="activeTab = 'gold'"
-      >
-        刷金币
-      </button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === 'belue'"
-        class="pc-tab"
-        :class="{ active: activeTab === 'belue' }"
-        @click="activeTab = 'belue'"
-      >
-        刷靛莓果
-      </button>
-    </div>
-
     <!-- Tab 1：刷经验（带练升级地图） -->
     <template v-if="activeTab === 'exp'">
       <div class="pc-panel">
         <div class="pc-section-title" style="margin-bottom: 14px;">
           <span>带练升级推荐地图</span>
-          <span class="pc-meta">出战位战斗经验 ×1.1 · 板凳位 ×1</span>
+          <span class="pc-meta">{{ ONLINE_LEGEND }}</span>
         </div>
-        <ul class="farm-notes">
-          <li>在线数值按 {{ timing }} 固定步长测算。浏览器前台还会等待战斗提示和动画。</li>
-          <li>“+糖果均分”含战斗经验与喂糖经验。“含卖金币”包含卖掉同一批城镇经验糖果的收入。喂糖和出售只能选一种。</li>
-          <li>在线败退和跳过按步长顺序展示。每档 {{ rates.onlineSeeds.length }} 组连续测试，每组 {{ rates.attemptsPerSeed }} 局。</li>
-          <li>在线固定升级位为 Lv.5。离线按 {{ rates.offlineSeeds.length }} 组 {{ offlineMaxHours }} 小时结算测算，显示等级上限扣减前的经验。每只单次最多升 {{ farmingData.mechanics.offlineMaxLevels }} 级。</li>
-          <li>主力均为 Lv.100。V 阶满口味的主力加满特攻、减物攻。</li>
-        </ul>
 
         <div class="exp-grid">
           <article
@@ -148,9 +105,7 @@ const expCards = computed(() =>
             </div>
 
             <div class="ec-foot">
-              <span class="pc-meta">在线 {{ c.riskText }}</span>
-              <span class="pc-meta">离线 {{ c.offlineSummary }} · {{ c.offlineDefeats }} 次败退</span>
-              <span class="pc-meta">{{ c.note }}</span>
+              <span class="pc-meta">离线 {{ c.offlineSummary }}</span>
             </div>
           </article>
         </div>
@@ -162,7 +117,7 @@ const expCards = computed(() =>
       <div class="pc-panel">
         <div class="pc-section-title" style="margin-bottom: 12px;">
           <span>6 人纯刷金币小时收益排行</span>
-          <span class="pc-meta">按 {{ onlineFastStepMs }} ms 档含卖金币排序 · 在线列按 {{ timing }} 固定步长测算</span>
+          <span class="pc-meta">{{ ONLINE_LEGEND }}</span>
         </div>
         <div class="pc-table-wrap">
           <table class="pc-table farm-table">
@@ -170,7 +125,6 @@ const expCards = computed(() =>
               <tr>
                 <th>挂机地图</th>
                 <th>档位</th>
-                <th>平均步数 / 局</th>
                 <th>在线直钱 /h</th>
                 <th>在线含卖 /h</th>
                 <th>离线直钱 /h</th>
@@ -181,7 +135,6 @@ const expCards = computed(() =>
               <tr v-for="row in farmingData.pureMoneyBench" :key="`${row.map}-${row.tier}`">
                 <td><strong>{{ row.map }}</strong></td>
                 <td>{{ row.tier }}</td>
-                <td class="pc-num">{{ row.steps }}</td>
                 <td class="pc-num">{{ row.onlineDirect }}</td>
                 <td class="pc-num"><strong>{{ row.onlineWithSell }}</strong></td>
                 <td class="pc-num">{{ row.offlineDirect }}</td>
@@ -191,10 +144,8 @@ const expCards = computed(() =>
           </table>
         </div>
         <ul class="farm-notes">
-          <li>队伍顺序为超梦、阿尔宙斯、焰白酋雷姆、烈空坐、盖欧卡、固拉多。主力均为 Lv.100。</li>
+          <li>队伍顺序为超梦、阿尔宙斯、焰白酋雷姆、烈空坐、盖欧卡、固拉多。</li>
           <li>满口味为 {{ farmingData.mechanics.tasteMax }} 点。烈空坐和固拉多加物攻、减特攻，其余主力加特攻、减物攻。</li>
-          <li>城镇事件相隔至少 120 秒。#76 双龙道馆按 7 枚徽章结算掉落，没有特大经验糖果。</li>
-          <li>兰萨果只增加直钱。离线捕捉每次多用 4.5 秒，速率按实际离线结算测算。</li>
         </ul>
       </div>
     </template>
@@ -204,7 +155,7 @@ const expCards = computed(() =>
       <div class="pc-panel">
         <div class="pc-section-title" style="margin-bottom: 12px;">
           <span>主线挂机刷靛莓果小时产出排行</span>
-          <span class="pc-meta">前置为本区 8 枚徽章 · 在线列按 {{ timing }} 固定步长测算</span>
+          <span class="pc-meta">前置为本区 8 枚徽章 · {{ ONLINE_LEGEND }}</span>
         </div>
         <div class="pc-table-wrap">
           <table class="pc-table farm-table">
@@ -213,7 +164,6 @@ const expCards = computed(() =>
                 <th>挂机地图</th>
                 <th>档位</th>
                 <th>城镇数</th>
-                <th>在线城镇事件触发率</th>
                 <th>在线靛莓果 /h</th>
                 <th>离线靛莓果 /h</th>
                 <th>8h 离线期望</th>
@@ -224,7 +174,6 @@ const expCards = computed(() =>
                 <td><strong>{{ row.map }}</strong></td>
                 <td>{{ row.tier }}</td>
                 <td>{{ row.towns }} 城镇</td>
-                <td class="pc-num">{{ row.triggerRate }}</td>
                 <td class="pc-num"><strong>{{ row.onlineBelue }}</strong></td>
                 <td class="pc-num">{{ row.offlineBelue }}</td>
                 <td class="pc-num"><strong>{{ row.offline8h }}</strong></td>
@@ -235,8 +184,6 @@ const expCards = computed(() =>
         <ul class="farm-notes">
           <li>表内 8 张地图的城镇事件可掉落靛莓果。普通宝箱无靛莓果。</li>
           <li>持有本区 8 枚徽章并解锁雾莲果后，每个城镇事件的靛莓果掉落率约为 {{ (rates.belueChance * 100).toFixed(2) }}%。#84 的 3 个城镇都触发时，至少掉 1 颗的概率约为 {{ (rates.belueAnyChasm * 100).toFixed(2) }}%。</li>
-          <li>在线触发率按有城镇事件的生成局数计算。产量按实测到达的城镇道具节点估算，离线道具掉落率为在线的 {{ farmingData.mechanics.offlineItemRate * 100 }}%。</li>
-          <li>队伍与满口味配置同刷金币表。离线一列按 {{ offlineMaxHours }} 小时结算测算。</li>
         </ul>
       </div>
 
@@ -255,7 +202,7 @@ const expCards = computed(() =>
 
     <!-- 三个页签共用的挂机必开设置（默认收起） -->
     <details class="pc-details farm-tips-fold">
-      <summary>挂机必开设置（5 项通用设置，适用于刷经验 / 刷金币 / 刷靛莓果）</summary>
+      <summary>挂机必开设置</summary>
       <div class="tips-grid" style="margin-top: 12px;">
         <div v-for="tip in SHORT_TIPS" :key="tip.title" class="tip-card">
           <strong class="tip-title">{{ tip.title }}</strong>
@@ -439,10 +386,6 @@ const expCards = computed(() =>
   font-size: var(--pc-fs-xs);
   line-height: 1.6;
   color: var(--pc-muted);
-}
-
-.farm-notes + .exp-grid {
-  margin-top: 14px;
 }
 
 .farm-tips-fold {
