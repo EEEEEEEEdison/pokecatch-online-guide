@@ -1,10 +1,52 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import farmingData from '../../data/farming.json';
-import { farmingTab } from '../utils/pageContext';
+import { farmingTab, syncFarmingTabFromUrl } from '../utils/pageContext';
 import PokemonSlot from './PokemonSlot.vue';
 
 const activeTab = farmingTab;
+const urlSynced = ref(false);
+
+function handlePopState() {
+  syncFarmingTabFromUrl();
+}
+
+onMounted(() => {
+  syncFarmingTabFromUrl();
+  urlSynced.value = true;
+  if (typeof window !== 'undefined') {
+    window.addEventListener('popstate', handlePopState);
+  }
+});
+
+onBeforeUnmount(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('popstate', handlePopState);
+  }
+});
+
+watch(activeTab, (tab) => {
+  if (!urlSynced.value || typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  if (tab === 'exp') {
+    url.searchParams.delete('tab');
+  } else {
+    url.searchParams.set('tab', tab);
+  }
+  if (url.hash === '#exp' || url.hash === '#gold' || url.hash === '#belue' || url.hash === '#soul') {
+    url.hash = '';
+  }
+  const next = url.pathname + url.search + url.hash;
+  if (next !== window.location.pathname + window.location.search + window.location.hash) {
+    window.history.replaceState(window.history.state, '', next);
+  }
+});
+
+const spiritomb = farmingData.farmingBench.spiritomb;
+const spiritombGhosts = spiritomb.requiredGhostIds.map((id, idx) => ({
+  id,
+  nameZh: spiritomb.requiredGhostNamesZh[idx] ?? `#${id}`,
+}));
 
 const SHORT_TIPS = [
   { title: '3× 速度与精简动画', desc: '开启 3× 速度并关闭特效动画可提速。离线每次捕捉结算多用 4.5 秒。' },
@@ -151,7 +193,7 @@ const expCards = computed(() =>
     </template>
 
     <!-- Tab 3：刷靛莓果（主线唯八可掉落地图排行 + 用途与补充来源） -->
-    <template v-else>
+    <template v-else-if="activeTab === 'belue'">
       <div class="pc-panel">
         <div class="pc-section-title" style="margin-bottom: 12px;">
           <span>主线挂机刷靛莓果小时产出排行</span>
@@ -200,7 +242,97 @@ const expCards = computed(() =>
       </div>
     </template>
 
-    <!-- 三个页签共用的挂机必开设置（默认收起） -->
+    <!-- Tab 4：花岩怪灵魂（神奥出幽灵地图排行 + 16 种前置与获取要点） -->
+    <template v-else>
+      <div class="pc-panel">
+        <div class="pc-section-title" style="margin-bottom: 12px;">
+          <span>神奥刷花岩怪灵魂效率排行</span>
+          <span class="pc-meta">集齐 {{ spiritomb.need }} 颗 · {{ ONLINE_LEGEND }}</span>
+        </div>
+        <div class="pc-table-wrap">
+          <table class="pc-table farm-table">
+            <thead>
+              <tr>
+                <th>挂机地图</th>
+                <th>幽灵分布路线</th>
+                <th>平均步数 / 局</th>
+                <th>单局期望</th>
+                <th>在线灵魂 /h</th>
+                <th>刷满 {{ spiritomb.need }} 颗</th>
+                <th>离线灵魂 /h</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="(row, idx) in farmingData.spiritombSoulsBench"
+                :key="`${row.chapter}-${row.daytime}`"
+                :class="{ 'soul-row-top': idx < 2 }"
+              >
+                <td>
+                  <strong>{{ row.map }}</strong>
+                  <span v-if="idx === 0" class="pc-badge pc-badge-ok soul-badge">首选</span>
+                  <span v-else-if="idx === 1" class="pc-badge pc-badge-neutral soul-badge">兼触发</span>
+                </td>
+                <td>{{ row.ghostNote }}</td>
+                <td class="pc-num">{{ row.steps }}</td>
+                <td class="pc-num">{{ row.soulsPerClear }}</td>
+                <td class="pc-num"><strong>{{ row.onlineSouls }}</strong></td>
+                <td class="pc-num"><strong>{{ row.hoursTo108 }}</strong></td>
+                <td class="pc-num">{{ row.offlineSouls }}（8h 约 {{ row.offline8h }}）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="farm-notes">
+          <li>夜晚判定为实机 {{ String(spiritomb.nightFromHour).padStart(2, '0') }}:00~次日 {{ String(spiritomb.nightEndHour - 1).padStart(2, '0') }}:59；#50 森林徽章夜间最快，白天（{{ String(spiritomb.nightEndHour).padStart(2, '0') }}:00~{{ String(spiritomb.nightFromHour - 1).padStart(2, '0') }}:59）仍以 #50（昼）为最高。</li>
+          <li>#54 矿山徽章、#66 严酷山、#51 遗迹徽章白天 0 幽灵；神奥 #49 / #53 / #55 / #57 / #59 / #60 / #61~65 全天不出野生幽灵。</li>
+          <li>神奥野生幽灵基础掉率为 {{ Math.round(spiritomb.rate * 100) }}%（离线减半为 {{ Math.round(spiritomb.offlineRate * 100) }}%）；已捕获 #442 花岩怪或持有满 {{ spiritomb.need }} 颗灵魂后停止掉落。</li>
+        </ul>
+      </div>
+
+      <div class="pc-panel">
+        <div class="pc-section-title" style="margin-bottom: 12px;">
+          <span>前置要求：先收服 {{ spiritombGhosts.length }} 种幽灵属性宝可梦</span>
+          <span class="pc-meta">图鉴收齐后再打神奥野生幽灵才掉灵魂 · 目标 #{{ spiritomb.id }} 花岩怪</span>
+        </div>
+        <div class="soul-prereq-wrap">
+          <div class="soul-ghost-grid">
+            <PokemonSlot
+              v-for="g in spiritombGhosts"
+              :key="g.id"
+              :id="g.id"
+              :name="g.nameZh"
+              variant="avatar"
+              size="sm"
+            />
+          </div>
+          <div class="soul-target-box">
+            <PokemonSlot
+              :id="spiritomb.id"
+              name="花岩怪"
+              caption="108 颗 · #52 夜"
+              variant="avatar"
+              size="md"
+              highlight
+            />
+          </div>
+        </div>
+      </div>
+
+      <div class="pc-panel">
+        <div class="pc-section-title" style="margin-bottom: 12px;">
+          <span>灵魂获取与花岩怪触发要点</span>
+        </div>
+        <div class="belue-tips-grid">
+          <div v-for="tip in farmingData.spiritombSoulTips" :key="tip.title" class="tip-card">
+            <strong class="tip-title">{{ tip.title }}</strong>
+            <span class="tip-desc">{{ tip.desc }}</span>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- 四个页签共用的挂机必开设置（默认收起） -->
     <details class="pc-details farm-tips-fold">
       <summary>挂机必开设置</summary>
       <div class="tips-grid" style="margin-top: 12px;">
@@ -434,5 +566,53 @@ const expCards = computed(() =>
   font-size: var(--pc-fs-xs);
   color: var(--pc-muted);
   line-height: 1.5;
+}
+
+.soul-badge {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.soul-row-top {
+  background: color-mix(in srgb, var(--vp-c-brand-1) 5%, transparent);
+}
+
+.soul-prereq-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+}
+
+.soul-ghost-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.soul-target-box {
+  padding-left: 14px;
+  border-left: 1px dashed var(--pc-border);
+  display: flex;
+  justify-content: center;
+}
+
+@media (max-width: 1080px) {
+  .soul-ghost-grid {
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .soul-prereq-wrap {
+    grid-template-columns: 1fr;
+  }
+
+  .soul-target-box {
+    padding-left: 0;
+    padding-top: 12px;
+    border-left: none;
+    border-top: 1px dashed var(--pc-border);
+  }
 }
 </style>
