@@ -24,6 +24,10 @@ const CAT_EN: Record<string, string> = {
 
 const TIER_LABEL_EN: Record<string, string> = {
   '裸 R0': 'Bare R0',
+  '异色 R0': 'Shiny R0',
+  '闪·R1': 'Shiny R1',
+  '闪·R2': 'Shiny R2',
+  '闪·R5': 'Shiny R5',
   '单味+20% R0': '1-Taste +20% R0',
   '闪·单味 R2': 'Shiny · 1-Taste R2',
   '闪·单味 R5': 'Shiny · 1-Taste R5'

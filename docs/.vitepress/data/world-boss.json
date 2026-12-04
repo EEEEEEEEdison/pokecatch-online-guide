@@ -1,0 +1,6792 @@
+{
+  "generatedAt": "2026-12-04T20:12:41.479Z",
+  "gameVersion": "0.5.21",
+  "build": "451b9f1a63",
+  "tasteConfigVersion": "v6-451b9f1a63",
+  "mechanics": {
+    "unlockRegion": "sinnoh",
+    "unlockZh": "通关神奥联盟",
+    "scheduleZh": "巴黎时间每周五 18:00",
+    "shieldDays": 3,
+    "captureHours": 24,
+    "perDay": 3,
+    "teamSize": 6,
+    "bars": 4,
+    "fallDays": 2,
+    "runS": 60,
+    "refPower": 1300,
+    "runExp": 0.5,
+    "minS": 20,
+    "maxS": 80,
+    "capPowerThreshold": 2311.11,
+    "spread": 0.1,
+    "boostThresholds": [
+      [
+        0.5,
+        2
+      ],
+      [
+        0.8,
+        1.5
+      ]
+    ],
+    "catchRate": 0.01,
+    "catchExpectedWins": 100,
+    "catchP50Wins": 69,
+    "catchP90Wins": 230,
+    "catchP95Wins": 299,
+    "offlineHours": 8,
+    "plateCount": 16,
+    "totalForms": 17
+  },
+  "shield": {
+    "tierLabels": [
+      {
+        "key": "r0",
+        "label": "裸 R0"
+      },
+      {
+        "key": "s0",
+        "label": "异色 R0"
+      },
+      {
+        "key": "r1",
+        "label": "闪·R1"
+      },
+      {
+        "key": "r2",
+        "label": "闪·R2"
+      },
+      {
+        "key": "r5",
+        "label": "闪·R5"
+      }
+    ],
+    "pools": {
+      "legend": {
+        "r0": {
+          "totalExpectedDmg": 404348,
+          "totalMinDmg": 363915,
+          "totalMaxDmg": 444781,
+          "totalBoost15Dmg": 606521,
+          "totalBoost20Dmg": 808701,
+          "greedyTotalDmg": 404348,
+          "rebalanceGain": 0,
+          "teams": [
+            {
+              "teamNo": 1,
+              "ids": [
+                38601,
+                64601,
+                409,
+                289,
+                486,
+                150
+              ],
+              "namesZh": [
+                "代欧奇希斯（攻击形态）",
+                "酋雷姆（暗黑酋雷姆）",
+                "战槌龙",
+                "请假王",
+                "雷吉奇卡斯",
+                "超梦"
+              ],
+              "isLegendFlags": [
+                true,
+                true,
+                false,
+                false,
+                true,
+                true
+              ],
+              "powers": [
+                365,
+                345,
+                335,
+                325,
+                325,
+                313
+              ],
+              "maxOffs": [
+                180,
+                170,
+                165,
+                160,
+                160,
+                154
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "atk",
+                "atk",
+                "spa"
+              ],
+              "sumPower": 2008,
+              "durSec": 74.56953389029185,
+              "expectedDmg": 149735,
+              "minDmg": 134763,
+              "maxDmg": 164710,
+              "boost15Dmg": 224604,
+              "boost20Dmg": 299472
+            },
+            {
+              "teamNo": 2,
+              "ids": [
+                382,
+                383,
+                384,
+                483,
+                484,
+                643
+              ],
+              "namesZh": [
+                "盖欧卡",
+                "固拉多",
+                "烈空坐",
+                "帝牙卢卡",
+                "帕路奇亚",
+                "莱希拉姆"
+              ],
+              "isLegendFlags": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ],
+              "powers": [
+                305,
+                305,
+                305,
+                305,
+                305,
+                305
+              ],
+              "maxOffs": [
+                150,
+                150,
+                150,
+                150,
+                150,
+                150
+              ],
+              "offStats": [
+                "spa",
+                "atk",
+                "atk",
+                "spa",
+                "spa",
+                "spa"
+              ],
+              "sumPower": 1830,
+              "durSec": 71.18772582188807,
+              "expectedDmg": 130272,
+              "minDmg": 117246,
+              "maxDmg": 143298,
+              "boost15Dmg": 195408,
+              "boost20Dmg": 260550
+            },
+            {
+              "teamNo": 3,
+              "ids": [
+                644,
+                612,
+                609,
+                64201,
+                64501,
+                464
+              ],
+              "namesZh": [
+                "捷克罗姆",
+                "双斧战龙",
+                "水晶灯火灵",
+                "雷电云（灵兽形态）",
+                "土地云（灵兽形态）",
+                "超甲狂犀"
+              ],
+              "isLegendFlags": [
+                true,
+                false,
+                false,
+                true,
+                true,
+                false
+              ],
+              "powers": [
+                305,
+                299,
+                295,
+                295,
+                295,
+                285
+              ],
+              "maxOffs": [
+                150,
+                147,
+                145,
+                145,
+                145,
+                140
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "spa",
+                "spa",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 1774,
+              "durSec": 70.09005196613414,
+              "expectedDmg": 124341,
+              "minDmg": 111906,
+              "maxDmg": 136773,
+              "boost15Dmg": 186509,
+              "boost20Dmg": 248679
+            }
+          ]
+        },
+        "s0": {
+          "totalExpectedDmg": 425668,
+          "totalMinDmg": 383102,
+          "totalMaxDmg": 468233,
+          "totalBoost15Dmg": 638503,
+          "totalBoost20Dmg": 851343,
+          "greedyTotalDmg": 425668,
+          "rebalanceGain": 0,
+          "teams": [
+            {
+              "teamNo": 1,
+              "ids": [
+                409,
+                38601,
+                289,
+                64601,
+                612,
+                486
+              ],
+              "namesZh": [
+                "战槌龙",
+                "代欧奇希斯（攻击形态）",
+                "请假王",
+                "酋雷姆（暗黑酋雷姆）",
+                "双斧战龙",
+                "雷吉奇卡斯"
+              ],
+              "isLegendFlags": [
+                false,
+                true,
+                false,
+                true,
+                false,
+                true
+              ],
+              "powers": [
+                368,
+                365,
+                357,
+                345,
+                328,
+                325
+              ],
+              "maxOffs": [
+                165,
+                180,
+                160,
+                170,
+                147,
+                160
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "atk",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 2088,
+              "durSec": 76.04047505213158,
+              "expectedDmg": 158772,
+              "minDmg": 142896,
+              "maxDmg": 174648,
+              "boost15Dmg": 238159,
+              "boost20Dmg": 317546
+            },
+            {
+              "teamNo": 2,
+              "ids": [
+                609,
+                150,
+                464,
+                534,
+                555,
+                567
+              ],
+              "namesZh": [
+                "水晶灯火灵",
+                "超梦",
+                "超甲狂犀",
+                "修建老匠",
+                "达摩狒狒",
+                "始祖大鸟"
+              ],
+              "isLegendFlags": [
+                false,
+                true,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                324,
+                313,
+                313,
+                313,
+                313,
+                313
+              ],
+              "maxOffs": [
+                145,
+                154,
+                140,
+                140,
+                140,
+                140
+              ],
+              "offStats": [
+                "spa",
+                "spa",
+                "atk",
+                "atk",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 1889,
+              "durSec": 72.32618421482584,
+              "expectedDmg": 136624,
+              "minDmg": 122960,
+              "maxDmg": 150287,
+              "boost15Dmg": 204936,
+              "boost20Dmg": 273247
+            },
+            {
+              "teamNo": 3,
+              "ids": [
+                382,
+                383,
+                384,
+                483,
+                484,
+                643
+              ],
+              "namesZh": [
+                "盖欧卡",
+                "固拉多",
+                "烈空坐",
+                "帝牙卢卡",
+                "帕路奇亚",
+                "莱希拉姆"
+              ],
+              "isLegendFlags": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ],
+              "powers": [
+                305,
+                305,
+                305,
+                305,
+                305,
+                305
+              ],
+              "maxOffs": [
+                150,
+                150,
+                150,
+                150,
+                150,
+                150
+              ],
+              "offStats": [
+                "spa",
+                "atk",
+                "atk",
+                "spa",
+                "spa",
+                "spa"
+              ],
+              "sumPower": 1830,
+              "durSec": 71.18772582188807,
+              "expectedDmg": 130272,
+              "minDmg": 117246,
+              "maxDmg": 143298,
+              "boost15Dmg": 195408,
+              "boost20Dmg": 260550
+            }
+          ]
+        },
+        "r1": {
+          "totalExpectedDmg": 523930,
+          "totalMinDmg": 471528,
+          "totalMaxDmg": 576322,
+          "totalBoost15Dmg": 785887,
+          "totalBoost20Dmg": 1047850,
+          "greedyTotalDmg": 520596,
+          "rebalanceGain": 3334,
+          "teams": [
+            {
+              "teamNo": 1,
+              "ids": [
+                409,
+                289,
+                64601,
+                464,
+                534,
+                150
+              ],
+              "namesZh": [
+                "战槌龙",
+                "请假王",
+                "酋雷姆（暗黑酋雷姆）",
+                "超甲狂犀",
+                "修建老匠",
+                "超梦"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                true,
+                false,
+                false,
+                true
+              ],
+              "powers": [
+                423,
+                411,
+                396,
+                360,
+                360,
+                359
+              ],
+              "maxOffs": [
+                165,
+                160,
+                170,
+                140,
+                140,
+                154
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "atk",
+                "atk",
+                "spa"
+              ],
+              "sumPower": 2309,
+              "durSec": 79.96345319052853,
+              "expectedDmg": 184637,
+              "minDmg": 166171,
+              "maxDmg": 203100,
+              "boost15Dmg": 276952,
+              "boost20Dmg": 369272
+            },
+            {
+              "teamNo": 2,
+              "ids": [
+                38601,
+                612,
+                486,
+                609,
+                555,
+                567
+              ],
+              "namesZh": [
+                "代欧奇希斯（攻击形态）",
+                "双斧战龙",
+                "雷吉奇卡斯",
+                "水晶灯火灵",
+                "达摩狒狒",
+                "始祖大鸟"
+              ],
+              "isLegendFlags": [
+                true,
+                false,
+                true,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                419,
+                378,
+                373,
+                373,
+                360,
+                360
+              ],
+              "maxOffs": [
+                180,
+                147,
+                160,
+                145,
+                140,
+                140
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 2263,
+              "durSec": 79.16292838677224,
+              "expectedDmg": 179147,
+              "minDmg": 161231,
+              "maxDmg": 197062,
+              "boost15Dmg": 268719,
+              "boost20Dmg": 358292
+            },
+            {
+              "teamNo": 3,
+              "ids": [
+                382,
+                383,
+                384,
+                483,
+                484,
+                643
+              ],
+              "namesZh": [
+                "盖欧卡",
+                "固拉多",
+                "烈空坐",
+                "帝牙卢卡",
+                "帕路奇亚",
+                "莱希拉姆"
+              ],
+              "isLegendFlags": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ],
+              "powers": [
+                350,
+                350,
+                350,
+                350,
+                350,
+                350
+              ],
+              "maxOffs": [
+                150,
+                150,
+                150,
+                150,
+                150,
+                150
+              ],
+              "offStats": [
+                "spa",
+                "atk",
+                "atk",
+                "spa",
+                "spa",
+                "spa"
+              ],
+              "sumPower": 2100,
+              "durSec": 76.2586691162691,
+              "expectedDmg": 160146,
+              "minDmg": 144126,
+              "maxDmg": 176160,
+              "boost15Dmg": 240216,
+              "boost20Dmg": 320286
+            }
+          ]
+        },
+        "r2": {
+          "totalExpectedDmg": 614080,
+          "totalMinDmg": 552672,
+          "totalMaxDmg": 675488,
+          "totalBoost15Dmg": 921120,
+          "totalBoost20Dmg": 1228160,
+          "greedyTotalDmg": 614080,
+          "rebalanceGain": 0,
+          "teams": [
+            {
+              "teamNo": 1,
+              "ids": [
+                409,
+                38601,
+                289,
+                64601,
+                612,
+                486
+              ],
+              "namesZh": [
+                "战槌龙",
+                "代欧奇希斯（攻击形态）",
+                "请假王",
+                "酋雷姆（暗黑酋雷姆）",
+                "双斧战龙",
+                "雷吉奇卡斯"
+              ],
+              "isLegendFlags": [
+                false,
+                true,
+                false,
+                true,
+                false,
+                true
+              ],
+              "powers": [
+                487,
+                482,
+                472,
+                456,
+                434,
+                429
+              ],
+              "maxOffs": [
+                165,
+                180,
+                160,
+                170,
+                147,
+                160
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "atk",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 2760,
+              "durSec": 80,
+              "expectedDmg": 220800,
+              "minDmg": 198720,
+              "maxDmg": 242880,
+              "boost15Dmg": 331200,
+              "boost20Dmg": 441600
+            },
+            {
+              "teamNo": 2,
+              "ids": [
+                609,
+                464,
+                534,
+                555,
+                567,
+                150
+              ],
+              "namesZh": [
+                "水晶灯火灵",
+                "超甲狂犀",
+                "修建老匠",
+                "达摩狒狒",
+                "始祖大鸟",
+                "超梦"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                true
+              ],
+              "powers": [
+                429,
+                414,
+                414,
+                414,
+                414,
+                413
+              ],
+              "maxOffs": [
+                145,
+                140,
+                140,
+                140,
+                140,
+                154
+              ],
+              "offStats": [
+                "spa",
+                "atk",
+                "atk",
+                "atk",
+                "atk",
+                "spa"
+              ],
+              "sumPower": 2498,
+              "durSec": 80,
+              "expectedDmg": 199840,
+              "minDmg": 179856,
+              "maxDmg": 219824,
+              "boost15Dmg": 299760,
+              "boost20Dmg": 399680
+            },
+            {
+              "teamNo": 3,
+              "ids": [
+                382,
+                383,
+                384,
+                483,
+                484,
+                643
+              ],
+              "namesZh": [
+                "盖欧卡",
+                "固拉多",
+                "烈空坐",
+                "帝牙卢卡",
+                "帕路奇亚",
+                "莱希拉姆"
+              ],
+              "isLegendFlags": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ],
+              "powers": [
+                403,
+                403,
+                403,
+                403,
+                403,
+                403
+              ],
+              "maxOffs": [
+                150,
+                150,
+                150,
+                150,
+                150,
+                150
+              ],
+              "offStats": [
+                "spa",
+                "atk",
+                "atk",
+                "spa",
+                "spa",
+                "spa"
+              ],
+              "sumPower": 2418,
+              "durSec": 80,
+              "expectedDmg": 193440,
+              "minDmg": 174096,
+              "maxDmg": 212784,
+              "boost15Dmg": 290160,
+              "boost20Dmg": 386880
+            }
+          ]
+        },
+        "r5": {
+          "totalExpectedDmg": 934400,
+          "totalMinDmg": 840960,
+          "totalMaxDmg": 1027840,
+          "totalBoost15Dmg": 1401600,
+          "totalBoost20Dmg": 1868800,
+          "greedyTotalDmg": 934400,
+          "rebalanceGain": 0,
+          "teams": [
+            {
+              "teamNo": 1,
+              "ids": [
+                409,
+                38601,
+                289,
+                64601,
+                612,
+                486
+              ],
+              "namesZh": [
+                "战槌龙",
+                "代欧奇希斯（攻击形态）",
+                "请假王",
+                "酋雷姆（暗黑酋雷姆）",
+                "双斧战龙",
+                "雷吉奇卡斯"
+              ],
+              "isLegendFlags": [
+                false,
+                true,
+                false,
+                true,
+                false,
+                true
+              ],
+              "powers": [
+                741,
+                734,
+                719,
+                693,
+                661,
+                653
+              ],
+              "maxOffs": [
+                165,
+                180,
+                160,
+                170,
+                147,
+                160
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "atk",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 4201,
+              "durSec": 80,
+              "expectedDmg": 336080,
+              "minDmg": 302472,
+              "maxDmg": 369688,
+              "boost15Dmg": 504120,
+              "boost20Dmg": 672160
+            },
+            {
+              "teamNo": 2,
+              "ids": [
+                609,
+                464,
+                534,
+                555,
+                567,
+                150
+              ],
+              "namesZh": [
+                "水晶灯火灵",
+                "超甲狂犀",
+                "修建老匠",
+                "达摩狒狒",
+                "始祖大鸟",
+                "超梦"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                true
+              ],
+              "powers": [
+                652,
+                630,
+                630,
+                630,
+                630,
+                629
+              ],
+              "maxOffs": [
+                145,
+                140,
+                140,
+                140,
+                140,
+                154
+              ],
+              "offStats": [
+                "spa",
+                "atk",
+                "atk",
+                "atk",
+                "atk",
+                "spa"
+              ],
+              "sumPower": 3801,
+              "durSec": 80,
+              "expectedDmg": 304080,
+              "minDmg": 273672,
+              "maxDmg": 334488,
+              "boost15Dmg": 456120,
+              "boost20Dmg": 608160
+            },
+            {
+              "teamNo": 3,
+              "ids": [
+                382,
+                383,
+                384,
+                483,
+                484,
+                643
+              ],
+              "namesZh": [
+                "盖欧卡",
+                "固拉多",
+                "烈空坐",
+                "帝牙卢卡",
+                "帕路奇亚",
+                "莱希拉姆"
+              ],
+              "isLegendFlags": [
+                true,
+                true,
+                true,
+                true,
+                true,
+                true
+              ],
+              "powers": [
+                613,
+                613,
+                613,
+                613,
+                613,
+                613
+              ],
+              "maxOffs": [
+                150,
+                150,
+                150,
+                150,
+                150,
+                150
+              ],
+              "offStats": [
+                "spa",
+                "atk",
+                "atk",
+                "spa",
+                "spa",
+                "spa"
+              ],
+              "sumPower": 3678,
+              "durSec": 80,
+              "expectedDmg": 294240,
+              "minDmg": 264816,
+              "maxDmg": 323664,
+              "boost15Dmg": 441360,
+              "boost20Dmg": 588480
+            }
+          ]
+        }
+      },
+      "nonLegend": {
+        "r0": {
+          "totalExpectedDmg": 354330,
+          "totalMinDmg": 318896,
+          "totalMaxDmg": 389761,
+          "totalBoost15Dmg": 531490,
+          "totalBoost20Dmg": 708652,
+          "greedyTotalDmg": 354325,
+          "rebalanceGain": 5,
+          "teams": [
+            {
+              "teamNo": 1,
+              "ids": [
+                409,
+                289,
+                612,
+                609,
+                464,
+                534
+              ],
+              "namesZh": [
+                "战槌龙",
+                "请假王",
+                "双斧战龙",
+                "水晶灯火灵",
+                "超甲狂犀",
+                "修建老匠"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                335,
+                325,
+                299,
+                295,
+                285,
+                285
+              ],
+              "maxOffs": [
+                165,
+                160,
+                147,
+                145,
+                140,
+                140
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 1824,
+              "durSec": 71.07092881816673,
+              "expectedDmg": 129633,
+              "minDmg": 116670,
+              "maxDmg": 142598,
+              "boost15Dmg": 194450,
+              "boost20Dmg": 259266
+            },
+            {
+              "teamNo": 2,
+              "ids": [
+                555,
+                567,
+                65,
+                373,
+                376,
+                149
+              ],
+              "namesZh": [
+                "达摩狒狒",
+                "始祖大鸟",
+                "胡地",
+                "暴飞龙",
+                "巨金怪",
+                "快龙"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                285,
+                285,
+                275,
+                275,
+                275,
+                273
+              ],
+              "maxOffs": [
+                140,
+                140,
+                135,
+                135,
+                135,
+                134
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 1668,
+              "durSec": 67.96379126473835,
+              "expectedDmg": 113364,
+              "minDmg": 102028,
+              "maxDmg": 124701,
+              "boost15Dmg": 170046,
+              "boost20Dmg": 226726
+            },
+            {
+              "teamNo": 3,
+              "ids": [
+                474,
+                526,
+                530,
+                589,
+                637,
+                248
+              ],
+              "namesZh": [
+                "多边兽乙型",
+                "庞岩怪",
+                "龙头地鼠",
+                "骑士蜗牛",
+                "火神蛾",
+                "班基拉斯"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                275,
+                275,
+                275,
+                275,
+                275,
+                273
+              ],
+              "maxOffs": [
+                135,
+                135,
+                135,
+                135,
+                135,
+                134
+              ],
+              "offStats": [
+                "spa",
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk"
+              ],
+              "sumPower": 1648,
+              "durSec": 67.55510571150272,
+              "expectedDmg": 111333,
+              "minDmg": 100198,
+              "maxDmg": 122462,
+              "boost15Dmg": 166994,
+              "boost20Dmg": 222660
+            }
+          ]
+        },
+        "s0": {
+          "totalExpectedDmg": 407807,
+          "totalMinDmg": 367027,
+          "totalMaxDmg": 448587,
+          "totalBoost15Dmg": 611714,
+          "totalBoost20Dmg": 815615,
+          "greedyTotalDmg": 407807,
+          "rebalanceGain": 0,
+          "teams": [
+            {
+              "teamNo": 1,
+              "ids": [
+                409,
+                289,
+                612,
+                609,
+                464,
+                534
+              ],
+              "namesZh": [
+                "战槌龙",
+                "请假王",
+                "双斧战龙",
+                "水晶灯火灵",
+                "超甲狂犀",
+                "修建老匠"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                368,
+                357,
+                328,
+                324,
+                313,
+                313
+              ],
+              "maxOffs": [
+                165,
+                160,
+                147,
+                145,
+                140,
+                140
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 2003,
+              "durSec": 74.4766354689122,
+              "expectedDmg": 149175,
+              "minDmg": 134259,
+              "maxDmg": 164093,
+              "boost15Dmg": 223766,
+              "boost20Dmg": 298353
+            },
+            {
+              "teamNo": 2,
+              "ids": [
+                555,
+                567,
+                65,
+                373,
+                376,
+                474
+              ],
+              "namesZh": [
+                "达摩狒狒",
+                "始祖大鸟",
+                "胡地",
+                "暴飞龙",
+                "巨金怪",
+                "多边兽乙型"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                313,
+                313,
+                302,
+                302,
+                302,
+                302
+              ],
+              "maxOffs": [
+                140,
+                140,
+                135,
+                135,
+                135,
+                135
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk",
+                "spa"
+              ],
+              "sumPower": 1834,
+              "durSec": 71.26548414744147,
+              "expectedDmg": 130700,
+              "minDmg": 117630,
+              "maxDmg": 143770,
+              "boost15Dmg": 196050,
+              "boost20Dmg": 261400
+            },
+            {
+              "teamNo": 3,
+              "ids": [
+                526,
+                530,
+                589,
+                637,
+                149,
+                248
+              ],
+              "namesZh": [
+                "庞岩怪",
+                "龙头地鼠",
+                "骑士蜗牛",
+                "火神蛾",
+                "快龙",
+                "班基拉斯"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                302,
+                302,
+                302,
+                302,
+                300,
+                300
+              ],
+              "maxOffs": [
+                135,
+                135,
+                135,
+                135,
+                134,
+                134
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 1808,
+              "durSec": 70.75852761872049,
+              "expectedDmg": 127932,
+              "minDmg": 115138,
+              "maxDmg": 140724,
+              "boost15Dmg": 191898,
+              "boost20Dmg": 255862
+            }
+          ]
+        },
+        "r1": {
+          "totalExpectedDmg": 502849,
+          "totalMinDmg": 452567,
+          "totalMaxDmg": 553132,
+          "totalBoost15Dmg": 754273,
+          "totalBoost20Dmg": 1005698,
+          "greedyTotalDmg": 502849,
+          "rebalanceGain": 0,
+          "teams": [
+            {
+              "teamNo": 1,
+              "ids": [
+                409,
+                289,
+                612,
+                609,
+                464,
+                534
+              ],
+              "namesZh": [
+                "战槌龙",
+                "请假王",
+                "双斧战龙",
+                "水晶灯火灵",
+                "超甲狂犀",
+                "修建老匠"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                423,
+                411,
+                378,
+                373,
+                360,
+                360
+              ],
+              "maxOffs": [
+                165,
+                160,
+                147,
+                145,
+                140,
+                140
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 2305,
+              "durSec": 79.89416075707237,
+              "expectedDmg": 184157,
+              "minDmg": 165741,
+              "maxDmg": 202572,
+              "boost15Dmg": 276235,
+              "boost20Dmg": 368312
+            },
+            {
+              "teamNo": 2,
+              "ids": [
+                555,
+                567,
+                65,
+                373,
+                376,
+                474
+              ],
+              "namesZh": [
+                "达摩狒狒",
+                "始祖大鸟",
+                "胡地",
+                "暴飞龙",
+                "巨金怪",
+                "多边兽乙型"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                360,
+                360,
+                347,
+                347,
+                347,
+                347
+              ],
+              "maxOffs": [
+                140,
+                140,
+                135,
+                135,
+                135,
+                135
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk",
+                "spa"
+              ],
+              "sumPower": 2108,
+              "durSec": 76.40378564926257,
+              "expectedDmg": 161058,
+              "minDmg": 144954,
+              "maxDmg": 177164,
+              "boost15Dmg": 241588,
+              "boost20Dmg": 322118
+            },
+            {
+              "teamNo": 3,
+              "ids": [
+                526,
+                530,
+                589,
+                637,
+                149,
+                248
+              ],
+              "namesZh": [
+                "庞岩怪",
+                "龙头地鼠",
+                "骑士蜗牛",
+                "火神蛾",
+                "快龙",
+                "班基拉斯"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                347,
+                347,
+                347,
+                347,
+                345,
+                345
+              ],
+              "maxOffs": [
+                135,
+                135,
+                135,
+                135,
+                134,
+                134
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 2078,
+              "durSec": 75.85816724955552,
+              "expectedDmg": 157634,
+              "minDmg": 141872,
+              "maxDmg": 173396,
+              "boost15Dmg": 236450,
+              "boost20Dmg": 315268
+            }
+          ]
+        },
+        "r2": {
+          "totalExpectedDmg": 597760,
+          "totalMinDmg": 537984,
+          "totalMaxDmg": 657536,
+          "totalBoost15Dmg": 896640,
+          "totalBoost20Dmg": 1195520,
+          "greedyTotalDmg": 597760,
+          "rebalanceGain": 0,
+          "teams": [
+            {
+              "teamNo": 1,
+              "ids": [
+                409,
+                289,
+                612,
+                609,
+                464,
+                534
+              ],
+              "namesZh": [
+                "战槌龙",
+                "请假王",
+                "双斧战龙",
+                "水晶灯火灵",
+                "超甲狂犀",
+                "修建老匠"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                487,
+                472,
+                434,
+                429,
+                414,
+                414
+              ],
+              "maxOffs": [
+                165,
+                160,
+                147,
+                145,
+                140,
+                140
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 2650,
+              "durSec": 80,
+              "expectedDmg": 212000,
+              "minDmg": 190800,
+              "maxDmg": 233200,
+              "boost15Dmg": 318000,
+              "boost20Dmg": 424000
+            },
+            {
+              "teamNo": 2,
+              "ids": [
+                555,
+                567,
+                65,
+                373,
+                376,
+                474
+              ],
+              "namesZh": [
+                "达摩狒狒",
+                "始祖大鸟",
+                "胡地",
+                "暴飞龙",
+                "巨金怪",
+                "多边兽乙型"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                414,
+                414,
+                400,
+                400,
+                400,
+                400
+              ],
+              "maxOffs": [
+                140,
+                140,
+                135,
+                135,
+                135,
+                135
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk",
+                "spa"
+              ],
+              "sumPower": 2428,
+              "durSec": 80,
+              "expectedDmg": 194240,
+              "minDmg": 174816,
+              "maxDmg": 213664,
+              "boost15Dmg": 291360,
+              "boost20Dmg": 388480
+            },
+            {
+              "teamNo": 3,
+              "ids": [
+                526,
+                530,
+                589,
+                637,
+                149,
+                248
+              ],
+              "namesZh": [
+                "庞岩怪",
+                "龙头地鼠",
+                "骑士蜗牛",
+                "火神蛾",
+                "快龙",
+                "班基拉斯"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                400,
+                400,
+                400,
+                400,
+                397,
+                397
+              ],
+              "maxOffs": [
+                135,
+                135,
+                135,
+                135,
+                134,
+                134
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 2394,
+              "durSec": 80,
+              "expectedDmg": 191520,
+              "minDmg": 172368,
+              "maxDmg": 210672,
+              "boost15Dmg": 287280,
+              "boost20Dmg": 383040
+            }
+          ]
+        },
+        "r5": {
+          "totalExpectedDmg": 909200,
+          "totalMinDmg": 818280,
+          "totalMaxDmg": 1000120,
+          "totalBoost15Dmg": 1363800,
+          "totalBoost20Dmg": 1818400,
+          "greedyTotalDmg": 909200,
+          "rebalanceGain": 0,
+          "teams": [
+            {
+              "teamNo": 1,
+              "ids": [
+                409,
+                289,
+                612,
+                609,
+                464,
+                534
+              ],
+              "namesZh": [
+                "战槌龙",
+                "请假王",
+                "双斧战龙",
+                "水晶灯火灵",
+                "超甲狂犀",
+                "修建老匠"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                741,
+                719,
+                661,
+                652,
+                630,
+                630
+              ],
+              "maxOffs": [
+                165,
+                160,
+                147,
+                145,
+                140,
+                140
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 4033,
+              "durSec": 80,
+              "expectedDmg": 322640,
+              "minDmg": 290376,
+              "maxDmg": 354904,
+              "boost15Dmg": 483960,
+              "boost20Dmg": 645280
+            },
+            {
+              "teamNo": 2,
+              "ids": [
+                555,
+                567,
+                65,
+                373,
+                376,
+                474
+              ],
+              "namesZh": [
+                "达摩狒狒",
+                "始祖大鸟",
+                "胡地",
+                "暴飞龙",
+                "巨金怪",
+                "多边兽乙型"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                630,
+                630,
+                608,
+                608,
+                608,
+                608
+              ],
+              "maxOffs": [
+                140,
+                140,
+                135,
+                135,
+                135,
+                135
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk",
+                "spa"
+              ],
+              "sumPower": 3692,
+              "durSec": 80,
+              "expectedDmg": 295360,
+              "minDmg": 265824,
+              "maxDmg": 324896,
+              "boost15Dmg": 443040,
+              "boost20Dmg": 590720
+            },
+            {
+              "teamNo": 3,
+              "ids": [
+                526,
+                530,
+                589,
+                637,
+                149,
+                248
+              ],
+              "namesZh": [
+                "庞岩怪",
+                "龙头地鼠",
+                "骑士蜗牛",
+                "火神蛾",
+                "快龙",
+                "班基拉斯"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                608,
+                608,
+                608,
+                608,
+                604,
+                604
+              ],
+              "maxOffs": [
+                135,
+                135,
+                135,
+                135,
+                134,
+                134
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 3640,
+              "durSec": 80,
+              "expectedDmg": 291200,
+              "minDmg": 262080,
+              "maxDmg": 320320,
+              "boost15Dmg": 436800,
+              "boost20Dmg": 582400
+            }
+          ]
+        }
+      },
+      "sinnohNonLegend": {
+        "r0": {
+          "totalExpectedDmg": 337527,
+          "totalMinDmg": 303778,
+          "totalMaxDmg": 371282,
+          "totalBoost15Dmg": 506293,
+          "totalBoost20Dmg": 675060,
+          "greedyTotalDmg": 337527,
+          "rebalanceGain": 0,
+          "teams": [
+            {
+              "teamNo": 1,
+              "ids": [
+                409,
+                289,
+                464,
+                65,
+                373,
+                376
+              ],
+              "namesZh": [
+                "战槌龙",
+                "请假王",
+                "超甲狂犀",
+                "胡地",
+                "暴飞龙",
+                "巨金怪"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                335,
+                325,
+                285,
+                275,
+                275,
+                275
+              ],
+              "maxOffs": [
+                165,
+                160,
+                140,
+                135,
+                135,
+                135
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 1770,
+              "durSec": 70.01098814856465,
+              "expectedDmg": 123920,
+              "minDmg": 111528,
+              "maxDmg": 136310,
+              "boost15Dmg": 185881,
+              "boost20Dmg": 247838
+            },
+            {
+              "teamNo": 2,
+              "ids": [
+                474,
+                149,
+                248,
+                68,
+                94,
+                99
+              ],
+              "namesZh": [
+                "多边兽乙型",
+                "快龙",
+                "班基拉斯",
+                "怪力",
+                "耿鬼",
+                "巨钳蟹"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                275,
+                273,
+                273,
+                265,
+                265,
+                265
+              ],
+              "maxOffs": [
+                135,
+                134,
+                134,
+                130,
+                130,
+                130
+              ],
+              "offStats": [
+                "spa",
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk"
+              ],
+              "sumPower": 1616,
+              "durSec": 66.89601574889885,
+              "expectedDmg": 108103,
+              "minDmg": 97294,
+              "maxDmg": 118914,
+              "boost15Dmg": 162156,
+              "boost20Dmg": 216208
+            },
+            {
+              "teamNo": 3,
+              "ids": [
+                136,
+                196,
+                212,
+                217,
+                286,
+                359
+              ],
+              "namesZh": [
+                "火伊布",
+                "太阳伊布",
+                "巨钳螳螂",
+                "圈圈熊",
+                "斗笠菇",
+                "阿勃梭鲁"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                265,
+                265,
+                265,
+                265,
+                265,
+                265
+              ],
+              "maxOffs": [
+                130,
+                130,
+                130,
+                130,
+                130,
+                130
+              ],
+              "offStats": [
+                "atk",
+                "spa",
+                "atk",
+                "atk",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 1590,
+              "durSec": 66.35568493412546,
+              "expectedDmg": 105504,
+              "minDmg": 94956,
+              "maxDmg": 116058,
+              "boost15Dmg": 158256,
+              "boost20Dmg": 211014
+            }
+          ]
+        },
+        "s0": {
+          "totalExpectedDmg": 388489,
+          "totalMinDmg": 349638,
+          "totalMaxDmg": 427334,
+          "totalBoost15Dmg": 582729,
+          "totalBoost20Dmg": 776971,
+          "greedyTotalDmg": 388489,
+          "rebalanceGain": 0,
+          "teams": [
+            {
+              "teamNo": 1,
+              "ids": [
+                409,
+                289,
+                464,
+                65,
+                373,
+                376
+              ],
+              "namesZh": [
+                "战槌龙",
+                "请假王",
+                "超甲狂犀",
+                "胡地",
+                "暴飞龙",
+                "巨金怪"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                368,
+                357,
+                313,
+                302,
+                302,
+                302
+              ],
+              "maxOffs": [
+                165,
+                160,
+                140,
+                135,
+                135,
+                135
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 1944,
+              "durSec": 73.37155181256979,
+              "expectedDmg": 142634,
+              "minDmg": 128370,
+              "maxDmg": 156898,
+              "boost15Dmg": 213950,
+              "boost20Dmg": 285267
+            },
+            {
+              "teamNo": 2,
+              "ids": [
+                474,
+                149,
+                248,
+                68,
+                94,
+                99
+              ],
+              "namesZh": [
+                "多边兽乙型",
+                "快龙",
+                "班基拉斯",
+                "怪力",
+                "耿鬼",
+                "巨钳蟹"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                302,
+                300,
+                300,
+                291,
+                291,
+                291
+              ],
+              "maxOffs": [
+                135,
+                134,
+                134,
+                130,
+                130,
+                130
+              ],
+              "offStats": [
+                "spa",
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk"
+              ],
+              "sumPower": 1775,
+              "durSec": 70.10980398906145,
+              "expectedDmg": 124445,
+              "minDmg": 112002,
+              "maxDmg": 136888,
+              "boost15Dmg": 186667,
+              "boost20Dmg": 248890
+            },
+            {
+              "teamNo": 3,
+              "ids": [
+                136,
+                196,
+                212,
+                217,
+                286,
+                359
+              ],
+              "namesZh": [
+                "火伊布",
+                "太阳伊布",
+                "巨钳螳螂",
+                "圈圈熊",
+                "斗笠菇",
+                "阿勃梭鲁"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                291,
+                291,
+                291,
+                291,
+                291,
+                291
+              ],
+              "maxOffs": [
+                130,
+                130,
+                130,
+                130,
+                130,
+                130
+              ],
+              "offStats": [
+                "atk",
+                "spa",
+                "atk",
+                "atk",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 1746,
+              "durSec": 69.5347173940969,
+              "expectedDmg": 121410,
+              "minDmg": 109266,
+              "maxDmg": 133548,
+              "boost15Dmg": 182112,
+              "boost20Dmg": 242814
+            }
+          ]
+        },
+        "r1": {
+          "totalExpectedDmg": 479342,
+          "totalMinDmg": 431410,
+          "totalMaxDmg": 527284,
+          "totalBoost15Dmg": 719020,
+          "totalBoost20Dmg": 958689,
+          "greedyTotalDmg": 479342,
+          "rebalanceGain": 0,
+          "teams": [
+            {
+              "teamNo": 1,
+              "ids": [
+                409,
+                289,
+                464,
+                65,
+                373,
+                376
+              ],
+              "namesZh": [
+                "战槌龙",
+                "请假王",
+                "超甲狂犀",
+                "胡地",
+                "暴飞龙",
+                "巨金怪"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                423,
+                411,
+                360,
+                347,
+                347,
+                347
+              ],
+              "maxOffs": [
+                165,
+                160,
+                140,
+                135,
+                135,
+                135
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 2235,
+              "durSec": 78.67166433494826,
+              "expectedDmg": 175831,
+              "minDmg": 158248,
+              "maxDmg": 193414,
+              "boost15Dmg": 263748,
+              "boost20Dmg": 351662
+            },
+            {
+              "teamNo": 2,
+              "ids": [
+                474,
+                149,
+                248,
+                68,
+                94,
+                99
+              ],
+              "namesZh": [
+                "多边兽乙型",
+                "快龙",
+                "班基拉斯",
+                "怪力",
+                "耿鬼",
+                "巨钳蟹"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                347,
+                345,
+                345,
+                335,
+                335,
+                335
+              ],
+              "maxOffs": [
+                135,
+                134,
+                134,
+                130,
+                130,
+                130
+              ],
+              "offStats": [
+                "spa",
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk"
+              ],
+              "sumPower": 2042,
+              "durSec": 75.19819965111685,
+              "expectedDmg": 153553,
+              "minDmg": 138198,
+              "maxDmg": 168912,
+              "boost15Dmg": 230332,
+              "boost20Dmg": 307111
+            },
+            {
+              "teamNo": 3,
+              "ids": [
+                136,
+                196,
+                212,
+                217,
+                286,
+                359
+              ],
+              "namesZh": [
+                "火伊布",
+                "太阳伊布",
+                "巨钳螳螂",
+                "圈圈熊",
+                "斗笠菇",
+                "阿勃梭鲁"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                335,
+                335,
+                335,
+                335,
+                335,
+                335
+              ],
+              "maxOffs": [
+                130,
+                130,
+                130,
+                130,
+                130,
+                130
+              ],
+              "offStats": [
+                "atk",
+                "spa",
+                "atk",
+                "atk",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 2010,
+              "durSec": 74.60666086988377,
+              "expectedDmg": 149958,
+              "minDmg": 134964,
+              "maxDmg": 164958,
+              "boost15Dmg": 224940,
+              "boost20Dmg": 299916
+            }
+          ]
+        },
+        "r2": {
+          "totalExpectedDmg": 578560,
+          "totalMinDmg": 520704,
+          "totalMaxDmg": 636416,
+          "totalBoost15Dmg": 867840,
+          "totalBoost20Dmg": 1157120,
+          "greedyTotalDmg": 578518,
+          "rebalanceGain": 42,
+          "teams": [
+            {
+              "teamNo": 1,
+              "ids": [
+                409,
+                289,
+                464,
+                65,
+                373,
+                376
+              ],
+              "namesZh": [
+                "战槌龙",
+                "请假王",
+                "超甲狂犀",
+                "胡地",
+                "暴飞龙",
+                "巨金怪"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                487,
+                472,
+                414,
+                400,
+                400,
+                400
+              ],
+              "maxOffs": [
+                165,
+                160,
+                140,
+                135,
+                135,
+                135
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 2573,
+              "durSec": 80,
+              "expectedDmg": 205840,
+              "minDmg": 185256,
+              "maxDmg": 226424,
+              "boost15Dmg": 308760,
+              "boost20Dmg": 411680
+            },
+            {
+              "teamNo": 2,
+              "ids": [
+                474,
+                149,
+                68,
+                94,
+                99,
+                136
+              ],
+              "namesZh": [
+                "多边兽乙型",
+                "快龙",
+                "怪力",
+                "耿鬼",
+                "巨钳蟹",
+                "火伊布"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                400,
+                397,
+                385,
+                385,
+                385,
+                385
+              ],
+              "maxOffs": [
+                135,
+                134,
+                130,
+                130,
+                130,
+                130
+              ],
+              "offStats": [
+                "spa",
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 2337,
+              "durSec": 80,
+              "expectedDmg": 186960,
+              "minDmg": 168264,
+              "maxDmg": 205656,
+              "boost15Dmg": 280440,
+              "boost20Dmg": 373920
+            },
+            {
+              "teamNo": 3,
+              "ids": [
+                248,
+                196,
+                212,
+                217,
+                286,
+                359
+              ],
+              "namesZh": [
+                "班基拉斯",
+                "太阳伊布",
+                "巨钳螳螂",
+                "圈圈熊",
+                "斗笠菇",
+                "阿勃梭鲁"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                397,
+                385,
+                385,
+                385,
+                385,
+                385
+              ],
+              "maxOffs": [
+                134,
+                130,
+                130,
+                130,
+                130,
+                130
+              ],
+              "offStats": [
+                "atk",
+                "spa",
+                "atk",
+                "atk",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 2322,
+              "durSec": 80,
+              "expectedDmg": 185760,
+              "minDmg": 167184,
+              "maxDmg": 204336,
+              "boost15Dmg": 278640,
+              "boost20Dmg": 371520
+            }
+          ]
+        },
+        "r5": {
+          "totalExpectedDmg": 880320,
+          "totalMinDmg": 792288,
+          "totalMaxDmg": 968352,
+          "totalBoost15Dmg": 1320480,
+          "totalBoost20Dmg": 1760640,
+          "greedyTotalDmg": 880320,
+          "rebalanceGain": 0,
+          "teams": [
+            {
+              "teamNo": 1,
+              "ids": [
+                409,
+                289,
+                464,
+                65,
+                373,
+                376
+              ],
+              "namesZh": [
+                "战槌龙",
+                "请假王",
+                "超甲狂犀",
+                "胡地",
+                "暴飞龙",
+                "巨金怪"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                741,
+                719,
+                630,
+                608,
+                608,
+                608
+              ],
+              "maxOffs": [
+                165,
+                160,
+                140,
+                135,
+                135,
+                135
+              ],
+              "offStats": [
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 3914,
+              "durSec": 80,
+              "expectedDmg": 313120,
+              "minDmg": 281808,
+              "maxDmg": 344432,
+              "boost15Dmg": 469680,
+              "boost20Dmg": 626240
+            },
+            {
+              "teamNo": 2,
+              "ids": [
+                474,
+                149,
+                248,
+                68,
+                94,
+                99
+              ],
+              "namesZh": [
+                "多边兽乙型",
+                "快龙",
+                "班基拉斯",
+                "怪力",
+                "耿鬼",
+                "巨钳蟹"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                608,
+                604,
+                604,
+                586,
+                586,
+                586
+              ],
+              "maxOffs": [
+                135,
+                134,
+                134,
+                130,
+                130,
+                130
+              ],
+              "offStats": [
+                "spa",
+                "atk",
+                "atk",
+                "atk",
+                "spa",
+                "atk"
+              ],
+              "sumPower": 3574,
+              "durSec": 80,
+              "expectedDmg": 285920,
+              "minDmg": 257328,
+              "maxDmg": 314512,
+              "boost15Dmg": 428880,
+              "boost20Dmg": 571840
+            },
+            {
+              "teamNo": 3,
+              "ids": [
+                136,
+                196,
+                212,
+                217,
+                286,
+                359
+              ],
+              "namesZh": [
+                "火伊布",
+                "太阳伊布",
+                "巨钳螳螂",
+                "圈圈熊",
+                "斗笠菇",
+                "阿勃梭鲁"
+              ],
+              "isLegendFlags": [
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+              ],
+              "powers": [
+                586,
+                586,
+                586,
+                586,
+                586,
+                586
+              ],
+              "maxOffs": [
+                130,
+                130,
+                130,
+                130,
+                130,
+                130
+              ],
+              "offStats": [
+                "atk",
+                "spa",
+                "atk",
+                "atk",
+                "atk",
+                "atk"
+              ],
+              "sumPower": 3516,
+              "durSec": 80,
+              "expectedDmg": 281280,
+              "minDmg": 253152,
+              "maxDmg": 309408,
+              "boost15Dmg": 421920,
+              "boost20Dmg": 562560
+            }
+          ]
+        }
+      }
+    },
+    "arceusPower": {
+      "r0": 245,
+      "s0": 245,
+      "r1": 281,
+      "r2": 324,
+      "r5": 492
+    },
+    "powerRanking": [
+      {
+        "id": 409,
+        "nameZh": "战槌龙",
+        "types": [
+          "rock"
+        ],
+        "typesZh": [
+          "岩石"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "sinnoh",
+        "atk": 165,
+        "spa": 65,
+        "maxOff": 165,
+        "offStat": "atk",
+        "pow": {
+          "r0": 335,
+          "s0": 368,
+          "r1": 423,
+          "r2": 487,
+          "r5": 741
+        }
+      },
+      {
+        "id": 38601,
+        "nameZh": "代欧奇希斯（攻击形态）",
+        "types": [
+          "psychic"
+        ],
+        "typesZh": [
+          "超能力"
+        ],
+        "isLegend": true,
+        "sinnohAccessible": true,
+        "region": "hoenn",
+        "atk": 180,
+        "spa": 180,
+        "maxOff": 180,
+        "offStat": "atk",
+        "pow": {
+          "r0": 365,
+          "s0": 365,
+          "r1": 419,
+          "r2": 482,
+          "r5": 734
+        }
+      },
+      {
+        "id": 289,
+        "nameZh": "请假王",
+        "types": [
+          "normal"
+        ],
+        "typesZh": [
+          "一般"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "hoenn",
+        "atk": 160,
+        "spa": 95,
+        "maxOff": 160,
+        "offStat": "atk",
+        "pow": {
+          "r0": 325,
+          "s0": 357,
+          "r1": 411,
+          "r2": 472,
+          "r5": 719
+        }
+      },
+      {
+        "id": 64601,
+        "nameZh": "酋雷姆（暗黑酋雷姆）",
+        "types": [
+          "dragon",
+          "ice"
+        ],
+        "typesZh": [
+          "龙",
+          "冰"
+        ],
+        "isLegend": true,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 170,
+        "spa": 120,
+        "maxOff": 170,
+        "offStat": "atk",
+        "pow": {
+          "r0": 345,
+          "s0": 345,
+          "r1": 396,
+          "r2": 456,
+          "r5": 693
+        }
+      },
+      {
+        "id": 612,
+        "nameZh": "双斧战龙",
+        "types": [
+          "dragon"
+        ],
+        "typesZh": [
+          "龙"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 147,
+        "spa": 60,
+        "maxOff": 147,
+        "offStat": "atk",
+        "pow": {
+          "r0": 299,
+          "s0": 328,
+          "r1": 378,
+          "r2": 434,
+          "r5": 661
+        }
+      },
+      {
+        "id": 486,
+        "nameZh": "雷吉奇卡斯",
+        "types": [
+          "normal"
+        ],
+        "typesZh": [
+          "一般"
+        ],
+        "isLegend": true,
+        "sinnohAccessible": true,
+        "region": "sinnoh",
+        "atk": 160,
+        "spa": 80,
+        "maxOff": 160,
+        "offStat": "atk",
+        "pow": {
+          "r0": 325,
+          "s0": 325,
+          "r1": 373,
+          "r2": 429,
+          "r5": 653
+        }
+      },
+      {
+        "id": 609,
+        "nameZh": "水晶灯火灵",
+        "types": [
+          "ghost",
+          "fire"
+        ],
+        "typesZh": [
+          "幽灵",
+          "火"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 55,
+        "spa": 145,
+        "maxOff": 145,
+        "offStat": "spa",
+        "pow": {
+          "r0": 295,
+          "s0": 324,
+          "r1": 373,
+          "r2": 429,
+          "r5": 652
+        }
+      },
+      {
+        "id": 464,
+        "nameZh": "超甲狂犀",
+        "types": [
+          "ground",
+          "rock"
+        ],
+        "typesZh": [
+          "地面",
+          "岩石"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "sinnoh",
+        "atk": 140,
+        "spa": 55,
+        "maxOff": 140,
+        "offStat": "atk",
+        "pow": {
+          "r0": 285,
+          "s0": 313,
+          "r1": 360,
+          "r2": 414,
+          "r5": 630
+        }
+      },
+      {
+        "id": 534,
+        "nameZh": "修建老匠",
+        "types": [
+          "fighting"
+        ],
+        "typesZh": [
+          "格斗"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 140,
+        "spa": 55,
+        "maxOff": 140,
+        "offStat": "atk",
+        "pow": {
+          "r0": 285,
+          "s0": 313,
+          "r1": 360,
+          "r2": 414,
+          "r5": 630
+        }
+      },
+      {
+        "id": 555,
+        "nameZh": "达摩狒狒",
+        "types": [
+          "fire"
+        ],
+        "typesZh": [
+          "火"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 140,
+        "spa": 30,
+        "maxOff": 140,
+        "offStat": "atk",
+        "pow": {
+          "r0": 285,
+          "s0": 313,
+          "r1": 360,
+          "r2": 414,
+          "r5": 630
+        }
+      },
+      {
+        "id": 567,
+        "nameZh": "始祖大鸟",
+        "types": [
+          "rock",
+          "flying"
+        ],
+        "typesZh": [
+          "岩石",
+          "飞行"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 140,
+        "spa": 112,
+        "maxOff": 140,
+        "offStat": "atk",
+        "pow": {
+          "r0": 285,
+          "s0": 313,
+          "r1": 360,
+          "r2": 414,
+          "r5": 630
+        }
+      },
+      {
+        "id": 150,
+        "nameZh": "超梦",
+        "types": [
+          "psychic"
+        ],
+        "typesZh": [
+          "超能力"
+        ],
+        "isLegend": true,
+        "sinnohAccessible": true,
+        "region": "kanto",
+        "atk": 110,
+        "spa": 154,
+        "maxOff": 154,
+        "offStat": "spa",
+        "pow": {
+          "r0": 313,
+          "s0": 313,
+          "r1": 359,
+          "r2": 413,
+          "r5": 629
+        }
+      },
+      {
+        "id": 382,
+        "nameZh": "盖欧卡",
+        "types": [
+          "water"
+        ],
+        "typesZh": [
+          "水"
+        ],
+        "isLegend": true,
+        "sinnohAccessible": true,
+        "region": "hoenn",
+        "atk": 100,
+        "spa": 150,
+        "maxOff": 150,
+        "offStat": "spa",
+        "pow": {
+          "r0": 305,
+          "s0": 305,
+          "r1": 350,
+          "r2": 403,
+          "r5": 613
+        }
+      },
+      {
+        "id": 383,
+        "nameZh": "固拉多",
+        "types": [
+          "ground"
+        ],
+        "typesZh": [
+          "地面"
+        ],
+        "isLegend": true,
+        "sinnohAccessible": true,
+        "region": "hoenn",
+        "atk": 150,
+        "spa": 100,
+        "maxOff": 150,
+        "offStat": "atk",
+        "pow": {
+          "r0": 305,
+          "s0": 305,
+          "r1": 350,
+          "r2": 403,
+          "r5": 613
+        }
+      },
+      {
+        "id": 384,
+        "nameZh": "烈空坐",
+        "types": [
+          "dragon",
+          "flying"
+        ],
+        "typesZh": [
+          "龙",
+          "飞行"
+        ],
+        "isLegend": true,
+        "sinnohAccessible": true,
+        "region": "hoenn",
+        "atk": 150,
+        "spa": 150,
+        "maxOff": 150,
+        "offStat": "atk",
+        "pow": {
+          "r0": 305,
+          "s0": 305,
+          "r1": 350,
+          "r2": 403,
+          "r5": 613
+        }
+      },
+      {
+        "id": 483,
+        "nameZh": "帝牙卢卡",
+        "types": [
+          "steel",
+          "dragon"
+        ],
+        "typesZh": [
+          "钢",
+          "龙"
+        ],
+        "isLegend": true,
+        "sinnohAccessible": true,
+        "region": "sinnoh",
+        "atk": 120,
+        "spa": 150,
+        "maxOff": 150,
+        "offStat": "spa",
+        "pow": {
+          "r0": 305,
+          "s0": 305,
+          "r1": 350,
+          "r2": 403,
+          "r5": 613
+        }
+      },
+      {
+        "id": 484,
+        "nameZh": "帕路奇亚",
+        "types": [
+          "water",
+          "dragon"
+        ],
+        "typesZh": [
+          "水",
+          "龙"
+        ],
+        "isLegend": true,
+        "sinnohAccessible": true,
+        "region": "sinnoh",
+        "atk": 120,
+        "spa": 150,
+        "maxOff": 150,
+        "offStat": "spa",
+        "pow": {
+          "r0": 305,
+          "s0": 305,
+          "r1": 350,
+          "r2": 403,
+          "r5": 613
+        }
+      },
+      {
+        "id": 643,
+        "nameZh": "莱希拉姆",
+        "types": [
+          "dragon",
+          "fire"
+        ],
+        "typesZh": [
+          "龙",
+          "火"
+        ],
+        "isLegend": true,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 120,
+        "spa": 150,
+        "maxOff": 150,
+        "offStat": "spa",
+        "pow": {
+          "r0": 305,
+          "s0": 305,
+          "r1": 350,
+          "r2": 403,
+          "r5": 613
+        }
+      },
+      {
+        "id": 644,
+        "nameZh": "捷克罗姆",
+        "types": [
+          "dragon",
+          "electric"
+        ],
+        "typesZh": [
+          "龙",
+          "电"
+        ],
+        "isLegend": true,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 150,
+        "spa": 120,
+        "maxOff": 150,
+        "offStat": "atk",
+        "pow": {
+          "r0": 305,
+          "s0": 305,
+          "r1": 350,
+          "r2": 403,
+          "r5": 613
+        }
+      },
+      {
+        "id": 65,
+        "nameZh": "胡地",
+        "types": [
+          "psychic"
+        ],
+        "typesZh": [
+          "超能力"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "kanto",
+        "atk": 50,
+        "spa": 135,
+        "maxOff": 135,
+        "offStat": "spa",
+        "pow": {
+          "r0": 275,
+          "s0": 302,
+          "r1": 347,
+          "r2": 400,
+          "r5": 608
+        }
+      },
+      {
+        "id": 373,
+        "nameZh": "暴飞龙",
+        "types": [
+          "dragon",
+          "flying"
+        ],
+        "typesZh": [
+          "龙",
+          "飞行"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "hoenn",
+        "atk": 135,
+        "spa": 110,
+        "maxOff": 135,
+        "offStat": "atk",
+        "pow": {
+          "r0": 275,
+          "s0": 302,
+          "r1": 347,
+          "r2": 400,
+          "r5": 608
+        }
+      },
+      {
+        "id": 376,
+        "nameZh": "巨金怪",
+        "types": [
+          "steel",
+          "psychic"
+        ],
+        "typesZh": [
+          "钢",
+          "超能力"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "hoenn",
+        "atk": 135,
+        "spa": 95,
+        "maxOff": 135,
+        "offStat": "atk",
+        "pow": {
+          "r0": 275,
+          "s0": 302,
+          "r1": 347,
+          "r2": 400,
+          "r5": 608
+        }
+      },
+      {
+        "id": 474,
+        "nameZh": "多边兽乙型",
+        "types": [
+          "normal"
+        ],
+        "typesZh": [
+          "一般"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "sinnoh",
+        "atk": 80,
+        "spa": 135,
+        "maxOff": 135,
+        "offStat": "spa",
+        "pow": {
+          "r0": 275,
+          "s0": 302,
+          "r1": 347,
+          "r2": 400,
+          "r5": 608
+        }
+      },
+      {
+        "id": 526,
+        "nameZh": "庞岩怪",
+        "types": [
+          "rock"
+        ],
+        "typesZh": [
+          "岩石"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 135,
+        "spa": 60,
+        "maxOff": 135,
+        "offStat": "atk",
+        "pow": {
+          "r0": 275,
+          "s0": 302,
+          "r1": 347,
+          "r2": 400,
+          "r5": 608
+        }
+      },
+      {
+        "id": 530,
+        "nameZh": "龙头地鼠",
+        "types": [
+          "ground",
+          "steel"
+        ],
+        "typesZh": [
+          "地面",
+          "钢"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 135,
+        "spa": 50,
+        "maxOff": 135,
+        "offStat": "atk",
+        "pow": {
+          "r0": 275,
+          "s0": 302,
+          "r1": 347,
+          "r2": 400,
+          "r5": 608
+        }
+      },
+      {
+        "id": 589,
+        "nameZh": "骑士蜗牛",
+        "types": [
+          "bug",
+          "steel"
+        ],
+        "typesZh": [
+          "虫",
+          "钢"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 135,
+        "spa": 60,
+        "maxOff": 135,
+        "offStat": "atk",
+        "pow": {
+          "r0": 275,
+          "s0": 302,
+          "r1": 347,
+          "r2": 400,
+          "r5": 608
+        }
+      },
+      {
+        "id": 637,
+        "nameZh": "火神蛾",
+        "types": [
+          "bug",
+          "fire"
+        ],
+        "typesZh": [
+          "虫",
+          "火"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 60,
+        "spa": 135,
+        "maxOff": 135,
+        "offStat": "spa",
+        "pow": {
+          "r0": 275,
+          "s0": 302,
+          "r1": 347,
+          "r2": 400,
+          "r5": 608
+        }
+      },
+      {
+        "id": 149,
+        "nameZh": "快龙",
+        "types": [
+          "dragon",
+          "flying"
+        ],
+        "typesZh": [
+          "龙",
+          "飞行"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "kanto",
+        "atk": 134,
+        "spa": 100,
+        "maxOff": 134,
+        "offStat": "atk",
+        "pow": {
+          "r0": 273,
+          "s0": 300,
+          "r1": 345,
+          "r2": 397,
+          "r5": 604
+        }
+      },
+      {
+        "id": 248,
+        "nameZh": "班基拉斯",
+        "types": [
+          "rock",
+          "dark"
+        ],
+        "typesZh": [
+          "岩石",
+          "恶"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "johto",
+        "atk": 134,
+        "spa": 95,
+        "maxOff": 134,
+        "offStat": "atk",
+        "pow": {
+          "r0": 273,
+          "s0": 300,
+          "r1": 345,
+          "r2": 397,
+          "r5": 604
+        }
+      },
+      {
+        "id": 64201,
+        "nameZh": "雷电云（灵兽形态）",
+        "types": [
+          "electric",
+          "flying"
+        ],
+        "typesZh": [
+          "电",
+          "飞行"
+        ],
+        "isLegend": true,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 105,
+        "spa": 145,
+        "maxOff": 145,
+        "offStat": "spa",
+        "pow": {
+          "r0": 295,
+          "s0": 295,
+          "r1": 339,
+          "r2": 390,
+          "r5": 593
+        }
+      },
+      {
+        "id": 64501,
+        "nameZh": "土地云（灵兽形态）",
+        "types": [
+          "ground",
+          "flying"
+        ],
+        "typesZh": [
+          "地面",
+          "飞行"
+        ],
+        "isLegend": true,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 145,
+        "spa": 105,
+        "maxOff": 145,
+        "offStat": "atk",
+        "pow": {
+          "r0": 295,
+          "s0": 295,
+          "r1": 339,
+          "r2": 390,
+          "r5": 593
+        }
+      },
+      {
+        "id": 68,
+        "nameZh": "怪力",
+        "types": [
+          "fighting"
+        ],
+        "typesZh": [
+          "格斗"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "kanto",
+        "atk": 130,
+        "spa": 65,
+        "maxOff": 130,
+        "offStat": "atk",
+        "pow": {
+          "r0": 265,
+          "s0": 291,
+          "r1": 335,
+          "r2": 385,
+          "r5": 586
+        }
+      },
+      {
+        "id": 94,
+        "nameZh": "耿鬼",
+        "types": [
+          "ghost",
+          "poison"
+        ],
+        "typesZh": [
+          "幽灵",
+          "毒"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "kanto",
+        "atk": 65,
+        "spa": 130,
+        "maxOff": 130,
+        "offStat": "spa",
+        "pow": {
+          "r0": 265,
+          "s0": 291,
+          "r1": 335,
+          "r2": 385,
+          "r5": 586
+        }
+      },
+      {
+        "id": 99,
+        "nameZh": "巨钳蟹",
+        "types": [
+          "water"
+        ],
+        "typesZh": [
+          "水"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "kanto",
+        "atk": 130,
+        "spa": 50,
+        "maxOff": 130,
+        "offStat": "atk",
+        "pow": {
+          "r0": 265,
+          "s0": 291,
+          "r1": 335,
+          "r2": 385,
+          "r5": 586
+        }
+      },
+      {
+        "id": 136,
+        "nameZh": "火伊布",
+        "types": [
+          "fire"
+        ],
+        "typesZh": [
+          "火"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "kanto",
+        "atk": 130,
+        "spa": 95,
+        "maxOff": 130,
+        "offStat": "atk",
+        "pow": {
+          "r0": 265,
+          "s0": 291,
+          "r1": 335,
+          "r2": 385,
+          "r5": 586
+        }
+      },
+      {
+        "id": 196,
+        "nameZh": "太阳伊布",
+        "types": [
+          "psychic"
+        ],
+        "typesZh": [
+          "超能力"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "johto",
+        "atk": 65,
+        "spa": 130,
+        "maxOff": 130,
+        "offStat": "spa",
+        "pow": {
+          "r0": 265,
+          "s0": 291,
+          "r1": 335,
+          "r2": 385,
+          "r5": 586
+        }
+      },
+      {
+        "id": 212,
+        "nameZh": "巨钳螳螂",
+        "types": [
+          "bug",
+          "steel"
+        ],
+        "typesZh": [
+          "虫",
+          "钢"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "johto",
+        "atk": 130,
+        "spa": 55,
+        "maxOff": 130,
+        "offStat": "atk",
+        "pow": {
+          "r0": 265,
+          "s0": 291,
+          "r1": 335,
+          "r2": 385,
+          "r5": 586
+        }
+      },
+      {
+        "id": 217,
+        "nameZh": "圈圈熊",
+        "types": [
+          "normal"
+        ],
+        "typesZh": [
+          "一般"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "johto",
+        "atk": 130,
+        "spa": 75,
+        "maxOff": 130,
+        "offStat": "atk",
+        "pow": {
+          "r0": 265,
+          "s0": 291,
+          "r1": 335,
+          "r2": 385,
+          "r5": 586
+        }
+      },
+      {
+        "id": 286,
+        "nameZh": "斗笠菇",
+        "types": [
+          "grass",
+          "fighting"
+        ],
+        "typesZh": [
+          "草",
+          "格斗"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "hoenn",
+        "atk": 130,
+        "spa": 60,
+        "maxOff": 130,
+        "offStat": "atk",
+        "pow": {
+          "r0": 265,
+          "s0": 291,
+          "r1": 335,
+          "r2": 385,
+          "r5": 586
+        }
+      },
+      {
+        "id": 359,
+        "nameZh": "阿勃梭鲁",
+        "types": [
+          "dark"
+        ],
+        "typesZh": [
+          "恶"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "hoenn",
+        "atk": 130,
+        "spa": 75,
+        "maxOff": 130,
+        "offStat": "atk",
+        "pow": {
+          "r0": 265,
+          "s0": 291,
+          "r1": 335,
+          "r2": 385,
+          "r5": 586
+        }
+      },
+      {
+        "id": 445,
+        "nameZh": "烈咬陆鲨",
+        "types": [
+          "dragon",
+          "ground"
+        ],
+        "typesZh": [
+          "龙",
+          "地面"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "sinnoh",
+        "atk": 130,
+        "spa": 80,
+        "maxOff": 130,
+        "offStat": "atk",
+        "pow": {
+          "r0": 265,
+          "s0": 291,
+          "r1": 335,
+          "r2": 385,
+          "r5": 586
+        }
+      },
+      {
+        "id": 462,
+        "nameZh": "自爆磁怪",
+        "types": [
+          "electric",
+          "steel"
+        ],
+        "typesZh": [
+          "电",
+          "钢"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "sinnoh",
+        "atk": 70,
+        "spa": 130,
+        "maxOff": 130,
+        "offStat": "spa",
+        "pow": {
+          "r0": 265,
+          "s0": 291,
+          "r1": 335,
+          "r2": 385,
+          "r5": 586
+        }
+      },
+      {
+        "id": 471,
+        "nameZh": "冰伊布",
+        "types": [
+          "ice"
+        ],
+        "typesZh": [
+          "冰"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "sinnoh",
+        "atk": 60,
+        "spa": 130,
+        "maxOff": 130,
+        "offStat": "spa",
+        "pow": {
+          "r0": 265,
+          "s0": 291,
+          "r1": 335,
+          "r2": 385,
+          "r5": 586
+        }
+      },
+      {
+        "id": 473,
+        "nameZh": "象牙猪",
+        "types": [
+          "ice",
+          "ground"
+        ],
+        "typesZh": [
+          "冰",
+          "地面"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "sinnoh",
+        "atk": 130,
+        "spa": 70,
+        "maxOff": 130,
+        "offStat": "atk",
+        "pow": {
+          "r0": 265,
+          "s0": 291,
+          "r1": 335,
+          "r2": 385,
+          "r5": 586
+        }
+      },
+      {
+        "id": 614,
+        "nameZh": "冻原熊",
+        "types": [
+          "ice"
+        ],
+        "typesZh": [
+          "冰"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 130,
+        "spa": 70,
+        "maxOff": 130,
+        "offStat": "atk",
+        "pow": {
+          "r0": 265,
+          "s0": 291,
+          "r1": 335,
+          "r2": 385,
+          "r5": 586
+        }
+      },
+      {
+        "id": 103,
+        "nameZh": "椰蛋树",
+        "types": [
+          "grass",
+          "psychic"
+        ],
+        "typesZh": [
+          "草",
+          "超能力"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "kanto",
+        "atk": 95,
+        "spa": 125,
+        "maxOff": 125,
+        "offStat": "spa",
+        "pow": {
+          "r0": 255,
+          "s0": 280,
+          "r1": 322,
+          "r2": 370,
+          "r5": 564
+        }
+      },
+      {
+        "id": 127,
+        "nameZh": "凯罗斯",
+        "types": [
+          "bug"
+        ],
+        "typesZh": [
+          "虫"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "kanto",
+        "atk": 125,
+        "spa": 55,
+        "maxOff": 125,
+        "offStat": "atk",
+        "pow": {
+          "r0": 255,
+          "s0": 280,
+          "r1": 322,
+          "r2": 370,
+          "r5": 564
+        }
+      },
+      {
+        "id": 130,
+        "nameZh": "暴鲤龙",
+        "types": [
+          "water",
+          "flying"
+        ],
+        "typesZh": [
+          "水",
+          "飞行"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "kanto",
+        "atk": 125,
+        "spa": 60,
+        "maxOff": 125,
+        "offStat": "atk",
+        "pow": {
+          "r0": 255,
+          "s0": 280,
+          "r1": 322,
+          "r2": 370,
+          "r5": 564
+        }
+      },
+      {
+        "id": 214,
+        "nameZh": "赫拉克罗斯",
+        "types": [
+          "bug",
+          "fighting"
+        ],
+        "typesZh": [
+          "虫",
+          "格斗"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "johto",
+        "atk": 125,
+        "spa": 40,
+        "maxOff": 125,
+        "offStat": "atk",
+        "pow": {
+          "r0": 255,
+          "s0": 280,
+          "r1": 322,
+          "r2": 370,
+          "r5": 564
+        }
+      },
+      {
+        "id": 282,
+        "nameZh": "沙奈朵",
+        "types": [
+          "psychic",
+          "fairy"
+        ],
+        "typesZh": [
+          "超能力",
+          "妖精"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "hoenn",
+        "atk": 65,
+        "spa": 125,
+        "maxOff": 125,
+        "offStat": "spa",
+        "pow": {
+          "r0": 255,
+          "s0": 280,
+          "r1": 322,
+          "r2": 370,
+          "r5": 564
+        }
+      },
+      {
+        "id": 348,
+        "nameZh": "太古盔甲",
+        "types": [
+          "rock",
+          "bug"
+        ],
+        "typesZh": [
+          "岩石",
+          "虫"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "hoenn",
+        "atk": 125,
+        "spa": 70,
+        "maxOff": 125,
+        "offStat": "atk",
+        "pow": {
+          "r0": 255,
+          "s0": 280,
+          "r1": 322,
+          "r2": 370,
+          "r5": 564
+        }
+      },
+      {
+        "id": 407,
+        "nameZh": "罗丝雷朵",
+        "types": [
+          "grass",
+          "poison"
+        ],
+        "typesZh": [
+          "草",
+          "毒"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "sinnoh",
+        "atk": 70,
+        "spa": 125,
+        "maxOff": 125,
+        "offStat": "spa",
+        "pow": {
+          "r0": 255,
+          "s0": 280,
+          "r1": 322,
+          "r2": 370,
+          "r5": 564
+        }
+      },
+      {
+        "id": 430,
+        "nameZh": "乌鸦头头",
+        "types": [
+          "dark",
+          "flying"
+        ],
+        "typesZh": [
+          "恶",
+          "飞行"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "sinnoh",
+        "atk": 125,
+        "spa": 105,
+        "maxOff": 125,
+        "offStat": "atk",
+        "pow": {
+          "r0": 255,
+          "s0": 280,
+          "r1": 322,
+          "r2": 370,
+          "r5": 564
+        }
+      },
+      {
+        "id": 467,
+        "nameZh": "鸭嘴炎兽",
+        "types": [
+          "fire"
+        ],
+        "typesZh": [
+          "火"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "sinnoh",
+        "atk": 95,
+        "spa": 125,
+        "maxOff": 125,
+        "offStat": "spa",
+        "pow": {
+          "r0": 255,
+          "s0": 280,
+          "r1": 322,
+          "r2": 370,
+          "r5": 564
+        }
+      },
+      {
+        "id": 475,
+        "nameZh": "艾路雷朵",
+        "types": [
+          "psychic",
+          "fighting"
+        ],
+        "typesZh": [
+          "超能力",
+          "格斗"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "region": "sinnoh",
+        "atk": 125,
+        "spa": 65,
+        "maxOff": 125,
+        "offStat": "atk",
+        "pow": {
+          "r0": 255,
+          "s0": 280,
+          "r1": 322,
+          "r2": 370,
+          "r5": 564
+        }
+      },
+      {
+        "id": 539,
+        "nameZh": "打击鬼",
+        "types": [
+          "fighting"
+        ],
+        "typesZh": [
+          "格斗"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 125,
+        "spa": 30,
+        "maxOff": 125,
+        "offStat": "atk",
+        "pow": {
+          "r0": 255,
+          "s0": 280,
+          "r1": 322,
+          "r2": 370,
+          "r5": 564
+        }
+      },
+      {
+        "id": 579,
+        "nameZh": "人造细胞卵",
+        "types": [
+          "psychic"
+        ],
+        "typesZh": [
+          "超能力"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 65,
+        "spa": 125,
+        "maxOff": 125,
+        "offStat": "spa",
+        "pow": {
+          "r0": 255,
+          "s0": 280,
+          "r1": 322,
+          "r2": 370,
+          "r5": 564
+        }
+      },
+      {
+        "id": 606,
+        "nameZh": "大宇怪",
+        "types": [
+          "psychic"
+        ],
+        "typesZh": [
+          "超能力"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 75,
+        "spa": 125,
+        "maxOff": 125,
+        "offStat": "spa",
+        "pow": {
+          "r0": 255,
+          "s0": 280,
+          "r1": 322,
+          "r2": 370,
+          "r5": 564
+        }
+      },
+      {
+        "id": 620,
+        "nameZh": "师父鼬",
+        "types": [
+          "fighting"
+        ],
+        "typesZh": [
+          "格斗"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 125,
+        "spa": 95,
+        "maxOff": 125,
+        "offStat": "atk",
+        "pow": {
+          "r0": 255,
+          "s0": 280,
+          "r1": 322,
+          "r2": 370,
+          "r5": 564
+        }
+      },
+      {
+        "id": 625,
+        "nameZh": "劈斩司令",
+        "types": [
+          "dark",
+          "steel"
+        ],
+        "typesZh": [
+          "恶",
+          "钢"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "region": "unova",
+        "atk": 125,
+        "spa": 60,
+        "maxOff": 125,
+        "offStat": "atk",
+        "pow": {
+          "r0": 255,
+          "s0": 280,
+          "r1": 322,
+          "r2": 370,
+          "r5": 564
+        }
+      }
+    ]
+  },
+  "capture": {
+    "boss": {
+      "id": 493,
+      "nameZh": "阿尔宙斯",
+      "types": [
+        "normal"
+      ],
+      "typesZh": [
+        "一般"
+      ],
+      "level": 100,
+      "hp": 15356,
+      "hpMult": 3.9,
+      "powerMult": 0.8,
+      "zoneZh": "起始之间",
+      "zoneEn": "Hall of Origin",
+      "weak2x": [
+        "格斗"
+      ],
+      "immune": [
+        "幽灵"
+      ],
+      "burst": {
+        "key": "judgment",
+        "nameZh": "制裁光砾",
+        "type": "normal",
+        "typeZh": "一般",
+        "cat": "特攻",
+        "power": 100
+      },
+      "keyMoves": [
+        {
+          "key": "future-sight",
+          "nameZh": "预知未来",
+          "type": "psychic",
+          "typeZh": "超能力",
+          "cat": "特攻",
+          "power": 120,
+          "noteZh": "常规"
+        },
+        {
+          "key": "earth-power",
+          "nameZh": "大地之力",
+          "type": "ground",
+          "typeZh": "地面",
+          "cat": "特攻",
+          "power": 90,
+          "noteZh": "常规"
+        },
+        {
+          "key": "hyper-voice",
+          "nameZh": "巨声",
+          "type": "normal",
+          "typeZh": "一般",
+          "cat": "特攻",
+          "power": 90,
+          "noteZh": "常规"
+        },
+        {
+          "key": "extreme-speed",
+          "nameZh": "神速",
+          "type": "normal",
+          "typeZh": "一般",
+          "cat": "物攻",
+          "power": 80,
+          "noteZh": "常规"
+        },
+        {
+          "key": "hyper-beam",
+          "nameZh": "破坏光线",
+          "type": "normal",
+          "typeZh": "一般",
+          "cat": "特攻",
+          "power": 90,
+          "noteZh": "常规"
+        },
+        {
+          "key": "swift",
+          "nameZh": "高速星星",
+          "type": "normal",
+          "typeZh": "一般",
+          "cat": "特攻",
+          "power": 60,
+          "noteZh": "动态反击常见"
+        },
+        {
+          "key": "seismic-toss",
+          "nameZh": "地球上投",
+          "type": "fighting",
+          "typeZh": "格斗",
+          "cat": "物攻",
+          "power": 60,
+          "noteZh": "常规"
+        }
+      ]
+    },
+    "tierLabels": [
+      {
+        "key": "r0",
+        "label": "裸 R0"
+      },
+      {
+        "key": "t20",
+        "label": "单味+20% R0"
+      },
+      {
+        "key": "r2",
+        "label": "闪·单味 R2"
+      },
+      {
+        "key": "r5",
+        "label": "闪·单味 R5"
+      }
+    ],
+    "costFrontier": {
+      "legend": [
+        {
+          "rank": 1,
+          "ids": [
+            475,
+            477,
+            563,
+            593,
+            442,
+            609
+          ],
+          "namesZh": [
+            "艾路雷朵",
+            "黑夜魔灵",
+            "迭失棺",
+            "胖嘟嘟",
+            "花岩怪",
+            "水晶灯火灵"
+          ],
+          "isLegendFlags": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "isZeroLegend": true,
+          "sinnohAccessible": false,
+          "costScore": 0,
+          "costSummary": "全员裸面板 R0",
+          "winRate": 51,
+          "avgTurns": 24.7,
+          "avgKo": 4.76,
+          "expectedBattles100": 196,
+          "expectedTurns100": 4843,
+          "monBuilds": [
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "裸R0"
+            },
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "裸R0"
+            },
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "裸R0"
+            },
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "裸R0"
+            },
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "裸R0"
+            },
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "裸R0"
+            }
+          ]
+        },
+        {
+          "rank": 2,
+          "ids": [
+            475,
+            477,
+            563,
+            593,
+            442,
+            609
+          ],
+          "namesZh": [
+            "艾路雷朵",
+            "黑夜魔灵",
+            "迭失棺",
+            "胖嘟嘟",
+            "花岩怪",
+            "水晶灯火灵"
+          ],
+          "isLegendFlags": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "isZeroLegend": true,
+          "sinnohAccessible": false,
+          "costScore": 120,
+          "costSummary": "0 宝石 · 0 闪 · 6 天然味(0颗)",
+          "winRate": 64,
+          "avgTurns": 23.6,
+          "avgKo": 4.29,
+          "expectedBattles100": 156,
+          "expectedTurns100": 3688,
+          "monBuilds": [
+            {
+              "s": 0,
+              "t": 1,
+              "k": 0,
+              "pct": 10,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+10%·R0"
+            },
+            {
+              "s": 0,
+              "t": 1,
+              "k": 0,
+              "pct": 10,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+10%·R0"
+            },
+            {
+              "s": 0,
+              "t": 1,
+              "k": 0,
+              "pct": 10,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+10%·R0"
+            },
+            {
+              "s": 0,
+              "t": 1,
+              "k": 0,
+              "pct": 10,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+10%·R0"
+            },
+            {
+              "s": 0,
+              "t": 1,
+              "k": 0,
+              "pct": 10,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+10%·R0"
+            },
+            {
+              "s": 0,
+              "t": 1,
+              "k": 0,
+              "pct": 10,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+10%·R0"
+            }
+          ]
+        },
+        {
+          "rank": 3,
+          "ids": [
+            475,
+            477,
+            563,
+            593,
+            442,
+            609
+          ],
+          "namesZh": [
+            "艾路雷朵",
+            "黑夜魔灵",
+            "迭失棺",
+            "胖嘟嘟",
+            "花岩怪",
+            "水晶灯火灵"
+          ],
+          "isLegendFlags": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "isZeroLegend": true,
+          "sinnohAccessible": false,
+          "costScore": 264,
+          "costSummary": "0 宝石 · 0 闪 · 6 口味(共24颗)",
+          "winRate": 74,
+          "avgTurns": 22.8,
+          "avgKo": 3.98,
+          "expectedBattles100": 135,
+          "expectedTurns100": 3081,
+          "monBuilds": [
+            {
+              "s": 0,
+              "t": 5,
+              "k": 4,
+              "pct": 13.4,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+13.4%·R0"
+            },
+            {
+              "s": 0,
+              "t": 5,
+              "k": 4,
+              "pct": 13.4,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+13.4%·R0"
+            },
+            {
+              "s": 0,
+              "t": 5,
+              "k": 4,
+              "pct": 13.4,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+13.4%·R0"
+            },
+            {
+              "s": 0,
+              "t": 5,
+              "k": 4,
+              "pct": 13.4,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+13.4%·R0"
+            },
+            {
+              "s": 0,
+              "t": 5,
+              "k": 4,
+              "pct": 13.4,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+13.4%·R0"
+            },
+            {
+              "s": 0,
+              "t": 5,
+              "k": 4,
+              "pct": 13.4,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+13.4%·R0"
+            }
+          ]
+        },
+        {
+          "rank": 4,
+          "ids": [
+            560,
+            609,
+            214,
+            487,
+            475,
+            448
+          ],
+          "namesZh": [
+            "头巾混混",
+            "水晶灯火灵",
+            "赫拉克罗斯",
+            "骑拉帝纳",
+            "艾路雷朵",
+            "路卡利欧"
+          ],
+          "isLegendFlags": [
+            false,
+            false,
+            false,
+            true,
+            false,
+            false
+          ],
+          "isZeroLegend": false,
+          "sinnohAccessible": false,
+          "costScore": 1896,
+          "costSummary": "0 宝石 · 1 闪 · 6 口味(共96颗)",
+          "winRate": 85,
+          "avgTurns": 13,
+          "avgKo": 3.28,
+          "expectedBattles100": 118,
+          "expectedTurns100": 1529,
+          "monBuilds": [
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+20%·R0"
+            },
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "闪·辣+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+20%·R0"
+            }
+          ]
+        },
+        {
+          "rank": 5,
+          "ids": [
+            560,
+            609,
+            214,
+            487,
+            475,
+            448
+          ],
+          "namesZh": [
+            "头巾混混",
+            "水晶灯火灵",
+            "赫拉克罗斯",
+            "骑拉帝纳",
+            "艾路雷朵",
+            "路卡利欧"
+          ],
+          "isLegendFlags": [
+            false,
+            false,
+            false,
+            true,
+            false,
+            false
+          ],
+          "isZeroLegend": false,
+          "sinnohAccessible": false,
+          "costScore": 3096,
+          "costSummary": "0 宝石 · 2 闪 · 6 口味(共96颗)",
+          "winRate": 92,
+          "avgTurns": 12.4,
+          "avgKo": 2.76,
+          "expectedBattles100": 109,
+          "expectedTurns100": 1348,
+          "monBuilds": [
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "闪·辣+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+20%·R0"
+            },
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "闪·辣+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+20%·R0"
+            }
+          ]
+        },
+        {
+          "rank": 6,
+          "ids": [
+            475,
+            477,
+            563,
+            593,
+            143,
+            609
+          ],
+          "namesZh": [
+            "艾路雷朵",
+            "黑夜魔灵",
+            "迭失棺",
+            "胖嘟嘟",
+            "卡比兽",
+            "水晶灯火灵"
+          ],
+          "isLegendFlags": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "isZeroLegend": true,
+          "sinnohAccessible": false,
+          "costScore": 5496,
+          "costSummary": "0 宝石 · 4 闪 · 6 口味(共96颗)",
+          "winRate": 100,
+          "avgTurns": 16.5,
+          "avgKo": 2.33,
+          "expectedBattles100": 100,
+          "expectedTurns100": 1650,
+          "monBuilds": [
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "闪·辣+20%·R0"
+            },
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "闪·辣+20%·R0"
+            },
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "闪·涩+20%·R0"
+            },
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "闪·涩+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+20%·R0"
+            }
+          ]
+        }
+      ],
+      "nonLegend": [
+        {
+          "rank": 1,
+          "ids": [
+            475,
+            477,
+            563,
+            593,
+            442,
+            609
+          ],
+          "namesZh": [
+            "艾路雷朵",
+            "黑夜魔灵",
+            "迭失棺",
+            "胖嘟嘟",
+            "花岩怪",
+            "水晶灯火灵"
+          ],
+          "isLegendFlags": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "isZeroLegend": true,
+          "sinnohAccessible": false,
+          "costScore": 0,
+          "costSummary": "全员裸面板 R0",
+          "winRate": 51,
+          "avgTurns": 24.7,
+          "avgKo": 4.76,
+          "expectedBattles100": 196,
+          "expectedTurns100": 4843,
+          "monBuilds": [
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "裸R0"
+            },
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "裸R0"
+            },
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "裸R0"
+            },
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "裸R0"
+            },
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "裸R0"
+            },
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "裸R0"
+            }
+          ]
+        },
+        {
+          "rank": 2,
+          "ids": [
+            475,
+            477,
+            563,
+            593,
+            442,
+            609
+          ],
+          "namesZh": [
+            "艾路雷朵",
+            "黑夜魔灵",
+            "迭失棺",
+            "胖嘟嘟",
+            "花岩怪",
+            "水晶灯火灵"
+          ],
+          "isLegendFlags": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "isZeroLegend": true,
+          "sinnohAccessible": false,
+          "costScore": 120,
+          "costSummary": "0 宝石 · 0 闪 · 6 天然味(0颗)",
+          "winRate": 64,
+          "avgTurns": 23.6,
+          "avgKo": 4.29,
+          "expectedBattles100": 156,
+          "expectedTurns100": 3688,
+          "monBuilds": [
+            {
+              "s": 0,
+              "t": 1,
+              "k": 0,
+              "pct": 10,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+10%·R0"
+            },
+            {
+              "s": 0,
+              "t": 1,
+              "k": 0,
+              "pct": 10,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+10%·R0"
+            },
+            {
+              "s": 0,
+              "t": 1,
+              "k": 0,
+              "pct": 10,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+10%·R0"
+            },
+            {
+              "s": 0,
+              "t": 1,
+              "k": 0,
+              "pct": 10,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+10%·R0"
+            },
+            {
+              "s": 0,
+              "t": 1,
+              "k": 0,
+              "pct": 10,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+10%·R0"
+            },
+            {
+              "s": 0,
+              "t": 1,
+              "k": 0,
+              "pct": 10,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+10%·R0"
+            }
+          ]
+        },
+        {
+          "rank": 3,
+          "ids": [
+            475,
+            477,
+            563,
+            593,
+            442,
+            609
+          ],
+          "namesZh": [
+            "艾路雷朵",
+            "黑夜魔灵",
+            "迭失棺",
+            "胖嘟嘟",
+            "花岩怪",
+            "水晶灯火灵"
+          ],
+          "isLegendFlags": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "isZeroLegend": true,
+          "sinnohAccessible": false,
+          "costScore": 264,
+          "costSummary": "0 宝石 · 0 闪 · 6 口味(共24颗)",
+          "winRate": 74,
+          "avgTurns": 22.8,
+          "avgKo": 3.98,
+          "expectedBattles100": 135,
+          "expectedTurns100": 3081,
+          "monBuilds": [
+            {
+              "s": 0,
+              "t": 5,
+              "k": 4,
+              "pct": 13.4,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+13.4%·R0"
+            },
+            {
+              "s": 0,
+              "t": 5,
+              "k": 4,
+              "pct": 13.4,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+13.4%·R0"
+            },
+            {
+              "s": 0,
+              "t": 5,
+              "k": 4,
+              "pct": 13.4,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+13.4%·R0"
+            },
+            {
+              "s": 0,
+              "t": 5,
+              "k": 4,
+              "pct": 13.4,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+13.4%·R0"
+            },
+            {
+              "s": 0,
+              "t": 5,
+              "k": 4,
+              "pct": 13.4,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+13.4%·R0"
+            },
+            {
+              "s": 0,
+              "t": 5,
+              "k": 4,
+              "pct": 13.4,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+13.4%·R0"
+            }
+          ]
+        },
+        {
+          "rank": 4,
+          "ids": [
+            475,
+            477,
+            563,
+            593,
+            143,
+            609
+          ],
+          "namesZh": [
+            "艾路雷朵",
+            "黑夜魔灵",
+            "迭失棺",
+            "胖嘟嘟",
+            "卡比兽",
+            "水晶灯火灵"
+          ],
+          "isLegendFlags": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "isZeroLegend": true,
+          "sinnohAccessible": false,
+          "costScore": 1896,
+          "costSummary": "0 宝石 · 1 闪 · 6 口味(共96颗)",
+          "winRate": 87,
+          "avgTurns": 17.9,
+          "avgKo": 3.09,
+          "expectedBattles100": 115,
+          "expectedTurns100": 2057,
+          "monBuilds": [
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "闪·辣+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+20%·R0"
+            }
+          ]
+        },
+        {
+          "rank": 5,
+          "ids": [
+            475,
+            477,
+            563,
+            593,
+            143,
+            609
+          ],
+          "namesZh": [
+            "艾路雷朵",
+            "黑夜魔灵",
+            "迭失棺",
+            "胖嘟嘟",
+            "卡比兽",
+            "水晶灯火灵"
+          ],
+          "isLegendFlags": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "isZeroLegend": true,
+          "sinnohAccessible": false,
+          "costScore": 2696,
+          "costSummary": "共 2 阶宝石(0传说阶) · 0 闪 · 6 口味(共96颗)",
+          "winRate": 90,
+          "avgTurns": 16.5,
+          "avgKo": 2.6,
+          "expectedBattles100": 111,
+          "expectedTurns100": 1833,
+          "monBuilds": [
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 2,
+              "flavorZh": "辣",
+              "lbl": "辣+20%·R2"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+20%·R0"
+            }
+          ]
+        },
+        {
+          "rank": 6,
+          "ids": [
+            475,
+            477,
+            563,
+            593,
+            143,
+            609
+          ],
+          "namesZh": [
+            "艾路雷朵",
+            "黑夜魔灵",
+            "迭失棺",
+            "胖嘟嘟",
+            "卡比兽",
+            "水晶灯火灵"
+          ],
+          "isLegendFlags": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "isZeroLegend": true,
+          "sinnohAccessible": false,
+          "costScore": 5496,
+          "costSummary": "0 宝石 · 4 闪 · 6 口味(共96颗)",
+          "winRate": 100,
+          "avgTurns": 16.5,
+          "avgKo": 2.33,
+          "expectedBattles100": 100,
+          "expectedTurns100": 1650,
+          "monBuilds": [
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "闪·辣+20%·R0"
+            },
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "闪·辣+20%·R0"
+            },
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "闪·涩+20%·R0"
+            },
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "闪·涩+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+20%·R0"
+            }
+          ]
+        }
+      ],
+      "sinnohNonLegend": [
+        {
+          "rank": 1,
+          "ids": [
+            477,
+            143,
+            475,
+            214,
+            448,
+            376
+          ],
+          "namesZh": [
+            "黑夜魔灵",
+            "卡比兽",
+            "艾路雷朵",
+            "赫拉克罗斯",
+            "路卡利欧",
+            "巨金怪"
+          ],
+          "isLegendFlags": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "isZeroLegend": true,
+          "sinnohAccessible": true,
+          "costScore": 0,
+          "costSummary": "全员裸面板 R0",
+          "winRate": 22,
+          "avgTurns": 16.5,
+          "avgKo": 5.56,
+          "expectedBattles100": 455,
+          "expectedTurns100": 7500,
+          "monBuilds": [
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "裸R0"
+            },
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "裸R0"
+            },
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "裸R0"
+            },
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "裸R0"
+            },
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "裸R0"
+            },
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "裸R0"
+            }
+          ]
+        },
+        {
+          "rank": 2,
+          "ids": [
+            477,
+            143,
+            475,
+            214,
+            448,
+            376
+          ],
+          "namesZh": [
+            "黑夜魔灵",
+            "卡比兽",
+            "艾路雷朵",
+            "赫拉克罗斯",
+            "路卡利欧",
+            "巨金怪"
+          ],
+          "isLegendFlags": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "isZeroLegend": true,
+          "sinnohAccessible": true,
+          "costScore": 20,
+          "costSummary": "0 宝石 · 0 闪 · 1 天然味(0颗) · 5 裸R0",
+          "winRate": 28,
+          "avgTurns": 16.3,
+          "avgKo": 5.45,
+          "expectedBattles100": 357,
+          "expectedTurns100": 5821,
+          "monBuilds": [
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "裸R0"
+            },
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "裸R0"
+            },
+            {
+              "s": 0,
+              "t": 1,
+              "k": 0,
+              "pct": 10,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+10%·R0"
+            },
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "裸R0"
+            },
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "裸R0"
+            },
+            {
+              "s": 0,
+              "t": 0,
+              "k": -1,
+              "pct": 0,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "裸R0"
+            }
+          ]
+        },
+        {
+          "rank": 3,
+          "ids": [
+            477,
+            143,
+            475,
+            214,
+            448,
+            376
+          ],
+          "namesZh": [
+            "黑夜魔灵",
+            "卡比兽",
+            "艾路雷朵",
+            "赫拉克罗斯",
+            "路卡利欧",
+            "巨金怪"
+          ],
+          "isLegendFlags": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "isZeroLegend": true,
+          "sinnohAccessible": true,
+          "costScore": 264,
+          "costSummary": "0 宝石 · 0 闪 · 6 口味(共24颗)",
+          "winRate": 40,
+          "avgTurns": 15.3,
+          "avgKo": 4.91,
+          "expectedBattles100": 250,
+          "expectedTurns100": 3825,
+          "monBuilds": [
+            {
+              "s": 0,
+              "t": 5,
+              "k": 4,
+              "pct": 13.4,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+13.4%·R0"
+            },
+            {
+              "s": 0,
+              "t": 5,
+              "k": 4,
+              "pct": 13.4,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+13.4%·R0"
+            },
+            {
+              "s": 0,
+              "t": 5,
+              "k": 4,
+              "pct": 13.4,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+13.4%·R0"
+            },
+            {
+              "s": 0,
+              "t": 5,
+              "k": 4,
+              "pct": 13.4,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+13.4%·R0"
+            },
+            {
+              "s": 0,
+              "t": 5,
+              "k": 4,
+              "pct": 13.4,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+13.4%·R0"
+            },
+            {
+              "s": 0,
+              "t": 5,
+              "k": 4,
+              "pct": 13.4,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+13.4%·R0"
+            }
+          ]
+        },
+        {
+          "rank": 4,
+          "ids": [
+            477,
+            143,
+            475,
+            214,
+            448,
+            376
+          ],
+          "namesZh": [
+            "黑夜魔灵",
+            "卡比兽",
+            "艾路雷朵",
+            "赫拉克罗斯",
+            "路卡利欧",
+            "巨金怪"
+          ],
+          "isLegendFlags": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "isZeroLegend": true,
+          "sinnohAccessible": true,
+          "costScore": 1896,
+          "costSummary": "0 宝石 · 1 闪 · 6 口味(共96颗)",
+          "winRate": 75,
+          "avgTurns": 13.6,
+          "avgKo": 3.55,
+          "expectedBattles100": 133,
+          "expectedTurns100": 1813,
+          "monBuilds": [
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+20%·R0"
+            },
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "闪·辣+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+20%·R0"
+            }
+          ]
+        },
+        {
+          "rank": 5,
+          "ids": [
+            477,
+            143,
+            475,
+            214,
+            448,
+            68
+          ],
+          "namesZh": [
+            "黑夜魔灵",
+            "卡比兽",
+            "艾路雷朵",
+            "赫拉克罗斯",
+            "路卡利欧",
+            "怪力"
+          ],
+          "isLegendFlags": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "isZeroLegend": true,
+          "sinnohAccessible": true,
+          "costScore": 4296,
+          "costSummary": "0 宝石 · 3 闪 · 6 口味(共96颗)",
+          "winRate": 88,
+          "avgTurns": 12.9,
+          "avgKo": 3.13,
+          "expectedBattles100": 114,
+          "expectedTurns100": 1466,
+          "monBuilds": [
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "闪·辣+20%·R0"
+            },
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "闪·辣+20%·R0"
+            },
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "闪·辣+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "涩+20%·R0"
+            },
+            {
+              "s": 0,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "辣+20%·R0"
+            }
+          ]
+        },
+        {
+          "rank": 6,
+          "ids": [
+            477,
+            143,
+            475,
+            214,
+            448,
+            376
+          ],
+          "namesZh": [
+            "黑夜魔灵",
+            "卡比兽",
+            "艾路雷朵",
+            "赫拉克罗斯",
+            "路卡利欧",
+            "巨金怪"
+          ],
+          "isLegendFlags": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "isZeroLegend": true,
+          "sinnohAccessible": true,
+          "costScore": 7896,
+          "costSummary": "0 宝石 · 6 闪 · 6 口味(共96颗)",
+          "winRate": 100,
+          "avgTurns": 11.2,
+          "avgKo": 1.77,
+          "expectedBattles100": 100,
+          "expectedTurns100": 1120,
+          "monBuilds": [
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "闪·辣+20%·R0"
+            },
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "闪·辣+20%·R0"
+            },
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "闪·辣+20%·R0"
+            },
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "闪·辣+20%·R0"
+            },
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "涩",
+              "lbl": "闪·涩+20%·R0"
+            },
+            {
+              "s": 1,
+              "t": 17,
+              "k": 16,
+              "pct": 20,
+              "r": 0,
+              "flavorZh": "辣",
+              "lbl": "闪·辣+20%·R0"
+            }
+          ]
+        }
+      ]
+    },
+    "speedTeams": {
+      "legend": {
+        "ids": [
+          475,
+          214,
+          448,
+          68,
+          257,
+          237
+        ],
+        "namesZh": [
+          "艾路雷朵",
+          "赫拉克罗斯",
+          "路卡利欧",
+          "怪力",
+          "火焰鸡",
+          "战舞郎"
+        ],
+        "isLegendFlags": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "flavors": [
+          "辣",
+          "辣",
+          "涩",
+          "辣",
+          "辣",
+          "辣"
+        ],
+        "sinnohAccessible": true,
+        "tiers": {
+          "r0": {
+            "winRate": 5,
+            "avgTurns": 11,
+            "minTurns": 7,
+            "maxTurns": 15,
+            "avgKo": 5.83,
+            "expectedBattles100": 2000,
+            "expectedTurns100": 22000
+          },
+          "t20": {
+            "winRate": 38,
+            "avgTurns": 10.2,
+            "minTurns": 7,
+            "maxTurns": 13,
+            "avgKo": 4.72,
+            "expectedBattles100": 263,
+            "expectedTurns100": 2684
+          },
+          "r2": {
+            "winRate": 100,
+            "avgTurns": 6.1,
+            "minTurns": 5,
+            "maxTurns": 7,
+            "avgKo": 0.01,
+            "expectedBattles100": 100,
+            "expectedTurns100": 610
+          },
+          "r5": {
+            "winRate": 100,
+            "avgTurns": 4.1,
+            "minTurns": 3,
+            "maxTurns": 5,
+            "avgKo": 0,
+            "expectedBattles100": 100,
+            "expectedTurns100": 410
+          }
+        }
+      },
+      "nonLegend": {
+        "ids": [
+          475,
+          214,
+          448,
+          68,
+          257,
+          237
+        ],
+        "namesZh": [
+          "艾路雷朵",
+          "赫拉克罗斯",
+          "路卡利欧",
+          "怪力",
+          "火焰鸡",
+          "战舞郎"
+        ],
+        "isLegendFlags": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "flavors": [
+          "辣",
+          "辣",
+          "涩",
+          "辣",
+          "辣",
+          "辣"
+        ],
+        "sinnohAccessible": true,
+        "tiers": {
+          "r0": {
+            "winRate": 5,
+            "avgTurns": 11,
+            "minTurns": 7,
+            "maxTurns": 15,
+            "avgKo": 5.83,
+            "expectedBattles100": 2000,
+            "expectedTurns100": 22000
+          },
+          "t20": {
+            "winRate": 38,
+            "avgTurns": 10.2,
+            "minTurns": 7,
+            "maxTurns": 13,
+            "avgKo": 4.72,
+            "expectedBattles100": 263,
+            "expectedTurns100": 2684
+          },
+          "r2": {
+            "winRate": 100,
+            "avgTurns": 6.1,
+            "minTurns": 5,
+            "maxTurns": 7,
+            "avgKo": 0.01,
+            "expectedBattles100": 100,
+            "expectedTurns100": 610
+          },
+          "r5": {
+            "winRate": 100,
+            "avgTurns": 4.1,
+            "minTurns": 3,
+            "maxTurns": 5,
+            "avgKo": 0,
+            "expectedBattles100": 100,
+            "expectedTurns100": 410
+          }
+        }
+      },
+      "sinnohNonLegend": {
+        "ids": [
+          475,
+          214,
+          448,
+          68,
+          257,
+          237
+        ],
+        "namesZh": [
+          "艾路雷朵",
+          "赫拉克罗斯",
+          "路卡利欧",
+          "怪力",
+          "火焰鸡",
+          "战舞郎"
+        ],
+        "isLegendFlags": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "flavors": [
+          "辣",
+          "辣",
+          "涩",
+          "辣",
+          "辣",
+          "辣"
+        ],
+        "sinnohAccessible": true,
+        "tiers": {
+          "r0": {
+            "winRate": 5,
+            "avgTurns": 11,
+            "minTurns": 7,
+            "maxTurns": 15,
+            "avgKo": 5.83,
+            "expectedBattles100": 2000,
+            "expectedTurns100": 22000
+          },
+          "t20": {
+            "winRate": 38,
+            "avgTurns": 10.2,
+            "minTurns": 7,
+            "maxTurns": 13,
+            "avgKo": 4.72,
+            "expectedBattles100": 263,
+            "expectedTurns100": 2684
+          },
+          "r2": {
+            "winRate": 100,
+            "avgTurns": 6.1,
+            "minTurns": 5,
+            "maxTurns": 7,
+            "avgKo": 0.01,
+            "expectedBattles100": 100,
+            "expectedTurns100": 610
+          },
+          "r5": {
+            "winRate": 100,
+            "avgTurns": 4.1,
+            "minTurns": 3,
+            "maxTurns": 5,
+            "avgKo": 0,
+            "expectedBattles100": 100,
+            "expectedTurns100": 410
+          }
+        }
+      }
+    },
+    "counterPool": [
+      {
+        "id": 64602,
+        "nameZh": "酋雷姆（焰白酋雷姆）",
+        "types": [
+          "dragon",
+          "ice"
+        ],
+        "typesZh": [
+          "龙",
+          "冰"
+        ],
+        "isLegend": true,
+        "sinnohAccessible": false,
+        "flavorZh": "涩",
+        "roleZh": "耐久输出",
+        "roleEn": "Bulky attacker",
+        "soloScore": 6017
+      },
+      {
+        "id": 475,
+        "nameZh": "艾路雷朵",
+        "types": [
+          "psychic",
+          "fighting"
+        ],
+        "typesZh": [
+          "超能力",
+          "格斗"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "flavorZh": "辣",
+        "roleZh": "格斗输出",
+        "roleEn": "Fighting attacker",
+        "soloScore": 4698
+      },
+      {
+        "id": 477,
+        "nameZh": "黑夜魔灵",
+        "types": [
+          "ghost"
+        ],
+        "typesZh": [
+          "幽灵"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "flavorZh": "辣",
+        "roleZh": "免疫一般",
+        "roleEn": "Normal immunity",
+        "soloScore": 3880
+      },
+      {
+        "id": 563,
+        "nameZh": "迭失棺",
+        "types": [
+          "ghost"
+        ],
+        "typesZh": [
+          "幽灵"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "flavorZh": "涩",
+        "roleZh": "免疫一般",
+        "roleEn": "Normal immunity",
+        "soloScore": 3875
+      },
+      {
+        "id": 593,
+        "nameZh": "胖嘟嘟",
+        "types": [
+          "water",
+          "ghost"
+        ],
+        "typesZh": [
+          "水",
+          "幽灵"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "flavorZh": "涩",
+        "roleZh": "免疫一般",
+        "roleEn": "Normal immunity",
+        "soloScore": 3258
+      },
+      {
+        "id": 143,
+        "nameZh": "卡比兽",
+        "types": [
+          "normal"
+        ],
+        "typesZh": [
+          "一般"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "flavorZh": "辣",
+        "roleZh": "耐久输出",
+        "roleEn": "Bulky attacker",
+        "soloScore": 3222
+      },
+      {
+        "id": 64601,
+        "nameZh": "酋雷姆（暗黑酋雷姆）",
+        "types": [
+          "dragon",
+          "ice"
+        ],
+        "typesZh": [
+          "龙",
+          "冰"
+        ],
+        "isLegend": true,
+        "sinnohAccessible": false,
+        "flavorZh": "辣",
+        "roleZh": "耐久输出",
+        "roleEn": "Bulky attacker",
+        "soloScore": 3087
+      },
+      {
+        "id": 560,
+        "nameZh": "头巾混混",
+        "types": [
+          "dark",
+          "fighting"
+        ],
+        "typesZh": [
+          "恶",
+          "格斗"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "flavorZh": "辣",
+        "roleZh": "格斗输出",
+        "roleEn": "Fighting attacker",
+        "soloScore": 3083
+      },
+      {
+        "id": 609,
+        "nameZh": "水晶灯火灵",
+        "types": [
+          "ghost",
+          "fire"
+        ],
+        "typesZh": [
+          "幽灵",
+          "火"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "flavorZh": "涩",
+        "roleZh": "免疫一般",
+        "roleEn": "Normal immunity",
+        "soloScore": 3038
+      },
+      {
+        "id": 214,
+        "nameZh": "赫拉克罗斯",
+        "types": [
+          "bug",
+          "fighting"
+        ],
+        "typesZh": [
+          "虫",
+          "格斗"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "flavorZh": "辣",
+        "roleZh": "格斗输出",
+        "roleEn": "Fighting attacker",
+        "soloScore": 2956
+      },
+      {
+        "id": 487,
+        "nameZh": "骑拉帝纳",
+        "types": [
+          "ghost",
+          "dragon"
+        ],
+        "typesZh": [
+          "幽灵",
+          "龙"
+        ],
+        "isLegend": true,
+        "sinnohAccessible": true,
+        "flavorZh": "涩",
+        "roleZh": "免疫一般",
+        "roleEn": "Normal immunity",
+        "soloScore": 2916
+      },
+      {
+        "id": 48701,
+        "nameZh": "骑拉帝纳（起源形态）",
+        "types": [
+          "ghost",
+          "dragon"
+        ],
+        "typesZh": [
+          "幽灵",
+          "龙"
+        ],
+        "isLegend": true,
+        "sinnohAccessible": true,
+        "flavorZh": "涩",
+        "roleZh": "免疫一般",
+        "roleEn": "Normal immunity",
+        "soloScore": 2816
+      },
+      {
+        "id": 623,
+        "nameZh": "泥偶巨人",
+        "types": [
+          "ground",
+          "ghost"
+        ],
+        "typesZh": [
+          "地面",
+          "幽灵"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": false,
+        "flavorZh": "辣",
+        "roleZh": "免疫一般",
+        "roleEn": "Normal immunity",
+        "soloScore": 2790
+      },
+      {
+        "id": 448,
+        "nameZh": "路卡利欧",
+        "types": [
+          "fighting",
+          "steel"
+        ],
+        "typesZh": [
+          "格斗",
+          "钢"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "flavorZh": "涩",
+        "roleZh": "格斗输出",
+        "roleEn": "Fighting attacker",
+        "soloScore": 2660
+      },
+      {
+        "id": 442,
+        "nameZh": "花岩怪",
+        "types": [
+          "ghost",
+          "dark"
+        ],
+        "typesZh": [
+          "幽灵",
+          "恶"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "flavorZh": "辣",
+        "roleZh": "免疫一般",
+        "roleEn": "Normal immunity",
+        "soloScore": 2645
+      },
+      {
+        "id": 68,
+        "nameZh": "怪力",
+        "types": [
+          "fighting"
+        ],
+        "typesZh": [
+          "格斗"
+        ],
+        "isLegend": false,
+        "sinnohAccessible": true,
+        "flavorZh": "辣",
+        "roleZh": "格斗输出",
+        "roleEn": "Fighting attacker",
+        "soloScore": 2632
+      }
+    ],
+    "plates": [
+      {
+        "plateKey": "plate-fire",
+        "plateFr": "Plaque Flamme",
+        "plateZh": "火球石板",
+        "plateEn": "Flame Plate",
+        "formId": 49301,
+        "type": "fire",
+        "typeZh": "火"
+      },
+      {
+        "plateKey": "plate-water",
+        "plateFr": "Plaque Hydro",
+        "plateZh": "水滴石板",
+        "plateEn": "Splash Plate",
+        "formId": 49302,
+        "type": "water",
+        "typeZh": "水"
+      },
+      {
+        "plateKey": "plate-grass",
+        "plateFr": "Plaque Herbe",
+        "plateZh": "碧绿石板",
+        "plateEn": "Meadow Plate",
+        "formId": 49303,
+        "type": "grass",
+        "typeZh": "草"
+      },
+      {
+        "plateKey": "plate-electric",
+        "plateFr": "Plaque Volt",
+        "plateZh": "雷电石板",
+        "plateEn": "Zap Plate",
+        "formId": 49304,
+        "type": "electric",
+        "typeZh": "电"
+      },
+      {
+        "plateKey": "plate-ice",
+        "plateFr": "Plaque Glace",
+        "plateZh": "冰柱石板",
+        "plateEn": "Icicle Plate",
+        "formId": 49305,
+        "type": "ice",
+        "typeZh": "冰"
+      },
+      {
+        "plateKey": "plate-fighting",
+        "plateFr": "Plaque Poing",
+        "plateZh": "拳头石板",
+        "plateEn": "Fist Plate",
+        "formId": 49306,
+        "type": "fighting",
+        "typeZh": "格斗"
+      },
+      {
+        "plateKey": "plate-poison",
+        "plateFr": "Plaque Toxique",
+        "plateZh": "剧毒石板",
+        "plateEn": "Toxic Plate",
+        "formId": 49307,
+        "type": "poison",
+        "typeZh": "毒"
+      },
+      {
+        "plateKey": "plate-ground",
+        "plateFr": "Plaque Terre",
+        "plateZh": "大地石板",
+        "plateEn": "Earth Plate",
+        "formId": 49308,
+        "type": "ground",
+        "typeZh": "地面"
+      },
+      {
+        "plateKey": "plate-flying",
+        "plateFr": "Plaque Ciel",
+        "plateZh": "蓝天石板",
+        "plateEn": "Sky Plate",
+        "formId": 49309,
+        "type": "flying",
+        "typeZh": "飞行"
+      },
+      {
+        "plateKey": "plate-psychic",
+        "plateFr": "Plaque Esprit",
+        "plateZh": "神奇石板",
+        "plateEn": "Mind Plate",
+        "formId": 49310,
+        "type": "psychic",
+        "typeZh": "超能力"
+      },
+      {
+        "plateKey": "plate-bug",
+        "plateFr": "Plaque Insecte",
+        "plateZh": "玉虫石板",
+        "plateEn": "Insect Plate",
+        "formId": 49311,
+        "type": "bug",
+        "typeZh": "虫"
+      },
+      {
+        "plateKey": "plate-rock",
+        "plateFr": "Plaque Roc",
+        "plateZh": "岩石石板",
+        "plateEn": "Stone Plate",
+        "formId": 49312,
+        "type": "rock",
+        "typeZh": "岩石"
+      },
+      {
+        "plateKey": "plate-ghost",
+        "plateFr": "Plaque Fantôme",
+        "plateZh": "妖怪石板",
+        "plateEn": "Spooky Plate",
+        "formId": 49313,
+        "type": "ghost",
+        "typeZh": "幽灵"
+      },
+      {
+        "plateKey": "plate-dragon",
+        "plateFr": "Plaque Draco",
+        "plateZh": "龙之石板",
+        "plateEn": "Draco Plate",
+        "formId": 49314,
+        "type": "dragon",
+        "typeZh": "龙"
+      },
+      {
+        "plateKey": "plate-dark",
+        "plateFr": "Plaque Ombre",
+        "plateZh": "恶颜石板",
+        "plateEn": "Dread Plate",
+        "formId": 49315,
+        "type": "dark",
+        "typeZh": "恶"
+      },
+      {
+        "plateKey": "plate-steel",
+        "plateFr": "Plaque Fer",
+        "plateZh": "钢铁石板",
+        "plateEn": "Iron Plate",
+        "formId": 49316,
+        "type": "steel",
+        "typeZh": "钢"
+      }
+    ]
+  }
+}

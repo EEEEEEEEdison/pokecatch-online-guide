@@ -19,6 +19,7 @@ import CasinoGuideView from './components/CasinoGuideView.vue';
 import CandyFactoryView from './components/CandyFactoryView.vue';
 import LegendaryChallengesView from './components/LegendaryChallengesView.vue';
 import BlocBossView from './components/BlocBossView.vue';
+import WorldBossView from './components/WorldBossView.vue';
 import TastePriorityView from './components/TastePriorityView.vue';
 import RankPriorityView from './components/RankPriorityView.vue';
 import ShinyPriorityView from './components/ShinyPriorityView.vue';
@@ -49,6 +50,7 @@ export default {
     app.component('CandyFactoryView', CandyFactoryView);
     app.component('LegendaryChallengesView', LegendaryChallengesView);
     app.component('BlocBossView', BlocBossView);
+    app.component('WorldBossView', WorldBossView);
     app.component('TastePriorityView', TastePriorityView);
     app.component('RankPriorityView', RankPriorityView);
     app.component('ShinyPriorityView', ShinyPriorityView);

@@ -45,7 +45,8 @@ export default defineConfig({
               { text: '神兽挑战', link: '/guide/legendary-challenges' },
               { text: '宝可方块首领', link: '/guide/bloc-boss' },
               { text: '地下通道', link: '/guide/underground' },
-              { text: '糖果工厂', link: '/guide/candy-factory' }
+              { text: '糖果工厂', link: '/guide/candy-factory' },
+              { text: '世界首领', link: '/guide/world-boss' }
             ]
           },
           {
@@ -113,7 +114,8 @@ export default defineConfig({
               { text: 'Legendary Bosses', link: '/en/guide/legendary-challenges' },
               { text: 'Pokéblock Boss', link: '/en/guide/bloc-boss' },
               { text: 'Underground', link: '/en/guide/underground' },
-              { text: 'Candy Factory', link: '/en/guide/candy-factory' }
+              { text: 'Candy Factory', link: '/en/guide/candy-factory' },
+              { text: 'World Boss', link: '/en/guide/world-boss' }
             ]
           },
           {

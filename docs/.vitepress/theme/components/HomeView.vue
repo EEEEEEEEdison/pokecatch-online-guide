@@ -52,9 +52,7 @@ const teamCards: HomeCard[] = [
     descZh: '五地区 84 章分章配队，支持御三家、化石与高门槛开关，联盟默认全 5 章单队不换人。',
     descEn: '84-chapter teams across 5 regions with starter, fossil, and restriction toggles plus single-team League clears.',
     metaZh: '5 地区 · 84 章 · 单队通联盟',
-    metaEn: '5 Regions · 84 Chapters · No-Swap League',
-    featured: true,
-    previewIds: [1, 4, 7, 25]
+    metaEn: '5 Regions · 84 Chapters · No-Swap League'
   },
   {
     spriteId: 150,
@@ -121,6 +119,17 @@ const teamCards: HomeCard[] = [
     descEn: 'Zero-swap 50F team for 25 Rare Candies and 18 type-specialized push teams for Exp. Candy XL.',
     metaZh: '50 层低保 · 18 属性冲层',
     metaEn: '50F Safe · 18 Types'
+  },
+  {
+    spriteId: 493,
+    accent: '#D99B26',
+    titleZh: '世界首领',
+    titleEn: 'World Boss',
+    link: '/guide/world-boss',
+    descZh: '每周 3 轮 18 人护盾排班与 80 秒封顶均衡，以及阿尔宙斯 24 小时 1% 捕获稳过与速刷队。',
+    descEn: 'Weekly 3×6 shield lineups with 80s-cap balancing, plus 24h 1%-catch Arceus clear and speed-farm teams.',
+    metaZh: '3 轮 18 人 · 阿尔宙斯捕获',
+    metaEn: '3×6 Shield · Arceus Catch'
   }
 ];
 
@@ -283,7 +292,7 @@ const versionLabel = computed(() =>
       </div>
     </header>
 
-    <!-- 阵容配队：7 项在 4 列 Bento 网格中（首卡占 2 列 = 2+1+1 / 1+1+1+1 完美满行） -->
+    <!-- 阵容配队：8 项在 4 列 Bento 网格中（4+4 完美满行） -->
     <section class="home-group">
       <div class="home-group-head">
         <span class="home-group-bar" />
