@@ -55,6 +55,7 @@ const bosses = new Map(readJson('legend-challenges.json').bosses.map(boss => [bo
 const v2 = route.schemaVersion >= 2 || route.gates != null;
 const v3 = route.schemaVersion >= 3;
 const v4 = route.schemaVersion >= 4;
+const v5 = route.schemaVersion >= 5;
 
 if (v4) {
   const { v4Meta, prerequisites } = route;
@@ -65,6 +66,18 @@ if (v4) {
   }
   check(prerequisites?.regularCount === v4Meta?.node0RegularCount,
     'prerequisites.regularCount must equal v4Meta.node0RegularCount');
+}
+
+if (v5) {
+  const { v5Meta } = route;
+  check(['uid', 'conservative'].includes(v5Meta?.ugRule), 'v5Meta.ugRule must be uid or conservative');
+  for (const key of ['bestUgFloor', 'maxWeeks']) {
+    const value = v5Meta?.[key];
+    check(Number.isFinite(value) && value >= 0, `v5Meta.${key} must be a nonnegative finite number; got ${value}`);
+  }
+  const value = route.baseline?.ugDailyRealShards;
+  check(Number.isFinite(value) && value >= 0,
+    `baseline.ugDailyRealShards must be a nonnegative finite number; got ${value}`);
 }
 
 const impactTagKinds = new Set(['gate', 'bloc_r5', 'bloc_push', 'ug', 'candy', 'relevel', 'tower']);
@@ -146,6 +159,7 @@ check(blocTotalCount === baseline.blocDetails,
 
 const kpiFields = {
   ugDailyShards: { whole: true },
+  ...(v5 ? { ugDailyRealShards: {} } : {}),
   candyDailyXp: { whole: true },
   blocDailyCubes: {},
   blocDailyRainbow: {},
@@ -208,9 +222,10 @@ const nodesByUid = new Map();
 const gemNodesByUid = new Map();
 const rainbowCols = new Map();
 const unlockNodes = new Map();
-const expTowerIds = new Set();
+const expLevelIds = new Set();
 let expRelevelNodes = 0;
 let expTowerNodes = 0;
+let expEliteNodes = 0;
 let lastNode;
 let finalSteadyR5 = route.baseline?.blocSteadyR5Count;
 const tracks = ['gem', 'rainbow', 'spicy', 'dry'];
@@ -254,15 +269,23 @@ for (const track of tracks) {
         }
         check(Number.isInteger(node.targetRank) && node.targetRank >= 1 && node.targetRank <= 5,
           `${node.uid}.targetRank must be an integer from 1 to 5; got ${node.targetRank}`);
-      } else if (expKind === 'tower_level') {
-        expTowerNodes++;
+      } else if (expKind === 'tower_level' || (v5 && expKind === 'elite_level')) {
+        if (expKind === 'elite_level') {
+          expEliteNodes++;
+          check(Number.isInteger(node.forGate) && node.forGate > 0,
+            `${node.uid}.forGate must be a positive integer; got ${node.forGate}`);
+        } else {
+          expTowerNodes++;
+        }
         check(node.fromLabel === 'Lv.1' && node.toLabel === 'Lv.100',
           `${node.uid} must train Lv.1 to Lv.100 on the exp track`);
-        check(!expTowerIds.has(node.id), `${node.uid} trains Pokémon ${node.id} for Battle Tower more than once`);
-        check(!prerequisiteIds.has(node.id), `${node.uid} trains prerequisite Pokémon ${node.id} for Battle Tower`);
-        expTowerIds.add(node.id);
+        check(!expLevelIds.has(node.id), `${node.uid} trains Pokémon ${node.id} from Lv.1 more than once`);
+        check(!prerequisiteIds.has(node.id) && (expKind !== 'elite_level' || !startingForms.has(node.id)),
+          `${node.uid} trains prerequisite Pokémon ${node.id} from Lv.1`);
+        expLevelIds.add(node.id);
       } else {
-        check(false, `${node.uid}.expKind must be rank_relevel or tower_level; got ${expKind}`);
+        const kinds = v5 ? 'rank_relevel, tower_level or elite_level' : 'rank_relevel or tower_level';
+        check(false, `${node.uid}.expKind must be ${kinds}; got ${expKind}`);
       }
     }
     if (track === 'rainbow') rainbowCols.set(node.id, node.col);
@@ -298,6 +321,19 @@ if (v3 && Object.hasOwn(route.grid ?? {}, 'towerMilestones')) {
     check(Number.isInteger(col) && col >= previousCol,
       `${label} must be achieved at or after column ${previousCol}; got ${col}`);
     previousCol = col;
+  }
+}
+
+if (v5 && Object.hasOwn(route.grid ?? {}, 'ugMilestones')) {
+  for (const [index, milestone] of list(route.grid.ugMilestones, 'grid.ugMilestones').entries()) {
+    const label = `grid.ugMilestones[${index}]`;
+    check([350, 500].includes(milestone?.floor), `${label}.floor must be 350 or 500; got ${milestone?.floor}`);
+    check(typeof milestone?.achieved === 'boolean', `${label}.achieved must be a boolean`);
+    if (milestone?.achieved === true) {
+      const node = nodesByUid.get(milestone.atUid);
+      check(typeof milestone.atUid === 'string' && node != null && milestone.atCol === node.col,
+        `${label} must reference its achievement node and column`);
+    }
   }
 }
 
@@ -422,7 +458,8 @@ const summary = {
       towerStartFloor: route.baseline?.towerAvgFloor ?? null,
       towerEndFloor: (lastNode ? lastNode.kpi : route.baseline)?.towerAvgFloor ?? null,
       towerEggsEnd: (lastNode ? lastNode.kpi : route.baseline)?.towerEggs ?? null
-    } : {})
+    } : {}),
+    ...(v5 ? { expEliteNodes } : {})
   },
   sidecar,
   errors

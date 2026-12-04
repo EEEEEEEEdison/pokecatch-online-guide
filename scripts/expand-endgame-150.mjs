@@ -75,7 +75,7 @@ if (!isMainThread) {
   const eligible = Object.values(g.Game.DEX || {})
     .filter((d) => {
       if (!d?.id || d.num > 649) return false;
-      if (d.id === 90025 || d.id === 493 || Math.floor(d.id / 100) === 493 || Math.floor(d.id / 100) === 201) return false;
+      if (d.id >= 90000 || g.SPECIALS?.has?.(d.id) || d.id === 493 || Math.floor(d.id / 100) === 493 || Math.floor(d.id / 100) === 201) return false;
       return !g.EVOLUTIONS?.[d.id]?.length || d.legendary || d.mythical;
     })
     .map((d) => d.id);
@@ -113,8 +113,13 @@ if (!isMainThread) {
   }
 
   // 1) 糖果工厂扩面至 >= 180 只（全局优先拉入未覆盖个体）
+  const onlyUg = process.argv.includes('--only=ug');
+  const candyExisting = new Set(top20Data.candyFactory.flatMap((c) => [...(c.top20 || []), ...(c.extendedTop || [])].flatMap((t) => t.ids)));
+  const candyAfter = new Set(candyExisting);
+  if (onlyUg) {
+    console.log(`[1/2] --only=ug 复用已有糖果工厂扩展覆盖 (${candyAfter.size} 只)`);
+  } else {
   console.log('[1/2] 扩展糖果工厂分波次覆盖 (>=180只)...');
-  const candyExisting = new Set(top20Data.candyFactory.flatMap((c) => c.top20.flatMap((t) => t.ids)));
   const globalCandySeen = new Set(candyExisting);
   const candyTasks = top20Data.candyFactory.map((c) => {
     const foePool = g.CandyRun.poolOf(c.type, 649);
@@ -176,7 +181,6 @@ if (!isMainThread) {
     void workers;
   });
 
-  const candyAfter = new Set(candyExisting);
   for (const res of candyResults) {
     const target = top20Data.candyFactory.find((c) => c.type === res.typeKey);
     res.results.sort((a, b) => b.r2Avg - a.r2Avg);
@@ -184,6 +188,7 @@ if (!isMainThread) {
     for (const r of res.results) for (const id of r.ids) candyAfter.add(id);
   }
   console.log(`  ✓ 糖果工厂覆盖从 ${candyExisting.size} -> ${candyAfter.size} 只 (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+  }
 
   // 2) 地下通道分波次扩展至 >= 165 只
   console.log('[2/2] 扩展地下通道分波次全局排班 (>=165只)...');
@@ -219,7 +224,7 @@ if (!isMainThread) {
       return analyticCandy(id, []) * 0.01 + themeTypesByIdx[thIdx].reduce((s, tp) => s + (g.TYPE_CHART[g.Game.DEX[id]?.types?.[0]]?.[tp] ?? 1), 0) * 10;
     };
     const allCands = [...new Set([...eligible, ...poolResults.flatMap((r) => Object.keys(r.r5ScoreById || {}).map(Number))])];
-    const extended = [...(top20Data.undergroundExtended || [])];
+    const extended = onlyUg ? [] : [...(top20Data.undergroundExtended || [])];
     const ugCovered = new Set([
       ...top20Data.undergroundGlobalTop20.flatMap((p) => p.ids),
       ...extended.flatMap((p) => p.ids)
@@ -229,6 +234,10 @@ if (!isMainThread) {
       for (const id of p.ids) freq.set(id, (freq.get(id) || 0) + 1);
     }
 
+    // 选项 A（默认 uid）：对齐原版 cache/app.js 地下派遣，仅按形态 ID 互不重复，取消跨队 FORMS.single / TEAM_APART / candyFamily 连坐
+    const ugRule = process.argv.includes('--ug-rule=conservative') ? 'conservative' : 'uid';
+    const canAddUg = (picked, id) => (ugRule === 'conservative' ? canAdd(picked, id) : !picked.includes(id));
+
     const solveGreedyWave = (banned) => {
       const cands = allCands.filter((id) => !banned.has(id));
       const assigned = themeKeys.map(() => []);
@@ -236,7 +245,7 @@ if (!isMainThread) {
       for (let round = 0; round < 6; round++) {
         for (let thIdx = 0; thIdx < 6; thIdx++) {
           const allUsed = used();
-          const legal = cands.filter((id) => canAdd(allUsed, id));
+          const legal = cands.filter((id) => canAddUg(allUsed, id));
           legal.sort((a, b) => scoreOf(thIdx, b) - scoreOf(thIdx, a));
           if (legal[0] != null) assigned[thIdx].push(legal[0]);
         }
@@ -256,7 +265,7 @@ if (!isMainThread) {
       // 单槽替换再多拉一批本梯队替补
       for (let ti = 0; ti < 6; ti++) {
         const unused = allCands
-          .filter((id) => !banned.has(id) && !seedAll.includes(id) && canAdd(seedAll, id))
+          .filter((id) => !banned.has(id) && !seedAll.includes(id) && canAddUg(seedAll, id))
           .sort((a, b) => scoreOf(ti, b) - scoreOf(ti, a))
           .slice(0, 3);
         for (const cand of unused) {

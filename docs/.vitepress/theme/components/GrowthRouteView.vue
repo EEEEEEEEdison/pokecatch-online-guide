@@ -19,6 +19,7 @@ const FORM_SPRITE_ID: Record<number, number> = {
 
 interface NodeKpi {
   ugDailyShards: number;
+  ugDailyRealShards?: number;
   candyDailyXp: number;
   blocDailyCubes: number;
   blocDailyRainbow: number;
@@ -50,6 +51,13 @@ interface TowerMilestone {
   achieved: boolean;
   opening: boolean;
   atUid: string | null;
+}
+
+interface UgMilestone {
+  floor: 350 | 500;
+  achieved: boolean;
+  atUid: string | null;
+  atCol: number | null;
 }
 
 interface MilestoneBadge {
@@ -98,7 +106,8 @@ interface TrackNode {
   clears: number[];
   eliteUses: number[];
   kpi?: NodeKpi | null;
-  expKind?: 'rank_relevel' | 'tower_level';
+  expKind?: 'rank_relevel' | 'tower_level' | 'elite_level';
+  forGate?: number;
   afterGemUid?: string;
   targetRank?: number;
   rankLabel?: string;
@@ -162,10 +171,12 @@ interface RouteStage {
   unlockIds: number[];
   r5BossIds: number[];
   towerFloors: number[];
+  ugFloors: number[];
   swapCount: number;
 }
 
 const data = growthRouteData as any;
+const isV5 = data.schemaVersion >= 5;
 const prerequisites = data.prerequisites as Prerequisites | undefined;
 const PREREQ_STORAGE_KEY = 'pco-growth-prereq-lv100-v1';
 const markedPrereqIds = ref<Set<number>>(new Set());
@@ -384,6 +395,10 @@ function impactBadge(tag: ImpactTag): { kind: string; label: string } {
 }
 
 function nodeBadges(node: TrackNode) {
+  if (node.expKind === 'elite_level' && node.forGate != null) {
+    const name = monDisplayName(node.forGate, forms.get(node.forGate)?.nameZh);
+    return [{ kind: 'elite', label: isEn.value ? `Elite · ${name}` : `精英·${name}` }];
+  }
   if (node.impactTags) return node.impactTags.slice(0, 2).map(impactBadge);
   const badges = node.track === 'exp'
     ? [{ kind: node.expKind === 'rank_relevel' ? 'relevel' : 'tower', label: expBadgeLabel(node) }]
@@ -419,6 +434,19 @@ function towerLabel(floors: number[]) {
   return `${benefitLabel('tower')} ${floors.map(floor => `${floor}F`).join(' / ')}`;
 }
 
+const ugMilestones: UgMilestone[] = data.grid.ugMilestones ?? [];
+const ugFloorsByUid = new Map<string, number[]>();
+for (const milestone of ugMilestones) {
+  if (!milestone.achieved || !milestone.atUid) continue;
+  const floors = ugFloorsByUid.get(milestone.atUid) ?? [];
+  floors.push(milestone.floor);
+  ugFloorsByUid.set(milestone.atUid, floors);
+}
+
+function ugLabel(floors: number[]) {
+  return `${benefitLabel('ug')} ${floors.map(floor => `${floor}F`).join(' / ')}`;
+}
+
 const clears = data.clears as Clear[];
 const clearsById = new Map(clears.map(clear => [clear.id, clear]));
 const openingForms: number[] = [
@@ -438,7 +466,8 @@ function bossLabel(gate: Gate) {
 }
 
 function challengeLabel(id: number) {
-  const gate = forms.get(id)!;
+  const gate = forms.get(id);
+  if (!gate) return monDisplayName(id);
   const form = monDisplayName(id, gate.nameZh);
   return isEn.value ? `${bossLabel(gate)} → Unlock ${form}` : `${bossLabel(gate)} → 解锁 ${form}`;
 }
@@ -486,6 +515,9 @@ const rawMilestones = [
   })),
   ...[...towerFloorsByUid].flatMap(([uid, floors]) => floors.map(floor => ({
     number: null, kind: 'tower', id: floor, node: nodesByUid.get(uid)!, swapCount: 0
+  }))),
+  ...[...ugFloorsByUid].flatMap(([uid, floors]) => floors.map(floor => ({
+    number: null, kind: 'ug', id: floor, node: nodesByUid.get(uid)!, swapCount: 0
   })))
 ].sort((a, b) => a.node.col - b.node.col || (a.number ?? Infinity) - (b.number ?? Infinity));
 
@@ -502,7 +534,7 @@ const stages: RouteStage[] = [];
   cols.forEach((col, idx) => {
     const items = grouped.get(col)!;
     const isLast = idx === cols.length - 1;
-    const endCol = isLast ? maxCol : col;
+    const endCol = !isV5 && isLast ? maxCol : col;
     stages.push({
       key: `stage-${idx + 1}`,
       startCol: prevEnd + 1,
@@ -513,10 +545,19 @@ const stages: RouteStage[] = [];
       unlockIds: items.filter(item => item.kind === 'form').map(item => item.id),
       r5BossIds: items.filter(item => item.kind === 'bloc').map(item => item.id),
       towerFloors: items.filter(item => item.kind === 'tower').map(item => item.id),
+      ugFloors: items.filter(item => item.kind === 'ug').map(item => item.id),
       swapCount: items.reduce((s, i) => s + i.swapCount, 0)
     });
     prevEnd = endCol;
   });
+  const lastNode = allTrackNodes.at(-1);
+  if (isV5 && lastNode && maxCol > prevEnd) {
+    stages.push({
+      key: 'endgame', startCol: prevEnd + 1, endCol: maxCol, endNode: lastNode,
+      milestoneNodeUids: new Set(allTrackNodes.filter(node => node.col === maxCol).map(node => node.uid)),
+      numbers: [], unlockIds: [], r5BossIds: [], towerFloors: [], ugFloors: [], swapCount: 0
+    });
+  }
 }
 
 function stageR5Label(ids: number[]) {
@@ -535,7 +576,15 @@ function stageTitleText(stage: RouteStage, detailed = false) {
       : stage.unlockIds.map(id => monDisplayName(id)).join(', ');
     parts.push(isEn.value ? `Unlock ${forms}` : `解锁 ${forms}`);
   }
+  if (stage.numbers.length && stage.ugFloors.length) parts.push(ugLabel(stage.ugFloors));
   return parts.join(' · ');
+}
+
+function stageLabel(stage: RouteStage) {
+  if (stage.numbers.length) return checkpointLabel(stage.numbers[0], stage.numbers.at(-1)!);
+  if (stage.ugFloors.length) return ugLabel(stage.ugFloors);
+  if (stage.towerFloors.length) return towerLabel(stage.towerFloors);
+  return isEn.value ? 'Further Training' : '后续养成';
 }
 
 const stageChoices = computed(() => [
@@ -545,10 +594,10 @@ const stageChoices = computed(() => [
   },
   ...stages.map(stage => ({
     key: stage.key,
-    label: stage.numbers.length ? checkpointLabel(stage.numbers[0], stage.numbers.at(-1)!) : towerLabel(stage.towerFloors),
+    label: stageLabel(stage),
     target: stageTitleText(stage),
     detail: stageTitleText(stage, true),
-    towerFloors: stage.numbers.length ? stage.towerFloors : [],
+    towerFloors: stage.numbers.length || stage.ugFloors.length ? stage.towerFloors : [],
     status: stage.swapCount
       ? (isEn.value ? `${stage.swapCount} swaps` : `${stage.swapCount} 队换人`)
       : ''
@@ -605,6 +654,11 @@ const activeProgressNode = computed<TrackNode | null>(() => {
   return viewedStage.value?.endNode ?? null;
 });
 
+const ugMilestoneStatus = computed(() => ugMilestones.map(milestone => ({
+  floor: milestone.floor,
+  reached: milestone.achieved && milestone.atCol != null && milestone.atCol <= (activeProgressNode.value?.col ?? 0)
+})));
+
 const weekendCount = data.baseline.blocDetails.filter((boss: any) => boss.weekendR5Pct >= 80).length;
 const formatXp = (xp: number) => (isEn.value ? `${(xp / 1e6).toFixed(2)}M` : `${(xp / 1e4).toFixed(0)}万`);
 
@@ -622,6 +676,7 @@ const progressSnapshot = computed(() => {
   // 1. Live KPIs (from node.kpi when available, falling back to baseline)
   const baseKpi: NodeKpi = {
     ugDailyShards: data.baseline.ugTotalDailyShards,
+    ugDailyRealShards: data.baseline.ugDailyRealShards,
     candyDailyXp: data.baseline.candyAvgDailyXp,
     blocDailyCubes: data.baseline.blocAvgDailyCubes,
     blocDailyRainbow: data.baseline.blocAvgDailyRainbow,
@@ -636,7 +691,9 @@ const progressSnapshot = computed(() => {
     blocSteadyR5Count: allTrackNodes.reduce((count, node) =>
       Math.max(count, node.kpi?.blocSteadyR5Count ?? 0), baseKpi.blocSteadyR5Count)
   } : nodeKpi;
-  const rawShardsEst = Math.round((kpi.ugDailyShards / Math.max(1, baseKpi.ugDailyShards)) * 197);
+  const realShards = kpi.ugDailyRealShards ?? (data.schemaVersion === 4
+    ? Math.round((kpi.ugDailyShards / Math.max(1, baseKpi.ugDailyShards)) * 197)
+    : undefined);
 
   // 2. Per-Pokémon cumulative Rank & Taste state up to activeCol
   const trained = new Map<number, { rank: number; taste: string }>();
@@ -785,7 +842,7 @@ const progressSnapshot = computed(() => {
     isInitial,
     baseKpi,
     kpi,
-    rawShardsEst,
+    realShards,
     ugGroups,
     candy: candyView,
     bloc: blocView,
@@ -998,7 +1055,8 @@ const trackLayout = computed(() => {
       key: 'exp',
       icon: '🍬',
       title: isEn.value ? 'EXP & Re-level Track' : '经验练级线',
-      sub: isEn.value ? 'Rank Re-level · Tower Roster' : '升阶重练 · 对战塔扩充',
+      sub: isEn.value ? 'Rank Re-level · Tower Roster' + (isV5 ? ' · Elite Prep' : '')
+        : '升阶重练 · 对战塔扩充' + (isV5 ? ' · 精英备战' : ''),
       nodes: localExpNodes
     });
   }
@@ -1032,9 +1090,13 @@ const highlightedMonSummary = computed(() => {
   };
 });
 
-const selectedGates = computed(() =>
-  selectedStep.value ? [...new Set([...selectedStep.value.clears, ...selectedStep.value.eliteUses])] : []
-);
+const selectedGates = computed(() => {
+  const node = selectedStep.value;
+  if (!node) return [];
+  const targets = [...node.clears, ...node.eliteUses];
+  if (node.expKind === 'elite_level' && node.forGate != null) targets.unshift(node.forGate);
+  return [...new Set(targets)];
+});
 
 const deltaSign = (value: number) => value < 0 ? '−' : value > 0 ? '+' : '';
 const signedFixed = (value: number, digits: number) => `${deltaSign(value)}${Math.abs(value).toFixed(digits)}`;
@@ -1064,7 +1126,7 @@ const selectedImpacts = computed<{ key: string; label: string; title?: string; t
     }),
     ...details.ug.map(impact => ({
       key: `ug/${impact.theme}`,
-      label: `${cavernShortName(impact.theme)} ${signedFixed(impact.deltaShardsDaily, 1)} ${english ? 'shards/d' : '碎片/日'}`
+      label: `${cavernShortName(impact.theme)} ${signedFixed(impact.deltaShardsDaily, 1)} ${english ? 'eq./d' : '等效/日'}`
         + ` · ${impact.beforeFloor.toFixed(1)}→${impact.afterFloor.toFixed(1)}F`
     })),
     ...details.candy.map(impact => ({
@@ -1326,6 +1388,23 @@ onUnmounted(() => {
       </section>
     </aside>
 
+    <details v-if="isV5" class="gr-card gr-route-rules">
+      <summary>{{ isEn ? 'Route Rules' : '规则说明' }}</summary>
+      <p v-if="data.v5Meta.ugRule === 'uid'">
+        {{ isEn
+          ? 'Each form ID can enter the Underground once per day. Different forms can enter on the same day.'
+          : '地下通道同一形态 ID 每天只能派遣一次。不同形态可在同一天派遣。' }}
+      </p>
+      <p v-else>
+        {{ isEn
+          ? 'This route uses the conservative lineup rule. In the game, each form ID can enter once per day.'
+          : '本路线采用保守配队。游戏按形态 ID 限制，同一形态每天只能派遣一次。' }}
+      </p>
+      <p>{{ isEn
+        ? 'Deep runs can start dynamically at 100F or 150F once those entry floors are unlocked.'
+        : '解锁 100F 和 150F 入口后，深层探索会按队伍动态选择起点。' }}</p>
+    </details>
+
     <details v-if="prerequisites" class="gr-card gr-prerequisites">
       <summary>
         <strong>{{ isEn ? 'Route Prerequisite: Lv. 100 Roster' : '路线开启前提：Lv.100 必备阵容' }}</strong>
@@ -1502,6 +1581,18 @@ onUnmounted(() => {
             <span v-if="progressSnapshot.kpi.ugDailyShards > progressSnapshot.baseKpi.ugDailyShards" class="gr-kpi-delta">
               +{{ (progressSnapshot.kpi.ugDailyShards - progressSnapshot.baseKpi.ugDailyShards).toLocaleString() }}
             </span>
+          </div>
+          <div v-if="progressSnapshot.realShards != null" class="gr-kpi-sub">
+            {{ progressSnapshot.kpi.ugDailyRealShards == null ? '≈' : '' }}{{ progressSnapshot.realShards.toLocaleString(isEn ? 'en-US' : 'zh-CN', { maximumFractionDigits: 1 }) }}
+            {{ isEn ? 'actual shards/day' : '真实碎片/日' }}
+          </div>
+          <div v-if="ugMilestoneStatus.length" class="gr-kpi-badges">
+            <span
+              v-for="milestone in ugMilestoneStatus"
+              :key="milestone.floor"
+              class="gr-tower-badge"
+              :class="{ 'gr-ug-pending': !milestone.reached }"
+            >{{ milestone.floor }}F · {{ milestone.reached ? (isEn ? 'Reached' : '已达成') : (isEn ? 'Pending' : '未达成') }}</span>
           </div>
         </div>
         <div class="gr-kpi">
@@ -1868,7 +1959,7 @@ onUnmounted(() => {
                     'is-relevel': node.expKind === 'rank_relevel',
                     'is-match': activeHighlightId === node.id,
                     'is-dim': activeHighlightId !== null && activeHighlightId !== node.id,
-                    'has-ms': node.milestones.length > 0 || node.clears.length > 0 || towerFloorsByUid.has(node.uid),
+                    'has-ms': node.milestones.length > 0 || node.clears.length > 0 || towerFloorsByUid.has(node.uid) || ugFloorsByUid.has(node.uid),
                     'is-selected': selectedStep?.uid === node.uid
                   }
                 ]"
@@ -1907,7 +1998,7 @@ onUnmounted(() => {
                     ? `${node.relevelCost.expM}M XP · ${node.relevelCost.rareCandies} Rare Candy`
                     : `${node.relevelCost.expM} 百万经验 · ${node.relevelCost.rareCandies} 颗神奇糖果`"
                 >{{ isEn ? 'Retrain Lv. 5 → 100' : '重练 Lv.5 → 100' }}</span>
-                <div v-if="node.impactTags?.length !== 0" class="gr-purposes">
+                <div v-if="node.expKind === 'elite_level' || node.impactTags?.length !== 0" class="gr-purposes">
                   <span
                     v-for="badge in nodeBadges(node)"
                     :key="`${badge.kind}/${badge.label}`"
@@ -1933,6 +2024,9 @@ onUnmounted(() => {
                 </div>
                 <span v-if="towerFloorsByUid.has(node.uid)" class="gr-tower-badge gr-node-tower">
                   {{ towerLabel(towerFloorsByUid.get(node.uid)!) }}
+                </span>
+                <span v-if="ugFloorsByUid.has(node.uid)" class="gr-tower-badge gr-node-tower">
+                  {{ ugLabel(ugFloorsByUid.get(node.uid)!) }}
                 </span>
               </div>
             </template>
@@ -2333,6 +2427,24 @@ onUnmounted(() => {
 
 .gr-node-tower {
   margin-top: 4px;
+}
+
+.gr-ug-pending {
+  color: var(--pc-muted);
+  background: var(--vp-c-default-soft);
+}
+
+.gr-route-rules {
+  font-size: var(--pc-fs-sm);
+}
+
+.gr-route-rules > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.gr-wrap .gr-route-rules > p {
+  margin: 6px 0 0;
 }
 
 .gr-prerequisites > summary {

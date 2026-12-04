@@ -54,9 +54,17 @@ class ThemeWorkerPool {
   }
 }
 
-function buildLegalityChecker(g) {
+function buildLegalityChecker(g, ugRule = process.argv.includes('--ug-rule=conservative') ? 'conservative' : 'uid') {
   return (list, candidateId, ignoreIds = []) => {
     const ignoreSet = new Set(ignoreIds);
+    // 选项 A（默认 uid）：对齐原版 cache/app.js 地下通道派遣，仅校验同日形态 ID 互不重复，取消跨队 FORMS.single / TEAM_APART / candyFamily 连坐
+    if (ugRule !== 'conservative') {
+      for (const p of list) {
+        if (ignoreSet.has(p)) continue;
+        if (p === candidateId) return false;
+      }
+      return true;
+    }
     const candFam = g.Game.candyFamily?.(candidateId) ?? candidateId;
     const candSingle = g.FORMS?.single?.(candidateId) || `sp:${candidateId}`;
     for (const p of list) {
@@ -208,7 +216,8 @@ async function runAugmentForms(pool, g, themeKeys, top20Data, t0) {
       !(g.EVOLUTIONS?.[d.id]?.length && !d.legendary && !d.mythical) &&
       Math.floor(d.id / 100) !== 493 &&
       d.id !== 493 &&
-      d.id !== 90025 &&
+      d.id < 90000 &&
+      !g.SPECIALS?.has?.(d.id) &&
       Math.floor(d.id / 100) !== 201
   );
   const byFormGroup = new Map();

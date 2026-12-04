@@ -159,9 +159,16 @@ async function main() {
     if (p.tasteRec?.main) pokedexTasteMap.set(p.id, p.tasteRec.main.startsWith('辣') ? 'atk' : 'spa');
   }
 
-  console.log('[1/4] 方块首领 14 日样本复测与 r2AvgStep 计算...');
-  const blocBoss = refineBlocBoss14Days(g, data.blocBoss, pokedexTasteMap);
-  console.log(`  ✓ 方块首领完成 (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+  const onlyUg = process.argv.includes('--only=ug');
+  let blocBoss;
+  if (onlyUg) {
+    blocBoss = data.blocBoss;
+    console.log('[1/4] --only=ug 复用已有方块首领复测');
+  } else {
+    console.log('[1/4] 方块首领 14 日样本复测与 r2AvgStep 计算...');
+    blocBoss = refineBlocBoss14Days(g, data.blocBoss, pokedexTasteMap);
+    console.log(`  ✓ 方块首领完成 (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+  }
 
   const pool = new WorkerPool(NUM_WORKERS);
   try {
@@ -175,39 +182,47 @@ async function main() {
     });
     console.log(`  ✓ 地下通道完成 (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
 
-    console.log('[3/4] 糖果工厂 18 属性 × 12 日大样本复测...');
-    const cfRes = await Promise.all(
-      data.candyFactory.map((t) => pool.run({ kind: 'refine-candy', typeKey: t.type, teams: t.top20 }))
-    );
-    const candyFactory = cfRes.map((r) => {
-      const old = data.candyFactory.find((t) => t.type === r.typeKey);
-      return { type: r.typeKey, typeZh: old?.typeZh || r.typeKey, top20: r.top20 };
-    });
-    console.log(`  ✓ 糖果工厂完成 (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+    let candyFactory;
+    let elite;
+    if (onlyUg) {
+      candyFactory = data.candyFactory;
+      elite = data.elite;
+      console.log('[3/4] --only=ug 复用已有糖果工厂与精英挑战复测');
+    } else {
+      console.log('[3/4] 糖果工厂 18 属性 × 12 日大样本复测...');
+      const cfRes = await Promise.all(
+        data.candyFactory.map((t) => pool.run({ kind: 'refine-candy', typeKey: t.type, teams: t.top20 }))
+      );
+      candyFactory = cfRes.map((r) => {
+        const old = data.candyFactory.find((t) => t.type === r.typeKey);
+        return { type: r.typeKey, typeZh: old?.typeZh || r.typeKey, top20: r.top20 };
+      });
+      console.log(`  ✓ 糖果工厂完成 (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
 
-    console.log('[4/4] 精英挑战保留首通梯度，每套补位队复测 25 局...');
-    const lcData = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'legend-challenges.json'), 'utf8'));
-    const allSpecs = getGlobalLegendBossSpecs(g);
-    const specByFoe = new Map(allSpecs.map((s) => [s.foeId, s]));
-    const roamZoneById = new Map((g.LegendZones.ROAM_ZONES || []).map((z) => [z.id, z]));
+      console.log('[4/4] 精英挑战保留首通梯度，每套补位队复测 25 局...');
+      const lcData = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'legend-challenges.json'), 'utf8'));
+      const allSpecs = getGlobalLegendBossSpecs(g);
+      const specByFoe = new Map(allSpecs.map((s) => [s.foeId, s]));
+      const roamZoneById = new Map((g.LegendZones.ROAM_ZONES || []).map((z) => [z.id, z]));
 
-    let done = 0;
-    const elite = await Promise.all(
-      data.elite.map(async (b) => {
-        const baseSpec = specByFoe.get(b.foeId);
-        const rz = roamZoneById.get(b.foeId);
-        const spec = rz
-          ? { foeId: b.foeId, zoneId: rz.id, kind: 'zone', region: rz.region, weather: rz.weather || null, when: null, moon: null }
-          : baseSpec;
-        const existingTop10 = lcData.bosses.find(boss => boss.foeId === b.foeId).elites[b.elite].top10;
-        const res = await pool.run({ kind: 'refine-elite', spec, elite: b.elite, existingTop10, teams: b.top20 });
-        done++;
-        if (done % 50 === 0 || done === data.elite.length) {
-          console.log(`  精英进度 ${done}/${data.elite.length} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
-        }
-        return res;
-      })
-    );
+      let done = 0;
+      elite = await Promise.all(
+        data.elite.map(async (b) => {
+          const baseSpec = specByFoe.get(b.foeId);
+          const rz = roamZoneById.get(b.foeId);
+          const spec = rz
+            ? { foeId: b.foeId, zoneId: rz.id, kind: 'zone', region: rz.region, weather: rz.weather || null, when: null, moon: null }
+            : baseSpec;
+          const existingTop10 = lcData.bosses.find(boss => boss.foeId === b.foeId).elites[b.elite].top10;
+          const res = await pool.run({ kind: 'refine-elite', spec, elite: b.elite, existingTop10, teams: b.top20 });
+          done++;
+          if (done % 50 === 0 || done === data.elite.length) {
+            console.log(`  精英进度 ${done}/${data.elite.length} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+          }
+          return res;
+        })
+      );
+    }
 
     const out = {
       ...data,

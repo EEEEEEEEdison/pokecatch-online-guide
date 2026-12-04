@@ -76,7 +76,7 @@ function solveBlocBossTop20(g, bbData, pokedexTasteMap) {
     if (!d?.id) continue;
     const base = g.FORMS?.baseOf?.(d.id) ?? d.id;
     if (base === 493 || d.id === 493 || Math.floor(d.id / 100) === 493) continue;
-    if (d.id === 90025 || d.isUnown || Math.floor(d.id / 100) === 201) continue;
+    if (d.id >= 90000 || g.SPECIALS?.has?.(d.id) || d.isUnown || Math.floor(d.id / 100) === 201) continue;
     if (d.num > 649) continue;
     const evos = g.EVOLUTIONS?.[d.id];
     if (evos?.length && !d.legendary && !d.mythical) continue;
@@ -232,10 +232,19 @@ async function main() {
   const lcData = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'legend-challenges.json'), 'utf8'));
   const metaData = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'meta.json'), 'utf8'));
 
+  const onlyUg = process.argv.includes('--only=ug');
+  const existingOut = onlyUg && fs.existsSync(OUT_PATH) ? JSON.parse(fs.readFileSync(OUT_PATH, 'utf8')) : null;
+
   // 1. 方块首领 Top 20 (同步快速计算)
-  console.log('[1/4] 求解 16 只宝可方块首领 Top 20...');
-  const blocBoss = solveBlocBossTop20(g, bbData, pokedexTasteMap);
-  console.log(`  ✓ 方块首领 Top 20 完成 (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+  let blocBoss;
+  if (onlyUg && existingOut?.blocBoss) {
+    blocBoss = existingOut.blocBoss;
+    console.log('[1/4] --only=ug 复用已有方块首领 Top 20');
+  } else {
+    console.log('[1/4] 求解 16 只宝可方块首领 Top 20...');
+    blocBoss = solveBlocBossTop20(g, bbData, pokedexTasteMap);
+    console.log(`  ✓ 方块首领 Top 20 完成 (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+  }
 
   const pool = new WorkerPool(NUM_WORKERS);
   try {
@@ -250,49 +259,63 @@ async function main() {
     console.log(`  ✓ 地下通道 Top 20 完成 (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
 
     // 3. 糖果工厂 Top 20 (18 属性)
-    console.log(`[3/4] 启动 Worker 求解 18 属性糖果工厂 Top 20...`);
-    const cfTasks = cfData.types.map((t) => ({ kind: 'candy', typeKey: t.type, seedIds: t.legendTeam?.ids || [] }));
-    const candyResults = await Promise.all(cfTasks.map((t) => pool.run(t)));
-    const candyFactory = candyResults.map((r) => {
-      const t = cfData.types.find((x) => x.type === r.typeKey);
-      return { type: r.typeKey, typeZh: t?.typeZh || r.typeKey, top20: r.top20 };
-    });
-    console.log(`  ✓ 糖果工厂 Top 20 完成 (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+    let candyFactory;
+    if (onlyUg && existingOut?.candyFactory) {
+      candyFactory = existingOut.candyFactory;
+      console.log('[3/4] --only=ug 复用已有糖果工厂 Top 20');
+    } else {
+      console.log(`[3/4] 启动 Worker 求解 18 属性糖果工厂 Top 20...`);
+      const cfTasks = cfData.types.map((t) => ({ kind: 'candy', typeKey: t.type, seedIds: t.legendTeam?.ids || [] }));
+      const candyResults = await Promise.all(cfTasks.map((t) => pool.run(t)));
+      candyFactory = candyResults.map((r) => {
+        const t = cfData.types.find((x) => x.type === r.typeKey);
+        return { type: r.typeKey, typeZh: t?.typeZh || r.typeKey, top20: r.top20 };
+      });
+      console.log(`  ✓ 糖果工厂 Top 20 完成 (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+    }
 
     // 4. 神兽精英挑战 Top 20 (265 桶)
-    console.log(`[4/4] 启动 ${NUM_WORKERS} 核求解 265 个精英挑战桶的补位队...`);
-    const allSpecs = getGlobalLegendBossSpecs(g);
-    const specByFoe = new Map(allSpecs.map((s) => [s.foeId, s]));
-    const roamZoneById = new Map((g.LegendZones.ROAM_ZONES || []).map((z) => [z.id, z]));
-    const eliteTasks = [];
-    for (const b of lcData.bosses) {
-      if (!b.hasElite || !b.elites) continue;
-      const baseSpec = specByFoe.get(b.foeId);
-      const rz = roamZoneById.get(b.foeId);
-      const spec = rz
-        ? { foeId: b.foeId, zoneId: rz.id, kind: 'zone', region: rz.region, weather: rz.weather || null, when: null, moon: null }
-        : baseSpec;
-      for (const [elStr, bucket] of Object.entries(b.elites)) {
-        eliteTasks.push({ kind: 'elite', spec, elite: Number(elStr), existingTop10: bucket.top10 || [] });
-      }
-    }
-    let doneCount = 0;
-    const eliteResults = await Promise.all(
-      eliteTasks.map(async (t) => {
-        const res = await pool.run(t);
-        doneCount++;
-        if (doneCount % 50 === 0 || doneCount === eliteTasks.length) {
-          console.log(`  精英进度 ${doneCount}/${eliteTasks.length} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+    let eliteResults;
+    if (onlyUg && existingOut?.elite) {
+      eliteResults = existingOut.elite;
+      console.log('[4/4] --only=ug 复用已有精英挑战 Top 20');
+    } else {
+      console.log(`[4/4] 启动 ${NUM_WORKERS} 核求解 265 个精英挑战桶的补位队...`);
+      const allSpecs = getGlobalLegendBossSpecs(g);
+      const specByFoe = new Map(allSpecs.map((s) => [s.foeId, s]));
+      const roamZoneById = new Map((g.LegendZones.ROAM_ZONES || []).map((z) => [z.id, z]));
+      const eliteTasks = [];
+      for (const b of lcData.bosses) {
+        if (!b.hasElite || !b.elites) continue;
+        const baseSpec = specByFoe.get(b.foeId);
+        const rz = roamZoneById.get(b.foeId);
+        const spec = rz
+          ? { foeId: b.foeId, zoneId: rz.id, kind: 'zone', region: rz.region, weather: rz.weather || null, when: null, moon: null }
+          : baseSpec;
+        for (const [elStr, bucket] of Object.entries(b.elites)) {
+          eliteTasks.push({ kind: 'elite', spec, elite: Number(elStr), existingTop10: bucket.top10 || [] });
         }
-        return res;
-      })
-    );
+      }
+      let doneCount = 0;
+      eliteResults = await Promise.all(
+        eliteTasks.map(async (t) => {
+          const res = await pool.run(t);
+          doneCount++;
+          if (doneCount % 50 === 0 || doneCount === eliteTasks.length) {
+            console.log(`  精英进度 ${doneCount}/${eliteTasks.length} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+          }
+          return res;
+        })
+      );
+    }
 
     const out = {
+      ...(existingOut || {}),
       generatedAt: new Date().toISOString(),
       gameVersion: metaData.gameVersion,
       build: metaData.build,
       counts: {
+        ...(existingOut?.counts || {}),
         eliteBuckets: eliteResults.length,
         blocBosses: blocBoss.length,
         candyTypes: candyFactory.length,

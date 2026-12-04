@@ -48,7 +48,7 @@ for (const d of Object.values(g.Game.DEX || {})) {
   if (!d?.id) continue;
   const base = g.FORMS?.baseOf?.(d.id) ?? d.id;
   if (base === 493 || d.id === 493 || Math.floor(d.id / 100) === 493) continue;
-  if (d.id === 90025 || d.isUnown || Math.floor(d.id / 100) === 201) continue;
+  if (d.id >= 90000 || g.SPECIALS?.has?.(d.id) || d.isUnown || Math.floor(d.id / 100) === 201) continue;
   if (d.num > 649) continue;
   const evos = g.EVOLUTIONS?.[d.id];
   if (evos?.length && !d.legendary && !d.mythical) continue;
@@ -305,38 +305,40 @@ const ugCfg = g.CONFIG.UNDERGROUND;
 const lootCfg = ugCfg.LOOT;
 const GEM_PRICE = ugCfg.GEM_PRICE || [100, 170, 340, 1000];
 const GEODE_UP = ugCfg.GEODE_UP || [0.1, 0.06, 0.03];
-const GEODE_SHARD_EQ = [
-  (1 - (GEODE_UP[0] || 0)) * GEM_PRICE[0] + (GEODE_UP[0] || 0) * GEM_PRICE[1],
-  (1 - (GEODE_UP[1] || 0)) * GEM_PRICE[1] + (GEODE_UP[1] || 0) * GEM_PRICE[2],
-  (1 - (GEODE_UP[2] || 0)) * GEM_PRICE[2] + (GEODE_UP[2] || 0) * GEM_PRICE[3],
-  GEM_PRICE[3]
-];
+const GEODE_SHARD_EQ = [...GEM_PRICE];
+for (let tier = GEODE_SHARD_EQ.length - 2; tier >= 0; tier--) {
+  GEODE_SHARD_EQ[tier] += (GEODE_UP[tier] || 0) * (GEODE_SHARD_EQ[tier + 1] - GEODE_SHARD_EQ[tier]);
+}
 
 function calcUgExpectedLoot(fromFloor, reachedFloor) {
   if (reachedFloor < fromFloor) return { shardEq: 0 };
   const bonus = +(ugCfg.START_BONUS?.[fromFloor] || 1);
   let directShards = 0;
   let geodeShards = 0;
+  const activeItems = lootCfg.ITEMS.filter((it) => it.kind !== 'plate');
   for (let f = fromFloor; f <= reachedFloor; f++) {
     let b = 0;
     lootCfg.BANDS.forEach((lim, idx) => {
       if (f >= lim) b = idx;
     });
-    const wallPool = lootCfg.ITEMS.filter((it) => it.w[b] > 0 && !it.guard);
+    // 对齐原版 cache/app.js na/te：挖墙抽全物品池（含晶洞），守卫仅抽 guard:true
+    const wallPool = activeItems.filter((it) => it.w[b] > 0);
     const wallTot = wallPool.reduce((a, x) => a + x.w[b], 0);
     const wallRolls = lootCfg.WALL_ROLLS * bonus;
     for (const it of wallPool) {
-      if (it.kind === 'shards') directShards += wallRolls * (it.w[b] / wallTot) * lootCfg.SHARDS[b];
+      const p = it.w[b] / wallTot;
+      if (it.kind === 'shards') directShards += wallRolls * p * lootCfg.SHARDS[b];
+      else if (it.kind === 'geode') geodeShards += wallRolls * p * (GEODE_SHARD_EQ[it.tier] || 0);
     }
     if (ugCfg.GUARD_EVERY && f % ugCfg.GUARD_EVERY === 0) {
       directShards += lootCfg.GUARD_SHARDS[b] * bonus;
-      const gPool = lootCfg.ITEMS.filter((it) => it.w[b] > 0 && it.kind !== 'plate');
+      const gPool = activeItems.filter((it) => it.w[b] > 0 && it.guard);
       const gTot = gPool.reduce((a, x) => a + x.w[b], 0);
       const gRolls = lootCfg.GUARD_ROLLS * bonus;
       for (const it of gPool) {
         const p = it.w[b] / gTot;
         if (it.kind === 'shards') directShards += gRolls * p * lootCfg.SHARDS[b] * lootCfg.GUARD_MULT;
-        if (it.kind === 'geode') geodeShards += gRolls * p * (GEODE_SHARD_EQ[it.tier] || 0);
+        else if (it.kind === 'geode') geodeShards += gRolls * p * (GEODE_SHARD_EQ[it.tier] || 0);
       }
     }
   }
@@ -414,12 +416,16 @@ async function handleUndergroundTop20(task) {
   }
   const rankedAll = [...r0Solo.keys()].sort((a, b) => (r0Solo.get(b) || 0) - (r0Solo.get(a) || 0));
 
+  // 地下通道选项 A（对齐原版 cache/app.js UID 规则）：全天各形态 ID 互不重复，不套用 FORMS.single / TEAM_APART / candyFamily
+  const ugRule = process.argv.includes('--ug-rule=conservative') ? 'conservative' : 'uid';
+  const canAddUgMon = (picked, id) => (ugRule === 'conservative' ? canAddMon(picked, id) : !picked.includes(id));
+
   const seen6 = new Set();
   const cand6Sets = [];
   const push6 = (ids) => {
     if (ids.length !== 6) return;
     for (let i = 0; i < 6; i++) {
-      if (!canAddMon(ids.filter((_, j) => j !== i), ids[i])) return;
+      if (!canAddUgMon(ids.filter((_, j) => j !== i), ids[i])) return;
     }
     const sig = [...ids].sort((a, b) => a - b).join(',');
     if (seen6.has(sig)) return;
@@ -432,7 +438,7 @@ async function handleUndergroundTop20(task) {
     for (const id of rankedAll) {
       if (arr.length >= 6) break;
       if (skipSet.has(id)) continue;
-      if (canAddMon(arr, id)) arr.push(id);
+      if (canAddUgMon(arr, id)) arr.push(id);
     }
     return arr;
   };
@@ -445,7 +451,7 @@ async function handleUndergroundTop20(task) {
     const others = base6.filter((_, i) => i !== slot);
     for (const cand of topSwapPool) {
       if (cand6Sets.length >= 36) break;
-      if (canAddMon(others, cand)) {
+      if (canAddUgMon(others, cand)) {
         const next = [...base6];
         next[slot] = cand;
         push6(next);

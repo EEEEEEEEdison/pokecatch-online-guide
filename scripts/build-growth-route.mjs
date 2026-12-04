@@ -88,11 +88,13 @@ function mergeImpactDetails(node, ev) {
 
 function buildImpactTags(node, byId) {
   if (node.track === 'exp') {
-    return [
-      node.expKind === 'rank_relevel'
-        ? { kind: 'relevel', key: node.rankLabel || `R${node.targetRank || 1}` }
-        : { kind: 'tower', key: 'tower' }
-    ];
+    if (node.expKind === 'rank_relevel') {
+      return [{ kind: 'relevel', key: node.rankLabel || `R${node.targetRank || 1}` }];
+    }
+    if (node.expKind === 'elite_level' && node.forGate) {
+      return [{ kind: 'gate', key: node.forGate, nameZh: byId.get(node.forGate)?.nameZh || String(node.forGate) }];
+    }
+    return [{ kind: 'tower', key: 'tower' }];
   }
   const tags = [];
   const seen = new Set();
@@ -284,11 +286,14 @@ function main() {
   let lastClear = null;
   const clears = [];
   const towerMilestoneRecords = new Map();
+  const ugMilestoneRecords = new Map();
+  const lv1TrainedIds = new Set();
   let milestoneNumber = 0;
 
-  // 逐节点同步累计 5 项实时 KPI（与仿真周结算对齐，含对战塔与 BP 折算）
+  // 逐节点同步累计 5 项实时 KPI（与仿真周结算对齐，含对战塔、真实日碎片与 BP 折算）
   const weeksByNum = new Map((timeline.weeks || []).map((w) => [w.week, w]));
   let cumUgWeekly = timeline.baseline.weeklyShards;
+  let curUgRealDaily = timeline.baseline.realShardsDaily ?? 197;
   let cumCandyWeekly = timeline.baseline.weeklyXp;
   let cumBlocWeekly = timeline.baseline.weeklyCubesTotal;
   let curRainbowDaily = timeline.baseline.dailyRates?.candyPerDay ?? baseline.blocAvgDailyRainbow;
@@ -304,6 +309,7 @@ function main() {
     if (!node) return;
     node.kpi = {
       ugDailyShards: Math.round(cumUgWeekly / 7),
+      ugDailyRealShards: round1(curUgRealDaily),
       candyDailyXp: Math.round(cumCandyWeekly / 7),
       blocDailyCubes: Math.round((cumBlocWeekly / 7) * 10) / 10,
       blocDailyRainbow: Math.round(curRainbowDaily * 100) / 100,
@@ -323,6 +329,7 @@ function main() {
       const wk = weeksByNum.get(settledWeek);
       if (wk) {
         cumUgWeekly = wk.weeklyShards;
+        if (wk.realShardsDaily != null) curUgRealDaily = wk.realShardsDaily;
         cumCandyWeekly = wk.weeklyXp;
         cumBlocWeekly = wk.weeklyCubesTotal;
         if (wk.dailyRates?.candyPerDay != null) curRainbowDaily = wk.dailyRates.candyPerDay;
@@ -335,12 +342,22 @@ function main() {
       }
     }
     if (ev.dw) {
+      const prevUgWeekly = cumUgWeekly;
       cumUgWeekly += ev.dw.ug || 0;
+      if (ev.dw.ug && prevUgWeekly > 0) {
+        curUgRealDaily = Math.max(0, curUgRealDaily * (cumUgWeekly / prevUgWeekly));
+      }
       cumCandyWeekly += ev.dw.candy || 0;
       cumBlocWeekly += ev.dw.bloc || 0;
     }
     const nextTrack = rawEvents[eventIndex + 1]?.track;
-    const triggersReward = nextTrack === 'milestone_bloc_r5' || nextTrack === 'unlock' || nextTrack === 'milestone_tower';
+    const triggersReward =
+      nextTrack === 'milestone_bloc_r5' ||
+      nextTrack === 'milestone_bloc_r5_all' ||
+      nextTrack === 'milestone_ug' ||
+      nextTrack === 'milestone_ug_floor' ||
+      nextTrack === 'unlock' ||
+      nextTrack === 'milestone_tower';
 
     if (ev.track === 'gem') {
       finalStates.set(ev.id, { r: ev.toRank, t: finalStates.get(ev.id)?.t || 0 });
@@ -421,27 +438,69 @@ function main() {
         }
       }
     } else if (ev.track === 'exp') {
-      const node = {
-        uid: `exp_${trackLists.exp.length + 1}`,
-        track: 'exp',
-        expKind: 'tower_level',
-        seq: trackLists.exp.length + 1,
-        id: ev.id,
-        nameZh: ev.name,
-        fromLabel: ev.fromLabel || 'Lv.1',
-        toLabel: ev.toLabel || 'Lv.100',
-        expCostM: ev.expCostM ?? null,
-        rareCandies: ev.rareCandies ?? 0,
-        startDay: ev.day,
-        endDay: ev.day,
-        stepCount: 1,
-        benefits: { tower: 1 },
-        milestones: [],
-        clears: [],
-        eliteUses: []
-      };
-      trackLists.exp.push(node);
-      lastActionRef = node;
+      if (ev.kind === 'elite_level' && Array.isArray(ev.ids) && ev.ids.length) {
+        const freshIds = ev.ids.filter((monId) => !lv1TrainedIds.has(monId));
+        const perExp = ev.expCostM != null && freshIds.length ? round1(ev.expCostM / freshIds.length) : null;
+        const perRc = ev.rareCandies != null && freshIds.length ? Math.round(ev.rareCandies / freshIds.length) : 0;
+        for (const [idx, monId] of freshIds.entries()) {
+          lv1TrainedIds.add(monId);
+          const node = {
+            uid: `exp_${trackLists.exp.length + 1}`,
+            track: 'exp',
+            expKind: 'elite_level',
+            forGate: ev.forGate ?? null,
+            seq: trackLists.exp.length + 1,
+            id: monId,
+            nameZh: byId.get(monId)?.nameZh || String(monId),
+            fromLabel: 'Lv.1',
+            toLabel: 'Lv.100',
+            expCostM: perExp,
+            rareCandies: perRc,
+            startDay: ev.day,
+            endDay: ev.day,
+            order: eventIndex + idx * 0.01,
+            stepCount: 1,
+            benefits: { gate: 1 },
+            milestones: [],
+            clears: [],
+            eliteUses: []
+          };
+          stampKpi(node);
+          trackLists.exp.push(node);
+          lastActionRef = node;
+        }
+      } else if (!lv1TrainedIds.has(ev.id)) {
+        lv1TrainedIds.add(ev.id);
+        const node = {
+          uid: `exp_${trackLists.exp.length + 1}`,
+          track: 'exp',
+          expKind: 'tower_level',
+          seq: trackLists.exp.length + 1,
+          id: ev.id,
+          nameZh: ev.name,
+          fromLabel: ev.fromLabel || 'Lv.1',
+          toLabel: ev.toLabel || 'Lv.100',
+          expCostM: ev.expCostM ?? null,
+          rareCandies: ev.rareCandies ?? 0,
+          startDay: ev.day,
+          endDay: ev.day,
+          stepCount: 1,
+          benefits: { tower: 1 },
+          milestones: [],
+          clears: [],
+          eliteUses: []
+        };
+        trackLists.exp.push(node);
+        lastActionRef = node;
+      }
+    } else if (ev.track === 'milestone_ug' || ev.track === 'milestone_ug_floor') {
+      if (!ugMilestoneRecords.has(ev.floor)) {
+        ugMilestoneRecords.set(ev.floor, {
+          floor: ev.floor,
+          achieved: true,
+          atUid: lastActionRef?.uid ?? null
+        });
+      }
     } else if (ev.track === 'milestone_tower') {
       curTowerAvgFloor = ev.avgFloor ?? curTowerAvgFloor;
       curTowerWeeklyBp = ev.weeklyBp ?? curTowerWeeklyBp;
@@ -559,10 +618,11 @@ function main() {
     stampKpi(lastActionRef);
   }
 
-  // 用最终结算周数据同步最后一个节点的实时 KPI（保证对战塔终态与 BP 折算准确）
+  // 用最终结算周数据同步最后一个节点的实时 KPI（保证对战塔终态、真碎片与 BP 折算准确）
   const finalSettledWeek = (timeline.weeks || []).at(-1);
   if (finalSettledWeek && lastActionRef) {
     cumUgWeekly = finalSettledWeek.weeklyShards;
+    if (finalSettledWeek.realShardsDaily != null) curUgRealDaily = finalSettledWeek.realShardsDaily;
     cumCandyWeekly = finalSettledWeek.weeklyXp;
     cumBlocWeekly = finalSettledWeek.weeklyCubesTotal;
     if (finalSettledWeek.dailyRates?.candyPerDay != null) curRainbowDaily = finalSettledWeek.dailyRates.candyPerDay;
@@ -893,6 +953,21 @@ function main() {
     };
   });
 
+  // 7. 地下深层 350F / 500F 里程碑汇总（v5）
+  const ugMilestones = [350, 500].map((fl) => {
+    const rec = ugMilestoneRecords.get(fl);
+    if (rec) {
+      const node = rec.atUid ? byUid.get(rec.atUid) : null;
+      return {
+        floor: fl,
+        achieved: true,
+        atCol: node?.col ?? totalCols,
+        atUid: rec.atUid
+      };
+    }
+    return { floor: fl, achieved: false, atCol: null, atUid: null };
+  });
+
   const cleanNode = (n) => {
     const imp = n.impactDetails
       ? {
@@ -955,16 +1030,24 @@ function main() {
     : baseline.blocSteadyR5Count;
 
   const payload = {
-    schemaVersion: 4,
+    schemaVersion: 5,
     gameVersion: gateData.gameVersion || 'v0.5.21',
     generatedAt: new Date().toISOString(),
     v4Meta: timeline.v4Meta || null,
+    v5Meta: {
+      ugRule: timeline.assumptions?.ugRule || 'uid',
+      bestUgFloor: timeline.bestUgFloor ?? 0,
+      r5AllWeek: timeline.r5AllWeek ?? null,
+      r5AllDay: timeline.r5AllDay ?? null,
+      maxWeeks: timeline.assumptions?.maxWeeks ?? (timeline.weeks?.length || 16)
+    },
     startingForms,
     prerequisites,
     clears,
     tastePairs: Object.fromEntries(pokedex.filter((mon) => mon.tasteRec).map((mon) => [mon.id, tastePair(mon.id, byId)])),
     baseline: {
       ugTotalDailyShards,
+      ugDailyRealShards: round1(timeline.baseline?.realShardsDaily ?? 197),
       candyAvgDailyXp,
       candyDailyRareCandies: timeline.baseline?.candyDailyRareCandies ?? 25,
       blocAvgDailyCubes,
@@ -998,7 +1081,8 @@ function main() {
         exp: trackLists.exp.map(cleanNode)
       },
       milestones,
-      towerMilestones
+      towerMilestones,
+      ugMilestones
     },
     gates: gateEntries,
     eliteSprints: gateEntries
@@ -1006,7 +1090,7 @@ function main() {
 
   fs.writeFileSync(OUT_PATH, JSON.stringify(payload, null, 2), 'utf8');
   console.log(
-    `Generated growth-route.json (v4, ${payload.gameVersion}) -> totalCols=${totalCols}, gem=${trackLists.gem.length}, rainbow=${trackLists.rainbow.length}, spicy=${trackLists.spicy.length}, dry=${trackLists.dry.length}, exp=${trackLists.exp.length}, prereq=${prerequisites.regularCount}reg+${prerequisites.legendCount}leg+${prerequisites.benchLegendCount}bench, milestones=${milestones.length}, clears=${clears.length}`
+    `Generated growth-route.json (v5, ${payload.gameVersion}) -> totalCols=${totalCols}, gem=${trackLists.gem.length}, rainbow=${trackLists.rainbow.length}, spicy=${trackLists.spicy.length}, dry=${trackLists.dry.length}, exp=${trackLists.exp.length}, prereq=${prerequisites.regularCount}reg+${prerequisites.legendCount}leg+${prerequisites.benchLegendCount}bench, milestones=${milestones.length}, clears=${clears.length}, ugRule=${payload.v5Meta.ugRule}`
   );
 }
 
