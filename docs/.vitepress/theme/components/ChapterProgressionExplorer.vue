@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import chaptersData from '../../data/chapters.json';
 import { getTypeTextColor } from '../utils/typeColor';
 import { useLocale } from '../utils/i18n';
@@ -146,14 +146,19 @@ const teamRestrictedTags = (tm: TeamEntry) =>
   isEn.value && tm.restrictedTagsEn?.length ? tm.restrictedTagsEn : tm.restrictedTags || [];
 
 const activeRegion = progressionRegion;
-const searchQuery = ref('');
 const selectedChapterNo = ref(1);
 const activeTeamRank = ref(1);
 const copiedKey = ref('');
 
-// 开荒配置与章节地图默认收起为精简摘要栏/横向章节条，让 6 槽推荐配队直接进入首屏
+// 开荒配置默认收起为左栏单行摘要；展开后桌面端在右栏顶部、移动端在摘要下方
 const configOpen = ref(false);
-const chapterListOpen = ref(false);
+const isNarrow = ref(false);
+const chapterListEl = ref<HTMLElement | null>(null);
+let narrowMql: MediaQueryList | null = null;
+
+function syncNarrow() {
+  isNarrow.value = Boolean(narrowMql?.matches);
+}
 
 const allowHardMons = ref(false);
 const onlyEasyObtain = ref(false);
@@ -190,6 +195,14 @@ onMounted(() => {
   } catch {
     // 忽略无存储权限环境
   }
+  narrowMql = window.matchMedia('(max-width: 959px)');
+  syncNarrow();
+  narrowMql.addEventListener('change', syncNarrow);
+  nextTick(revealActiveChapter);
+});
+
+onBeforeUnmount(() => {
+  narrowMql?.removeEventListener('change', syncNarrow);
 });
 
 watch(
@@ -211,14 +224,6 @@ watch(
   },
   { deep: true }
 );
-
-watch(activeRegion, () => {
-  searchQuery.value = '';
-});
-
-watch(searchQuery, (val) => {
-  if (val.trim()) chapterListOpen.value = true;
-});
 
 const currentRegionMeta = computed(() => regionMeta[activeRegion.value] || null);
 const currentStarterId = computed(
@@ -250,22 +255,24 @@ function getChapterBranch(ch: ChapterEntry, bKey = currentBranchKey.value): Bran
   return ch.branchPool?.[0] || null;
 }
 
-const regionCounts = computed(() => {
-  const counts: Record<string, number> = {};
-  for (const ch of chapters) counts[ch.region] = (counts[ch.region] || 0) + 1;
-  return counts;
-});
-
-const regionChapters = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase();
-  return chapters
+const regionChapters = computed(() =>
+  chapters
     .filter((ch) => ch.region === activeRegion.value)
     .map((ch) => ({ ch, br: getChapterBranch(ch) }))
-    .filter(({ ch, br }) => {
-      if (!q) return true;
-      const tag = `ch.${ch.chapterNo} 第${ch.chapterNo}章 ${ch.nameZh} ${ch.nameEn || ''} ${br?.leaderZh || ''} ${br?.leaderEn || ''} ${ch.routeSummaryZh} ${ch.routeSummaryEn || ''}`.toLowerCase();
-      return tag.includes(q);
-    });
+);
+
+// 左栏章节列表按 道馆 / 联盟 / 终局 分组
+const chapterGroups = computed(() => {
+  const groups = [
+    { key: 'gym', label: t('道馆', 'Gyms'), items: [] as typeof regionChapters.value },
+    { key: 'league', label: t('联盟', 'League'), items: [] as typeof regionChapters.value },
+    { key: 'post', label: t('终局', 'Post-League'), items: [] as typeof regionChapters.value }
+  ];
+  for (const item of regionChapters.value) {
+    const g = item.ch.isPostLeague ? groups[2] : item.ch.isLeague ? groups[1] : groups[0];
+    g.items.push(item);
+  }
+  return groups.filter((g) => g.items.length);
 });
 
 watch(
@@ -286,19 +293,22 @@ const currentItem = computed(() => {
   return { ch, br: getChapterBranch(ch) };
 });
 
-const currentChapterIndex = computed(() => {
-  if (!currentItem.value) return -1;
-  return regionChapters.value.findIndex((x) => x.ch.chapterNo === currentItem.value!.ch.chapterNo);
-});
+// 只滚动章节列表容器，让当前章节可见（不滚动页面）
+function revealActiveChapter() {
+  const list = chapterListEl.value;
+  const item = list?.querySelector<HTMLElement>('.pc-ch-row.active');
+  if (!list || !item) return;
+  const box = list.getBoundingClientRect();
+  const rect = item.getBoundingClientRect();
+  const stickyHead = item.closest('.pc-ch-group')?.querySelector<HTMLElement>('.pc-ch-group-head');
+  const headH = !isNarrow.value && stickyHead ? stickyHead.offsetHeight : 0;
+  if (rect.top < box.top + headH) list.scrollTop += rect.top - box.top - headH - 6;
+  else if (rect.bottom > box.bottom) list.scrollTop += rect.bottom - box.bottom + 6;
+  if (rect.left < box.left) list.scrollLeft += rect.left - box.left - 8;
+  else if (rect.right > box.right) list.scrollLeft += rect.right - box.right + 8;
+}
 
-const prevChapter = computed(() =>
-  currentChapterIndex.value > 0 ? regionChapters.value[currentChapterIndex.value - 1] : null
-);
-const nextChapter = computed(() =>
-  currentChapterIndex.value >= 0 && currentChapterIndex.value < regionChapters.value.length - 1
-    ? regionChapters.value[currentChapterIndex.value + 1]
-    : null
-);
+watch([selectedChapterNo, activeRegion, isNarrow], () => nextTick(revealActiveChapter));
 
 const showLeaderSuffix = computed(() => {
   const ch = currentItem.value?.ch;
@@ -317,32 +327,7 @@ const leagueDefaultTeam = computed<TeamEntry | null>(() =>
 const allTeams = computed<TeamEntry[]>(() => {
   const raw = rawTeams.value;
   if (!onlyEasyObtain.value) return raw;
-  const filtered = raw.filter((t) => !t.hasSeasonOrWeather).map((t) => ({ ...t }));
-  let curRank = 1;
-  for (let i = 0; i < filtered.length; i++) {
-    if (i > 0) {
-      const prev = filtered[i - 1];
-      const cur = filtered[i];
-      const sameTier = (prev.winRate >= 80) === (cur.winRate >= 80);
-      const isTied =
-        sameTier &&
-        (prev.winRate >= 80
-          ? prev.totalXp === cur.totalXp
-          : prev.winRate === cur.winRate && prev.totalXp === cur.totalXp);
-      if (!isTied) curRank = i + 1;
-    }
-    filtered[i].displayRank = curRank;
-    filtered[i].isTied = false;
-  }
-  const rankCounts = new Map<number, number>();
-  for (const t of filtered) {
-    const r = t.displayRank ?? t.rank;
-    rankCounts.set(r, (rankCounts.get(r) || 0) + 1);
-  }
-  for (const t of filtered) {
-    t.isTied = (rankCounts.get(t.displayRank ?? t.rank) || 0) > 1;
-  }
-  return filtered;
+  return raw.filter((t) => !t.hasSeasonOrWeather);
 });
 
 watch(
@@ -363,9 +348,19 @@ const activeTeam = computed<TeamEntry | null>(() => {
   return allTeams.value.find((t) => t.rank === activeTeamRank.value) || allTeams.value[0];
 });
 
-const currentBranchSummary = computed<BranchSummary | null>(() => {
-  return currentRegionMeta.value?.branchSummary?.[currentBranchKey.value] || null;
+// 合并后的配队列表：联盟默认（选中键 0）置顶，其余按显示顺序编号 #1 #2 …
+const displayTeams = computed(() => {
+  const list: { tm: TeamEntry; selKey: number; isDefault: boolean; label: string }[] = [];
+  if (leagueDefaultTeam.value) {
+    list.push({ tm: leagueDefaultTeam.value, selKey: 0, isDefault: true, label: rankLabel(leagueDefaultTeam.value) });
+  }
+  allTeams.value.forEach((tm, i) => list.push({ tm, selKey: tm.rank, isDefault: false, label: `#${i + 1}` }));
+  return list;
 });
+
+function selectTeam(selKey: number) {
+  activeTeamRank.value = selKey;
+}
 
 const fossilContext = computed(() => {
   const rm = currentRegionMeta.value;
@@ -430,13 +425,6 @@ function getTypeLabel(typeKey: string) {
 
 function spriteUrl(dexId: number) {
   return `${import.meta.env.BASE_URL}sprites/pokemon/${dexId}.png`;
-}
-
-function formatXp(xp?: number) {
-  if (xp == null) return '-';
-  if (xp >= 1_000_000) return `${(xp / 1_000_000).toFixed(2)}M XP`;
-  if (xp >= 10_000) return `${(xp / 1_000).toFixed(1)}k XP`;
-  return `${xp.toLocaleString()} XP`;
 }
 
 function memberLevel(t: TeamEntry, idx: number) {
@@ -525,21 +513,22 @@ function buddyPlanForTeam(tm: TeamEntry) {
 
 const activeBuddyPlan = computed(() => (activeTeam.value ? buddyPlanForTeam(activeTeam.value) : { ranks: [], tips: [] }));
 
-function levelRangeText(tm: TeamEntry) {
-  if (!tm.levels?.length) return `Lv.${tm.level}`;
-  const lo = Math.min(...tm.levels);
-  const hi = Math.max(...tm.levels);
-  return lo === hi ? tf('全员 Lv.{lv}', 'All Lv.{lv}', { lv: hi }) : `Lv.${lo}~${hi}`;
+function rankLabel(tm: TeamEntry) {
+  return tf('联盟连打默认（全 {n} 章同队）', 'League Default ({n}-ch. no-swap)', {
+    n: tm.leagueChapterCount || 5
+  });
 }
 
-function rankLabel(tm: TeamEntry) {
-  if (tm.isLeagueDefault) {
-    return tf('联盟连打默认（全 {n} 章同队）', 'League Default ({n}-ch. no-swap)', {
-      n: tm.leagueChapterCount || 5
-    });
-  }
-  const r = tm.displayRank ?? tm.rank;
-  return tm.isTied ? tf('并列 #{r}', 'Tied #{r}', { r }) : `#${r}`;
+// 队伍头部的短标签：随时可抓 / 限时 N 只 / 限制 N 只，完整清单放 title
+function restrictShortText(tm: TeamEntry) {
+  if (tm.isEasyObtain) return t('随时可抓', 'Anytime');
+  const n = teamRestrictedTags(tm).length;
+  if (!n) return '';
+  return tm.hasSeasonOrWeather ? tf('限时 {n} 只', '{n} timed', { n }) : tf('限制 {n} 只', '{n} restricted', { n });
+}
+
+function restrictFullText(tm: TeamEntry) {
+  return teamRestrictedTags(tm).join(isEn.value ? ', ' : '、');
 }
 
 function selectChapter(chapterNo: number) {
@@ -552,10 +541,6 @@ function selectStarter(starterId: number) {
 
 function selectFossil(item: string) {
   selectedFossils.value = { ...selectedFossils.value, [activeRegion.value]: item };
-}
-
-function clearSearch() {
-  searchQuery.value = '';
 }
 
 function slotBadgeText(tm: TeamEntry, idx: number, isPostLeague: boolean) {
@@ -631,560 +616,626 @@ async function copyTeam(label: string, t: TeamEntry) {
 
 <template>
   <div class="chap-wrap">
-    <!-- 1. 开荒配置（独立面板，默认展开，可随时收起） -->
-    <div v-if="currentRegionMeta" class="pc-panel">
-      <div class="config-block">
-        <div class="config-head">
-          <div class="config-summary-line">
-            <span class="config-region-title">
-              {{ tf('{reg}开荒配置', '{reg} Progression Setup', { reg: regionName(activeRegion) }) }}
-            </span>
-            <span v-if="!configOpen && currentStarterObj" class="config-compact-pills">
-              <span class="config-mini-pill">
-                <img :src="spriteUrl(currentStarterObj.id)" :alt="monName(currentStarterObj.id)" width="22" height="22" class="config-mini-spr" />
-                <span>{{ monName(currentStarterObj.id) }}</span>
-              </span>
-              <span v-if="currentFossilObj" class="config-mini-pill">
-                <img :src="spriteUrl(currentFossilObj.finalId)" :alt="monName(currentFossilObj.finalId)" width="22" height="22" class="config-mini-spr" />
-                <span>{{ trTerm(currentFossilObj.itemZh) }}</span>
-              </span>
-              <span class="config-mini-pill" :class="{ 'is-on': allowHardMons }">
-                {{ t('高门槛', 'High-Barrier') }}: {{ allowHardMons ? t('开', 'On') : t('关', 'Off') }}
-              </span>
-            </span>
-          </div>
+    <div class="pc-layout">
+      <!-- 左栏：开荒配置摘要 + 当前地区章节列表（移动端为摘要 + 横向章节条） -->
+      <aside class="pc-panel pc-side" :aria-label="tf('{reg}章节', '{reg} Chapters', { reg: regionName(activeRegion) })">
+        <div v-if="currentRegionMeta" class="pc-config-summary">
+          <img
+            v-if="currentStarterObj"
+            :src="spriteUrl(currentStarterObj.id)"
+            alt=""
+            width="22"
+            height="22"
+            class="pc-config-spr"
+          />
+          <span
+            class="pc-config-text"
+            :title="[
+              currentStarterObj ? monName(currentStarterObj.id) : '',
+              currentFossilObj ? trTerm(currentFossilObj.itemZh) : '',
+              `${t('高门槛', 'High-Barrier')} ${allowHardMons ? t('开', 'On') : t('关', 'Off')}`
+            ].filter(Boolean).join(' · ')"
+          >
+            <template v-if="currentStarterObj">{{ monName(currentStarterObj.id) }}</template>
+            <template v-if="currentFossilObj"> · {{ trTerm(currentFossilObj.itemZh) }}</template>
+            · <span :class="{ 'pc-config-on': allowHardMons }">{{ t('高门槛', 'High-Barrier') }}{{ allowHardMons ? t('开', ' On') : t('关', ' Off') }}</span>
+          </span>
           <button
             type="button"
-            class="pc-btn pc-btn-sm"
+            class="pc-btn pc-btn-sm pc-config-edit"
             :aria-expanded="configOpen"
+            aria-controls="pc-config-editor"
             @click="configOpen = !configOpen"
           >
-            {{ configOpen ? t('收起配置', 'Done') : t('修改配置', 'Edit Setup') }}
+            {{ configOpen ? t('收起', 'Close') : t('修改', 'Edit') }}
           </button>
         </div>
 
-        <div
-          v-if="configOpen"
-          class="route-picker"
-          :class="{
-            'no-fossil': !currentRegionMeta.fossil,
-            'has-4-starters': currentRegionMeta.starters.length >= 4
-          }"
-        >
-          <div class="picker-group">
-            <div class="picker-label">
-              {{ t('初始御三家', 'Starter Choice') }}<template v-if="currentRegionMeta.starters.length >= 4">{{ t('（含 Esc 隐藏皮卡丘）', ' (incl. Esc Pikachu)') }}</template>
-            </div>
-            <div class="starter-cards-3" :class="{ 'is-4': currentRegionMeta.starters.length >= 4 }">
-              <button
-                v-for="st in currentRegionMeta.starters"
-                :key="st.id"
-                type="button"
-                class="choice-card"
-                :class="{ active: currentStarterId === st.id }"
-                :title="st.noteZh ? t('选御三家界面按 Esc 键触发隐藏领取', 'Press Esc on starter selection to unlock') : monName(st.id)"
-                @click="selectStarter(st.id)"
-              >
-                <img :src="spriteUrl(st.id)" :alt="monName(st.id)" width="40" height="40" class="choice-sprite" loading="lazy" />
-                <div class="choice-info">
-                  <div class="choice-name">{{ monName(st.id) }}</div>
-                  <div class="choice-sub">
-                    <span
-                      v-for="tp in st.types"
-                      :key="tp"
-                      class="pc-type-pill"
-                      :data-type="tp"
-                      :style="{ backgroundColor: getTypeColor(tp), color: getTypeTextColor(tp) }"
-                    >
-                      {{ getTypeLabel(tp) }}
-                    </span>
-                  </div>
-                  <span v-if="st.noteZh" class="choice-note">{{ t(st.noteZh, 'Press Esc') }}</span>
-                </div>
-              </button>
-            </div>
-          </div>
+        <!-- 移动端：配置编辑器传送到此处（摘要正下方） -->
+        <div v-show="isNarrow && configOpen" id="pc-config-slot-narrow" />
 
-          <div v-if="currentRegionMeta.fossil" class="picker-group">
-            <div class="picker-label">
-              {{
-                tf('本区化石（Ch.{c} {loc}', 'Region Fossil (Ch.{c} {loc}', {
-                  c: currentRegionMeta.fossil.chapterNo,
-                  loc: trTerm(currentRegionMeta.fossil.locationZh)
-                })
-              }}<template v-if="currentRegionMeta.fossil.reviveChapterNo">{{
-                tf(' · Ch.{c} {loc}复活', ' · Revive Ch.{c} {loc}', {
-                  c: currentRegionMeta.fossil.reviveChapterNo,
-                  loc: trTerm(currentRegionMeta.fossil.reviveLocationZh || '')
-                })
-              }}</template>{{ t('）', ')') }}
-            </div>
-            <div class="fossil-cards-2">
-              <button
-                v-for="fc in currentRegionMeta.fossil.choices"
-                :key="fc.item"
-                type="button"
-                class="choice-card"
-                :class="{ active: currentFossilItem === fc.item }"
-                @click="selectFossil(fc.item)"
-              >
-                <img :src="spriteUrl(fc.finalId)" :alt="monName(fc.finalId)" width="40" height="40" class="choice-sprite" loading="lazy" />
-                <div class="choice-info">
-                  <div class="choice-name">{{ trTerm(fc.itemZh) }} → {{ monName(fc.finalId) }}</div>
-                  <div class="pc-meta fossil-stats-line">
-                    <template v-if="currentRegionMeta.branchSummary?.[makeBranchKey(currentStarterId, fc.item)]">
-                      <span class="fossil-stat-pair">
-                        {{ t('联盟 Lv.100', 'League Lv.100') }}
-                        <strong>{{ currentRegionMeta.branchSummary[makeBranchKey(currentStarterId, fc.item)].leagueLv100WinRate }}%</strong>
-                      </span>
-                    </template>
-                  </div>
-                </div>
-              </button>
-            </div>
-          </div>
-
-          <div class="picker-group">
-            <div class="picker-label">{{ t('高门槛获取开关', 'High-Barrier Pool') }}</div>
-            <label class="hard-toggle" :class="{ on: allowHardMons }">
-              <input v-model="allowHardMons" type="checkbox" class="hard-checkbox" />
-              <span class="toggle-track"><span class="toggle-thumb" /></span>
-              <span class="toggle-body">
-                <span class="toggle-title">
-                  {{
-                    allowHardMons
-                      ? t('已启用（含联系绳 / 地下道具 / 游戏城 / 交换）', 'Enabled (Link Cord / Underground / Casino / Trade)')
-                      : t('已停用（仅野生 / 赠送 / 游戏币商店）', 'Disabled (Wild / Gift / Gold Shop only)')
-                  }}
-                </span>
-              </span>
-            </label>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 2. 地图/章节选择面板（独立边框，位于开荒配置下方） -->
-    <div class="pc-panel chapter-picker-panel">
-      <div class="chapter-panel-head">
-        <div class="chapter-panel-title-wrap">
-          <span class="chapter-panel-title">{{ tf('{reg}章节地图', '{reg} Chapters', { reg: regionName(activeRegion) }) }}</span>
-          <span class="pc-meta">{{ tf('共 {n} 章', '{n} chapters', { n: regionCounts[activeRegion] || 0 }) }}</span>
-          <span v-if="currentItem && !chapterListOpen" class="chapter-current-chip">
-            <span
-              class="cp-dot"
-              :style="{ backgroundColor: getTypeColor(currentItem.br?.leaderType || '') }"
-            />
-            <strong>Ch.{{ currentItem.ch.chapterNo }} {{ chName(currentItem.ch) }}</strong>
-            <span class="pc-meta">
-              <template v-if="showLeaderSuffix">{{ chLeader(currentItem.br) }} · </template>
-              {{ t('上限', 'Cap') }} Lv.{{ currentItem.br?.chapterCap ?? currentItem.ch.chapterCap ?? 100 }}
-            </span>
-          </span>
-        </div>
-
-        <div class="picker-actions">
-          <input
-            v-model="searchQuery"
-            class="pc-input picker-search"
-            type="search"
-            :placeholder="t('搜索章号 / 道馆 / 馆主', 'Search chapter / gym / leader')"
-            :aria-label="t('搜索章号、道馆或馆主', 'Search chapter, gym, or leader')"
-          />
-          <button v-if="searchQuery" type="button" class="pc-btn pc-btn-sm" @click="clearSearch">
-            {{ t('清空', 'Clear') }}
-          </button>
-          <div class="chapter-nav-btns">
-            <button
-              type="button"
-              class="pc-btn"
-              :disabled="!prevChapter"
-              @click="prevChapter && (selectedChapterNo = prevChapter.ch.chapterNo)"
-            >
-              {{ t('← 上一章', '← Prev') }}
-            </button>
-            <button
-              type="button"
-              class="pc-btn"
-              :disabled="!nextChapter"
-              @click="nextChapter && (selectedChapterNo = nextChapter.ch.chapterNo)"
-            >
-              {{ t('下一章 →', 'Next →') }}
-            </button>
-          </div>
-          <button
-            type="button"
-            class="pc-btn"
-            :aria-expanded="chapterListOpen"
-            @click="chapterListOpen = !chapterListOpen"
-          >
-            {{ chapterListOpen ? t('收起地图', 'Hide Map') : t('展开地图', 'Show Map') }}
-          </button>
-        </div>
-      </div>
-
-      <!-- 展开后的大卡片章节网格 -->
-      <div v-if="chapterListOpen" class="chapter-grid-wrap">
-        <div v-if="!regionChapters.length" class="pc-empty">
-          {{ t('没有匹配的章节。清空搜索词后可查看当前地区全部章节。', 'No matching chapters. Clear search to view all chapters in this region.') }}
-        </div>
-        <div v-else class="chapter-grid" role="listbox" :aria-label="t('章节地图列表', 'Chapter list')">
-          <button
-            v-for="{ ch, br } in regionChapters"
-            :key="ch.chapterNo"
-            type="button"
-            role="option"
-            :aria-selected="currentItem?.ch.chapterNo === ch.chapterNo"
-            :title="chRoute(ch) || chName(ch)"
-            class="chapter-card"
-            :class="{
-              active: currentItem?.ch.chapterNo === ch.chapterNo,
-              league: ch.isLeague,
-              'post-league': ch.isPostLeague
-            }"
-            @click="selectChapter(ch.chapterNo)"
-          >
-            <div class="cc-top">
-              <span class="cc-top-left">
-                <span class="cp-dot" :style="{ backgroundColor: getTypeColor(br?.leaderType || '') }" />
-                <span class="cc-no">Ch.{{ ch.chapterNo }}</span>
-                <span v-if="ch.isLeague" class="pc-badge pc-badge-purple cc-tag">{{ t('联盟', 'League') }}</span>
-                <span v-else-if="ch.isPostLeague" class="pc-badge pc-badge-warn cc-tag">{{ t('终局', 'Post') }}</span>
-              </span>
-              <span class="cc-cap">Lv.{{ br?.chapterCap ?? ch.chapterCap ?? 100 }}</span>
-            </div>
-            <div class="cc-name">{{ chName(ch) }}</div>
-            <div class="cc-sub">
-              {{ chLeader(br) || t('首领战', 'Boss') }}<template v-if="br?.leaderType"> · {{ getTypeLabel(br.leaderType) }}</template>
-            </div>
-          </button>
-        </div>
-      </div>
-      <!-- 收起地图时的单行横向快捷章节条 -->
-      <div v-else-if="regionChapters.length" class="chapter-quick-strip" role="listbox" :aria-label="t('章节快捷切换条', 'Quick chapter strip')">
-        <button
-          v-for="{ ch, br } in regionChapters"
-          :key="`qs-${ch.chapterNo}`"
-          type="button"
-          role="option"
-          :aria-selected="currentItem?.ch.chapterNo === ch.chapterNo"
-          class="chapter-strip-pill"
-          :class="{ active: currentItem?.ch.chapterNo === ch.chapterNo }"
-          @click="selectChapter(ch.chapterNo)"
-        >
-          <span class="cp-dot" :style="{ backgroundColor: getTypeColor(br?.leaderType || '') }" />
-          <span class="csp-no">Ch.{{ ch.chapterNo }}</span>
-          <span class="csp-name">{{ chName(ch) }}</span>
-        </button>
-      </div>
-    </div>
-    <div v-if="currentItem && currentItem.br" class="pc-panel">
-      <div class="pc-hero-banner">
-        <div class="hero-left">
-          <div class="pc-meta">
-            {{ regionName(currentItem.ch.region) }} · {{ tf('第 {n} 章', 'Chapter {n}', { n: currentItem.ch.chapterNo }) }}
-            <template v-if="currentItem.ch.isLeague"> · {{ t('联盟不切队', 'No-Swap League') }}</template>
-            <template v-else-if="currentItem.ch.isPostLeague"> · {{ t('联盟后终局章（跨区合池）', 'Post-League (Cross-Region Pool)') }}</template>
-          </div>
-          <h2 class="hero-title">
-            {{ chName(currentItem.ch) }}
-            <span v-if="showLeaderSuffix" class="hero-leader">
-              · {{ chLeader(currentItem.br) }}
-            </span>
-          </h2>
-          <div class="hero-route">{{ chRoute(currentItem.ch) }}</div>
-
-          <div v-if="currentItem.br.weaknesses?.length" class="weakness-row">
-            <span class="pc-meta">{{ t('敌方弱点：', 'Weaknesses: ') }}</span>
-            <span
-              v-for="w in currentItem.br.weaknesses"
-              :key="w.type"
-              class="pc-type-pill"
-              :data-type="w.type"
-              :style="{ backgroundColor: getTypeColor(w.type), color: getTypeTextColor(w.type) }"
-            >
-              {{ getTypeLabel(w.type) }} {{ w.weakCount }}/{{ currentItem.br.enemyTeam.length }}
-            </span>
-          </div>
-        </div>
-
-        <div class="pc-kpi-row">
-          <div class="pc-kpi">
-            <div class="pc-kpi-label">{{ t('等级上限', 'Level Cap') }}</div>
-            <div class="pc-kpi-val">Lv.{{ currentItem.br.chapterCap ?? currentItem.ch.chapterCap ?? 100 }}</div>
-          </div>
-          <div class="pc-kpi">
-            <div class="pc-kpi-label">{{ t('方案总经验', 'Total Exp') }}</div>
-            <div class="pc-kpi-val" :title="activeTeam?.totalXp?.toLocaleString()">
-              {{ formatXp(activeTeam?.totalXp) }}
-            </div>
-          </div>
-          <div class="pc-kpi">
-            <div class="pc-kpi-label">{{ t('完整通关率', 'Win Rate') }}</div>
-            <div class="pc-kpi-val" :class="(activeTeam?.winRate ?? 0) >= 80 ? 'ok' : 'warn'">
-              {{ activeTeam ? `${activeTeam.winRate}%` : '-' }}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 精简化石分支条 -->
-      <div v-if="fossilContext?.shouldShowBanner && !currentItem.ch.isPostLeague" class="fossil-note">
-        <span class="fossil-note-text">
-          {{
-            tf('化石分支：{item} → {mon}', 'Fossil: {item} → {mon}', {
-              item: trTerm(fossilContext.curChoice.itemZh),
-              mon: monName(fossilContext.curChoice.finalId)
-            })
-          }}<template v-if="fossilContext.isBeforeFossilChapter">
-            {{
-              tf('（Ch.{ch} 二选一', ' (Ch.{ch} pick', { ch: fossilContext.fossil.chapterNo })
-            }}<template v-if="fossilContext.fossil.reviveChapterNo">{{
-              tf(' / Ch.{ch} 复活', ' / Ch.{ch} revive', { ch: fossilContext.fossil.reviveChapterNo })
-            }}</template>{{ t('）', ')') }}
-          </template>
-          <template v-else-if="fossilContext.inActiveTeam">
-            {{ t('（当前阵容含此化石）', ' (in current team)') }}
-          </template>
-        </span>
-        <button
-          v-if="fossilContext.altChoice"
-          type="button"
-          class="pc-btn pc-btn-sm"
-          @click="selectFossil(fossilContext.altChoice.item)"
-        >
-          {{ tf('改用{item}', 'Switch to {item}', { item: trTerm(fossilContext.altChoice.itemZh) }) }}
-        </button>
-      </div>
-
-      <!-- 当前选中方案 6 槽大卡 -->
-      <div v-if="activeTeam" class="pc-section-box">
-        <div class="pc-section-title">
-          <div class="section-title-left">
-            <span class="team-heading">
-              {{ rankLabel(activeTeam) }} ({{ levelRangeText(activeTeam) }})
-            </span>
-            <span v-if="activeTeam.diff && !currentItem.ch.isPostLeague" class="pc-meta">
-              {{ diffSummaryText(activeTeam.diff, currentItem.ch.isLeague, activeTeam.isLeagueDefault) }}
-            </span>
-            <span
-              class="buddy-legend-chip"
-              :title="t('优先把 ♥伙伴① 设为伙伴', 'Set ♥ Buddy ① first')"
-            >
-              {{ t('♥ 伙伴顺位 ①→⑥', '♥ Buddy Priority ①→⑥') }}
-            </span>
-          </div>
-          <button
-            type="button"
-            class="pc-btn pc-btn-sm"
-            @click="copyTeam(`ch-${currentItem.ch.chapterNo}-${activeTeam.rank}`, activeTeam)"
-          >
-            {{ copiedKey === `ch-${currentItem.ch.chapterNo}-${activeTeam.rank}` ? t('已复制', 'Copied') : t('复制阵容', 'Copy Team') }}
-          </button>
-        </div>
-
-        <div class="pc-team-grid-6">
-          <PokemonSlot
-            v-for="(pid, idx) in activeTeam.ids"
-            :key="`${currentItem.ch.chapterNo}-${currentBranchKey}-${activeTeam.rank}-${pid}-${idx}`"
-            :id="pid"
-            :name="monName(pid)"
-            :slot-no="idx + 1"
-            :badge-text="slotBadgeText(activeTeam, idx, currentItem.ch.isPostLeague)"
-            :badge-tone="slotBadgeTone(activeTeam.diff?.s?.[idx])"
-            :sub-text="monSource(activeTeam, idx)"
-            :highlight="activeTeam.diff?.s?.[idx] === 'starter' || activeTeam.diff?.s?.[idx] === 'starter-evolved'"
-            :buddy-rank="activeBuddyPlan.ranks[idx]"
-            :buddy-tip="activeBuddyPlan.tips[idx]"
-            :show-buddy-skip="true"
-            variant="card"
-          />
-        </div>
-      </div>
-
-      <!-- 本阶段配队 Top 10 -->
-      <div v-if="rawTeams.length || leagueDefaultTeam" class="pc-section-box">
-        <div class="pc-section-title">
-          <div class="section-title-left">
-            <span>{{ tf('本阶段配队 Top {n}', 'Top {n} Teams', { n: rawTeams.length }) }}</span>
-            <span v-if="leagueDefaultTeam" class="pc-meta">
-              {{
-                tf('默认全 {n} 章同队，单章可任选', 'Default {n}-ch. no-swap team; single-chapter options below', {
-                  n: leagueDefaultTeam.leagueChapterCount || 5
-                })
-              }}
-            </span>
-            <span v-if="onlyEasyObtain" class="pc-meta">{{ tf('已筛出 {n} 套', '{n} shown', { n: allTeams.length }) }}</span>
-          </div>
-
-          <div class="schemes-controls">
-            <label class="ease-filter">
-              <input v-model="onlyEasyObtain" type="checkbox" />
-              <span>{{ t('仅无季节/天气限制', 'No season/weather lock') }}</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- 联盟连打默认置顶行 -->
-        <div
-          v-if="leagueDefaultTeam"
-          class="scheme-row league-default-row"
-          :class="{ active: activeTeamRank === 0 }"
-          role="button"
-          tabindex="0"
-          @click="activeTeamRank = 0"
-          @keydown.enter="activeTeamRank = 0"
-          @keydown.space.prevent="activeTeamRank = 0"
-        >
-          <div class="scheme-head">
-            <div class="scheme-meta">
-              <span class="pc-badge pc-badge-purple">{{ rankLabel(leagueDefaultTeam) }}</span>
-              <span class="pc-badge" :class="leagueDefaultTeam.winRate >= 80 ? 'pc-badge-ok' : 'pc-badge-warn'">
-                {{ tf('通关率 {r}%', 'Win {r}%', { r: leagueDefaultTeam.winRate }) }}
-              </span>
-              <span class="pc-meta" :title="`${leagueDefaultTeam.totalXp?.toLocaleString()} XP`">
-                {{ formatXp(leagueDefaultTeam.totalXp) }} · {{ tf('{n} 回合', '{n} turns', { n: leagueDefaultTeam.avgTurns }) }}
-                <template v-if="leagueDefaultTeam.diff && !leagueDefaultTeam.diff.f">
-                  · {{ leagueDefaultTeam.diff.c === 0 ? t('0 换人', '0 swaps') : tf('换 {c} 只', '{c} swaps', { c: leagueDefaultTeam.diff.c }) }}
-                </template>
-              </span>
-              <span v-if="leagueDefaultTeam.isEasyObtain" class="pc-tag">{{ t('随时可抓', 'Anytime') }}</span>
-              <span
-                v-else-if="teamRestrictedTags(leagueDefaultTeam).length"
-                class="pc-tag"
-                :title="teamRestrictedTags(leagueDefaultTeam).join(isEn ? ', ' : '、')"
-              >
-                {{
-                  leagueDefaultTeam.hasSeasonOrWeather
-                    ? `${t('限时：', 'Timed: ')}${teamRestrictedTags(leagueDefaultTeam).join(isEn ? ', ' : '、')}`
-                    : teamRestrictedTags(leagueDefaultTeam).join(isEn ? ', ' : '、')
-                }}
-              </span>
-            </div>
-            <button
-              type="button"
-              class="pc-btn pc-btn-sm"
-              @click.stop="copyTeam(`league-default-${currentItem.ch.chapterNo}`, leagueDefaultTeam)"
-            >
-              {{ copiedKey === `league-default-${currentItem.ch.chapterNo}` ? t('已复制', 'Copied') : t('复制', 'Copy') }}
-            </button>
-          </div>
-
-          <TeamAvatarStrip
-            :ids="leagueDefaultTeam.ids"
-            :names="leagueDefaultTeam.ids.map((id) => monName(id))"
-            :captions="leagueDefaultTeam.ids.map((_, i) => `Lv.${memberLevel(leagueDefaultTeam!, i)}`)"
-            :highlights="leagueDefaultTeam.ids.map((_, i) => leagueDefaultTeam!.diff?.s?.[i] === 'new')"
-            :buddy-ranks="buddyPlanForTeam(leagueDefaultTeam).ranks"
-            :buddy-tips="buddyPlanForTeam(leagueDefaultTeam).tips"
-            show-order
-            size="md"
-          />
-        </div>
-
-        <div v-if="!allTeams.length" class="empty-schemes">
-          <span>{{ tf('当前 {n} 套单章方案均含季节或天气限定宝可梦。', 'All {n} chapter teams use seasonal or weather-locked Pokémon.', { n: rawTeams.length }) }}</span>
-          <button type="button" class="pc-btn pc-btn-sm" @click="onlyEasyObtain = false">
-            {{ t('显示全部方案', 'Show All Teams') }}
-          </button>
-        </div>
-
-        <div v-else class="schemes-list">
+        <div ref="chapterListEl" class="pc-ch-list">
           <div
-            v-for="tm in allTeams"
-            :key="tm.rank"
-            class="scheme-row"
-            :class="{ active: activeTeamRank === tm.rank }"
-            role="button"
-            tabindex="0"
-            @click="activeTeamRank = tm.rank"
-            @keydown.enter="activeTeamRank = tm.rank"
-            @keydown.space.prevent="activeTeamRank = tm.rank"
+            v-for="g in chapterGroups"
+            :key="g.key"
+            class="pc-ch-group"
+            role="group"
+            :aria-label="g.label"
           >
-            <div class="scheme-head">
-              <div class="scheme-meta">
-                <span class="scheme-rank">{{ rankLabel(tm) }}</span>
-                <span class="pc-badge" :class="tm.winRate >= 80 ? 'pc-badge-ok' : 'pc-badge-warn'">
-                  {{ tf('通关率 {r}%', 'Win {r}%', { r: tm.winRate }) }}
-                </span>
-                <span class="pc-meta" :title="`${tm.totalXp?.toLocaleString()} XP`">
-                  {{ formatXp(tm.totalXp) }} · {{ tf('{n} 回合', '{n} turns', { n: tm.avgTurns }) }}
-                  <template v-if="tm.diff && !tm.diff.f && !currentItem.ch.isPostLeague">
-                    · {{ tm.diff.c === 0 ? t('0 换人', '0 swaps') : tf('换 {c} 只', '{c} swaps', { c: tm.diff.c }) }}
-                  </template>
-                </span>
-                <span v-if="tm.isEasyObtain" class="pc-tag">{{ t('随时可抓', 'Anytime') }}</span>
-                <span
-                  v-else-if="teamRestrictedTags(tm).length"
-                  class="pc-tag"
-                  :title="teamRestrictedTags(tm).join(isEn ? ', ' : '、')"
-                >
-                  {{
-                    tm.hasSeasonOrWeather
-                      ? `${t('限时：', 'Timed: ')}${teamRestrictedTags(tm).join(isEn ? ', ' : '、')}`
-                      : teamRestrictedTags(tm).join(isEn ? ', ' : '、')
-                  }}
-                </span>
+            <div class="pc-ch-group-head" aria-hidden="true">{{ g.label }}</div>
+            <button
+              v-for="{ ch, br } in g.items"
+              :key="ch.chapterNo"
+              type="button"
+              class="pc-ch-row"
+              :class="{ active: currentItem?.ch.chapterNo === ch.chapterNo }"
+              :aria-current="currentItem?.ch.chapterNo === ch.chapterNo ? 'true' : undefined"
+              :title="chRoute(ch) || chName(ch)"
+              @click="selectChapter(ch.chapterNo)"
+            >
+              <span class="cp-dot" :style="{ backgroundColor: getTypeColor(br?.leaderType || '') }" />
+              <span class="pc-ch-no">Ch.{{ ch.chapterNo }}</span>
+              <span class="pc-ch-name">{{ chName(ch) }}</span>
+              <span class="pc-ch-cap">Lv.{{ br?.chapterCap ?? ch.chapterCap ?? 100 }}</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 右栏：配置编辑器（展开时）、章节头、配队列表 -->
+      <section class="pc-main">
+        <Teleport v-if="configOpen && currentRegionMeta" defer to="#pc-config-slot-narrow" :disabled="!isNarrow">
+          <div id="pc-config-editor" class="pc-config-editor" :class="{ 'pc-panel': !isNarrow }">
+            <div class="config-editor-head">
+              <span class="config-region-title">
+                {{ tf('{reg}开荒配置', '{reg} Progression Setup', { reg: regionName(activeRegion) }) }}
+              </span>
+              <button type="button" class="pc-btn pc-btn-sm" @click="configOpen = false">
+                {{ t('完成', 'Done') }}
+              </button>
+            </div>
+
+            <div
+              class="route-picker"
+              :class="{
+                'no-fossil': !currentRegionMeta.fossil,
+                'has-4-starters': currentRegionMeta.starters.length >= 4
+              }"
+            >
+              <div class="picker-group">
+                <div class="picker-label">
+                  {{ t('初始御三家', 'Starter Choice') }}<template v-if="currentRegionMeta.starters.length >= 4">{{ t('（含 Esc 隐藏皮卡丘）', ' (incl. Esc Pikachu)') }}</template>
+                </div>
+                <div class="starter-cards-3" :class="{ 'is-4': currentRegionMeta.starters.length >= 4 }">
+                  <button
+                    v-for="st in currentRegionMeta.starters"
+                    :key="st.id"
+                    type="button"
+                    class="choice-card"
+                    :class="{ active: currentStarterId === st.id }"
+                    :aria-pressed="currentStarterId === st.id"
+                    :title="st.noteZh ? t('选御三家界面按 Esc 键触发隐藏领取', 'Press Esc on starter selection to unlock') : monName(st.id)"
+                    @click="selectStarter(st.id)"
+                  >
+                    <img :src="spriteUrl(st.id)" :alt="monName(st.id)" width="40" height="40" class="choice-sprite" loading="lazy" />
+                    <div class="choice-info">
+                      <div class="choice-name">{{ monName(st.id) }}</div>
+                      <div class="choice-sub">
+                        <span
+                          v-for="tp in st.types"
+                          :key="tp"
+                          class="pc-type-pill"
+                          :data-type="tp"
+                          :style="{ backgroundColor: getTypeColor(tp), color: getTypeTextColor(tp) }"
+                        >
+                          {{ getTypeLabel(tp) }}
+                        </span>
+                      </div>
+                      <span v-if="st.noteZh" class="choice-note">{{ t(st.noteZh, 'Press Esc') }}</span>
+                    </div>
+                  </button>
+                </div>
               </div>
+
+              <div v-if="currentRegionMeta.fossil" class="picker-group">
+                <div class="picker-label">
+                  {{
+                    tf('本区化石（Ch.{c} {loc}', 'Region Fossil (Ch.{c} {loc}', {
+                      c: currentRegionMeta.fossil.chapterNo,
+                      loc: trTerm(currentRegionMeta.fossil.locationZh)
+                    })
+                  }}<template v-if="currentRegionMeta.fossil.reviveChapterNo">{{
+                    tf(' · Ch.{c} {loc}复活', ' · Revive Ch.{c} {loc}', {
+                      c: currentRegionMeta.fossil.reviveChapterNo,
+                      loc: trTerm(currentRegionMeta.fossil.reviveLocationZh || '')
+                    })
+                  }}</template>{{ t('）', ')') }}
+                </div>
+                <div class="fossil-cards-2">
+                  <button
+                    v-for="fc in currentRegionMeta.fossil.choices"
+                    :key="fc.item"
+                    type="button"
+                    class="choice-card"
+                    :class="{ active: currentFossilItem === fc.item }"
+                    :aria-pressed="currentFossilItem === fc.item"
+                    @click="selectFossil(fc.item)"
+                  >
+                    <img :src="spriteUrl(fc.finalId)" :alt="monName(fc.finalId)" width="40" height="40" class="choice-sprite" loading="lazy" />
+                    <div class="choice-info">
+                      <div class="choice-name">{{ trTerm(fc.itemZh) }} → {{ monName(fc.finalId) }}</div>
+                      <div class="pc-meta fossil-stats-line">
+                        <template v-if="currentRegionMeta.branchSummary?.[makeBranchKey(currentStarterId, fc.item)]">
+                          <span class="fossil-stat-pair">
+                            {{ t('联盟 Lv.100', 'League Lv.100') }}
+                            <strong>{{ currentRegionMeta.branchSummary[makeBranchKey(currentStarterId, fc.item)].leagueLv100WinRate }}%</strong>
+                          </span>
+                        </template>
+                      </div>
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+              <div class="picker-group">
+                <div class="picker-label">{{ t('高门槛获取开关', 'High-Barrier Pool') }}</div>
+                <label class="hard-toggle" :class="{ on: allowHardMons }">
+                  <input v-model="allowHardMons" type="checkbox" class="hard-checkbox" />
+                  <span class="toggle-track"><span class="toggle-thumb" /></span>
+                  <span class="toggle-body">
+                    <span class="toggle-title">
+                      {{
+                        allowHardMons
+                          ? t('已启用（含联系绳 / 地下道具 / 游戏城 / 交换）', 'Enabled (Link Cord / Underground / Casino / Trade)')
+                          : t('已停用（仅野生 / 赠送 / 游戏币商店）', 'Disabled (Wild / Gift / Gold Shop only)')
+                      }}
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </Teleport>
+
+        <template v-if="currentItem && currentItem.br">
+          <!-- 章节头：标题、上限、路线、弱点、对手、化石提示 -->
+          <div class="pc-panel pc-chapter-head">
+            <div class="hero-title-row">
+              <h2 class="hero-title">
+                {{ chName(currentItem.ch) }}
+                <span v-if="showLeaderSuffix" class="hero-leader">· {{ chLeader(currentItem.br) }}</span>
+              </h2>
+              <span v-if="currentItem.ch.isLeague" class="pc-tag">{{ t('联盟不切队', 'No-Swap League') }}</span>
+              <span v-else-if="currentItem.ch.isPostLeague" class="pc-tag">
+                {{ t('联盟后终局章（跨区合池）', 'Post-League (Cross-Region Pool)') }}
+              </span>
+              <span class="pc-meta hero-cap">
+                {{ t('上限', 'Cap') }} Lv.{{ currentItem.br.chapterCap ?? currentItem.ch.chapterCap ?? 100 }}
+              </span>
+            </div>
+            <div class="hero-route">{{ chRoute(currentItem.ch) }}</div>
+
+            <div v-if="currentItem.br.weaknesses?.length" class="hero-row">
+              <span class="pc-meta hero-row-label">{{ t('弱点', 'Weak') }}</span>
+              <span
+                v-for="w in currentItem.br.weaknesses"
+                :key="w.type"
+                class="pc-type-pill"
+                :data-type="w.type"
+                :style="{ backgroundColor: getTypeColor(w.type), color: getTypeTextColor(w.type) }"
+              >
+                {{ getTypeLabel(w.type) }} {{ w.weakCount }}/{{ currentItem.br.enemyTeam.length }}
+              </span>
+            </div>
+
+            <div v-if="currentItem.br.enemyTeam?.length" class="hero-row">
+              <span class="pc-meta hero-row-label">{{ t('对手', 'Foes') }}</span>
+              <TeamAvatarStrip
+                :ids="currentItem.br.enemyTeam.map((foe) => foe.id)"
+                :names="currentItem.br.enemyTeam.map((foe) => monName(foe.id))"
+                :captions="currentItem.br.enemyTeam.map((foe) => `Lv.${foe.level}`)"
+                :aria-label="t('敌方首领阵容', 'Enemy Lineup')"
+                class="hero-foes"
+                size="sm"
+              />
+            </div>
+
+            <div v-if="fossilContext?.shouldShowBanner && !currentItem.ch.isPostLeague" class="hero-fossil">
+              <span class="pc-meta">
+                {{
+                  tf('化石：{item} → {mon}', 'Fossil: {item} → {mon}', {
+                    item: trTerm(fossilContext.curChoice.itemZh),
+                    mon: monName(fossilContext.curChoice.finalId)
+                  })
+                }}<template v-if="fossilContext.isBeforeFossilChapter">{{
+                  tf('（Ch.{ch} 二选一', ' (Ch.{ch} pick', { ch: fossilContext.fossil.chapterNo })
+                }}<template v-if="fossilContext.fossil.reviveChapterNo">{{
+                  tf(' / Ch.{ch} 复活', ' / Ch.{ch} revive', { ch: fossilContext.fossil.reviveChapterNo })
+                }}</template>{{ t('）', ')') }}</template><template v-else-if="fossilContext.inActiveTeam">{{
+                  t('（当前阵容含此化石）', ' (in current team)')
+                }}</template>
+              </span>
               <button
+                v-if="fossilContext.altChoice"
                 type="button"
                 class="pc-btn pc-btn-sm"
-                @click.stop="copyTeam(`row-${currentItem.ch.chapterNo}-${tm.rank}`, tm)"
+                @click="selectFossil(fossilContext.altChoice.item)"
               >
-                {{ copiedKey === `row-${currentItem.ch.chapterNo}-${tm.rank}` ? t('已复制', 'Copied') : t('复制', 'Copy') }}
+                {{ tf('改用{item}', 'Switch to {item}', { item: trTerm(fossilContext.altChoice.itemZh) }) }}
               </button>
             </div>
-
-            <TeamAvatarStrip
-              :ids="tm.ids"
-              :names="tm.ids.map((id) => monName(id))"
-              :captions="tm.ids.map((_, i) => `Lv.${memberLevel(tm, i)}`)"
-              :highlights="tm.ids.map((_, i) => tm.diff?.s?.[i] === 'new')"
-              :buddy-ranks="buddyPlanForTeam(tm).ranks"
-              :buddy-tips="buddyPlanForTeam(tm).tips"
-              show-order
-              size="md"
-            />
           </div>
-        </div>
-      </div>
 
-      <!-- 敌方首领阵容 -->
-      <div v-if="currentItem.br.enemyTeam?.length" class="pc-section-box">
-        <div class="pc-section-title">
-          <span>{{ t('敌方首领阵容', 'Enemy Lineup') }}</span>
-          <span class="pc-meta">{{ chLeader(currentItem.br) || chName(currentItem.ch) }} · {{ tf('共 {n} 只', '{n} Pokémon', { n: currentItem.br.enemyTeam.length }) }}</span>
-        </div>
-        <div class="enemy-grid">
-          <PokemonSlot
-            v-for="(foe, idx) in currentItem.br.enemyTeam"
-            :key="`${currentItem.ch.chapterNo}-foe-${foe.id}-${idx}`"
-            :id="foe.id"
-            :name="monName(foe.id)"
-            :badge-text="`Lv.${foe.level}`"
-            badge-tone="neutral"
-            variant="compact"
-          />
-        </div>
-      </div>
+          <!-- 配队列表：选中队伍展开 6 槽，其余折叠为一行头像 -->
+          <div v-if="rawTeams.length || leagueDefaultTeam" class="pc-panel">
+            <div class="schemes-toolbar">
+              <div class="schemes-toolbar-left">
+                <span class="schemes-title">{{ tf('本阶段配队 Top {n}', 'Top {n} Teams', { n: rawTeams.length }) }}</span>
+                <span v-if="leagueDefaultTeam" class="pc-meta">
+                  {{
+                    tf('默认全 {n} 章同队，单章可任选', 'Default {n}-ch. no-swap team; single-chapter options below', {
+                      n: leagueDefaultTeam.leagueChapterCount || 5
+                    })
+                  }}
+                </span>
+                <span v-if="onlyEasyObtain" class="pc-meta">{{ tf('已筛出 {n} 套', '{n} shown', { n: allTeams.length }) }}</span>
+              </div>
+              <label class="ease-filter">
+                <input v-model="onlyEasyObtain" type="checkbox" />
+                <span>{{ t('仅无季节/天气限制', 'No season/weather lock') }}</span>
+              </label>
+            </div>
+
+            <div class="schemes-list">
+              <template v-for="row in displayTeams" :key="row.isDefault ? 'league-default' : `team-${row.tm.rank}`">
+                <!-- 展开：当前选中队伍 -->
+                <div
+                  v-if="activeTeam === row.tm"
+                  class="scheme-row is-expanded active"
+                  :class="{ 'league-default-row': row.isDefault }"
+                >
+                  <div class="scheme-head">
+                    <div class="scheme-meta">
+                      <span v-if="row.isDefault" class="pc-badge pc-badge-purple">{{ row.label }}</span>
+                      <span v-else class="scheme-rank">{{ row.label }}</span>
+                      <span class="pc-badge" :class="row.tm.winRate >= 80 ? 'pc-badge-ok' : 'pc-badge-warn'">
+                        {{ tf('通关率 {r}%', 'Win {r}%', { r: row.tm.winRate }) }}
+                      </span>
+                      <span v-if="restrictShortText(row.tm)" class="pc-tag" :title="restrictFullText(row.tm) || undefined">
+                        {{ restrictShortText(row.tm) }}
+                      </span>
+                      <span class="buddy-legend-chip" :title="t('优先把 ♥伙伴① 设为伙伴', 'Set ♥ Buddy ① first')">
+                        {{ t('♥ 伙伴顺位 ①→⑥', '♥ Buddy Priority ①→⑥') }}
+                      </span>
+                      <span v-if="row.tm.diff && !currentItem.ch.isPostLeague" class="pc-meta">
+                        {{ diffSummaryText(row.tm.diff, currentItem.ch.isLeague, row.isDefault || row.tm.isLeagueDefault) }}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      class="pc-btn pc-btn-sm"
+                      @click="copyTeam(`team-${currentItem.ch.chapterNo}-${row.selKey}`, row.tm)"
+                    >
+                      {{ copiedKey === `team-${currentItem.ch.chapterNo}-${row.selKey}` ? t('已复制', 'Copied') : t('复制阵容', 'Copy Team') }}
+                    </button>
+                  </div>
+
+                  <div v-if="!row.tm.isEasyObtain && restrictFullText(row.tm)" class="pc-meta scheme-restrict">
+                    {{ row.tm.hasSeasonOrWeather ? t('限时：', 'Timed: ') : t('获取限制：', 'Restricted: ') }}{{ restrictFullText(row.tm) }}
+                  </div>
+
+                  <div class="pc-team-grid-6">
+                    <PokemonSlot
+                      v-for="(pid, idx) in row.tm.ids"
+                      :key="`${currentItem.ch.chapterNo}-${currentBranchKey}-${row.selKey}-${pid}-${idx}`"
+                      :id="pid"
+                      :name="monName(pid)"
+                      :slot-no="idx + 1"
+                      :badge-text="slotBadgeText(row.tm, idx, currentItem.ch.isPostLeague)"
+                      :badge-tone="slotBadgeTone(row.tm.diff?.s?.[idx])"
+                      :sub-text="monSource(row.tm, idx)"
+                      :highlight="row.tm.diff?.s?.[idx] === 'starter' || row.tm.diff?.s?.[idx] === 'starter-evolved'"
+                      :buddy-rank="activeBuddyPlan.ranks[idx]"
+                      :buddy-tip="activeBuddyPlan.tips[idx]"
+                      :show-buddy-skip="true"
+                      variant="card"
+                    />
+                  </div>
+                </div>
+
+                <!-- 折叠：点击或 Enter/Space 选中并展开 -->
+                <div
+                  v-else
+                  class="scheme-row"
+                  :class="{ 'league-default-row': row.isDefault }"
+                  role="button"
+                  tabindex="0"
+                  aria-expanded="false"
+                  @click="selectTeam(row.selKey)"
+                  @keydown.enter.self="selectTeam(row.selKey)"
+                  @keydown.space.self.prevent="selectTeam(row.selKey)"
+                >
+                  <div class="scheme-head">
+                    <div class="scheme-meta">
+                      <span v-if="row.isDefault" class="pc-badge pc-badge-purple">{{ row.label }}</span>
+                      <span v-else class="scheme-rank">{{ row.label }}</span>
+                      <span class="pc-badge" :class="row.tm.winRate >= 80 ? 'pc-badge-ok' : 'pc-badge-warn'">
+                        {{ tf('通关率 {r}%', 'Win {r}%', { r: row.tm.winRate }) }}
+                      </span>
+                      <span v-if="restrictShortText(row.tm)" class="pc-tag" :title="restrictFullText(row.tm) || undefined">
+                        {{ restrictShortText(row.tm) }}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      class="pc-btn pc-btn-sm"
+                      @click.stop="copyTeam(`team-${currentItem.ch.chapterNo}-${row.selKey}`, row.tm)"
+                    >
+                      {{ copiedKey === `team-${currentItem.ch.chapterNo}-${row.selKey}` ? t('已复制', 'Copied') : t('复制', 'Copy') }}
+                    </button>
+                  </div>
+
+                  <TeamAvatarStrip
+                    :ids="row.tm.ids"
+                    :names="row.tm.ids.map((id) => monName(id))"
+                    :captions="row.tm.ids.map((_, i) => `Lv.${memberLevel(row.tm, i)}`)"
+                    :highlights="row.tm.ids.map((_, i) => row.tm.diff?.s?.[i] === 'new')"
+                    :buddy-ranks="buddyPlanForTeam(row.tm).ranks"
+                    :buddy-tips="buddyPlanForTeam(row.tm).tips"
+                    show-order
+                    size="md"
+                  />
+                </div>
+              </template>
+
+              <div v-if="!allTeams.length" class="empty-schemes">
+                <span>{{ tf('当前 {n} 套单章方案均含季节或天气限定宝可梦。', 'All {n} chapter teams use seasonal or weather-locked Pokémon.', { n: rawTeams.length }) }}</span>
+                <button type="button" class="pc-btn pc-btn-sm" @click="onlyEasyObtain = false">
+                  {{ t('显示全部方案', 'Show All Teams') }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </template>
+      </section>
     </div>
   </div>
 </template>
 
 <style scoped>
-/* 1. 开荒配置区（默认展开，宽屏三栏并排利用空间） */
-.config-head {
+/* 布局：移动端上下堆叠，桌面端左右分栏（参照 LegendaryChallengesView） */
+.pc-layout {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pc-main {
+  min-width: 0;
+  /* 切换章节时右栏高度变化，不让浏览器滚动锚定带动页面 */
+  overflow-anchor: none;
+}
+
+.pc-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+/* 左栏顶部：单行开荒配置摘要 */
+.pc-config-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 2px 8px;
+  border-bottom: 1px solid var(--pc-border);
+}
+
+.pc-config-spr {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+.pc-config-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.4;
+  font-size: var(--pc-fs-xs);
+  font-weight: 600;
+  color: var(--vp-c-text-1);
+}
+
+.pc-config-on {
+  color: var(--vp-c-brand-1);
+}
+
+.pc-config-edit {
+  flex-shrink: 0;
+}
+
+
+/* 章节列表：桌面端吸顶侧栏内独立滚动，移动端为横向滑动条 */
+.pc-ch-list {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 4px;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.pc-ch-group {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pc-ch-group-head {
+  padding: 0 2px;
+  font-size: var(--pc-fs-xs);
+  font-weight: 700;
+  color: var(--pc-muted);
+  white-space: nowrap;
+}
+
+.pc-ch-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: var(--pc-r-pill);
+  border: 1px solid var(--pc-border);
+  background: var(--pc-surface);
+  color: var(--vp-c-text-1);
+  font-size: var(--pc-fs-xs);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-width: 0;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.pc-ch-row:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
+
+.pc-ch-row.active {
+  border-color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+}
+
+.pc-ch-no {
+  color: var(--pc-muted);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.pc-ch-row.active .pc-ch-no {
+  color: var(--vp-c-brand-1);
+}
+
+.pc-ch-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-ch-cap {
+  margin-left: auto;
+  padding-left: 4px;
+  color: var(--pc-muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.cp-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+@media (min-width: 960px) {
+  .pc-layout {
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  /* 组件上方有约 54px 高的吸顶地区切换条 */
+  .pc-side {
+    position: sticky;
+    top: calc(var(--vp-nav-height, 64px) + 64px);
+    max-height: calc(100vh - var(--vp-nav-height, 64px) - 80px);
+    margin-bottom: 12px;
+  }
+
+  .pc-ch-list {
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    min-height: 0;
+    padding-bottom: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .pc-ch-group {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+
+  .pc-ch-group-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 6px 4px 4px;
+    background: var(--pc-card-bg);
+  }
+
+  .pc-ch-row {
+    display: flex;
+    width: 100%;
+    height: auto;
+    padding: 6px 8px;
+    border-radius: var(--pc-r-sm);
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .pc-ch-row:hover {
+    border-color: transparent;
+    background: var(--vp-c-bg);
+  }
+
+  .pc-ch-row.active {
+    border-color: transparent;
+    background: var(--vp-c-brand-soft);
+    font-weight: 700;
+  }
+
+  .pc-ch-name {
+    flex: 1 1 auto;
+  }
+}
+
+/* 开荒配置编辑器（桌面端右栏顶部，移动端摘要下方） */
+.pc-config-editor:not(.pc-panel) {
+  padding-top: 2px;
+}
+
+.config-editor-head {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
-}
-
-.config-summary-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
   gap: 8px;
 }
 
@@ -1370,7 +1421,7 @@ async function copyTeam(label: string, t: TeamEntry) {
   background: var(--pc-border);
   position: relative;
   flex-shrink: 0;
-  transition: background 0.16s ease;
+  transition: background-color 0.16s ease;
 }
 
 .hard-toggle.on .toggle-track {
@@ -1406,66 +1457,88 @@ async function copyTeam(label: string, t: TeamEntry) {
   line-height: 1.3;
 }
 
-/* 2. 独立章节地图选择面板 */
-.chapter-picker-panel {
-  padding: 18px 20px;
-}
-
-.chapter-panel-head {
+/* 修复化石卡片副标题末尾 100% 孤立折行 */
+.fossil-stats-line {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 14px;
+  align-items: baseline;
+  gap: 2px 6px;
+  line-height: 1.45;
 }
 
-.chapter-panel-title-wrap {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  min-width: 0;
+.fossil-stat-pair {
+  white-space: nowrap;
 }
 
-.chapter-panel-title {
-  font-size: var(--pc-fs-lg);
+.fossil-stat-pair strong {
+  color: var(--vp-c-text-1);
   font-weight: 700;
-  color: var(--vp-c-text-1);
 }
 
-.chapter-current-chip {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  padding: 4px 11px;
-  border-radius: var(--pc-r-md);
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
-  font-size: var(--pc-fs-sm);
-  color: var(--vp-c-text-1);
-}
-
-.picker-actions {
+/* 章节头 */
+.pc-chapter-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.picker-search {
-  min-width: 200px;
-  max-width: 260px;
-  flex: 1 1 200px;
-}
-
-.chapter-nav-btns {
-  display: inline-flex;
+  flex-direction: column;
   gap: 6px;
 }
 
-.chapter-grid-wrap {
-  margin-top: 14px;
+.hero-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.hero-title {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  font-size: var(--pc-fs-xl) !important;
+  font-weight: 700 !important;
+  line-height: 1.35 !important;
+}
+
+.hero-leader {
+  font-size: var(--pc-fs-lg);
+  font-weight: 600;
+  color: var(--pc-muted);
+}
+
+.hero-cap {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hero-route {
+  font-size: var(--pc-fs-sm);
+  color: var(--pc-muted);
+}
+
+.hero-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hero-row-label {
+  flex-shrink: 0;
+  min-width: 2.5em;
+}
+
+.hero-row .hero-foes {
+  flex: 0 1 auto;
+  width: auto;
+}
+
+.hero-fossil {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
 }
 
 .buddy-legend-chip {
@@ -1485,198 +1558,17 @@ async function copyTeam(label: string, t: TeamEntry) {
   background: rgba(244, 114, 182, 0.16);
 }
 
-.chapter-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
-}
-
-@media (max-width: 1180px) {
-  .chapter-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 900px) {
-  .chapter-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 640px) {
-  .chapter-picker-panel {
-    padding: 14px;
-  }
-  .chapter-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-}
-
-@media (max-width: 420px) {
-  .chapter-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.chapter-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 6px;
-  min-height: 88px;
-  padding: 12px 14px;
-  border-radius: var(--pc-r-md);
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
-  color: var(--vp-c-text-1);
-  text-align: left;
-  cursor: pointer;
-  min-width: 0;
-  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
-}
-
-.chapter-card:hover {
-  border-color: var(--vp-c-brand-1);
-  transform: translateY(-1px);
-}
-
-.chapter-card.active {
-  border-color: var(--vp-c-brand-1);
-  background: var(--vp-c-brand-soft);
-  box-shadow: inset 3px 0 0 var(--vp-c-brand-1);
-}
-
-.cc-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  min-width: 0;
-}
-
-.cc-top-left {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.cp-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.cc-no {
-  font-size: var(--pc-fs-xs);
-  font-weight: 700;
-  color: var(--pc-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.chapter-card.active .cc-no {
-  color: var(--vp-c-brand-1);
-}
-
-.cc-tag {
-  padding: 0 7px;
-  line-height: 1.45;
-}
-
-.cc-cap {
-  font-size: var(--pc-fs-xs);
-  font-weight: 600;
-  color: var(--pc-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.cc-name {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--vp-c-text-1);
-  line-height: 1.3;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chapter-card.active .cc-name {
-  color: var(--vp-c-brand-1);
-}
-
-.cc-sub {
-  font-size: var(--pc-fs-xs);
-  color: var(--pc-muted);
-  line-height: 1.35;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 3. 详情面板 */
-.hero-left {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  flex: 1 1 320px;
-}
-
-.hero-title {
-  margin: 0 !important;
-  padding: 0 !important;
-  border: none !important;
-  font-size: var(--pc-fs-xl) !important;
-  font-weight: 700 !important;
-  line-height: 1.35 !important;
-}
-
-.hero-leader {
-  font-size: var(--pc-fs-lg);
-  font-weight: 600;
-  color: var(--pc-muted);
-}
-
-.hero-route {
-  font-size: var(--pc-fs-sm);
-  color: var(--pc-muted);
-}
-
-.weakness-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-}
-
-.fossil-note {
+/* 配队列表 */
+.schemes-toolbar {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 8px 12px;
-  padding: 10px 14px;
-  margin-bottom: 14px;
-  border-radius: var(--pc-r-md);
-  border: 1px solid var(--pc-border);
-  border-left: 3px solid var(--pc-warn);
-  background: var(--vp-c-bg);
+  gap: 8px 14px;
+  margin-bottom: 10px;
 }
 
-.fossil-note-text {
-  font-size: var(--pc-fs-sm);
-  color: var(--vp-c-text-2);
-  line-height: 1.5;
-  flex: 1 1 280px;
-}
-
-.section-title-left {
+.schemes-toolbar-left {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -1684,15 +1576,10 @@ async function copyTeam(label: string, t: TeamEntry) {
   min-width: 0;
 }
 
-.team-heading {
-  word-break: break-word;
-}
-
-.schemes-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 14px;
+.schemes-title {
+  font-size: var(--pc-fs-md);
+  font-weight: 700;
+  color: var(--vp-c-text-1);
 }
 
 .ease-filter {
@@ -1720,7 +1607,6 @@ async function copyTeam(label: string, t: TeamEntry) {
 }
 
 .league-default-row {
-  margin-bottom: 10px;
   border-style: dashed;
   border-color: var(--pc-purple);
 }
@@ -1763,6 +1649,11 @@ async function copyTeam(label: string, t: TeamEntry) {
   background: var(--vp-c-brand-soft);
 }
 
+.scheme-row.is-expanded {
+  cursor: default;
+  gap: 10px;
+}
+
 .scheme-head {
   display: flex;
   flex-wrap: wrap;
@@ -1776,6 +1667,7 @@ async function copyTeam(label: string, t: TeamEntry) {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
+  min-width: 0;
 }
 
 .scheme-rank {
@@ -1785,117 +1677,7 @@ async function copyTeam(label: string, t: TeamEntry) {
   font-variant-numeric: tabular-nums;
 }
 
-.enemy-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* 单行精简开荒配置摘要栏 */
-.config-compact-pills {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.config-mini-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 9px 2px 5px;
-  border-radius: var(--pc-r-pill);
-  border: 1px solid var(--pc-border);
-  background: var(--pc-surface);
-  font-size: var(--pc-fs-xs);
-  font-weight: 600;
-  color: var(--vp-c-text-1);
-  box-shadow: var(--pc-shadow-xs);
-}
-
-.config-mini-pill:not(:has(img)) {
-  padding-left: 9px;
-  color: var(--pc-muted);
-}
-
-.config-mini-pill.is-on {
-  border-color: color-mix(in srgb, var(--vp-c-brand-1) 45%, var(--pc-border));
-  background: var(--vp-c-brand-soft);
-  color: var(--vp-c-brand-1);
-}
-
-.config-mini-spr {
-  width: 22px;
-  height: 22px;
-  object-fit: contain;
-  image-rendering: pixelated;
-}
-
-/* 修复化石卡片副标题末尾 100% 孤立折行 */
-.fossil-stats-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 6px;
-  line-height: 1.45;
-}
-
-.fossil-stat-pair {
-  white-space: nowrap;
-}
-
-.fossil-stat-pair strong {
-  color: var(--vp-c-text-1);
-  font-weight: 700;
-}
-
-/* 收起地图时的单行横向快捷章节条 */
-.chapter-quick-strip {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 6px;
-  margin-top: 12px;
-  padding-bottom: 4px;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-
-.chapter-strip-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 11px;
-  border-radius: var(--pc-r-pill);
-  border: 1px solid var(--pc-border);
-  background: var(--pc-surface);
-  color: var(--vp-c-text-1);
-  font-size: var(--pc-fs-xs);
-  font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
-  transition: border-color 0.16s var(--pc-ease), background-color 0.16s var(--pc-ease), color 0.16s var(--pc-ease);
-}
-
-.chapter-strip-pill:hover {
-  border-color: var(--vp-c-brand-1);
-  color: var(--vp-c-brand-1);
-}
-
-.chapter-strip-pill.active {
-  background: var(--vp-c-brand-1);
-  border-color: var(--vp-c-brand-1);
-  color: #ffffff;
-}
-
-.chapter-strip-pill.active .csp-no {
-  color: rgba(255, 255, 255, 0.85);
-}
-
-.csp-no {
-  color: var(--pc-muted);
-  font-variant-numeric: tabular-nums;
+.scheme-restrict {
+  line-height: 1.5;
 }
 </style>
