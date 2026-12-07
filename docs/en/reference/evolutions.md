@@ -351,11 +351,11 @@ aside: false
 | 41302 | Wormadam (#413) | Trash Cloak | bug / steel | Inherited from egg; Base Stats HP 60 / Atk 69 / Def 95 / SpA 69 / SpD 95 / Spe 36 |
 | 42201 | Shellos (#422) | East Sea | water | Evolves: Gastrodon (East Sea) (Lv.30) |
 | 42301 | Gastrodon (#423) | East Sea | water / ground | East Sea regional form (evolves from East Sea Shellos at Lv.30) |
-| 47901 | Rotom (#479) | Heat Form | electric / fire | Signature Move: Overheat; Base Stats HP 50 / Atk 65 / Def 107 / SpA 105 / SpD 107 / Spe 86 |
-| 47902 | Rotom (#479) | Wash Form | electric / water | Signature Move: Hydro Pump; Base Stats HP 50 / Atk 65 / Def 107 / SpA 105 / SpD 107 / Spe 86 |
-| 47903 | Rotom (#479) | Frost Form | electric / ice | Signature Move: Blizzard; Base Stats HP 50 / Atk 65 / Def 107 / SpA 105 / SpD 107 / Spe 86 |
-| 47904 | Rotom (#479) | Fan Form | electric / flying | Signature Move: Air Slash; Base Stats HP 50 / Atk 65 / Def 107 / SpA 105 / SpD 107 / Spe 86 |
-| 47905 | Rotom (#479) | Mow Form | electric / grass | Signature Move: Leaf Storm; Base Stats HP 50 / Atk 65 / Def 107 / SpA 105 / SpD 107 / Spe 86 |
+| 47901 | Rotom (#479) | Heat Form | electric / fire | Signature Move: Overheat; Inherited from egg; Base Stats HP 50 / Atk 65 / Def 107 / SpA 105 / SpD 107 / Spe 86 |
+| 47902 | Rotom (#479) | Wash Form | electric / water | Signature Move: Hydro Pump; Inherited from egg; Base Stats HP 50 / Atk 65 / Def 107 / SpA 105 / SpD 107 / Spe 86 |
+| 47903 | Rotom (#479) | Frost Form | electric / ice | Signature Move: Blizzard; Inherited from egg; Base Stats HP 50 / Atk 65 / Def 107 / SpA 105 / SpD 107 / Spe 86 |
+| 47904 | Rotom (#479) | Fan Form | electric / flying | Signature Move: Air Slash; Inherited from egg; Base Stats HP 50 / Atk 65 / Def 107 / SpA 105 / SpD 107 / Spe 86 |
+| 47905 | Rotom (#479) | Mow Form | electric / grass | Signature Move: Leaf Storm; Inherited from egg; Base Stats HP 50 / Atk 65 / Def 107 / SpA 105 / SpD 107 / Spe 86 |
 | 48701 | Giratina (#487) | Origin Forme | Ghost / dragon | Base Stats HP 150 / Atk 120 / Def 100 / SpA 120 / SpD 100 / Spe 90 |
 | 49201 | Shaymin (#492) | Sky Forme | grass / flying | Signature Move: Air Slash; Base Stats HP 100 / Atk 103 / Def 75 / SpA 120 / SpD 75 / Spe 127 |
 | 49301 | Arceus (#493) | Fire | fire | Hold Fire Plate (Judgment matches type) |
@@ -393,4 +393,4 @@ aside: false
 
 ## 3. Unown & Special Forms
 - Unown Forms: 28 (A B C D E F G H I J K L M N O P Q R S T U V W X Y Z ! ?)
-- Special Form ID: Pikachu (#90025)
+- Special Form IDs: Pikachu (Special) (#90025), Holiday Pikachu (#90125)

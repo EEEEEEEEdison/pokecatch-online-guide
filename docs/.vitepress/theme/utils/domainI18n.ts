@@ -151,7 +151,9 @@ export function useDomainI18n() {
   function trBreedLabel(zh: string): string {
     if (!zh || !isEn.value) return zh;
     if (zh === '培育屋 1/8 孵蛋') return 'Day Care 1/8 Egg';
+    if (zh === '任务后 1/8 孵蛋') return 'Quest-Unlock 1/8 Egg';
     if (zh === '培育屋孵蛋') return 'Day Care Breed';
+    if (zh === '任务后可孵蛋') return 'Quest-Unlock Breed';
     if (zh === '化石复活后 1/8 孵蛋') return 'Fossil + 1/8 Egg';
     if (zh === '化石复活/孵蛋') return 'Fossil Revive / Breed';
     if (zh === '野生/定点/赠蛋（禁产蛋）') return 'Wild / Static / Gift (No Breed)';

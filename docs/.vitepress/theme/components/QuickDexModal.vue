@@ -295,7 +295,7 @@ onUnmounted(() => {
                 class="pc-btn pc-btn-sm qd-challenge-btn"
                 @click="closeQuickDex"
               >
-                {{ t('查看打法配队 →', 'Boss Guide →') }}
+                {{ t('查看打法配队 →', 'Elite Guide →') }}
               </a>
               <a
                 v-if="!isOnPokedexPage"
@@ -445,7 +445,7 @@ onUnmounted(() => {
                   class="pc-btn pc-btn-sm qd-challenge-btn"
                   @click="closeQuickDex"
                 >
-                  {{ tf('前往神兽挑战查看 {name} 打法配队 →', 'View {name} Teams in Legendary Bosses →', { name: monName(selectedMon) }) }}
+                  {{ tf('前往精英挑战查看 {name} 打法配队 →', 'View {name} Teams in Elite Challenges →', { name: monName(selectedMon) }) }}
                 </a>
               </div>
             </div>

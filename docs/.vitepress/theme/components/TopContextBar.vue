@@ -224,9 +224,9 @@ onBeforeUnmount(() => {
       </div>
     </template>
 
-    <!-- 神兽挑战：顶栏按 5 大地区筛选 -->
+    <!-- 精英挑战页按地区筛选 -->
     <template v-else-if="pageKind === 'challenges'">
-      <div class="ctx-group" role="tablist" :aria-label="t('按地区筛选神兽挑战', 'Filter Bosses by Region')">
+      <div class="ctx-group" role="tablist" :aria-label="t('按地区筛选精英挑战', 'Filter Elite Challenges by Region')">
         <button
           v-for="r in DEX_REGIONS"
           :key="r"

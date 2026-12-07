@@ -51,7 +51,7 @@ for (const d of Object.values(g.Game.DEX || {})) {
   if (!d?.id) continue;
   const base = g.FORMS?.baseOf?.(d.id) ?? d.id;
   if (base === 493 || d.id === 493 || Math.floor(d.id / 100) === 493) continue;
-  if (d.id === 90025 || d.isUnown || Math.floor(d.id / 100) === 201) continue;
+  if (d.id >= 90000 || g.SPECIALS?.has?.(d.id) || d.isUnown || Math.floor(d.id / 100) === 201) continue;
   if (d.num > 649) continue;
   const evos = g.EVOLUTIONS?.[d.id];
   if (evos?.length && !d.legendary && !d.mythical) continue;

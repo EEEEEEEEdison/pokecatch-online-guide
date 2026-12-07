@@ -80,13 +80,13 @@ const teamCards: HomeCard[] = [
   {
     spriteId: 487,
     accent: '#735797',
-    titleZh: '神兽挑战',
-    titleEn: 'Legendary Bosses',
+    titleZh: '精英挑战',
+    titleEn: 'Elite Challenges',
     link: '/guide/legendary-challenges',
-    descZh: '全 60 神兽普通 + 精英 I~V 阶 Top 10 配队，逐只标明最低口味、异色与宝石阶数。',
-    descEn: 'Top 10 teams for all 60 Legendaries (Normal & Elite I–V) with minimum Shiny, Taste, and Rank.',
-    metaZh: '60 神兽 · 精英 I~V',
-    metaEn: '60 Bosses · Elite I–V'
+    descZh: '查看神兽与地区联盟的配队、最低首通配置和胜率。',
+    descEn: 'Find teams, minimum first-clear builds, and win rates for Legendary Bosses and regional leagues.',
+    metaZh: '60 神兽 · 5 地区联盟 · 精英 I~V',
+    metaEn: '60 Bosses · 5 Regional Leagues · Elite I–V'
   },
   {
     spriteId: 143,
@@ -255,8 +255,8 @@ const versionLabel = computed(() =>
         <p class="home-sub">
           {{
             t(
-              '地区开荒、异色推荐、全神兽攻略与 728 项互动图鉴。',
-              'Progression teams, Shiny priority, full legendary guides, and a 728-entry interactive Pokédex.'
+              '地区开荒、异色推荐、神兽与精英挑战、728 项互动图鉴。',
+              'Progression teams, Shiny priorities, Legendary Bosses and Elite Challenges, and a 728-entry interactive Pokédex.'
             )
           }}
         </p>

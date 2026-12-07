@@ -1418,7 +1418,7 @@ onUnmounted(() => {
       <nav class="gr-related-links" :aria-label="isEn ? 'Related guides' : '相关指南'">
         <a :href="withBase(localePath('/guide/shiny-priority'))">{{ isEn ? 'Shiny Picks' : '异色推荐' }}</a>
         <span aria-hidden="true">·</span>
-        <a :href="withBase(localePath('/guide/legendary-challenges'))">{{ isEn ? 'Legendary Challenges' : '神兽挑战' }}</a>
+        <a :href="withBase(localePath('/guide/legendary-challenges'))">{{ isEn ? 'Elite Challenges' : '精英挑战' }}</a>
         <span aria-hidden="true">·</span>
         <a :href="withBase(localePath('/guide/legendary-route'))">{{ isEn ? 'Zero-to-All Legendaries' : '从零神兽' }}</a>
       </nav>
