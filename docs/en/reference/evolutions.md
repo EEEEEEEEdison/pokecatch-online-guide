@@ -393,4 +393,4 @@ aside: false
 
 ## 3. Unown & Special Forms
 - Unown Forms: 28 (A B C D E F G H I J K L M N O P Q R S T U V W X Y Z ! ?)
-- Special Form IDs: Pikachu (Special) (#90025), Holiday Pikachu (#90125)
+- Special Form IDs: Pikachu (Special) (#90025)

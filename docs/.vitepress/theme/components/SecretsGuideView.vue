@@ -43,7 +43,7 @@ const CATEGORIES: CategoryMeta[] = [
   { key: 'riddles', title: '石碑门扉谜题（6 处）', titleEn: 'Tablet Door Riddles (6)' },
   { key: 'mechanics', title: '隐藏机关与遮蔽剧情（5 项）', titleEn: 'Hidden Mechanisms & Veiled Events (5)' },
   { key: 'collection', title: '特殊条件收集与形态（9 项）', titleEn: 'Special Collections & Forms (9)' },
-  { key: 'easter', title: '隐藏成就、机制与彩蛋（4 项）', titleEn: 'Hidden Achievements & Easter Eggs (4)' }
+  { key: 'easter', title: '隐藏成就、机制与彩蛋（5 项）', titleEn: 'Hidden Achievements & Easter Eggs (5)' }
 ];
 
 const BRAILLE_MAP: { ch: string; br: string }[] = [
@@ -676,42 +676,42 @@ const SECRETS: SecretItem[] = [
     prereqEn: 'Not obtainable through normal gameplay',
     statusTag: { label: 'Unique 稀有度', labelEn: 'Unique Rarity', tone: 'purple' },
     method: [
-      '特殊个体 Pika\'Squette（#90025），基于皮卡丘（#025）。',
+      '全图鉴唯一的特殊个体 Pika\'Squette（#90025），基于皮卡丘（#025）。',
       '拥有全游戏独有的粉色「独一无二」稀有度标记，具有独立立绘与异色立绘。',
       '独一无二宝可梦不会在野外刷新，不可放入培育屋繁殖，也无法在黑市或交换板交易。'
     ],
     methodEn: [
-      'A special unique Pokémon (#90025) based on Pikachu (#025).',
+      'The sole special unique Pokémon (#90025) in the Pokédex, based on Pikachu (#025).',
       'Features a unique pink "Unique" rarity tag and custom regular + shiny artwork.',
       'Unique Pokémon never spawn in the wild and cannot be bred, sold on the Black Market, or traded.'
     ],
     pokemonIds: [90025]
   },
   {
-    id: 'east-holiday-pikachu',
+    id: 'east-christmas-gifts',
     category: 'easter',
-    title: '降临节日历限定：圣诞皮卡丘（#90125）',
-    titleEn: 'Advent Calendar Exclusive: Holiday Pikachu (#90125)',
-    region: '特殊',
-    regionEn: 'Special',
-    location: '降临节日历 · 全图鉴特殊编号 #90125',
-    locationEn: 'Advent Calendar · Pokédex Special Entry #90125',
-    prereq: '12月1日~24日登录账号并开启活动',
-    prereqEn: 'Sign in during Dec 1–24 while Advent Calendar is active',
-    statusTag: { label: '节日限定 · Unique', labelEn: 'Seasonal Unique', tone: 'purple' },
+    title: '圣诞礼物活动（12 月 6 日~25 日）',
+    titleEn: 'Christmas Gifts Event (Dec 6–25)',
+    region: '全地区',
+    regionEn: 'All Regions',
+    location: '团体战页面顶部横幅',
+    locationEn: 'Banner at the top of Raids',
+    prereq: '12 月 6 日~31 日期间登录账号',
+    prereqEn: 'Sign in between Dec 6 and Dec 31',
+    statusTag: { label: '限时活动 · v0.5.22', labelEn: 'Seasonal Event · v0.5.22', tone: 'ok' },
     method: [
-      'v0.5.21 新增的特殊个体「圣诞皮卡丘」（法文 Pikachu de Noël，#90125），属性为电 + 冰，种族值 380（HP 45 / 攻 60 / 防 50 / 特攻 70 / 特防 60 / 速 95）。',
-      '拥有独立学习表，可学会十万伏特、打雷、冰冻光束与暴风雪等电/冰双本高威力招式。',
-      '随 12月1日~24日「降临节日历」活动投放（截止 12月31日补领），锁非闪，且无法进化、孵蛋或交易。'
+      '12 月 6 日至 25 日每天巴黎时间 00:00 解锁 1 份礼物，点击团体战顶部横幅即可领取；错过的日期可在 12 月 31 日前随时补领。',
+      '奖励包含神奇糖果、经验糖果、游戏币、金币、能量方块，以及部分日期的「冬日异色蛋」。',
+      '冬日异色蛋点击后立即孵化，从已抵达地区的冰/雪/圣诞主题宝可梦中抽取（优先尚未拥有异色的家族），可正常交易；12 月 25 日保留神秘惊喜。'
     ],
     methodEn: [
-      'Added in v0.5.21: Holiday Pikachu (#90125), Electric/Ice typing, 380 BST (45/60/50/70/60/95).',
-      'Features a custom Electric/Ice learnset including Thunderbolt, Thunder, Ice Beam, and Blizzard.',
-      'Distributed via the Dec 1–24 Advent Calendar (claimable until Dec 31); shiny-locked and cannot evolve, breed, or trade.'
+      'From Dec 6 to Dec 25, a new gift unlocks daily at midnight (Paris time) on the Raids banner; missed days can still be claimed until Dec 31.',
+      'Rewards include Rare Candies, Exp. Candies, Coins, Pokédollars, Pokéblocks, and on select days a shiny winter Egg.',
+      'Shiny winter Eggs hatch immediately into a seasonal winter Pokémon (Ice, snow, Christmas) from a reached region (preferring a family without a Shiny yet) and are tradeable; Dec 25 holds a surprise.'
     ],
-    note: '当前版本活动尚未开启，官方开启后才能领取。',
-    noteEn: 'The event is not yet active in the current version; it can be claimed once officially enabled.',
-    pokemonIds: [90125]
+    note: '领取礼物需要登录在线账号；原 v0.5.21 预埋的降临节日历与 #90125 圣诞皮卡丘已于 v0.5.212 撤回，以本活动正式上线。',
+    noteEn: 'Signing in is required to open gifts; the unreleased v0.5.21 Advent Calendar / #90125 entry was removed in v0.5.212 in favor of this event.',
+    pokemonIds: []
   }
 ];
 
@@ -825,7 +825,7 @@ function clearSearch() {
               <h2 class="sc-title">{{ isEn ? item.titleEn : item.title }}</h2>
               <div class="sc-loc">{{ isEn ? item.locationEn : item.location }}</div>
             </div>
-            <div class="sc-mons">
+            <div v-if="item.pokemonIds.length" class="sc-mons">
               <PokemonSlot
                 v-for="pid in item.pokemonIds"
                 :key="pid"
