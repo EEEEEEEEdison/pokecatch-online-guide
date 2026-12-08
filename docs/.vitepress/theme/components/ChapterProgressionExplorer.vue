@@ -3,17 +3,18 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import chaptersData from '../../data/chapters.json';
 import { getTypeTextColor } from '../utils/typeColor';
 import { openQuickDex } from '../utils/quickDex';
-import { useLocale } from '../utils/i18n';
+import { useLocale, isMegaPokemon } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
+import { pokemonSpriteUrl } from '../utils/sprite';
 import {
   progressionRegion,
-  type RegionKey
+  REGIONS
 } from '../utils/pageContext';
 import PokemonSlot from './PokemonSlot.vue';
 import TeamAvatarStrip from './TeamAvatarStrip.vue';
 
 const { isEn, t, tf, pokeName, typeName, regionName } = useLocale();
-const { trTerm } = useDomainI18n();
+const { trTerm, trProgressionRestriction } = useDomainI18n();
 
 type TeamEntry = {
   rank: number;
@@ -91,6 +92,7 @@ type BranchSummary = {
   firstFossilMainChapter: number | null;
   fossilUsedInLeagueTop1: boolean;
   fossilChaptersCount: number;
+  lockedBranchForms?: Record<string, number>;
 };
 
 type RegionMetaEntry = {
@@ -109,8 +111,6 @@ type RegionMetaEntry = {
 
 const STORAGE_KEY = 'pc-progression-choices-v4';
 
-const REGIONS: RegionKey[] = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova'];
-
 const chapters = (chaptersData as { chapters: ChapterEntry[] }).chapters || [];
 const regionMeta = ((chaptersData as { regionMeta?: Record<string, RegionMetaEntry> }).regionMeta || {}) as Record<
   string,
@@ -125,8 +125,14 @@ const chName = (ch: ChapterEntry) => (isEn.value ? ch.nameEn || ch.nameZh : ch.n
 const chRoute = (ch: ChapterEntry) => (isEn.value ? ch.routeSummaryEn || ch.routeSummaryZh : ch.routeSummaryZh);
 const chLeader = (br?: BranchData | null) =>
   br ? (isEn.value ? br.leaderEn || trTerm(br.leaderZh) : br.leaderZh) : '';
-const teamRestrictedTags = (tm: TeamEntry) =>
-  isEn.value && tm.restrictedTagsEn?.length ? tm.restrictedTagsEn : tm.restrictedTags || [];
+const teamRestrictedTags = (tm: TeamEntry) => {
+  const tags = tm.restrictedTags || [];
+  if (!isEn.value) return tags;
+  return tags.map((tag, index) => {
+    if (tag.includes('进化')) return trProgressionRestriction(tag);
+    return tm.restrictedTagsEn?.[index] || trProgressionRestriction(tag);
+  });
+};
 
 const activeRegion = progressionRegion;
 const selectedChapterNo = ref(1);
@@ -249,6 +255,9 @@ function makeBranchKey(starterId: number, fossilItem: string | null, mode: 'easy
 }
 
 const currentBranchKey = computed(() => makeBranchKey(currentStarterId.value, currentFossilItem.value, poolMode.value));
+const kalosGiftLocks = computed(() => activeRegion.value === 'kalos'
+  ? currentRegionMeta.value?.branchSummary[currentBranchKey.value]?.lockedBranchForms
+  : undefined);
 
 function getChapterBranch(ch: ChapterEntry, bKey = currentBranchKey.value): BranchData | null {
   const idx = ch.branchRef?.[bKey];
@@ -393,7 +402,7 @@ function getTypeLabel(typeKey: string) {
 }
 
 function spriteUrl(dexId: number) {
-  return `${import.meta.env.BASE_URL}sprites/pokemon/${dexId}.png`;
+  return pokemonSpriteUrl(dexId);
 }
 
 function memberLevel(t: TeamEntry, idx: number) {
@@ -513,7 +522,7 @@ function selectFossil(item: string) {
 }
 
 function slotBadgeText(tm: TeamEntry, idx: number, isPostLeague: boolean) {
-  const lvTag = `Lv.${memberLevel(tm, idx)}`;
+  const lvTag = `Lv.${memberLevel(tm, idx)}${isMegaPokemon(tm.ids[idx]) ? t(' 超级进化', ' Mega') : ''}`;
   if (isPostLeague) return lvTag;
   const status = tm.diff?.s?.[idx];
   switch (status) {
@@ -611,6 +620,19 @@ async function copyTeam(label: string, t: TeamEntry) {
             </span>
             <span v-if="currentFossilItem === fc.item" class="setup-check" aria-hidden="true">✓</span>
           </button>
+        </div>
+      </div>
+
+      <div v-if="kalosGiftLocks?.[0]" class="setup-group">
+        <span class="setup-label">{{ t('Ch.86 关都御三家', 'Ch.86 Kanto starter') }}</span>
+        <div class="setup-options">
+          <span class="setup-option">
+            <img class="setup-sprite" :src="spriteUrl(kalosGiftLocks[0])" alt="" width="42" height="42" />
+            <span class="setup-copy">
+              <strong>{{ monName(kalosGiftLocks[0]) }}</strong>
+              <small v-if="kalosGiftLocks[4]">{{ monName(kalosGiftLocks[4]) }}</small>
+            </span>
+          </span>
         </div>
       </div>
 

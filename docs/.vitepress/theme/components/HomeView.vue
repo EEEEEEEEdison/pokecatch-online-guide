@@ -50,10 +50,10 @@ const teamCards: HomeCard[] = [
     titleZh: '地区开荒',
     titleEn: 'Progression',
     link: '/guide/progression-teams',
-    descZh: '五地区 84 章分章配队，支持御三家、化石与高门槛开关，联盟默认全 5 章单队不换人。',
-    descEn: '84-chapter teams across 5 regions with starter, fossil, and restriction toggles plus single-team League clears.',
-    metaZh: '5 地区 · 84 章 · 单队通联盟',
-    metaEn: '5 Regions · 84 Chapters · No-Swap League'
+    descZh: '六地区 102 章分章配队，支持御三家、化石与高门槛开关，联盟默认全 5 章单队不换人。',
+    descEn: '102-chapter teams across 6 regions with starter, fossil, and restriction toggles plus single-team League clears.',
+    metaZh: '6 地区 · 102 章 · 单队通联盟',
+    metaEn: '6 Regions · 102 Chapters · No-Swap League'
   },
   {
     spriteId: 150,
@@ -72,10 +72,10 @@ const teamCards: HomeCard[] = [
     titleZh: '从零神兽',
     titleEn: 'Zero-to-All Route',
     link: '/guide/legendary-route',
-    descZh: '4 只纯常规起步滚雪球 60/60 捕获追踪，含无骑士蜗牛全季节 9 波方案。',
-    descEn: '60/60 legendary snowball tracker from 4 regular Pokémon, including an Escavalier-free route.',
-    metaZh: '60/60 追踪 · 9 波路线',
-    metaEn: '60/60 Tracker · 9 Waves'
+    descZh: '3–4 只纯常规起步滚雪球 67/67 捕获追踪，含无骑士蜗牛全季节 10 波方案。',
+    descEn: '67/67 legendary snowball tracker from 3–4 regular Pokémon, including an Escavalier-free 10-wave route.',
+    metaZh: '67/67 追踪 · 10 波路线',
+    metaEn: '67/67 Tracker · 10 Waves'
   },
   {
     spriteId: 487,
@@ -85,8 +85,8 @@ const teamCards: HomeCard[] = [
     link: '/guide/legendary-challenges',
     descZh: '查看神兽与地区联盟的配队、最低首通配置和胜率。',
     descEn: 'Find teams, minimum first-clear builds, and win rates for Legendary Bosses and regional leagues.',
-    metaZh: '60 神兽 · 5 地区联盟 · 精英 I~V',
-    metaEn: '60 Bosses · 5 Regional Leagues · Elite I–V'
+    metaZh: '67 神兽 · 6 地区联盟 · 精英 I~V',
+    metaEn: '67 Bosses · 6 Regional Leagues · Elite I–V'
   },
   {
     spriteId: 143,
@@ -205,10 +205,10 @@ const dataCards: HomeCard[] = [
     titleZh: '图鉴大全',
     titleEn: 'Pokédex',
     link: '/reference/pokedex',
-    descZh: '全 728 只分类检索，含口味推荐、游走刷新章节、关键道具掉落率与捕获进化信息。',
-    descEn: 'All 728 entries with Taste picks, roaming chapters, item drops, catch rates, and evolutions.',
-    metaZh: '728 条目 · 弹窗联动',
-    metaEn: '728 Entries · Quick View'
+    descZh: '全 904 只分类检索，含口味推荐、游走刷新章节、关键道具掉落率与捕获进化信息。',
+    descEn: 'All 904 entries with Taste picks, roaming chapters, item drops, catch rates, and evolutions.',
+    metaZh: '904 条目 · 弹窗联动',
+    metaEn: '904 Entries · Quick View'
   },
   {
     spriteId: 137,
@@ -255,8 +255,8 @@ const versionLabel = computed(() =>
         <p class="home-sub">
           {{
             t(
-              '地区开荒、异色推荐、神兽与精英挑战、728 项互动图鉴。',
-              'Progression teams, Shiny priorities, Legendary Bosses and Elite Challenges, and a 728-entry interactive Pokédex.'
+              '地区开荒、异色推荐、神兽与精英挑战、904 项互动图鉴。',
+              'Progression teams, Shiny priorities, Legendary Bosses and Elite Challenges, and a 904-entry interactive Pokédex.'
             )
           }}
         </p>

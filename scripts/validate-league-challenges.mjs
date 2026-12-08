@@ -1,25 +1,27 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { isTeamLegal } from '../../sim/core/pools.mjs';
 import { MAX_SQUADS_PER_BUCKET, MAX_VARIANTS_PER_SQUAD, tasteSteps } from './elite-frontier.mjs';
 
-const REGIONS = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova'];
+const REGIONS = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos'];
 const ELITE_TIERS = ['1', '2', '3', '4', '5'];
 
 function readData(file) {
   return JSON.parse(fs.readFileSync(new URL(`../docs/.vitepress/data/${file}.json`, import.meta.url)));
 }
 
-function assertRoster(roster, key, game) {
+function assertRoster(roster, key, game, knownIds) {
   assert.ok(Array.isArray(roster.ids) && roster.ids.length === 6, `${key} roster size`);
-  assert.equal(new Set(roster.ids).size, 6, `${key} duplicate roster member`);
   assert.ok(Array.isArray(roster.namesZh) && roster.namesZh.length === 6, `${key} roster names`);
   const legendarySlots = roster.ids.map((id) => {
     const mon = game.Game.DEX[id];
     assert.ok(Number.isInteger(id) && mon, `${key} unknown Pokémon #${id}`);
     return Boolean(mon.legendary || mon.mythical);
   });
+  assert.ok(isTeamLegal(game, roster.ids, knownIds), `${key} illegal team composition`);
   const legendCount = legendarySlots.filter(Boolean).length;
+  assert.ok(legendCount <= 1, `${key} legendary limit`);
   assert.equal(roster.legendCount, legendCount, `${key} legendCount`);
   assert.equal(roster.isZeroLegend, legendCount === 0, `${key} 0-legend filter`);
   return legendarySlots;
@@ -59,7 +61,7 @@ function assertBuildScores(build, key) {
   assert.ok(Number.isFinite(build.winRate) && build.winRate >= 2 && build.winRate <= 100, `${key} win rate`);
 }
 
-function validateFrontier(bucket, label, game, dex, steps, stats) {
+function validateFrontier(bucket, label, game, knownIds, dex, steps, stats) {
   const teams = bucket.top10;
   assert.ok(Array.isArray(teams) && teams.length >= 1 && teams.length <= 10, `${label} team count`);
   assert.equal(bucket.minCostScore, teams[0].costScore, `${label} minimum cost`);
@@ -74,7 +76,7 @@ function validateFrontier(bucket, label, game, dex, steps, stats) {
       const previous = teams[index - 1];
       assert.ok(previous.costScore < team.costScore && previous.winRate < team.winRate, `${key} frontier`);
     }
-    const legendarySlots = assertRoster(team, key, game);
+    const legendarySlots = assertRoster(team, key, game, knownIds);
     const { tasted } = assertMonBuilds(team.ids, team.monBuilds, legendarySlots, key, dex, steps);
     stats.teams++;
     stats.slots += team.ids.length;
@@ -83,13 +85,13 @@ function validateFrontier(bucket, label, game, dex, steps, stats) {
   if (teams.some((team) => team.isZeroLegend)) stats.zeroLegendBuckets++;
 }
 
-function validateSquads(squads, label, game, dex, steps, stats) {
+function validateSquads(squads, label, game, knownIds, dex, steps, stats) {
   assert.ok(Array.isArray(squads) && squads.length >= 1 && squads.length <= MAX_SQUADS_PER_BUCKET, `${label} squad count`);
   const seenComp = new Set();
   for (const [index, squad] of squads.entries()) {
     const key = `${label} squad#${index + 1}`;
     assert.equal(squad.rank, index + 1, `${key} rank`);
-    const legendarySlots = assertRoster(squad, key, game);
+    const legendarySlots = assertRoster(squad, key, game, knownIds);
     const compKey = [...squad.ids].sort((a, b) => a - b).join(',');
     assert.equal(squad.compKey, compKey, `${key} compKey`);
     assert.ok(!seenComp.has(compKey), `${key} duplicate compKey`);
@@ -133,6 +135,7 @@ export function validateLeagues(data, game) {
   assert.ok(Array.isArray(data.leagues), 'league regions');
   assert.deepEqual(data.leagues.map((league) => league.region).sort(), [...REGIONS].sort(), 'league regions');
   assert.equal(data.totalRegions, REGIONS.length, 'totalRegions');
+  const knownIds = new Set(Object.keys(game.Game.DEX).map(Number));
   const dex = new Map(readData('pokedex-full').list.map((mon) => [mon.id, mon]));
   const steps = tasteSteps(game.TASTES);
   assert.equal(steps.length, 18, '17 taste levels plus bare');
@@ -156,8 +159,8 @@ export function validateLeagues(data, game) {
     for (const [tier, bucket] of Object.entries(league.elites)) {
       const label = `${league.region}/${tier}`;
       assert.equal(bucket.elite, Number(tier), `${label} elite`);
-      validateFrontier(bucket, label, game, dex, steps, stats);
-      validateSquads(bucket.squads, label, game, dex, steps, stats);
+      validateFrontier(bucket, label, game, knownIds, dex, steps, stats);
+      validateSquads(bucket.squads, label, game, knownIds, dex, steps, stats);
       stats.buckets++;
     }
   }

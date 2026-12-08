@@ -8,6 +8,7 @@ import metaData from '../../data/meta.json';
 import { getTypeTextColor } from '../utils/typeColor';
 import { backQuickDex, closeQuickDex, openQuickDex, quickDexHistory, quickDexId } from '../utils/quickDex';
 import { useLocale } from '../utils/i18n';
+import { pokemonSpriteUrl } from '../utils/sprite';
 
 type EvoLink = { id: number; nameZh: string; nameEn?: string; cond: string; condEn?: string };
 type MoveBrief = { lv: number; nameZh: string; nameEn?: string; type: string; typeZh: string; typeEn?: string; power: number };
@@ -31,7 +32,7 @@ type DexEntry = {
   nameZh: string;
   nameEn: string;
   region: string;
-  cat: 'regular' | 'legendary' | 'mythical' | 'form' | 'unown' | 'special';
+  cat: 'regular' | 'legendary' | 'mythical' | 'form' | 'unown' | 'special' | 'mega';
   types: string[];
   typesZh: string[];
   typesEn?: string[];
@@ -40,12 +41,13 @@ type DexEntry = {
   baseExp: number;
   captureRate: number;
   catchPct: number;
-  catchKind: 'wild' | 'legend' | 'roaming' | 'evo';
+  catchKind: 'wild' | 'legend' | 'roaming' | 'evo' | 'mega';
   evoFrom: EvoLink | null;
   evoTo: EvoLink[];
   habitats: string[];
   habitatsEn?: string[];
   legendInfo: LegendInfo | null;
+  megaInfo?: { stoneZh: string; stoneEn: string; sourcesZh: string[]; sourcesEn: string[]; raid?: boolean };
   formNote: string | null;
   formNoteEn?: string | null;
   topMoves: MoveBrief[];
@@ -59,31 +61,13 @@ type DexEntry = {
   weight: number;
 };
 
-const FORM_SPRITE_ID: Record<number, number> = {
-  38601: 10001,
-  38602: 10002,
-  38603: 10003,
-  49201: 10006,
-  48701: 10007,
-  47901: 10008,
-  47902: 10009,
-  47903: 10010,
-  47904: 10011,
-  47905: 10012,
-  64801: 10018,
-  64101: 10019,
-  64201: 10020,
-  64501: 10021,
-  64601: 10022,
-  64602: 10023
-};
-
 const { isEn, t, tf, localePath, typeName, regionName } = useLocale();
 
 const CAT_LABEL: Record<string, { zh: string; en: string }> = {
   regular: { zh: '常规', en: 'Regular' },
   legendary: { zh: '传说', en: 'Legendary' },
   mythical: { zh: '幻兽', en: 'Mythical' },
+  mega: { zh: '超级进化', en: 'Mega' },
   form: { zh: '形态', en: 'Form' },
   unown: { zh: '图腾', en: 'Unown' },
   special: { zh: '特殊', en: 'Special' }
@@ -161,7 +145,7 @@ const relatedForms = computed<DexEntry[]>(() => {
 });
 
 function baseCatOf(p: DexEntry): DexEntry['cat'] {
-  if (p.cat !== 'form') return p.cat;
+  if (p.cat !== 'form' && p.cat !== 'mega') return p.cat;
   return byIdMap.get(p.num)?.cat ?? 'form';
 }
 
@@ -176,8 +160,7 @@ function catDisplayLabel(p: DexEntry): string {
 }
 
 function spriteUrl(p: DexEntry) {
-  const targetId = FORM_SPRITE_ID[p.id] ?? p.num;
-  return `${import.meta.env.BASE_URL}sprites/pokemon/${targetId}.png`;
+  return pokemonSpriteUrl(p.id, p.num);
 }
 
 function getTypeColor(key: string) {
@@ -360,8 +343,8 @@ onUnmounted(() => {
               <div class="qd-right-col">
                 <div class="qd-kpis">
                   <div class="qd-kpi">
-                    <div class="pc-kpi-label">{{ t('单球基础捕获率', 'Base Catch Rate') }}</div>
-                    <div class="qd-kpi-val">{{ selectedMon.catchPct }}%</div>
+                    <div class="pc-kpi-label">{{ selectedMon.catchKind === 'mega' ? t('获取方式', 'Acquisition') : t('单球基础捕获率', 'Base Catch Rate') }}</div>
+                    <div class="qd-kpi-val">{{ selectedMon.catchKind === 'mega' ? t('超级进化', 'Mega Evo') : selectedMon.catchPct + '%' }}</div>
                   </div>
                   <div class="qd-kpi">
                     <div class="pc-kpi-label">{{ t('原版捕获度', 'Capture Value') }}</div>
@@ -450,12 +433,20 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <div v-if="monFormNote(selectedMon)" class="qd-section">
+            <div v-if="selectedMon.megaInfo" class="qd-section">
+              <div class="qd-sec-title">{{ selectedMon.megaInfo.raid ? t('传说超级团体战', 'Legendary Mega Raid') : t('超级进化石获取', 'Mega Stone Acquisition') }}</div>
+              <div v-if="!selectedMon.megaInfo.raid" class="qd-text"><strong>{{ isEn ? selectedMon.megaInfo.stoneEn : selectedMon.megaInfo.stoneZh }}</strong></div>
+              <ul>
+                <li v-for="source in (isEn ? selectedMon.megaInfo.sourcesEn : selectedMon.megaInfo.sourcesZh)" :key="source">{{ source }}</li>
+              </ul>
+            </div>
+
+            <div v-if="monFormNote(selectedMon) && !selectedMon.megaInfo?.raid" class="qd-section">
               <div class="qd-sec-title">{{ t('特殊形态说明', 'Form Notes') }}</div>
               <div class="qd-text">{{ monFormNote(selectedMon) }}</div>
             </div>
 
-            <div v-if="monHabitats(selectedMon).length" class="qd-section">
+            <div v-if="!selectedMon.megaInfo && monHabitats(selectedMon).length" class="qd-section">
               <div class="qd-sec-title">{{ t('获取与出没地点', 'Habitats & Sources') }}</div>
               <div class="qd-chips">
                 <span v-for="h in monHabitats(selectedMon)" :key="h" class="pc-tag">{{ h }}</span>

@@ -1,5 +1,5 @@
 /**
- * 22 核并行求解五地区「联盟精英挑战（I~V 阶）」最低首通配置与帕累托递增梯度
+ * 6 核上限并行求解六地区「联盟精英挑战（I~V 阶）」最低首通配置与帕累托递增梯度
  * 输出：site/docs/.vitepress/data/league-challenges.json
  */
 
@@ -24,7 +24,8 @@ const REGIONS = [
   { region: 'johto', regionZh: '城都', regionEn: 'Johto' },
   { region: 'hoenn', regionZh: '丰缘', regionEn: 'Hoenn' },
   { region: 'sinnoh', regionZh: '神奥', regionEn: 'Sinnoh' },
-  { region: 'unova', regionZh: '合众', regionEn: 'Unova' }
+  { region: 'unova', regionZh: '合众', regionEn: 'Unova' },
+  { region: 'kalos', regionZh: '卡洛斯', regionEn: 'Kalos' }
 ];
 
 class WorkerPool {
@@ -77,7 +78,8 @@ const LEADER_ZH = {
   'Clément': '一树', Koga: '阿桔', Marion: '梨花',
   Damien: '花月', Spectra: '芙蓉', Glacia: '波妮', Aragon: '源治', 'Pierre Rochard': '大吾',
   Aaron: '阿柳', Terry: '菊野', Adrien: '大叶', Lucio: '悟松', Cynthia: '竹兰',
-  Anis: '婉龙', Pieris: '越橘', Percila: '嘉德丽雅', Kunz: '连武', N: 'N', Ghetis: '魁奇思'
+  Anis: '婉龙', Pieris: '越橘', Percila: '嘉德丽雅', Kunz: '连武', N: 'N', Ghetis: '魁奇思',
+  Malva: '帕琦拉', Narcisse: '志米', 'Thyméo': '雁铠', 'Dracéna': '朵拉塞娜', 'Dianthéa': '卡露妮'
 };
 
 async function main() {
@@ -105,10 +107,14 @@ async function main() {
   const previousLeagues = fs.existsSync(OUT_PATH) ? JSON.parse(fs.readFileSync(OUT_PATH, 'utf8')).leagues || [] : [];
   const prevByRegion = new Map(previousLeagues.map((l) => [l.region, l]));
 
+  const onlyArg = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
+  const benchFilter = onlyArg ? new Set(onlyArg.split(',').map((s) => s.trim()).filter(Boolean)) : null;
+
   const tasks = [];
   for (const r of REGIONS) {
     const prevElites = prevByRegion.get(r.region)?.elites || {};
     for (let elite = 1; elite <= 5; elite++) {
+      if (benchFilter && !benchFilter.has(`${r.region}:${elite}`)) continue;
       const prevBucket = prevElites[String(elite)];
       tasks.push({
         region: r.region,
@@ -121,7 +127,7 @@ async function main() {
   }
   tasks.sort((a, b) => b.elite - a.elite);
 
-  console.log(`启动 ${NUM_WORKERS} 核求解五地区联盟精英挑战（共 ${tasks.length} 项 · 每配置终验 ${FINAL_EVAL_RUNS} 局）...`);
+  console.log(`启动 ${NUM_WORKERS} 核求解六地区联盟精英挑战（共 ${tasks.length} 项 · 每配置终验 ${FINAL_EVAL_RUNS} 局）...`);
   const pool = new WorkerPool(NUM_WORKERS);
   let done = 0;
 
@@ -147,6 +153,11 @@ async function main() {
     await pool.close();
   }
 
+  if (benchFilter) {
+    console.log(`[BENCH] 跳过写入 ${OUT_PATH}（共完成 ${tasks.length} 项）`);
+    return;
+  }
+
   const siteMeta = fs.existsSync(META_PATH) ? JSON.parse(fs.readFileSync(META_PATH, 'utf8')) : {};
   const out = {
     generatedAt: new Date().toISOString(),
@@ -156,7 +167,7 @@ async function main() {
     totalBuckets: tasks.length,
     rules: {
       elite:
-        `五地区联盟精英 I–V 阶：不限传说数量（推荐配队中传说与幻兽锁非闪），全 5 区合法通池（#1–#649，排除阿尔宙斯与未知图腾/特别皮卡丘）。口味按图鉴推荐方向分 17 档，另有无口味档。每阶提供多套差异化 6 人阵容（优先覆盖纯非传说、少传说、全队 0 异色、0 口味与 ≥80% 稳过解），每套配置均用固定种子终验 ${FINAL_EVAL_RUNS} 局，至少 2 胜入围。`
+        `六地区联盟精英 I–V 阶：每队限 1 只传说或幻兽，最多 1 只 Mega（传说与幻兽锁非闪），全 6 区合法通池（#1–#721 含 Mega，排除阿尔宙斯与未知图腾/特别皮卡丘）。口味按图鉴推荐方向分 17 档，另有无口味档。每阶提供多套差异化 6 人阵容（优先覆盖纯非传说、1 传说、全队 0 异色、0 口味与 ≥80% 稳过解），每套配置均用固定种子终验 ${FINAL_EVAL_RUNS} 局，至少 2 胜入围。`
     },
     leagues: leagueEntries
   };

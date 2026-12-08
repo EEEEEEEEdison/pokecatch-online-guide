@@ -7,22 +7,22 @@ import {
   candyGoal,
   casinoTab,
   challengeRegion,
+  DEX_REGIONS,
   farmingTab,
   pokedexRegion,
   priorityDim,
   priorityTier,
   priorityTopN,
   progressionRegion,
+  REGIONS,
   secretCategory,
   typeBuild,
   typeCategory,
   typeDim,
   undergroundTheme,
   worldBossPhase,
-  type PokedexRegionKey,
   type PriorityDimKey,
   type PriorityTopN,
-  type RegionKey,
   type SecretCategoryKey,
   type TypeBuildKey,
   type TypeDimKey,
@@ -32,8 +32,7 @@ import {
 const route = useRoute();
 const { t, regionName } = useLocale();
 
-const REGIONS: RegionKey[] = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova'];
-const DEX_REGIONS: PokedexRegionKey[] = ['all', ...REGIONS];
+const CHALLENGE_REGIONS = DEX_REGIONS;
 
 const UNDERGROUND_THEMES: { key: UndergroundThemeKey; zh: string; en: string }[] = [
   { key: 'flooded', zh: '淹没洞窟', en: 'Flooded' },
@@ -228,7 +227,7 @@ onBeforeUnmount(() => {
     <template v-else-if="pageKind === 'challenges'">
       <div class="ctx-group" role="tablist" :aria-label="t('按地区筛选精英挑战', 'Filter Elite Challenges by Region')">
         <button
-          v-for="r in DEX_REGIONS"
+          v-for="r in CHALLENGE_REGIONS"
           :key="r"
           type="button"
           role="tab"

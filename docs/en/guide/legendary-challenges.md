@@ -1,6 +1,6 @@
 ---
 aside: false
-description: Elite Challenge teams, minimum first-clear builds, and win rates for 60 Legendary Bosses and five regional leagues.
+description: Recommended teams, minimum first-clear builds, and win rates for 67 Legendary Bosses and 6 regional leagues. Includes Elite I–V builds for 60 bosses.
 ---
 
 # Elite Challenges

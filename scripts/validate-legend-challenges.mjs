@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { createEngine } from '../../sim/core/engine.mjs';
+import { isTeamLegal } from '../../sim/core/pools.mjs';
 import { MAX_SQUADS_PER_BUCKET, MAX_VARIANTS_PER_SQUAD, tasteSteps } from './elite-frontier.mjs';
 
 function assertMonBuilds(ids, monBuilds, key, game, dex, steps) {
-  assert.equal(ids.length, 6, key);
   assert.equal(monBuilds.length, 6, key);
   let legends = 0;
   let tasted = 0;
@@ -38,13 +38,18 @@ function assertMonBuilds(ids, monBuilds, key, game, dex, steps) {
 }
 
 export function validateElites(data, game) {
+  const knownIds = new Set(Object.keys(game.Game.DEX).map(Number));
   const dex = new Map(JSON.parse(fs.readFileSync(new URL('../docs/.vitepress/data/pokedex-full.json', import.meta.url)))
     .list.map(mon => [mon.id, mon]));
   const steps = tasteSteps(game.TASTES);
   assert.equal(steps.length, 18, '17 taste levels plus bare');
   const bosses = data.bosses.filter(boss => boss.hasElite);
-  assert.equal(new Set(bosses.map(boss => boss.foeId)).size, 53);
-  assert.equal(bosses.length, 53);
+  const { ZONES, ROAM_ZONES } = game.LegendZones;
+  // Use Normal Forme Deoxys (#386) for the rotating encounter's Elite guide.
+  const expectedIds = new Set([...ZONES.filter(zone => !zone.noElite), ...ROAM_ZONES].map(zone => zone.id));
+  assert.equal(expectedIds.size, 60, 'eligible Elite boss count');
+  assert.equal(bosses.length, 60, 'published Elite boss count');
+  assert.deepEqual(new Set(bosses.map(boss => boss.foeId)), expectedIds, 'published Elite boss IDs');
   const stats = {
     buckets: 0,
     teams: 0,
@@ -75,6 +80,7 @@ export function validateElites(data, game) {
         assert.ok(Number.isFinite(team.costScore) && team.costScore >= 0, `${key} cost`);
         assert.ok(Number.isFinite(team.winRate) && team.winRate > 0 && team.winRate <= 100, `${key} win rate`);
         if (index) assert.ok(teams[index - 1].costScore < team.costScore && teams[index - 1].winRate < team.winRate, `${key} frontier`);
+        assert.ok(isTeamLegal(game, team.ids, knownIds), `${key} illegal team composition`);
         const { legends, tasted } = assertMonBuilds(team.ids, team.monBuilds, key, game, dex, steps);
         assert.equal(team.isZeroLegend, legends === 0, `${key} 0-legend filter`);
         stats.slots += 6;
@@ -94,7 +100,7 @@ export function validateElites(data, game) {
         for (const [si, sq] of squads.entries()) {
           const skey = `${label} squad#${si + 1}`;
           assert.equal(sq.rank, si + 1, skey);
-          assert.equal(sq.ids.length, 6, skey);
+          assert.ok(isTeamLegal(game, sq.ids, knownIds), `${skey} illegal team composition`);
           const expectedComp = [...sq.ids].sort((a, b) => a - b).join(',');
           assert.equal(sq.compKey, expectedComp, `${skey} compKey`);
           assert.ok(!seenComp.has(sq.compKey), `${skey} duplicate compKey`);

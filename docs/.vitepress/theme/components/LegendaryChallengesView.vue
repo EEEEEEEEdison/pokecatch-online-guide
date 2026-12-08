@@ -4,9 +4,11 @@ import { useRouter } from 'vitepress';
 import challengesData from '../../data/legend-challenges.json';
 import leagueChallengesData from '../../data/league-challenges.json';
 import metaData from '../../data/meta.json';
-import { challengeRegion, type RegionKey, type TeamIconSizeKey } from '../utils/pageContext';
+import pokedexFull from '../../data/pokedex-full.json';
+import { challengeRegion, DEX_REGIONS, type ChallengeRegionKey, type TeamIconSizeKey } from '../utils/pageContext';
 import TeamAvatarStrip from './TeamAvatarStrip.vue';
 import { openQuickDex } from '../utils/quickDex';
+import { pokemonSpriteUrl } from '../utils/sprite';
 import { useLocale } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
 
@@ -14,19 +16,7 @@ const { isEn, t, tf, pokeName, regionName, typeName } = useLocale();
 const { trCostText: trCostStr, trTerm } = useDomainI18n();
 const router = useRouter();
 
-const FORM_SPRITE_ID: Record<number, number> = {
-  38601: 10001,
-  38602: 10002,
-  38603: 10003,
-  49201: 10006,
-  48701: 10007,
-  64801: 10018,
-  64101: 10019,
-  64201: 10020,
-  64501: 10021,
-  64601: 10022,
-  64602: 10023
-};
+const dexNumById = new Map(pokedexFull.list.map(({ id, num }) => [id, num]));
 
 const WEATHER_LABEL: Record<string, { zh: string; en: string }> = {
   clear: { zh: '晴朗', en: 'Clear' },
@@ -69,10 +59,11 @@ const SORT_OPTIONS: { key: SortMode; zh: string; en: string }[] = [
 ];
 
 function trNoEliteReason(r?: string | null): string {
-  if (!r || !isEn.value) return r || '';
-  if (r.includes('代欧奇希斯')) return 'Elite mode always fights Normal Forme Deoxys (#386)';
-  if (r.includes('卡带形态')) return 'Drive formes have no separate Elite mode (clear base Genesect Elite first)';
-  return r;
+  if (r?.includes('代欧奇希斯')) {
+    return t('精英配队列在代欧奇希斯普通形态（#386）下。', 'Elite builds are listed under Normal Forme Deoxys (#386).');
+  }
+  if (isEn.value && r?.includes('卡带形态')) return 'Drive formes have no separate Elite mode (clear base Genesect Elite first)';
+  return r || '';
 }
 
 interface MonBuild {
@@ -164,7 +155,7 @@ interface BossChallenge {
 }
 
 interface LeagueChallenge {
-  region: RegionKey;
+  region: ChallengeRegionKey;
   regionZh: string;
   regionEn: string;
   battleCount: number;
@@ -179,7 +170,7 @@ const typeColors: Record<string, { color: string }> = metaData.types;
 
 const regionFilter = challengeRegion;
 const mode = ref<ChallengeMode>('boss');
-const selectedLeagueRegion = ref<RegionKey>('kanto');
+const selectedLeagueRegion = ref<ChallengeRegionKey>('kanto');
 const searchQuery = ref('');
 const selectedFoeId = ref<number>(bosses[0]?.foeId ?? 150);
 const bossDiff = ref<DiffKey>('1');
@@ -210,18 +201,25 @@ let restoreRouteHook: (() => void) | undefined;
 function selectChallengeFromUrl() {
   const params = new URLSearchParams(window.location.search);
   const raw = params.get('boss');
+  const region = DEX_REGIONS.find((key) => key === params.get('region'));
   const diff = DIFF_META.find((d) => d.key === params.get('diff'))?.key;
   mode.value = raw === null && params.get('mode') === 'league' ? 'league' : 'boss';
   if (isLeague.value) {
-    const league = leagues.find((entry) => entry.region === params.get('region'));
-    if (league) {
+    if (region && region !== 'all') {
       regionFilter.value = 'all';
-      selectedLeagueRegion.value = league.region;
+      selectedLeagueRegion.value = region;
     }
     leagueDiff.value = diff && diff !== '0' ? diff : '1';
     return;
   }
-  if (!raw) return;
+  if (raw === null) {
+    if (region) {
+      regionFilter.value = region;
+      searchQuery.value = '';
+    }
+    if (diff) bossDiff.value = diff;
+    return;
+  }
   const target = bosses.find((b) => b.foeId === Number(raw));
   if (!target) return;
   regionFilter.value = 'all';
@@ -336,6 +334,13 @@ watch(mode, () => nextTick(revealActiveBoss));
 const currentBoss = computed<BossChallenge | null>(
   () => filteredBosses.value.find((b) => b.foeId === selectedFoeId.value) || filteredBosses.value[0] || null
 );
+
+const baseEliteBoss = computed(() => {
+  const boss = currentBoss.value;
+  if (!boss || boss.hasElite) return undefined;
+  const num = dexNumById.get(boss.foeId);
+  return bosses.find((entry) => entry.foeId === num && entry.hasElite);
+});
 
 watch(
   currentBoss,
@@ -651,10 +656,8 @@ function selectVariant(compKey: string, variantIdx: number) {
   selectedVariantIdx[compKey] = variantIdx;
 }
 
-function spriteUrl(foeId: number) {
-  const baseNum = foeId > 1000 ? Math.floor(foeId / 100) : foeId;
-  const sid = FORM_SPRITE_ID[foeId] ?? baseNum;
-  return `${import.meta.env.BASE_URL}sprites/pokemon/${sid}.png`;
+function spriteUrl(id: number) {
+  return pokemonSpriteUrl(id, dexNumById.get(id));
 }
 
 function winClass(winRate: number) {
@@ -732,8 +735,7 @@ function selectBoss(foeId: number) {
   selectedFoeId.value = foeId;
 }
 
-function jumpToBaseBoss(foeId: number) {
-  const baseId = foeId >= 64901 ? 649 : 386;
+function jumpToBaseBoss(baseId: number) {
   regionFilter.value = 'all';
   searchQuery.value = '';
   selectedFoeId.value = baseId;
@@ -766,7 +768,7 @@ const UNIVERSAL_GROUPS = computed(() => [
   { key: 'johtoRoamTop5', title: t('城都三圣兽通刷（雷公 / 炎帝 / 水君）', 'Johto Beasts Sweep (Raikou / Entei / Suicune)') },
   { key: 'allRoamTop5', title: t('全 8 只游走神兽单队通刷', 'All 8 Roamers Single-Team Sweep') },
   { key: 'allRoamNonLegendTop3', title: t('纯非传说通刷全 8 只游走神兽', '0-Legendary Sweep for All 8 Roamers') },
-  { key: 'universal60Top5', title: t('全 60 神兽普通难度通刷', 'All 60 Normal Bosses Sweep') }
+  { key: 'universal60Top5', title: t('旧版 60 只神兽普通难度通刷', 'Previous 60-Boss Normal Sweep') }
 ]);
 </script>
 
@@ -854,19 +856,20 @@ const UNIVERSAL_GROUPS = computed(() => [
               </ul>
               <p class="league-rules">
                 {{ t(
-                  '不限传说数量（推荐配队中的传说与幻兽锁非闪） · 每战前自动复活、回满生命值并清除异常 · I、II、IV 阶首通可自选 3 阶传说宝石，III、V 阶解锁边框',
-                  'No Legendary limit (recommended builds use non-Shiny Legendary and Mythical Pokémon) · The team revives, heals to full, and clears status before each battle · First clears of Tiers I, II, and IV grant a Rank 3 Legendary Gem of your choice. Tiers III and V unlock borders.'
+                  '每队限 1 只传说或幻兽，最多 1 只 Mega · 推荐配队的传说与幻兽仅用非闪形态 · 跨区通池 #1–#721（含 Mega） · 每战前自动复活、回满生命值并清除异常 · I–IV 阶首通可自选传说宝石，V 阶解锁边框',
+                  'Up to 1 Legendary or Mythical Pokémon and 1 Mega per team · Recommended builds use non-Shiny Legendary and Mythical Pokémon · Cross-region pool #1–#721 (including Mega forms) · The team revives, heals to full, and clears status before each battle · First clears of Tiers I–IV grant a Legendary Gem of your choice. Tier V unlocks a border.'
                 ) }}
               </p>
             </div>
           </template>
 
-          <div v-else-if="currentBoss" class="boss-hero">
+          <div v-else-if="!isLeague && currentBoss" class="boss-hero">
             <button
               type="button"
               class="bh-sprite-link"
               :title="tf('点击打开 {name} 临时图鉴', 'Open {name} quick Pokédex', { name: pokeName(currentBoss.foeId, currentBoss.nameZh) })"
               :aria-label="tf('查看 {name} 临时图鉴', 'View {name} quick Pokédex', { name: pokeName(currentBoss.foeId, currentBoss.nameZh) })"
+              :disabled="!dexNumById.has(currentBoss.foeId)"
               @click="openQuickDex(currentBoss.foeId)"
             >
               <img :src="spriteUrl(currentBoss.foeId)" :alt="pokeName(currentBoss.foeId, currentBoss.nameZh)" width="64" height="64" class="bh-sprite" />
@@ -901,10 +904,17 @@ const UNIVERSAL_GROUPS = computed(() => [
           <!-- 无独立精英的特殊形态提示 -->
           <div v-if="!isLeague && currentBoss && !currentBoss.hasElite && currentBoss.noEliteReason" class="no-elite-note">
             <span>{{ trNoEliteReason(currentBoss.noEliteReason) }}</span>
-            <button type="button" class="pc-btn pc-btn-sm" @click="jumpToBaseBoss(currentBoss.foeId)">
+            <button v-if="baseEliteBoss" type="button" class="pc-btn pc-btn-sm" @click="jumpToBaseBoss(baseEliteBoss.foeId)">
               {{ t('查看本体精英 I~V →', 'View Base Forme Elite I–V →') }}
             </button>
           </div>
+
+          <p v-if="!isLeague && currentBoss && selectedDiff === '0'" class="normal-rules">
+            {{ t(
+              '普通难度推荐使用 Lv.100 裸面板（无闪、无口味、R0） · 全 6 区通池 #1–#721（含 Mega）',
+              'Normal builds use Lv.100 Pokémon with no Shinies, no taste boosts, and Rank 0 · All 6 regions, #1–#721 (including Mega forms)'
+            ) }}
+          </p>
 
           <div v-if="isLeague && !currentBucket?.top10.length" class="pc-empty lc-main-empty">
             {{ t('本阶暂无配队数据。', 'Team builds are not available for this tier yet.') }}
@@ -1532,7 +1542,8 @@ const UNIVERSAL_GROUPS = computed(() => [
   font-size: var(--pc-fs-sm);
 }
 
-.lc-wrap .league-rules {
+.lc-wrap .league-rules,
+.lc-wrap .normal-rules {
   margin: 0;
   color: var(--pc-muted);
   font-size: var(--pc-fs-sm);
