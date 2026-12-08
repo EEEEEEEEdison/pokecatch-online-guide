@@ -64,6 +64,7 @@ export const FORM_SPRITE_ID: Record<number, number> = {
   49314: 49314, // arceus-dragon
   49315: 49315, // arceus-dark
   49316: 49316, // arceus-steel
+  52101: 52101, // unfezant-female
   55001: 10016, // basculin-blue-striped
   55501: 10017, // darmanitan-zen
   58501: 58501, // deerling-summer
@@ -72,6 +73,8 @@ export const FORM_SPRITE_ID: Record<number, number> = {
   58601: 58601, // sawsbuck-summer
   58602: 58602, // sawsbuck-autumn
   58603: 58603, // sawsbuck-winter
+  59201: 59201, // frillish-female
+  59301: 59301, // jellicent-female
   64101: 10019, // tornadus-therian
   64201: 10020, // thundurus-therian
   64501: 10021, // landorus-therian
@@ -101,6 +104,7 @@ export const FORM_SPRITE_ID: Record<number, number> = {
   66617: 66617, // vivillon-savanna
   66618: 66618, // vivillon-sun
   66619: 66619, // vivillon-tundra
+  66801: 66801, // pyroar-female
   66901: 66901, // flabebe-yellow
   66902: 66902, // flabebe-orange
   66903: 66903, // flabebe-blue
@@ -236,12 +240,15 @@ export const FORM_SPRITE_SOURCE: Record<number, string> = {
   49314: '493-dragon',
   49315: '493-dark',
   49316: '493-steel',
+  52101: 'female/521',
   58501: '585-summer',
   58502: '585-autumn',
   58503: '585-winter',
   58601: '586-summer',
   58602: '586-autumn',
   58603: '586-winter',
+  59201: 'female/592',
+  59301: 'female/593',
   64901: '649-douse',
   64902: '649-shock',
   64903: '649-burn',
@@ -265,6 +272,7 @@ export const FORM_SPRITE_SOURCE: Record<number, string> = {
   66617: '666-savanna',
   66618: '666-sun',
   66619: '666-tundra',
+  66801: 'female/668',
   66901: '669-yellow',
   66902: '669-orange',
   66903: '669-blue',

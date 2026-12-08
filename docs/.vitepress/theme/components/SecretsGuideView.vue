@@ -664,11 +664,13 @@ const SECRETS: SecretItem[] = [
     prereqEn: 'Reach Kalos',
     method: [
       '彩粉蝶（#666）花纹按设备时区分组（中国大陆、东亚含港澳、美洲、东南亚大洋洲及台湾、其他时区）决定野生与粉蝶蛹 Lv.12 进化概率，另含普通团体战轮换限定花纹；其余地区花纹需通过交换获取。',
+      'Ch.102 朋友狩猎场已改为每日单属性轮换（18 属性按日轮换），野生彩粉蝶仅在虫系或飞行系当日出现；粉蝶蛹 Lv.12 进化不受每日轮换限制。',
       '黏美儿（#705）需在「雨天、雷暴或雾天」天气下达到 Lv.50 才可进化为黏美龙（#706）。',
       '双剑鞘（#680）使用暗之石进化为盾牌形态（#681），使用觉醒之石进化为刀剑形态（#68101）；好啦鱿（#686）仅需 Lv.30 常规进化，无倒置操作彩蛋。'
     ],
     methodEn: [
-      'Vivillon (#666) patterns depend on your device time-zone group for wild Ch.102 Friend Safari and Spewpa Lv.12 evolutions, plus raid-exclusive patterns; trade for other regions’ patterns.',
+      'Vivillon (#666) patterns depend on your device time-zone group for wild Ch.102 Friend Safari encounters and Spewpa Lv.12 evolutions, plus raid-exclusive patterns; trade for other regions’ patterns.',
+      'Ch.102 Friend Safari rotates one type per day across all 18 types, so wild Vivillon only spawns on Bug or Flying days; evolving Spewpa at Lv.12 is unaffected by the daily rotation.',
       'Sliggoo (#705) evolves into Goodra (#706) at Lv.50 only during Rain, Storm, or Fog weather.',
       'Doublade (#680) uses Dusk Stone for Shield Forme (#681) and Dawn Stone for Blade Forme (#68101); Inkay (#686) evolves normally at Lv.30 with no upside-down gimmick.'
     ],
@@ -681,21 +683,23 @@ const SECRETS: SecretItem[] = [
     titleEn: 'Kalos Mega Stones, Chapter Mega Encounters & Tuesday Mega Raids',
     region: '卡洛斯',
     regionEn: 'Kalos',
-    location: 'Ch.86 / Ch.90 / Ch.96 剧情 + 联盟后章节 + 周二团体战',
-    locationEn: 'Ch.86 / Ch.90 / Ch.96 Story + Post-League Chapters + Tuesday Raids',
+    location: 'Ch.86 / Ch.87 / Ch.90 / Ch.96 剧情 + 联盟后章节 + 周二团体战',
+    locationEn: 'Ch.86 / Ch.87 / Ch.90 / Ch.96 Story + Post-League Chapters + Tuesday Raids',
     prereq: '推进卡洛斯剧情并通关卡洛斯联盟',
     prereqEn: 'Progress Kalos story and clear the Kalos League',
     method: [
-      '剧情必得超级石：Ch.86 获关都御三家对应超级石，Ch.90 获路卡利欧进化石，Ch.96 冠军之路击败不可捕获的定点超级班基拉斯获得班基拉斯进化石。',
+      '剧情必得超级石：Ch.86 获关都御三家对应超级石；Ch.87 串连地洞击败不可捕获的定点超级大嘴娃（#73031）获大嘴娃进化石；Ch.90 获路卡利欧进化石；Ch.96 冠军之路击败不可捕获的定点超级班基拉斯（#72481）获班基拉斯进化石。超级大嘴娃与超级班基拉斯均为必胜首领战，战败会团灭并阻塞章节推进。',
+      '取回超级石：在超级进化宝可梦的资料卡可点击「取回超级石」，退回基础形态并返还超级石以便再次使用；仅限 0 阶（Rank 0）且不在培育屋、地下通道或交易中的超级进化，升阶后锁定不可取回。',
       '通关卡洛斯联盟后，章节探索有 7.5% 概率触发 Mega 遭遇事件，胜利有 5% 概率掉落对应超级石（含 10% 异色超级石概率）。',
       '通关卡洛斯联盟并拥有对应基础传说后，每周二（巴黎时间）可参加传说超级团体战，击败对应精英阶直接获得普通超级形态，击败精英 V 阶解锁闪光捕获战。'
     ],
     methodEn: [
-      'Story Mega Stones: Kanto starter Mega Stone in Ch.86, Lucarionite in Ch.90, and Tyranitarite by defeating the uncatchable Mega Tyranitar on Ch.96 Victory Road.',
+      'Story Mega Stones: Kanto starter Mega Stone in Ch.86; Mawilite by defeating the uncatchable Mega Mawile (#73031) in Ch.87 Connecting Cave; Lucarionite in Ch.90; and Tyranitarite by defeating the uncatchable Mega Tyranitar (#72481) on Ch.96 Victory Road. Both Mega Mawile and Mega Tyranitar are mandatory chapter bosses — losing causes a defeat and blocks chapter progression.',
+      'Take back the Mega Stone: on a Mega Pokémon’s card, use "Take back the Mega Stone" to revert to the base form and return the stone to your bag. Available only at Rank 0 and when not in Day Care, the Underground, or a trade; once ranked up, the Mega Stone is locked.',
       'After clearing the Kalos League, chapter battles have a 7.5% chance to trigger a Mega encounter with a 5% Mega Stone drop rate (10% shiny stone chance).',
       'After clearing the Kalos League and owning the base Legendary, join Tuesday (Paris time) Legendary Mega Raids: clear the capture tier for the normal form and Elite V to unlock the shiny encounter.'
     ],
-    pokemonIds: [72481, 74481]
+    pokemonIds: [73031, 72481, 74481]
   },
 
   // 4. 隐藏成就、机制与彩蛋（4 项）

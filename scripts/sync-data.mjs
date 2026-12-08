@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createEngine } from '../../sim/core/engine.mjs';
+import { getFullZonePool } from '../../sim/core/pools.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_ROOT = path.resolve(__dirname, '..');
@@ -959,8 +960,12 @@ const megaInfoById = buildMegaInfo();
 const formNotes = new Map([
   [17201, ['皮卡丘或雷丘在培育屋产下的皮丘蛋有 1% 概率孵出刺刺耳皮丘，不可再孵蛋。', 'Pichu eggs laid by Pikachu or Raichu at Day Care have a 1% chance to hatch Spiky-eared Pichu, which cannot breed.']],
   [42101, ['Ch.84 12号道路大晴天野生出现。樱花儿蛋在培育屋大晴天孵化时也会获得此形态。', 'Wild at Ch.84 Route 12 in sunny weather. Cherrim eggs also hatch in this form in sunny weather at Day Care.']],
+  [52101, ['高傲雉鸡的雌性形态：野生遭遇、培育屋孵蛋与咕咕鸽 Lv.32 进化时均有 50% 概率获得。', 'Female form of Unfezant: 50% chance in wild encounters, hatching at Day Care, and evolving Tranquill at Lv.32.']],
   [55001, ['合众及卡洛斯水域白天出现的蓝条纹形态。', 'Blue-Striped form found in Unova and Kalos waters during daytime.']],
   [55501, ['Ch.70 沙漠度假地沙暴天气野生出现。', 'Wild at Ch.70 Desert Resort during sandstorms.']],
+  [59201, ['轻飘飘的雌性形态：野生遭遇与培育屋孵蛋均有 50% 概率获得，Lv.40 进化为雌性胖嘟嘟。', 'Female form of Frillish: 50% chance in wild encounters and hatching at Day Care; evolves into female Jellicent at Lv.40.']],
+  [59301, ['胖嘟嘟的雌性形态：由雌性轻飘飘 Lv.40 进化，或野生遭遇/孵蛋 50% 概率获得。', 'Female form of Jellicent: evolves from female Frillish at Lv.40, or 50% chance in wild encounters / hatching.']],
+  [66801, ['火炎狮的雌性形态：野生遭遇、培育屋孵蛋与小狮狮 Lv.35 进化时均有 50% 概率获得。', 'Female form of Pyroar: 50% chance in wild encounters, hatching at Day Care, and evolving Litleo at Lv.35.']],
   [67801, ['妙喵 Lv.25 进化的雌性外观分支，由个体决定。', 'Female appearance branch of Espurr evolution at Lv.25, determined by the individual Pokémon.']],
   [68101, ['双剑鞘使用觉醒之石进化为刀剑形态。暗之石进化为盾牌形态。', 'Use a Dawn Stone on Doublade for Blade Forme, or a Dusk Stone for Shield Forme.']],
   [72001, ['拥有胡帕并击败精英 I 阶胡帕获得惩戒之壶后，在奇楠市解锁独立传说捕获战。', 'Own Hoopa and obtain the Prison Bottle by defeating Elite I Hoopa to unlock a separate legendary encounter in Kiloude City.']]
@@ -984,8 +989,8 @@ for (const id of g.FORMS.formsOf(666)) {
   const count = g.FORMS.vivillonPool(tz).filter((other) => g.FORMS.vivillonTier(other, tz) === tier).length;
   const rate = percent([0.6, 0.3, 0.1][tier] / count);
   formNotes.set(id, [
-    `设备时区属于${zh}时，Ch.102 朋友狩猎场的野生彩粉蝶或粉蝶蛹 Lv.12 进化有 ${rate} 概率获得此花纹。其他时区可通过交换获得。`,
-    `For the ${en} time-zone group, wild Vivillon at Ch.102 Friend Safari or Spewpa evolving at Lv.12 has a ${rate} chance of this pattern. Obtain other regions' patterns by trading.`
+    `设备时区属于${zh}时，Ch.102 朋友狩猎场（每日单属性轮换，野生仅虫/飞行系当日出现）的野生彩粉蝶或粉蝶蛹 Lv.12 进化（不受轮换限制）有 ${rate} 概率获得此花纹。其他时区可通过交换获得。`,
+    `For the ${en} time-zone group, wild Vivillon at Ch.102 Friend Safari (Daily single-type rotation: Bug or Flying days only) or Spewpa evolving at Lv.12 (unaffected by rotation) has a ${rate} chance of this pattern. Obtain other regions' patterns by trading.`
   ]);
 }
 const flavorZh = { atk: '辣', def: '酸', spa: '涩', spd: '苦', spe: '甜' };
@@ -1524,7 +1529,7 @@ function buildEvolutionsMd(rawText, isEn = false) {
             }
             condText = segs.length ? segs.join('；') : '独立特殊形态';
           }
-        } else if (condRaw === '-') {
+        } else if (condRaw === '-' && (Number(fid) === 42201 || Number(fid) === 42301)) {
           condText = isEn
             ? 'East Sea regional form (evolves from East Sea Shellos at Lv.30)'
             : '东海区域形态（由东海无壳海兔 Lv.30 进化）';
@@ -1661,7 +1666,7 @@ for (const [srcRel, dstName, transform] of refTransforms) {
   const randomEggGifts = [];
   // Keep both locales in the same record so habitat selection stays aligned.
   const habitatsByMon = new Map();
-  const addHabitat = (monId, labelZh, labelEn, priority, { region, route } = {}) => {
+  const addHabitat = (monId, labelZh, labelEn, priority, { region, route, isFriendSafari = false } = {}) => {
     if (!monId || !labelZh) return;
     const chapter = Number(labelZh.match(/^Ch\.(\d+)/)?.[1]) || Infinity;
     const chapterRegion = Number.isFinite(chapter) ? ST.CHAPTERS[chapter - 1].reg || 'kanto' : 'other';
@@ -1669,7 +1674,7 @@ for (const [srcRel, dstName, transform] of refTransforms) {
     const m = habitatsByMon.get(monId);
     const prev = m.get(labelZh);
     if (!prev || priority < prev.priority) {
-      m.set(labelZh, { zh: labelZh, en: labelEn || labelZh, priority, chapter, region: region || chapterRegion, route });
+      m.set(labelZh, { zh: labelZh, en: labelEn || labelZh, priority, chapter, region: region || chapterRegion, route, isFriendSafari });
     }
   };
 
@@ -1695,17 +1700,24 @@ for (const [srcRel, dstName, transform] of refTransforms) {
             ch: ci,
             lv: st.lv || ST.routeBand(ci, routeIdx, routeSteps.length)
           };
-          const zp = g.Adventure.zonePool(Aa, ci, true) || [];
+          const isFriendSafari = Boolean(g.Adventure.isSafari?.(Aa));
+          const zp = getFullZonePool(g, Aa, ci);
           for (const row of zp) {
             if (!row?.id) continue;
             const when = Array.isArray(row.when) ? row.when : [];
-            const condText = when.length ? `（${when.map((w) => WHEN_ZH[w] || w).join('/')}）` : '';
-            const condTextEn = when.length ? ` (${when.map((w) => WHEN_EN[w] || w).join('/')})` : '';
+            const condPartsZh = when.map((w) => WHEN_ZH[w] || w);
+            const condPartsEn = when.map((w) => WHEN_EN[w] || w);
+            if (isFriendSafari) {
+              condPartsZh.unshift('每日单属性轮换');
+              condPartsEn.unshift('Daily single-type rotation');
+            }
+            const condText = condPartsZh.length ? `（${condPartsZh.join('/')}）` : '';
+            const condTextEn = condPartsEn.length ? ` (${condPartsEn.join('/')})` : '';
             // Vivillon is resolved to the host time zone by zonePool. Its
             // actual pattern-specific sources are generated above.
             if (g.FORMS.baseOf(row.id) === 666) continue;
             const route = `Ch.${chNo} ${placeZh}`;
-            addHabitat(row.id, `${route}${condText}`, `Ch.${chNo} ${placeEn}${condTextEn}`, when.length ? 3 : 2, { route });
+            addHabitat(row.id, `${route}${condText}`, `Ch.${chNo} ${placeEn}${condTextEn}`, when.length || isFriendSafari ? 3 : 2, { route, isFriendSafari });
           }
         }
         routeIdx++;
@@ -1957,9 +1969,10 @@ for (const [srcRel, dstName, transform] of refTransforms) {
     );
     const unconditionalRoutes = new Set(sorted.filter(({ route, priority }) => route && priority === 2).map(({ route }) => route));
     const wildCountByRegion = new Map();
-    const selected = sorted.filter(({ region, priority, route }) => {
+    const selected = sorted.filter(({ region, priority, route, isFriendSafari }) => {
       if (priority < 2 || (!route && priority === 2)) return true;
       if (priority === 3 && unconditionalRoutes.has(route)) return false;
+      if (isFriendSafari) return true;
       const count = wildCountByRegion.get(region) || 0;
       if (count >= 4) return false;
       wildCountByRegion.set(region, count + 1);
