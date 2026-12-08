@@ -1,8 +1,8 @@
 import { ref } from 'vue';
 
-export const REGIONS = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova'] as const;
+export const REGIONS = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos'] as const;
 export type RegionKey = typeof REGIONS[number];
-export const DEX_REGIONS = ['all', ...REGIONS, 'kalos'] as const;
+export const DEX_REGIONS = ['all', ...REGIONS] as const;
 export type PokedexRegionKey = typeof DEX_REGIONS[number];
 export type ChallengeRegionKey = Exclude<PokedexRegionKey, 'all'>;
 export type FarmingTabKey = 'exp' | 'gold' | 'belue' | 'soul';

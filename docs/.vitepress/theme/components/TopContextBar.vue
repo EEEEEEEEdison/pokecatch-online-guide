@@ -106,7 +106,7 @@ onBeforeUnmount(() => {
     :style="{ top: stickyTop }"
     :aria-label="t('当前页面快捷切换', 'Page Quick Controls')"
   >
-    <!-- 地区开荒：顶栏切换 5 大地区 -->
+    <!-- 地区开荒：顶栏切换 6 大地区 -->
     <template v-if="pageKind === 'progression'">
       <div class="ctx-group" role="tablist" :aria-label="t('切换冒险地区', 'Select Region')">
         <button

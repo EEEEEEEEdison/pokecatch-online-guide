@@ -30,7 +30,8 @@ const TIER_LABEL_EN: Record<string, string> = {
   '闪·R5': 'Shiny R5',
   '单味+20% R0': '1-Taste +20% R0',
   '闪·单味 R2': 'Shiny · 1-Taste R2',
-  '闪·单味 R5': 'Shiny · 1-Taste R5'
+  '闪·单味 R5': 'Shiny · 1-Taste R5',
+  '终局顶配 R5': 'Endgame Max R5'
 };
 
 const UG_THEME_EN: Record<string, string> = {
@@ -79,6 +80,7 @@ const TERM_EXTRA_EN: Record<string, string> = {
   红莲岛实验室: 'Cinnabar Lab',
   背盖化石: 'Cover Fossil',
   闪耀洞窟: 'Glittering Cave',
+  布拉塔诺博士的研究所: 'Professor Sycamore’s Lab',
   颚之化石: 'Jaw Fossil',
   鳍之化石: 'Sail Fossil',
   香袋: 'Sachet',
@@ -245,9 +247,16 @@ export function useDomainI18n() {
       .replace(/蛋白石/g, 'Opal')
       .replace(/裸\s*R0/g, 'Bare R0')
       .replace(/闪\+满口味\s*/g, 'Shiny+Taste ')
+      .replace(/闪\+(\d+)%/g, 'Shiny +$1%')
       .replace(/共\s*(\d+)\s*阶宝石\(0传说阶\)/g, '$1 Gems (0 Leg)')
       .replace(/共\s*(\d+)\s*阶宝石\(含传说(\d+)\)/g, '$1 Gems ($2 Leg)')
       .replace(/(\d+)\s*宝石/g, '$1 Gems')
+      .replace(/(\d+)\s*闪\(([^)]+)\)/g, (_, count: string, reqs: string) => {
+        const translated = reqs.split('/').map((req) =>
+          req.trim().replace(/^(.+?)闪图(\d+)%$/, (_, region: string, pct: string) => `${trTerm(region)} Shiny Dex ${pct}%`)
+        );
+        return `${count} Shiny (${translated.join(' / ')})`;
+      })
       .replace(/(\d+)\s*闪/g, '$1 Shiny')
       .replace(/(\d+)\s*口味\(共(\d+)颗\)/g, '$1 Taste ($2 cubes)')
       .replace(/(\d+)\s*口味/g, '$1 Taste')

@@ -80,10 +80,18 @@ type FossilChoice = {
   finalNameZh: string;
 };
 
+type SecondStarterChoice = {
+  id: number;
+  nameZh: string;
+  finalId: number;
+  megaIds: number[];
+};
+
 type BranchSummary = {
   poolMode: 'easy' | 'full';
   starterId: number;
   fossilItem: string | null;
+  kantoStarterId?: number;
   avgKept: number;
   leagueStressLevel: number;
   leagueStressWinRate: number;
@@ -106,6 +114,12 @@ type RegionMetaEntry = {
     giftKey: string;
     choices: FossilChoice[];
   } | null;
+  secondStarter?: {
+    chapterNo: number;
+    locationZh: string;
+    giftKey: string;
+    choices: SecondStarterChoice[];
+  };
   branchSummary: Record<string, BranchSummary>;
 };
 
@@ -153,6 +167,7 @@ const poolMode = computed<'easy' | 'full'>(() => (allowHardMons.value ? 'full' :
 
 const selectedStarters = ref<Record<string, number>>({});
 const selectedFossils = ref<Record<string, string>>({});
+const selectedSecondStarters = ref<Record<string, number>>({});
 
 function initDefaultChoices() {
   for (const r of REGIONS) {
@@ -164,6 +179,7 @@ function initDefaultChoices() {
     if (rm.fossil && !selectedFossils.value[r] && rm.fossil.choices.length) {
       selectedFossils.value[r] = rm.fossil.choices[0].item;
     }
+    if (rm.secondStarter) selectedSecondStarters.value[r] = rm.secondStarter.choices[0].id;
   }
 }
 
@@ -176,6 +192,12 @@ onMounted(() => {
       const parsed = JSON.parse(raw);
       if (parsed?.starters) selectedStarters.value = { ...selectedStarters.value, ...parsed.starters };
       if (parsed?.fossils) selectedFossils.value = { ...selectedFossils.value, ...parsed.fossils };
+      for (const r of REGIONS) {
+        const id = parsed?.secondStarters?.[r];
+        if (regionMeta[r]?.secondStarter?.choices.some(choice => choice.id === id)) {
+          selectedSecondStarters.value[r] = id;
+        }
+      }
       if (typeof parsed?.allowHardMons === 'boolean') allowHardMons.value = parsed.allowHardMons;
       if (typeof parsed?.onlyEasyObtain === 'boolean') onlyEasyObtain.value = parsed.onlyEasyObtain;
     }
@@ -193,7 +215,7 @@ onBeforeUnmount(() => {
 });
 
 watch(
-  [selectedStarters, selectedFossils, allowHardMons, onlyEasyObtain],
+  [selectedStarters, selectedFossils, selectedSecondStarters, allowHardMons, onlyEasyObtain],
   () => {
     try {
       localStorage.setItem(
@@ -201,6 +223,7 @@ watch(
         JSON.stringify({
           starters: selectedStarters.value,
           fossils: selectedFossils.value,
+          secondStarters: selectedSecondStarters.value,
           allowHardMons: allowHardMons.value,
           onlyEasyObtain: onlyEasyObtain.value
         })
@@ -213,6 +236,12 @@ watch(
 );
 
 const currentRegionMeta = computed(() => regionMeta[activeRegion.value] || null);
+const currentSecondStarterId = computed(() => selectedSecondStarters.value[activeRegion.value]);
+const secondStarterLocationTitle = computed(() => {
+  const starter = currentRegionMeta.value?.secondStarter;
+  if (!starter) return '';
+  return `Ch.${starter.chapterNo} ${trTerm(starter.locationZh)} · ${t('附赠对应超级石', 'Includes the matching Mega Stone')}`;
+});
 const currentStarterId = computed(
   () => selectedStarters.value[activeRegion.value] ?? currentRegionMeta.value?.starters?.[0]?.id ?? 1
 );
@@ -251,17 +280,23 @@ function moveRadio(event: KeyboardEvent) {
 }
 
 function makeBranchKey(starterId: number, fossilItem: string | null, mode: 'easy' | 'full' = poolMode.value) {
-  return `${mode}:${starterId}:${fossilItem || 'none'}`;
+  const key = `${mode}:${starterId}:${fossilItem || 'none'}`;
+  return currentRegionMeta.value?.secondStarter ? `${key}:${currentSecondStarterId.value}` : key;
 }
 
 const currentBranchKey = computed(() => makeBranchKey(currentStarterId.value, currentFossilItem.value, poolMode.value));
-const kalosGiftLocks = computed(() => activeRegion.value === 'kalos'
-  ? currentRegionMeta.value?.branchSummary[currentBranchKey.value]?.lockedBranchForms
-  : undefined);
+
+function secondStarterMegaName(choice: SecondStarterChoice) {
+  if (choice.megaIds.length === 1) return monName(choice.megaIds[0]);
+  const lockedMega = currentRegionMeta.value?.branchSummary[currentBranchKey.value]?.lockedBranchForms?.[choice.id];
+  if (currentSecondStarterId.value === choice.id && lockedMega) return monName(lockedMega);
+  return t('超级喷火龙 X/Y', 'Mega Charizard X/Y');
+}
 
 function getChapterBranch(ch: ChapterEntry, bKey = currentBranchKey.value): BranchData | null {
   const idx = ch.branchRef?.[bKey];
   if (idx != null && ch.branchPool?.[idx]) return ch.branchPool[idx];
+  if (regionMeta[ch.region]?.secondStarter) return null;
   return ch.branchPool?.[0] || null;
 }
 
@@ -521,6 +556,10 @@ function selectFossil(item: string) {
   selectedFossils.value = { ...selectedFossils.value, [activeRegion.value]: item };
 }
 
+function selectSecondStarter(id: number) {
+  selectedSecondStarters.value = { ...selectedSecondStarters.value, [activeRegion.value]: id };
+}
+
 function slotBadgeText(tm: TeamEntry, idx: number, isPostLeague: boolean) {
   const lvTag = `Lv.${memberLevel(tm, idx)}${isMegaPokemon(tm.ids[idx]) ? t(' 超级进化', ' Mega') : ''}`;
   if (isPostLeague) return lvTag;
@@ -623,16 +662,28 @@ async function copyTeam(label: string, t: TeamEntry) {
         </div>
       </div>
 
-      <div v-if="kalosGiftLocks?.[0]" class="setup-group">
-        <span class="setup-label">{{ t('Ch.86 关都御三家', 'Ch.86 Kanto starter') }}</span>
-        <div class="setup-options">
-          <span class="setup-option">
-            <img class="setup-sprite" :src="spriteUrl(kalosGiftLocks[0])" alt="" width="42" height="42" />
+      <div v-if="currentRegionMeta.secondStarter" class="setup-group">
+        <span id="pc-second-starter-label" class="setup-label" :title="secondStarterLocationTitle">
+          {{ t('Ch.86 关都御三家', 'Ch.86 Kanto Starter') }}
+        </span>
+        <div class="setup-options" role="radiogroup" aria-labelledby="pc-second-starter-label" @keydown="moveRadio">
+          <button
+            v-for="sc in currentRegionMeta.secondStarter.choices"
+            :key="sc.id"
+            type="button"
+            class="setup-option"
+            role="radio"
+            :aria-checked="currentSecondStarterId === sc.id"
+            :tabindex="currentSecondStarterId === sc.id ? 0 : -1"
+            @click="selectSecondStarter(sc.id)"
+          >
+            <img class="setup-sprite" :src="spriteUrl(sc.id)" alt="" width="42" height="42" />
             <span class="setup-copy">
-              <strong>{{ monName(kalosGiftLocks[0]) }}</strong>
-              <small v-if="kalosGiftLocks[4]">{{ monName(kalosGiftLocks[4]) }}</small>
+              <strong>{{ monName(sc.id) }} #{{ sc.id }}</strong>
+              <small>{{ secondStarterMegaName(sc) }}</small>
             </span>
-          </span>
+            <span v-if="currentSecondStarterId === sc.id" class="setup-check" aria-hidden="true">✓</span>
+          </button>
         </div>
       </div>
 

@@ -321,21 +321,21 @@ function translateSourceEn(src) {
 
 // 栏目 1A：全六地区联盟不切队 Top 10
 const leaguesRaw = readJson('rankings/leagues_top10.json');
-const cleanLeaguesObj = {};
-for (const [regKey, regData] of Object.entries(leaguesRaw.leagues || {})) {
-  cleanLeaguesObj[regKey] = {
-    ...regData,
-    top10: (regData.top10 || []).map((t) => ({
-      ...t,
-      namesZh: (t.namesZh || []).map((nm, i) => pokemonIndex[t.ids?.[i]]?.nameZh || cleanFormName(nm))
-    }))
-  };
-}
+const cleanLeagueEntry = (regData) => ({
+  ...regData,
+  top10: (regData.top10 || []).map((t) => ({
+    ...t,
+    namesZh: (t.namesZh || []).map((nm, i) => pokemonIndex[t.ids?.[i]]?.nameZh || cleanFormName(nm))
+  }))
+});
+const cleanLeagues = Array.isArray(leaguesRaw.leagues)
+  ? leaguesRaw.leagues.map(cleanLeagueEntry)
+  : Object.fromEntries(Object.entries(leaguesRaw.leagues || {}).map(([k, v]) => [k, cleanLeagueEntry(v)]));
 writeJson('leagues.json', {
   gameVersion: leaguesRaw.gameVersion,
   build: leaguesRaw.build,
   baseline: leaguesRaw.baseline,
-  leagues: cleanLeaguesObj
+  leagues: cleanLeagues
 });
 
 // 栏目 1B：全五地区 84 章 × 御三家 × 化石 × 高门槛开关开荒数据（字典表 + 分支哈希去重压缩）
@@ -1774,17 +1774,33 @@ for (const [srcRel, dstName, transform] of refTransforms) {
       }
 
       if (st.gift) {
+        const { gift } = st;
         const ids = [
-          ...(st.gift.choices || []),
-          ...(st.gift.id ? [st.gift.id] : []),
-          ...(st.gift.items || []).map((it) => FOSSIL_MON[it]).filter(Boolean)
+          ...(gift.choices || []),
+          ...(gift.id ? [gift.id] : []),
+          ...(gift.items || []).map((it) => FOSSIL_MON[it]).filter(Boolean)
         ];
-        const baseTag = st.gift.items?.length
+        let baseTag = gift.items?.length
           ? (chNo === 2 ? '获取化石，Ch.7 红莲岛实验室复活' : '化石复活')
           : '剧情赠送';
-        const baseTagEn = st.gift.items?.length
+        let baseTagEn = gift.items?.length
           ? (chNo === 2 ? 'Fossil, revive at Ch.7 Cinnabar Lab' : 'Fossil Revival')
           : 'Story Gift';
+        const choiceCount = gift.choices?.length || gift.items?.length || 0;
+        if (choiceCount > 1) {
+          const pickZh = choiceCount === 2 ? '二选一' : choiceCount === 3 ? '三选一' : `${choiceCount}选一`;
+          const pickEn = `Pick 1 of ${choiceCount}`;
+          if (gift.items?.length || gift.key.startsWith('fossil')) {
+            baseTag = chNo === 2 ? `获取化石·${pickZh}，Ch.7 红莲岛实验室复活` : `化石${pickZh}`;
+            baseTagEn = chNo === 2 ? `Fossil · ${pickEn}, revive at Ch.7 Cinnabar Lab` : `Fossil · ${pickEn}`;
+          } else if (/^starter(?:-(?:johto|hoenn|sinnoh|unova|kalos))?$/.test(gift.key)) {
+            baseTag = `初始御三家·${pickZh}`;
+            baseTagEn = `Starter · ${pickEn}`;
+          } else {
+            baseTag = `剧情赠送·${pickZh}`;
+            baseTagEn = `Story Gift · ${pickEn}`;
+          }
+        }
         const badgeNote = st.badge
           ? `，需通关${tZh(st.badge).replace(/冠军|大师/g, '')}联盟`
           : '';
@@ -1794,7 +1810,7 @@ for (const [srcRel, dstName, transform] of refTransforms) {
         for (const id of ids) {
           addHabitat(id, `Ch.${chNo} ${placeZh}（${baseTag}${badgeNote}）`, `Ch.${chNo} ${placeEn} (${baseTagEn}${badgeNoteEn})`, 1);
         }
-        if (st.gift.key === 'starter') {
+        if (gift.key === 'starter') {
           addHabitat(
             25,
             `Ch.${chNo} ${placeZh}（隐藏初始，选御三家时按 Esc 领取）`,
