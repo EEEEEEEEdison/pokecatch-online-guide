@@ -5,6 +5,7 @@ import metaData from '../../data/meta.json';
 import { version as siteVersion } from '../../../../package.json';
 import { useLocale } from '../utils/i18n';
 import { openQuickDex } from '../utils/quickDex';
+import { pokemonSpriteUrl } from '../utils/sprite';
 import DailyShinyRaidBanner from './DailyShinyRaidBanner.vue';
 import SiteFooterLine from './SiteFooterLine.vue';
 
@@ -31,8 +32,8 @@ interface StageMon {
 
 const { t, tf, localePath } = useLocale();
 
-const spriteUrl = (id: number) =>
-  `${import.meta.env.BASE_URL}sprites/pokemon/${id}.png`;
+const spriteUrl = (id: number) => pokemonSpriteUrl(id);
+const dexTotal = metaData.counts?.pokedexTotal ?? 908;
 
 const stageMons: StageMon[] = [
   { id: 6, nameZh: '喷火龙', nameEn: 'Charizard', accent: '#EE8130' },
@@ -207,10 +208,21 @@ const dataCards: HomeCard[] = [
     titleZh: '图鉴大全',
     titleEn: 'Pokédex',
     link: '/reference/pokedex',
-    descZh: '全 904 只分类检索，含口味推荐、游走刷新章节、关键道具掉落率与捕获进化信息。',
-    descEn: 'All 904 entries with Taste picks, roaming chapters, item drops, catch rates, and evolutions.',
-    metaZh: '904 条目 · 弹窗联动',
-    metaEn: '904 Entries · Quick View'
+    descZh: `全 ${dexTotal} 只分类检索，含口味推荐、游走刷新章节、关键道具掉落率与捕获进化信息。`,
+    descEn: `All ${dexTotal} entries with Taste picks, roaming chapters, item drops, catch rates, and evolutions.`,
+    metaZh: `${dexTotal} 条目 · 弹窗联动`,
+    metaEn: `${dexTotal} Entries · Quick View`
+  },
+  {
+    spriteId: 70061,
+    accent: '#6d28d9',
+    titleZh: '超级进化',
+    titleEn: 'Mega Evolution',
+    link: '/reference/mega',
+    descZh: '50 种形态、84 槽超级石来源与谜面反查、章节／周二团体战、蛋白石升阶与全 14 玩法规则。',
+    descEn: 'All 50 forms, 84 Mega Stone slots with hints, chapter & Tuesday raids, Opals, and 14-mode rules.',
+    metaZh: '50 形态 · 84 石槽 · 蛋白石',
+    metaEn: '50 Forms · 84 Slots · Opals'
   },
   {
     spriteId: 137,
@@ -218,10 +230,10 @@ const dataCards: HomeCard[] = [
     titleZh: '游戏城',
     titleEn: 'Game Corner',
     link: '/reference/casino',
-    descZh: '老虎机倍率省钱速算、5 区奖品独占避坑表与弹珠机闪光保底。',
-    descEn: 'Exact slot EV math, 5-region exclusive prize filter, and Pachinko Shiny pity thresholds.',
-    metaZh: '老虎机 EV · 奖品独占 · 保底',
-    metaEn: 'Slot EV · Exclusives · Pity'
+    descZh: '老虎机倍率省钱速算、5 区奖品独占避坑表、弹珠机闪光保底与推币机胡地石。',
+    descEn: 'Exact slot EV math, 5-region exclusive prizes, Pachinko Shiny pity, and Coin Pusher Alakazite.',
+    metaZh: '老虎机 EV · 奖品 · 保底',
+    metaEn: 'Slot EV · Prizes · Pity'
   },
   {
     spriteId: 201,
@@ -256,9 +268,10 @@ const versionLabel = computed(() =>
         <h1 class="home-title">{{ t('PokeCatch Online 攻略站', 'PokeCatch Online Guide') }}</h1>
         <p class="home-sub">
           {{
-            t(
-              '地区开荒、养成路线、神兽与精英挑战、904 项互动图鉴。',
-              'Progression teams, Growth Route, Legendary Bosses and Elite Challenges, and a 904-entry interactive Pokédex.'
+            tf(
+              '地区开荒、养成路线、神兽与精英挑战、{n} 项互动图鉴与超级进化全资料。',
+              'Progression teams, Growth Route, Legendary Bosses, Elite Challenges, {n}-entry Pokédex, and Mega Evolution guide.',
+              { n: dexTotal }
             )
           }}
         </p>
@@ -369,14 +382,14 @@ const versionLabel = computed(() =>
       </div>
     </section>
 
-    <!-- 数据资料：3 项在 3 列网格中（1+1+1 完美满行） -->
+    <!-- 数据资料：4 项在 4 列网格中满行 -->
     <section class="home-group">
       <div class="home-group-head">
         <span class="home-group-bar" />
         <h2 class="home-group-title">{{ t('数据资料', 'Reference') }}</h2>
         <span class="home-group-count">{{ dataCards.length }}</span>
       </div>
-      <div class="home-bento-3">
+      <div class="home-bento-4">
         <a
           v-for="c in dataCards"
           :key="c.link"

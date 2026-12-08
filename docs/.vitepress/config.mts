@@ -92,6 +92,7 @@ export default defineConfig({
             text: '数据资料',
             items: [
               { text: '图鉴大全', link: '/reference/pokedex' },
+              { text: '超级进化', link: '/reference/mega' },
               { text: '游戏城', link: '/reference/casino' },
               { text: '解密方法', link: '/reference/secrets' }
             ]
@@ -162,6 +163,7 @@ export default defineConfig({
             text: 'Reference',
             items: [
               { text: 'Pokédex', link: '/en/reference/pokedex' },
+              { text: 'Mega Evolution', link: '/en/reference/mega' },
               { text: 'Game Corner', link: '/en/reference/casino' },
               { text: 'Secrets & Puzzles', link: '/en/reference/secrets' }
             ]
