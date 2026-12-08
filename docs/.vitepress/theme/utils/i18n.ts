@@ -87,10 +87,12 @@ export function useLocale() {
 
   function pokeName(id: number | string, fallbackZh?: string): string {
     const entry = pokedex[String(id)];
-    const name = isEn.value ? entry?.nameEn || fallbackZh || entry?.nameZh : fallbackZh || entry?.nameZh;
-    if (name && isMegaPokemon(id)) return name.replace(/Méga/g, isEn.value ? 'Mega' : '超级进化');
     if (isEn.value) {
-      return entry?.nameEn || fallbackZh || entry?.nameZh || `#${id}`;
+      const en = entry?.nameEn || fallbackZh || entry?.nameZh || `#${id}`;
+      return isMegaPokemon(id) ? en.replace(/Méga/g, 'Mega') : en;
+    }
+    if (isMegaPokemon(id) && entry?.nameZh) {
+      return entry.nameZh;
     }
     return fallbackZh || entry?.nameZh || `#${id}`;
   }

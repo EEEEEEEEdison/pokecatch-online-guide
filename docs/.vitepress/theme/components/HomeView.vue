@@ -83,10 +83,10 @@ const teamCards: HomeCard[] = [
     titleZh: '精英挑战',
     titleEn: 'Elite Challenges',
     link: '/guide/legendary-challenges',
-    descZh: '查看神兽与地区联盟的配队、最低首通配置和胜率。',
-    descEn: 'Find teams, minimum first-clear builds, and win rates for Legendary Bosses and regional leagues.',
-    metaZh: '67 神兽 · 6 地区联盟 · 精英 I~V',
-    metaEn: '67 Bosses · 6 Regional Leagues · Elite I–V'
+    descZh: '查看三种挑战的推荐配队、最低首通配置和胜率。',
+    descEn: 'Find recommended teams, minimum first-clear builds, and win rates across three challenge modes.',
+    metaZh: '67 神兽 · 6 地区联盟 · 8 传说超级团体战',
+    metaEn: '67 Bosses · 6 Leagues · 8 Mega Raids'
   },
   {
     spriteId: 143,
@@ -307,7 +307,7 @@ const versionLabel = computed(() =>
           v-for="c in teamCards"
           :key="c.link"
           class="home-card"
-          :class="{ 'is-featured': c.featured }"
+          :class="{ 'is-featured': c.featured, 'is-elite-challenges': c.link === '/guide/legendary-challenges' }"
           :style="{ '--card-accent': c.accent }"
           :href="withBase(localePath(c.link))"
         >
@@ -731,6 +731,21 @@ const versionLabel = computed(() =>
   color: var(--pc-muted);
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
+}
+
+.is-elite-challenges .hc-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  row-gap: 4px;
+}
+
+.is-elite-challenges .hc-head-text {
+  display: contents;
+}
+
+.is-elite-challenges .hc-meta {
+  grid-area: 2 / 1 / 3 / -1;
+  white-space: nowrap;
 }
 
 .hc-arrow {

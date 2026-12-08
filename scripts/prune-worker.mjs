@@ -20,9 +20,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const POKEDEX_PATH = path.resolve(__dirname, '../docs/.vitepress/data/pokedex-full.json');
 
 const pokedexTasteMap = new Map();
+const pokedexNameMap = new Map();
 {
   const pd = JSON.parse(fs.readFileSync(POKEDEX_PATH, 'utf8'));
   for (const p of pd.list || []) {
+    if (p.nameZh) pokedexNameMap.set(p.id, p.nameZh);
     if (p.tasteRec?.main) {
       pokedexTasteMap.set(p.id, p.tasteRec.main.startsWith('辣') ? 'atk' : 'spa');
     }
@@ -34,7 +36,7 @@ const g = eng.g;
 g.Game.load();
 g.Game.save = () => {};
 
-for (const rz of g.LegendZones.ROAM_ZONES || []) {
+for (const rz of [...(g.LegendZones.ROAM_ZONES || []), ...(g.LegendZones.MEGA_ZONES || [])]) {
   if (!g.LegendZones.ZONES.some((z) => z.id === rz.id)) {
     g.LegendZones.ZONES.push(rz);
   }
@@ -220,7 +222,7 @@ function makeTasteObj(meta, tIdx) {
 }
 
 function buildZoneEnv(spec) {
-  const env = { time: Date.UTC(2026, 10, 27, 12) };
+  const env = { time: spec.time ?? Date.UTC(2026, 10, 27, 12) };
   if (spec.when === 'day') env.daytime = 'day';
   else if (spec.when === 'night') env.daytime = 'night';
   if (spec.moon === 'full') env.time = MOON.fullMs;
@@ -389,6 +391,8 @@ function scoreCandidatesForBoss(spec) {
   const foeDex = G.DEX[spec.foeId];
   const foeMon = G.makeMon(spec.foeId, 100, { shiny: false });
   const fst = G.statsOf(foeMon);
+  const zone = g.LegendZones.get?.(spec.zoneId) || g.LegendZones.ZONES.find((z) => z.id === spec.zoneId);
+  const burstMove = zone?.burst ? g.MOVES?.[zone.burst] : null;
   const wMod = (type) => {
     if (spec.weather === 'sun') return type === 'fire' ? 1.5 : type === 'water' ? 0.5 : 1;
     if (spec.weather === 'rain' || spec.weather === 'storm') return type === 'water' ? 1.5 : type === 'fire' ? 0.5 : 1;
@@ -419,7 +423,17 @@ function scoreCandidatesForBoss(spec) {
     let foeEff = 1;
     for (const t of dex.types) foeEff *= g.TYPE_CHART[foeMove.type]?.[t] ?? 1;
     const foeStab = foeDex.types.includes(foeMove.type) ? 1.5 : 1;
-    const foeDps = Math.max(1, (foeMove.power || 40) * ((foeMove.acc || 100) / 100) * foeStab * foeEff * wMod(foeMove.type) * (foeOff / Math.max(1, myDef)));
+    let foeDps = Math.max(1, (foeMove.power || 40) * ((foeMove.acc || 100) / 100) * foeStab * foeEff * wMod(foeMove.type) * (foeOff / Math.max(1, myDef)));
+
+    if (burstMove?.power) {
+      const bOff = burstMove.cat === 'phys' ? fst.atk : fst.spa;
+      const bDef = burstMove.cat === 'phys' ? st.def : st.spd;
+      let bEff = 1;
+      for (const t of dex.types) bEff *= g.TYPE_CHART[burstMove.type]?.[t] ?? 1;
+      const bStab = foeDex.types.includes(burstMove.type) ? 1.5 : 1;
+      const burstDps = burstMove.power * bStab * bEff * wMod(burstMove.type) * (bOff / Math.max(1, bDef));
+      foeDps = Math.max(foeDps, foeDps * 0.7 + burstDps * 0.45);
+    }
 
     const surv = st.hp / foeDps;
     return myDps * Math.pow(Math.max(0.1, surv), 0.72) * (st.spe >= fst.spe ? 1.08 : 1.0);
@@ -543,14 +557,17 @@ function buildDiverseEliteTeams(spec, rankings = null, maxTeams = 36) {
 function scoreCandidatesEmpirical(zone, spec, elite, foeTypes, statRankings = null) {
   const selfBase = g.FORMS?.baseOf?.(spec.foeId) ?? spec.foeId;
   const sr = statRankings || scoreCandidatesForBoss(spec);
-  const legSubset = sr.legRanked.slice(0, 16);
+  const tipIds = (zone?.tips || []).filter((id) => GLOBAL_POOL.includes(id) && (g.FORMS?.baseOf?.(id) ?? id) !== selfBase);
+  const tipLegs = tipIds.filter((id) => LEGEND_SET.has(id));
+  const tipNonLegs = tipIds.filter((id) => !LEGEND_SET.has(id));
+  const legSubset = [...new Set([...tipLegs, ...sr.legRanked.slice(0, 16)])];
   const poisonGhost = sr.nonLegRanked
     .filter((id) => {
       const ts = g.Game.DEX[id]?.types || [];
       return ts.includes('poison') || ts.includes('ghost');
     })
     .slice(0, 18);
-  const nonLegSubset = [...new Set([...sr.nonLegRanked.slice(0, 48), ...poisonGhost])];
+  const nonLegSubset = [...new Set([...tipNonLegs, ...sr.nonLegRanked.slice(0, 48), ...poisonGhost])];
 
   const evalSolo = (id) => {
     if (id === spec.foeId || (g.FORMS?.baseOf?.(id) ?? id) === selfBase) return -1;
@@ -857,7 +874,7 @@ function finalizeEntry(ids, metas, builds, vr) {
   return {
     rank: 1,
     ids,
-    namesZh: ids.map((id) => eng.getMonName(id)),
+    namesZh: ids.map((id) => pokedexNameMap.get(id) || eng.getMonName(id)),
     tierIdx: tierMeta.idx,
     tierKey: tierMeta.key,
     tierLabel: tierMeta.label,
@@ -1108,7 +1125,7 @@ async function handleSolveAndPruneBucket(task) {
   const tStart = Date.now();
   DBG_BATTLES = 0;
   probeCache.clear();
-  const zone = g.LegendZones.ZONES.find((z) => z.id === spec.zoneId);
+  const zone = g.LegendZones.get?.(spec.zoneId) || g.LegendZones.ZONES.find((z) => z.id === spec.zoneId);
   if (!zone) throw new Error(`未找到精英区域 zoneId=${spec.zoneId}`);
   const foeTypes = g.Game.DEX[spec.foeId]?.types || [];
   const metasFor = (ids) => ids.map((id) => getMonMetaForBoss(id, foeTypes));
@@ -1118,7 +1135,7 @@ async function handleSolveAndPruneBucket(task) {
     GLOBAL_POOL.filter((id) => id !== spec.foeId && (g.FORMS?.baseOf?.(id) ?? id) !== selfBase)
   );
 
-  // 1. 构造多样化候选阵容池（优先保留历史合法帕累托与首通阵容的原顺序，再叠加多核/轮换禁用/纯非传说阵容）
+  // 1. 构造多样化候选阵容池（优先保留历史合法帕累托、首通阵容与官方 tips 对策队，再叠加多核/轮换禁用/纯非传说阵容）
   const candidates = [];
   const candSigSet = new Set();
   const pushCand = (ids) => {
@@ -1133,17 +1150,56 @@ async function handleSolveAndPruneBucket(task) {
   };
   for (const t of existingTop10) pushCand(t.ids);
   if (task.fcBuilds?.length === 6) pushCand(task.fcBuilds.map((m) => m.id));
-  for (const ids of buildDiverseEliteTeams(spec, null, 20)) {
-    if (candidates.length >= 22) break;
+  const statRanks = scoreCandidatesForBoss(spec);
+  if (Array.isArray(zone.tips) && zone.tips.length) {
+    const validTips = zone.tips.filter((id) => legalPoolSet.has(id));
+    const tipLegs = validTips.filter((id) => LEGEND_SET.has(id));
+    const tipMegas = validTips.filter((id) => !LEGEND_SET.has(id) && g.FORMS?.isMega?.(id));
+    const tipNonMega = validTips.filter((id) => !LEGEND_SET.has(id) && !g.FORMS?.isMega?.(id));
+    const fillSix = (seedList, allowMega) => {
+      const arr = [];
+      const add = (id) => {
+        if (arr.length >= 6 || !legalPoolSet.has(id)) return;
+        if (!allowMega && g.FORMS?.isMega?.(id)) return;
+        if (g.FORMS?.isMega?.(id) && arr.some((p) => g.FORMS?.isMega?.(p))) return;
+        if (LEGEND_SET.has(id) && arr.some((p) => LEGEND_SET.has(p))) return;
+        const base = g.FORMS?.baseOf?.(id) ?? id;
+        const sk = g.FORMS?.single?.(id) || `sp:${base}`;
+        if (arr.some((p) => (g.FORMS?.baseOf?.(p) ?? p) === base || (g.FORMS?.single?.(p) || `sp:${g.FORMS?.baseOf?.(p) ?? p}`) === sk)) return;
+        if ((g.CONFIG.TEAM_APART || []).some(([a, bl]) => (id === a && arr.some((p) => bl.includes(p))) || (bl.includes(id) && arr.includes(a)))) return;
+        arr.push(id);
+      };
+      for (const id of seedList) add(id);
+      for (const id of statRanks.nonLegRanked) add(id);
+      return arr;
+    };
+    const leadLeg = tipLegs[0] ?? statRanks.legRanked[0];
+    if (leadLeg) {
+      pushCand(fillSix([leadLeg, ...tipMegas, ...tipNonMega], true));
+      pushCand(fillSix([leadLeg, ...tipNonMega], false));
+    }
+    pushCand(fillSix([...tipMegas, ...tipNonMega], true));
+    pushCand(fillSix([...tipNonMega], false));
+    for (const altLeg of statRanks.legRanked.slice(0, 3)) {
+      pushCand(fillSix([altLeg, ...tipMegas, ...tipNonMega], true));
+      pushCand(fillSix([altLeg, ...tipNonMega], false));
+    }
+  }
+  for (const ids of buildDiverseEliteTeams(spec, statRanks, 22)) {
+    if (candidates.length >= 26) break;
     pushCand(ids);
   }
 
   const initTeam = candidates[0].map((id) => ({ id, level: 100, shiny: false, rank: 0, reg: spec.region }));
+  if (DBG) console.log(`[DBG ${spec.foeId}:E${elite}] cands=${candidates.length} first=${candidates[0]?.join(',')} time=${spec.time} isBossBefore=${g.MegaRaid?.isBoss?.(spec.foeId)}`);
   await eng.runOnce(
     { mode: 'zone', target: spec.zoneId, foeId: spec.foeId, elite, team: initTeam, env: buildZoneEnv(spec) },
     210000 + spec.foeId * 59 + elite * 521,
     false
   );
+  if (spec.time != null) g.Game.setClock(spec.time);
+  if (zone.mega) g.MegaRaid?.force?.(spec.foeId);
+  if (DBG) console.log(`[DBG ${spec.foeId}:E${elite}] after runOnce isBoss=${g.MegaRaid?.isBoss?.(spec.foeId)} clock=${g.Game.time?.()} S.elite=${JSON.stringify(g.Game.S.elite?.[spec.zoneId])}`);
 
   const verified = new Map();
   const evalAndPush = (ids, metas, builds) => {
@@ -1553,7 +1609,7 @@ async function solveNormal(spec, runs = 40) {
     const winRate = +(100 * wins / runs).toFixed(1);
     results.push({
       ids,
-      namesZh: ids.map((id) => eng.getMonName(id)),
+      namesZh: ids.map((id) => pokedexNameMap.get(id) || eng.getMonName(id)),
       tierKey: 'raw_R0',
       tierLabel: '裸面板 R0',
       winRate,

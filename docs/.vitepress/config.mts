@@ -6,6 +6,33 @@ export default defineConfig({
   base,
   lastUpdated: false,
   cleanUrls: true,
+  vite: {
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            const norm = id.replace(/\\/g, '/');
+            if (
+              id.startsWith('\0vite') ||
+              norm.includes('plugin-vue:export-helper') ||
+              (norm.includes('vitepress/dist/client/app') && !norm.endsWith('vitepress/dist/client/app/index.js')) ||
+              norm.includes('vitepress/dist/client/shared') ||
+              /@vue\/(runtime|shared|reactivity)/.test(norm)
+            ) {
+              return 'framework';
+            }
+            if (
+              norm.includes('/.vitepress/data/legend-challenges.json') ||
+              norm.includes('/.vitepress/data/league-challenges.json') ||
+              norm.includes('/.vitepress/data/mega-raid-challenges.json')
+            ) {
+              return 'data-challenges';
+            }
+          }
+        }
+      }
+    }
+  },
 
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }],

@@ -4,7 +4,7 @@ import pokemonIndex from '../../data/pokemon-index.json';
 import metaData from '../../data/meta.json';
 import { getTypeTextColor } from '../utils/typeColor';
 import { openQuickDex } from '../utils/quickDex';
-import { useLocale } from '../utils/i18n';
+import { isMegaPokemon, useLocale } from '../utils/i18n';
 import { pokemonSpriteId, pokemonSpriteUrl } from '../utils/sprite';
 
 const { isEn, t, tf, typeName } = useLocale();
@@ -88,6 +88,9 @@ const info = computed(() => pokedex[String(props.id)]);
 const displayName = computed(() => {
   if (isEn.value && info.value?.nameEn && (!props.name || /[\u4e00-\u9fff]/.test(props.name))) {
     return info.value.nameEn;
+  }
+  if (!isEn.value && info.value?.nameZh && isMegaPokemon(props.id)) {
+    return info.value.nameZh;
   }
   return props.name || info.value?.nameZh || `#${props.id}`;
 });

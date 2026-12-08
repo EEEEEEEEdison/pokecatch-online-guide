@@ -21,9 +21,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const POKEDEX_PATH = path.resolve(__dirname, '../docs/.vitepress/data/pokedex-full.json');
 
 const pokedexTasteMap = new Map();
+const pokedexNameMap = new Map();
 {
   const pd = JSON.parse(fs.readFileSync(POKEDEX_PATH, 'utf8'));
   for (const p of pd.list || []) {
+    if (p.nameZh) pokedexNameMap.set(p.id, p.nameZh);
     if (p.tasteRec?.main) {
       pokedexTasteMap.set(p.id, p.tasteRec.main.startsWith('辣') ? 'atk' : 'spa');
     }
@@ -691,7 +693,7 @@ function finalizeEntry(ids, metas, builds, vr) {
   return {
     rank: 1,
     ids,
-    namesZh: ids.map((id) => eng.getMonName(id)),
+    namesZh: ids.map((id) => pokedexNameMap.get(id) || eng.getMonName(id)),
     tierIdx: tierMeta.idx,
     tierKey: tierMeta.key,
     tierLabel: tierMeta.label,
