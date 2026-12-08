@@ -115,7 +115,6 @@ const teamCards: HomeCard[] = [
     metaZh: '6 副本 · 每日 10 趟 · 极限冲层',
     metaEn: '6 Themes · 10 Trips · Max Push'
   },
-  /* 暂隐藏待校准栏目：糖果工厂
   {
     spriteId: 382,
     accent: '#6390F0',
@@ -127,7 +126,6 @@ const teamCards: HomeCard[] = [
     metaZh: '50 层低保 · 18 属性冲层',
     metaEn: '50F Safe · 18 Types'
   },
-  */
   {
     spriteId: 493,
     accent: '#D99B26',
@@ -271,8 +269,8 @@ const versionLabel = computed(() =>
         <p class="home-sub">
           {{
             tf(
-              '地区开荒、养成路线、神兽与精英挑战、地下通道、{n} 项互动图鉴与超级进化全资料。',
-              'Progression teams, Growth Route, Legendary & Elite Challenges, Underground, {n}-entry Pokédex, and Mega Evolution guide.',
+              '地区开荒、养成路线、神兽与精英挑战、地下通道、糖果工厂、{n} 项互动图鉴与超级进化全资料。',
+              'Progression teams, Growth Route, Legendary & Elite Challenges, Underground, Candy Factory, {n}-entry Pokédex, and Mega Evolution guide.',
               { n: dexTotal }
             )
           }}
