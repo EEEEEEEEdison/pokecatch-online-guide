@@ -91,7 +91,7 @@ const teamCards: HomeCard[] = [
     metaZh: '67 神兽 · 6 地区联盟 · 8 传说超级团体战',
     metaEn: '67 Bosses · 6 Leagues · 8 Mega Raids'
   },
-  /* 暂隐藏待校准栏目：宝可方块首领 / 地下通道 / 糖果工厂
+  /* 暂隐藏待校准栏目：宝可方块首领
   {
     spriteId: 143,
     accent: '#A8A77A',
@@ -103,17 +103,19 @@ const teamCards: HomeCard[] = [
     metaZh: '16 轮换首领 · 10 人战',
     metaEn: '16 Bosses · 10-Slot Raid'
   },
+  */
   {
     spriteId: 445,
     accent: '#E2BF65',
     titleZh: '地下通道',
     titleEn: 'Underground',
     link: '/guide/underground',
-    descZh: '6 大主题 12 队 36 只零重复排班，附裸 R0 与满配 R5 对比及懒人选将名单。',
-    descEn: 'Zero-overlap 12-team (36 Pokémon) schedule across 6 themes with Bare R0 vs. Maxed R5 stats and flexible picks.',
-    metaZh: '6 主题 · 12 队 36 只',
-    metaEn: '6 Themes · 12 Teams'
+    descZh: '6 副本每日 10 趟 30 只零重复排班，附单副本极限冲层与懒人选将池。',
+    descEn: 'Zero-overlap 10-trip (30 Pokémon) daily schedule across 6 themes, plus single-theme Max Push and flexible picks.',
+    metaZh: '6 副本 · 每日 10 趟 · 极限冲层',
+    metaEn: '6 Themes · 10 Trips · Max Push'
   },
+  /* 暂隐藏待校准栏目：糖果工厂
   {
     spriteId: 382,
     accent: '#6390F0',
@@ -269,8 +271,8 @@ const versionLabel = computed(() =>
         <p class="home-sub">
           {{
             tf(
-              '地区开荒、养成路线、神兽与精英挑战、{n} 项互动图鉴与超级进化全资料。',
-              'Progression teams, Growth Route, Legendary Bosses, Elite Challenges, {n}-entry Pokédex, and Mega Evolution guide.',
+              '地区开荒、养成路线、神兽与精英挑战、地下通道、{n} 项互动图鉴与超级进化全资料。',
+              'Progression teams, Growth Route, Legendary & Elite Challenges, Underground, {n}-entry Pokédex, and Mega Evolution guide.',
               { n: dexTotal }
             )
           }}

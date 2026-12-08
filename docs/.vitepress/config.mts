@@ -67,12 +67,12 @@ export default defineConfig({
             text: '阵容配队',
             items: [
               { text: '地区开荒', link: '/guide/progression-teams' },
-              // 暂隐藏待校准栏目：挂机资源 / 宝可方块首领 / 地下通道 / 糖果工厂
+              // 暂隐藏待校准栏目：挂机资源 / 宝可方块首领 / 糖果工厂
               // { text: '挂机资源', link: '/guide/farming' },
               { text: '从零神兽', link: '/guide/legendary-route' },
               { text: '精英挑战', link: '/guide/legendary-challenges' },
               // { text: '宝可方块首领', link: '/guide/bloc-boss' },
-              // { text: '地下通道', link: '/guide/underground' },
+              { text: '地下通道', link: '/guide/underground' },
               // { text: '糖果工厂', link: '/guide/candy-factory' },
               { text: '世界首领', link: '/guide/world-boss' }
             ]
@@ -138,12 +138,12 @@ export default defineConfig({
             text: 'Team Guides',
             items: [
               { text: 'Progression', link: '/en/guide/progression-teams' },
-              // Temporarily hidden pending calibration: AFK Farming / Pokéblock Boss / Underground / Candy Factory
+              // Temporarily hidden pending calibration: AFK Farming / Pokéblock Boss / Candy Factory
               // { text: 'AFK Farming', link: '/en/guide/farming' },
               { text: 'Zero-to-All Route', link: '/en/guide/legendary-route' },
               { text: 'Elite Challenges', link: '/en/guide/legendary-challenges' },
               // { text: 'Pokéblock Boss', link: '/en/guide/bloc-boss' },
-              // { text: 'Underground', link: '/en/guide/underground' },
+              { text: 'Underground', link: '/en/guide/underground' },
               // { text: 'Candy Factory', link: '/en/guide/candy-factory' },
               { text: 'World Boss', link: '/en/guide/world-boss' }
             ]
