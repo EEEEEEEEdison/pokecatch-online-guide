@@ -10,7 +10,7 @@ import os from 'node:os';
 import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { createEngine } from '../../sim/core/engine.mjs';
-import { getGlobalLegendBossSpecs, getTrueLegendPrereqs, isTeamLegal } from '../../sim/core/pools.mjs';
+import { getGlobalLegendBossSpecs, getTrueLegendPrereqs, isTeamLegal, getFullZonePool } from '../../sim/core/pools.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_DIR = path.resolve(__dirname, '..');
@@ -28,7 +28,16 @@ const STAGE3_IDS = new Set([...ELITE_GATED_IDS, ...HIGH_THRESHOLD_IDS]);
 function tierDisplayLabel(tKey, lang = 'zh') {
   if (tKey === 'raw_R0') return lang === 'en' ? 'Bare Lv.100 R0' : '裸面板 Lv.100 R0';
   const rk = tKey.split('_').pop();
-  return lang === 'en' ? `Shiny + Max Taste ${rk}` : `闪光+满口味 ${rk}`;
+  return lang === 'en' ? `Shiny + 2 Max Tastes ${rk}` : `闪光+2项满口味 ${rk}`;
+}
+
+function buildLegalTaste(g, id, foeId) {
+  const st = g.Game.DEX[id].stats;
+  const fst = g.Game.DEX[foeId]?.stats;
+  const mainOff = st.atk >= st.spa ? 'atk' : 'spa';
+  const dump = mainOff === 'atk' ? 'spa' : 'atk';
+  const second = fst && fst.spa >= fst.atk ? 'spd' : 'def';
+  return { hate: dump, up: { [mainOff]: 'max', [second]: 'max' } };
 }
 
 async function solveThresholdBreakthrough(g, eng, spec, ownedIds, seedBase) {
@@ -68,12 +77,12 @@ async function solveThresholdBreakthrough(g, eng, spec, ownedIds, seedBase) {
       const ids = presets[idx];
       const team = ids.map((id) => {
         const isLeg = G.isLegend(id);
-        const st = G.DEX[id].stats;
-        const mainOff = st.atk >= st.spa ? 'atk' : 'spa';
-        const dump = mainOff === 'atk' ? 'spa' : 'atk';
-        return { id, level: 100, shiny: isLeg ? false : sh, rank: rk, ...(ts ? { taste: { hate: dump, up: { [mainOff]: 'max', def: 'max', spd: 'max', spe: 'max' } } } : {}) };
+        return { id, level: 100, shiny: isLeg ? false : sh, rank: rk, ...(ts ? { taste: buildLegalTaste(g, id, spec.foeId) } : {}) };
       });
-      const r = await eng.simulate({ mode: 'zone', target: spec.zoneId, foeId: spec.foeId, elite: 0, team, env: { weather: spec.weather || 'clear' }, runs: 100, seed: seedBase + idx * 7 });
+      let r = await eng.simulate({ mode: 'zone', target: spec.zoneId, foeId: spec.foeId, elite: 0, team, env: { weather: spec.weather || 'clear' }, runs: 100, seed: seedBase + idx * 7 });
+      if (r.winRate >= WIN_THRESHOLD && r.winRate < 94) {
+        r = await eng.simulate({ mode: 'zone', target: spec.zoneId, foeId: spec.foeId, elite: 0, team, env: { weather: spec.weather || 'clear' }, runs: 200, seed: seedBase + 5000 + idx * 13 });
+      }
       if (r.winRate >= WIN_THRESHOLD && (!bestHit || r.winRate > bestHit.winRate)) {
         bestHit = { ids, tierKey: tKey, winRate: r.winRate, avgKo: r.avgKo ?? 0, avgTurns: r.avgTurns ?? 0 };
       }
@@ -258,23 +267,37 @@ async function runSnowball(g, eng, pool, starters, nonEliteBosses, legendPrereqs
     newlyWon.sort((a, b) => b.res.winRate - a.res.winRate || a.res.avgKo - b.res.avgKo);
 
     if (fullVerify) {
+      const waveStartOwned = [...owned];
       const waveVerify = await Promise.all(
         newlyWon.map((item, idx) =>
           pool.run({ kind: 'boss', spec: item.boss, ids: item.res.ids, level: 100, runs: 100, seed: 95000 + wave * 1000 + idx * 17, bossOnly: false })
         )
       );
-      let waveAccepted = 0;
+      const acceptedItems = [];
       for (let i = 0; i < newlyWon.length; i++) {
         let vr = waveVerify[i];
         const boss = newlyWon[i].boss;
         if (vr.winRate < WIN_THRESHOLD) {
-          const ref = await tryBeatWithOwned(g, pool, boss, [...owned], { runs: 100, seed: 95000 + wave * 1000 + i * 17, allowRefine: true });
+          const ref = await tryBeatWithOwned(g, pool, boss, waveStartOwned, { runs: 100, seed: 95000 + wave * 1000 + i * 17, allowRefine: true });
           if (ref.winRate >= WIN_THRESHOLD) vr = ref;
           else continue;
         }
+        if (vr.winRate < 94) {
+          let conf = await pool.run({ kind: 'boss', spec: boss, ids: vr.ids, level: 100, runs: 200, seed: 195000 + wave * 1000 + i * 29, bossOnly: false });
+          if (conf.winRate < WIN_THRESHOLD) {
+            const ref2 = await tryBeatWithOwned(g, pool, boss, waveStartOwned, { runs: 100, seed: 195500 + wave * 1000 + i * 31, allowRefine: true });
+            if (ref2.winRate >= WIN_THRESHOLD) {
+              conf = await pool.run({ kind: 'boss', spec: boss, ids: ref2.ids, level: 100, runs: 200, seed: 196000 + wave * 1000 + i * 37, bossOnly: false });
+            }
+          }
+          if (conf.winRate < WIN_THRESHOLD) continue;
+          vr = conf;
+        }
+        acceptedItems.push({ boss, vr });
+      }
+      for (const { boss, vr } of acceptedItems) {
         captured.add(boss.foeId);
         owned.add(boss.foeId);
-        waveAccepted++;
         verifiedSteps.push({
           step: verifiedSteps.length + 1,
           wave,
@@ -291,6 +314,7 @@ async function runSnowball(g, eng, pool, starters, nonEliteBosses, legendPrereqs
           bossHp: vr.bossHp,
         });
       }
+      const waveAccepted = acceptedItems.length;
       console.log(`  [第${String(wave).padStart(2)}波] 100次终验通过 ${waveAccepted} 只 -> 累计 ${captured.size}/${nonEliteBosses.length}`);
       if (waveAccepted === 0) break;
     } else {
@@ -334,7 +358,7 @@ async function main() {
               habitat: st.habitat, indoor: st.indoor, climate: st.climate,
               ch: ci, lv: st.lv || ST.routeBand(ci, ri, routeSteps.length),
             };
-            for (const row of g.Adventure.zonePool(Aa, ci, true) || []) {
+            for (const row of getFullZonePool(g, Aa, ci)) {
               if (!row?.id || QUEST_SET.has(row.id)) continue;
               const when = row.when || [];
               if (!when.some((w) => SEASON_KEYS.has(w))) normalAllSeasonSpecies.add(row.id);
@@ -383,8 +407,6 @@ async function main() {
       205, // 佛烈托斯 (虫/钢)
       596, // 电蜘蛛 (虫/电)
       445, // 烈咬陆鲨 (龙/地)
-      376, // 巨金怪 (钢/超)
-      530, // 龙头地鼠 (地/钢)
       681, // 坚盾剑怪 (钢/鬼)
       706, // 黏美龙 (龙)
       658, // 甲贺忍蛙 (水/恶)
@@ -404,7 +426,7 @@ async function main() {
       console.log(`  k=4 +${eng.getMonName(cid).padEnd(6)} => ${sim.captured}/${nonEliteBosses.length} (${sim.waves}波)`);
       if (sim.captured === nonEliteBosses.length) {
         k4Pass.push({ starters, waves: sim.waves });
-        if (k4Pass.length >= 3) break;
+        if (k4Pass.length >= 2) break;
       }
     }
 
@@ -480,19 +502,23 @@ async function main() {
         });
         console.log(`  [高门槛突破] ${eng.getMonName(sp.foeId)} => 裸=${r.winRate}% | ${br.tierKey}=${br.winRate}%`);
       } else {
-        if (r.winRate >= WIN_THRESHOLD) full.owned.add(sp.foeId);
+        let finalR = r;
+        if (finalR.winRate >= WIN_THRESHOLD && finalR.winRate < 94) {
+          finalR = await pool.run({ kind: 'boss', spec: sp, ids: finalR.ids, level: 100, runs: 200, seed: 197800 + sp.foeId, bossOnly: false });
+        }
+        if (finalR.winRate >= WIN_THRESHOLD) full.owned.add(sp.foeId);
         specialSteps.push({
           step: full.verifiedSteps.length + 1 + i,
           foeId: sp.foeId,
           region: sp.region,
           nameZh: eng.getMonName(sp.foeId),
-          teamIds: r.ids,
-          teamNamesZh: r.ids.map((id) => eng.getMonName(id)),
-          winRate: r.winRate,
-          avgKo: r.avgKo,
-          avgTurns: r.avgTurns,
+          teamIds: finalR.ids,
+          teamNamesZh: finalR.ids.map((id) => eng.getMonName(id)),
+          winRate: finalR.winRate,
+          avgKo: finalR.avgKo,
+          avgTurns: finalR.avgTurns,
         });
-        console.log(`  [特殊形态] ${eng.getMonName(sp.foeId)} => WR=${r.winRate}%`);
+        console.log(`  [特殊形态] ${eng.getMonName(sp.foeId)} => WR=${finalR.winRate}%`);
       }
     }
 

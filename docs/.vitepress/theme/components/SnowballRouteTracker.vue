@@ -127,16 +127,15 @@ const liveElitePrereqs = computed(() =>
     const planStep = spec.diff === '0'
       ? currentPlan.value.specialSteps.find((step) => step.foeId === spec.unlockId)
       : undefined;
-    const bucket = spec.diff !== '0' && challengesData.gameVersion === snowballData.gameVersion
+    const challengeBucket = spec.diff !== '0'
       ? challengeBossMap.get(spec.foeId)?.elites?.[spec.diff]
       : undefined;
-    const top = bucket?.top10?.[0];
     const saved = savedEliteMap.get(spec.key);
     const tiers = eliteTierKeys.filter((key) => typeof saved?.tiers[key] === 'number');
     const tier = planStep?.minTierKey || tiers.find((key) => saved!.tiers[key] >= 80) || tiers[tiers.length - 1];
-    const fallbackCost = tier === 'raw_R0'
+    const steadyCost = tier === 'raw_R0'
       ? t('裸面板 R0', 'Bare R0')
-      : tier ? tf('闪光+满口味 {rank}', 'Shiny + Max Taste {rank}', { rank: tier.split('_').pop()! }) : '-';
+      : tier ? tf('闪光+2项满口味 {rank}', 'Shiny + 2 Max Tastes {rank}', { rank: tier.split('_').pop()! }) : '-';
     const unlockName = isEn.value ? spec.unlockItemEn || pokeName(spec.unlockId) : spec.unlockNameZh;
     return {
       ...spec,
@@ -145,14 +144,14 @@ const liveElitePrereqs = computed(() =>
       unlockText: spec.diff === '0'
         ? t(`解锁 ${spec.unlockNameZh}`, spec.unlockItemEn)
         : tf('解锁 {u}', 'Unlocks {u}', { u: unlockName }),
-      minCost: top ? trCostText(bucket?.minCostSummary || bucket?.minTierLabel) : fallbackCost,
-      winRate: top?.winRate ?? planStep?.winRate ?? (tier ? saved!.tiers[tier] : null),
-      avgTurns: top?.avgTurns ?? planStep?.avgTurns ?? null,
-      isZeroLegend: Boolean(top?.isZeroLegend),
-      ids: top?.ids ?? planStep?.teamIds ?? saved?.team ?? [],
-      namesZh: top?.namesZh ?? planStep?.teamNamesZh ?? saved?.teamNamesZh ?? [],
-      hasChallengeData: Boolean(top),
-      captions: (top?.monBuilds?.map((b) => trCostText(b.lbl)) ?? [])
+      minCost: steadyCost,
+      winRate: planStep?.winRate ?? (tier ? saved!.tiers[tier] : null),
+      avgTurns: planStep?.avgTurns ?? null,
+      isZeroLegend: false,
+      ids: planStep?.teamIds ?? saved?.team ?? [],
+      namesZh: planStep?.teamNamesZh ?? saved?.teamNamesZh ?? [],
+      hasChallengeData: Boolean(challengeBucket?.top10?.length),
+      captions: [] as string[]
     };
   })
 );
