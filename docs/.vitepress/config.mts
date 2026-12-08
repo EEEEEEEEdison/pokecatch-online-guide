@@ -77,18 +77,17 @@ export default defineConfig({
               { text: '世界首领', link: '/guide/world-boss' }
             ]
           },
-          /* 暂隐藏待校准栏目：优先养成
           {
             text: '优先养成',
             items: [
-              { text: '养成路线', link: '/guide/growth-route' },
-              { text: '异色推荐', link: '/guide/shiny-priority' },
-              { text: '口味优先', link: '/guide/taste-priority' },
-              { text: '进阶优先', link: '/guide/rank-priority' },
-              { text: '属性强度', link: '/guide/type-tier-list' }
+              { text: '养成路线', link: '/guide/growth-route' }
+              // 暂隐藏待校准栏目：异色推荐 / 口味优先 / 进阶优先 / 属性强度
+              // { text: '异色推荐', link: '/guide/shiny-priority' },
+              // { text: '口味优先', link: '/guide/taste-priority' },
+              // { text: '进阶优先', link: '/guide/rank-priority' },
+              // { text: '属性强度', link: '/guide/type-tier-list' }
             ]
           },
-          */
           {
             text: '数据资料',
             items: [
@@ -148,18 +147,17 @@ export default defineConfig({
               { text: 'World Boss', link: '/en/guide/world-boss' }
             ]
           },
-          /* Temporarily hidden pending calibration: Priority & Tiers
           {
             text: 'Priority & Tiers',
             items: [
-              { text: 'Growth Route', link: '/en/guide/growth-route' },
-              { text: 'Shiny Priority', link: '/en/guide/shiny-priority' },
-              { text: 'Taste Priority', link: '/en/guide/taste-priority' },
-              { text: 'Rank Priority', link: '/en/guide/rank-priority' },
-              { text: 'Type Tier List', link: '/en/guide/type-tier-list' }
+              { text: 'Growth Route', link: '/en/guide/growth-route' }
+              // Temporarily hidden pending calibration: Shiny Priority / Taste Priority / Rank Priority / Type Tier List
+              // { text: 'Shiny Priority', link: '/en/guide/shiny-priority' },
+              // { text: 'Taste Priority', link: '/en/guide/taste-priority' },
+              // { text: 'Rank Priority', link: '/en/guide/rank-priority' },
+              // { text: 'Type Tier List', link: '/en/guide/type-tier-list' }
             ]
           },
-          */
           {
             text: 'Reference',
             items: [

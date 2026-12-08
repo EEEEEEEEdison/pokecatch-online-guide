@@ -139,7 +139,6 @@ const teamCards: HomeCard[] = [
 ];
 
 const growthCards: HomeCard[] = [
-  /* 暂隐藏待校准栏目：养成路线 / 异色推荐 / 口味优先 / 进阶优先 / 属性强度
   {
     spriteId: 649,
     accent: '#B7B7CE',
@@ -152,7 +151,8 @@ const growthCards: HomeCard[] = [
     metaEn: '4-Track Timeline · 6 Milestones',
     featured: true,
     previewIds: [646, 487, 473, 604]
-  },
+  }
+  /* 暂隐藏待校准栏目：异色推荐 / 口味优先 / 进阶优先 / 属性强度
   {
     spriteId: 132,
     accent: '#A98FF3',
@@ -257,8 +257,8 @@ const versionLabel = computed(() =>
         <p class="home-sub">
           {{
             t(
-              '地区开荒、神兽与精英挑战、904 项互动图鉴。',
-              'Progression teams, Legendary Bosses and Elite Challenges, and a 904-entry interactive Pokédex.'
+              '地区开荒、养成路线、神兽与精英挑战、904 项互动图鉴。',
+              'Progression teams, Growth Route, Legendary Bosses and Elite Challenges, and a 904-entry interactive Pokédex.'
             )
           }}
         </p>
