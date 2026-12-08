@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { isTeamLegal } from '../../sim/core/pools.mjs';
 import { MAX_SQUADS_PER_BUCKET, MAX_VARIANTS_PER_SQUAD, tasteSteps } from './elite-frontier.mjs';
+import { findEliteCostInversions } from './validate-legend-challenges.mjs';
 
 const REGIONS = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos'];
 const ELITE_TIERS = ['1', '2', '3', '4', '5'];
@@ -27,11 +28,12 @@ function assertRoster(roster, key, game, knownIds) {
   return legendarySlots;
 }
 
-function assertMonBuilds(ids, monBuilds, legendarySlots, key, dex, steps) {
+function assertMonBuilds(ids, { monBuilds, shinyDexReqs }, legendarySlots, key, game, dex, steps) {
   assert.ok(Array.isArray(monBuilds) && monBuilds.length === 6, `${key} build count`);
   let tasted = 0;
   let ranked = 0;
   let shinies = 0;
+  const expectedReqs = {};
   for (const [slot, build] of monBuilds.entries()) {
     const id = ids[slot];
     const name = `${key} slot ${slot + 1} (#${id})`;
@@ -44,7 +46,18 @@ function assertMonBuilds(ids, monBuilds, legendarySlots, key, dex, steps) {
     const flavor = dex.get(id)?.tasteRec?.main[0];
     assert.ok(flavor, `${name} missing Pokédex taste recommendation`);
     const parts = [];
-    if (build.s) parts.push('闪');
+    const { sd = 0, spct = 0, sreg = 0 } = build;
+    if (build.s === 1) {
+      assert.ok(Number.isInteger(sd) && sd >= 1 && sd <= 10, `${name} shiny dex step`);
+      assert.equal(spct, sd * 2, `${name} shiny bonus percent`);
+      assert.equal(sreg, game.Game.regionOfDex(id), `${name} shiny dex region`);
+      const requirement = sd * 10;
+      assert.equal(expectedReqs[sreg] ?? requirement, requirement, `${name} inconsistent shiny dex step for ${sreg}`);
+      expectedReqs[sreg] = requirement;
+      parts.push(`闪+${spct}%`);
+    } else {
+      assert.ok(sd === 0 && spct === 0 && sreg === 0, `${name} non-shiny dex fields`);
+    }
     if (build.t) parts.push(`${flavor}+${step.pct}%`);
     parts.push(`R${build.r}`);
     assert.equal(build.lbl, parts.length === 1 && !build.r ? '裸R0' : parts.join('·'), `${name} build label`);
@@ -52,6 +65,7 @@ function assertMonBuilds(ids, monBuilds, legendarySlots, key, dex, steps) {
     if (build.r) ranked++;
     if (build.s) shinies++;
   }
+  if (shinyDexReqs !== undefined) assert.deepEqual(shinyDexReqs, expectedReqs, `${key} shinyDexReqs`);
   return { tasted, ranked, shinies };
 }
 
@@ -77,7 +91,7 @@ function validateFrontier(bucket, label, game, knownIds, dex, steps, stats) {
       assert.ok(previous.costScore < team.costScore && previous.winRate < team.winRate, `${key} frontier`);
     }
     const legendarySlots = assertRoster(team, key, game, knownIds);
-    const { tasted } = assertMonBuilds(team.ids, team.monBuilds, legendarySlots, key, dex, steps);
+    const { tasted } = assertMonBuilds(team.ids, team, legendarySlots, key, game, dex, steps);
     stats.teams++;
     stats.slots += team.ids.length;
     stats.tasted += tasted;
@@ -105,7 +119,7 @@ function validateSquads(squads, label, game, knownIds, dex, steps, stats) {
       assertBuildScores(variant, variantKey);
       // Variants may come from different filter-specific frontiers. Keep the cheapest first.
       if (variantIndex > 0) assert.ok(variants[variantIndex - 1].costScore <= variant.costScore, `${variantKey} cost order`);
-      const { tasted, ranked, shinies } = assertMonBuilds(squad.ids, variant.monBuilds, legendarySlots, variantKey, dex, steps);
+      const { tasted, ranked, shinies } = assertMonBuilds(squad.ids, variant, legendarySlots, variantKey, game, dex, steps);
       assert.equal(variant.isZeroShiny, shinies === 0, `${variantKey} 0-shiny`);
       assert.equal(variant.isZeroTaste, tasted === 0, `${variantKey} 0-taste`);
       assert.equal(variant.isZeroRank, ranked === 0, `${variantKey} 0-rank`);
@@ -154,6 +168,7 @@ export function validateLeagues(data, game) {
     steady80Buckets: 0,
     squadZeroLegendBuckets: 0
   };
+  const inversions = [];
   for (const league of data.leagues) {
     assert.deepEqual(Object.keys(league.elites), ELITE_TIERS, `${league.region} tiers`);
     for (const [tier, bucket] of Object.entries(league.elites)) {
@@ -163,8 +178,10 @@ export function validateLeagues(data, game) {
       validateSquads(bucket.squads, label, game, knownIds, dex, steps, stats);
       stats.buckets++;
     }
+    inversions.push(...findEliteCostInversions(league.elites, game, league.region));
   }
   assert.equal(data.totalBuckets, stats.buckets, 'totalBuckets');
+  assert.ok(!inversions.length, `Elite cost monotonicity failed (${inversions.length}):\n${inversions.join('\n')}`);
   return stats;
 }
 

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { isTeamLegal } from '../../sim/core/pools.mjs';
 import { FINAL_EVAL_RUNS, MAX_SQUADS_PER_BUCKET, MAX_VARIANTS_PER_SQUAD, tasteSteps } from './elite-frontier.mjs';
+import { findEliteCostInversions } from './validate-legend-challenges.mjs';
 
 const BOSS_COUNT = 8;
 const ELITE_TIERS = ['1', '2', '3', '4', '5'];
@@ -11,7 +12,7 @@ function readData(file) {
   return JSON.parse(fs.readFileSync(new URL(`../docs/.vitepress/data/${file}.json`, import.meta.url), 'utf8'));
 }
 
-function validateBuild(build, members, steps, key) {
+function validateBuild(build, members, steps, key, game) {
   assert.ok(Number.isFinite(build.costScore) && build.costScore >= 0, `${key} cost`);
   assert.ok(
     Number.isFinite(build.winRate) && build.winRate >= 200 / FINAL_EVAL_RUNS && build.winRate <= 100,
@@ -20,6 +21,7 @@ function validateBuild(build, members, steps, key) {
   assert.ok(Array.isArray(build.monBuilds) && build.monBuilds.length === members.length, `${key} build count`);
 
   const counts = { shiny: 0, taste: 0, rank: 0 };
+  const expectedReqs = {};
   for (const [slot, monBuild] of build.monBuilds.entries()) {
     const { id, legendary, flavor } = members[slot];
     const label = `${key} slot ${slot + 1} (#${id})`;
@@ -31,7 +33,18 @@ function validateBuild(build, members, steps, key) {
     assert.equal(monBuild.pct, step.pct, `${label} taste percent`);
 
     const parts = [];
-    if (monBuild.s) parts.push('闪');
+    const { sd = 0, spct = 0, sreg = 0 } = monBuild;
+    if (monBuild.s === 1) {
+      assert.ok(Number.isInteger(sd) && sd >= 1 && sd <= 10, `${label} shiny dex step`);
+      assert.equal(spct, sd * 2, `${label} shiny bonus percent`);
+      assert.equal(sreg, game.Game.regionOfDex(id), `${label} shiny dex region`);
+      const requirement = sd * 10;
+      assert.equal(expectedReqs[sreg] ?? requirement, requirement, `${label} inconsistent shiny dex step for ${sreg}`);
+      expectedReqs[sreg] = requirement;
+      parts.push(`闪+${spct}%`);
+    } else {
+      assert.ok(sd === 0 && spct === 0 && sreg === 0, `${label} non-shiny dex fields`);
+    }
     if (monBuild.t) parts.push(`${flavor}+${step.pct}%`);
     parts.push(`R${monBuild.r}`);
     assert.equal(monBuild.lbl, parts.length === 1 && monBuild.r === 0 ? '裸R0' : parts.join('·'), `${label} build label`);
@@ -39,6 +52,7 @@ function validateBuild(build, members, steps, key) {
     if (monBuild.t) counts.taste++;
     if (monBuild.r) counts.rank++;
   }
+  if (build.shinyDexReqs !== undefined) assert.deepEqual(build.shinyDexReqs, expectedReqs, `${key} shinyDexReqs`);
   return counts;
 }
 
@@ -74,6 +88,7 @@ export function validateMegaRaids(data, game) {
     return members;
   }
 
+  const inversions = [];
   for (const [index, boss] of data.bosses.entries()) {
     assert.equal(boss.rotationOrder, index + 1, `#${boss.foeId} rotationOrder`);
     const baseId = game.FORMS.baseOf(boss.foeId);
@@ -93,7 +108,7 @@ export function validateMegaRaids(data, game) {
       for (const [teamIndex, team] of top10.entries()) {
         const key = `${label} team #${teamIndex + 1}`;
         assert.equal(team.rank, teamIndex + 1, `${key} rank`);
-        validateBuild(team, validateRoster(team, baseId, key), steps, key);
+        validateBuild(team, validateRoster(team, baseId, key), steps, key, game);
         if (teamIndex > 0) {
           const previous = top10[teamIndex - 1];
           assert.ok(previous.costScore < team.costScore && previous.winRate < team.winRate, `${key} frontier`);
@@ -116,7 +131,7 @@ export function validateMegaRaids(data, game) {
         for (const [variantIndex, variant] of variants.entries()) {
           const variantKey = `${key} variant #${variantIndex + 1}`;
           assert.equal(variant.variantIdx, variantIndex + 1, `${variantKey} index`);
-          const { shiny, taste, rank } = validateBuild(variant, members, steps, variantKey);
+          const { shiny, taste, rank } = validateBuild(variant, members, steps, variantKey, game);
           assert.equal(variant.isZeroShiny, shiny === 0, `${variantKey} 0-shiny`);
           assert.equal(variant.isZeroTaste, taste === 0, `${variantKey} 0-taste`);
           assert.equal(variant.isZeroRank, rank === 0, `${variantKey} 0-rank`);
@@ -141,8 +156,10 @@ export function validateMegaRaids(data, game) {
       stats.squads += squads.length;
       stats.buckets++;
     }
+    inversions.push(...findEliteCostInversions(boss.elites, game, `#${boss.foeId}`));
   }
   assert.equal(stats.buckets, data.totalBuckets, 'actual bucket count');
+  assert.ok(!inversions.length, `Elite cost monotonicity failed (${inversions.length}):\n${inversions.join('\n')}`);
   return stats;
 }
 

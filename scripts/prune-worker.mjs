@@ -15,6 +15,17 @@ import { createEngine } from '../../sim/core/engine.mjs';
 import { isTeamLegal } from '../../sim/core/pools.mjs';
 import { FINAL_EVAL_RUNS, MAX_SQUADS_PER_BUCKET, MAX_VARIANTS_PER_SQUAD, tasteSteps } from './elite-frontier.mjs';
 import { verifyNormal } from './elite-worker.mjs';
+import {
+  MAX_SHINY_DEX_STEP,
+  REGION_ORDER,
+  buildShinyDexReqs,
+  createShinyDexApplier,
+  formatMonBuildLabelWithShinyDex,
+  formatTeamCostSummaryWithShinyDex,
+  normalizeBuildsShiny,
+  teamTotalCostWithShinyDex,
+  toMonBuildRecords
+} from './shiny-dex-helper.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const POKEDEX_PATH = path.resolve(__dirname, '../docs/.vitepress/data/pokedex-full.json');
@@ -35,6 +46,7 @@ const eng = await createEngine({ autoUpdate: false, indexStoryForSimulation: tru
 const g = eng.g;
 g.Game.load();
 g.Game.save = () => {};
+const applyShinyDex = createShinyDexApplier(g);
 
 for (const rz of [...(g.LegendZones.ROAM_ZONES || []), ...(g.LegendZones.MEGA_ZONES || [])]) {
   if (!g.LegendZones.ZONES.some((z) => z.id === rz.id)) {
@@ -62,7 +74,7 @@ function findMoonTimestamps() {
 }
 const MOON = findMoonTimestamps();
 const GEM_COST_BY_TIER = [100, 170, 340, 1000, 1000, 3000];
-const signature = (ids, builds) => `${ids.join(',')}|${builds.map(build => `${+build.s}:${build.t}:${build.r}`).join(',')}`;
+const signature = (ids, builds) => `${ids.join(',')}|${builds.map(build => `${+Boolean(build.s)}:${build.s ? (build.sd || 0) : 0}:${build.t}:${build.r}`).join(',')}`;
 const probeCache = new Map();
 const trialSeed = (foeId, elite, phase, trial) => ((foeId * 5 + elite) * 1024 + phase * 256 + trial + 12000000);
 
@@ -137,74 +149,20 @@ function getMonMetaForBoss(id, foeTypes) {
   const flavorZh = mainOff === 'atk' ? '辣' : '涩';
   const tierIdx = g.Game.tierIndex?.(g.Game.candyFamily?.(id) ?? id) ?? (isMega ? 5 : isLegend ? 3 : 2);
   const gemCost = isMega ? 3000 : isLegend ? 1000 : GEM_COST_BY_TIER[Math.min(5, Math.max(0, tierIdx))] || 340;
-  return { isLegend, isMega, mainOff, dump, flavorZh, gemCost };
-}
-
-function monUnitCost(meta, b) {
-  const rankCost = b.r * meta.gemCost * 10;
-  const megaStoneCost = meta.isMega ? 1500 : 0;
-  const shinyCost = b.s ? 1200 : 0;
-  const tasteCost = b.t <= 0 ? 0 : 20 + (b.t - 1) * 6;
-  return rankCost + megaStoneCost + shinyCost + tasteCost;
+  const sreg = g.Game.regionOfDex?.(id) || 'kanto';
+  return { isLegend, isMega, mainOff, dump, flavorZh, gemCost, sreg };
 }
 
 function teamTotalCost(metas, builds) {
-  let sum = 0;
-  for (let i = 0; i < builds.length; i++) sum += monUnitCost(metas[i], builds[i]);
-  return sum;
-}
-
-function formatPct(pct) {
-  return Number.isInteger(pct) ? `${pct}%` : `${pct.toFixed(1)}%`;
+  return teamTotalCostWithShinyDex(metas, normalizeBuildsShiny(metas, builds));
 }
 
 function formatMonBuildLabel(meta, b) {
-  if (!b.s && b.t === 0 && b.r === 0) return '裸R0';
-  const parts = [];
-  if (b.s) parts.push('闪');
-  if (b.t > 0) {
-    const step = TASTE_STEPS[Math.min(MAX_TASTE_IDX, b.t)];
-    parts.push(`${meta.flavorZh}+${formatPct(step.pct)}`);
-  }
-  if (b.r > 0) parts.push(`R${b.r}`);
-  else if (parts.length > 0) parts.push('R0');
-  return parts.join('·');
+  return formatMonBuildLabelWithShinyDex(meta, b, TASTE_STEPS);
 }
 
 function formatTeamCostSummary(metas, builds) {
-  let shinies = 0;
-  let openedTastes = 0;
-  let totalBlocs = 0;
-  let totalRanks = 0;
-  let legRanks = 0;
-  let megas = 0;
-  let naked = 0;
-  for (let i = 0; i < builds.length; i++) {
-    const b = builds[i];
-    const m = metas[i];
-    if (m.isMega) megas++;
-    if (!b.s && b.t === 0 && b.r === 0) naked++;
-    if (b.s) shinies++;
-    if (b.t > 0) {
-      openedTastes++;
-      totalBlocs += Math.max(0, b.t - 1);
-    }
-    if (b.r > 0) {
-      totalRanks += b.r;
-      if (m.isLegend) legRanks += b.r;
-    }
-  }
-  if (naked === builds.length) return megas > 0 ? `${megas} Mega · 全员裸面板 R0` : '全员裸面板 R0';
-  const segs = [];
-  if (megas > 0) segs.push(`${megas} Mega`);
-  if (totalRanks > 0) segs.push(legRanks > 0 ? `共 ${totalRanks} 阶宝石(含传说${legRanks})` : `共 ${totalRanks} 阶宝石(0传说阶)`);
-  else segs.push('0 宝石');
-  segs.push(shinies > 0 ? `${shinies} 闪` : '0 闪');
-  if (openedTastes === 0) segs.push('0 口味');
-  else if (totalBlocs === 0) segs.push(`${openedTastes} 天然味(0颗)`);
-  else segs.push(`${openedTastes} 口味(共${totalBlocs}颗)`);
-  if (naked > 0) segs.push(`${naked} 裸R0`);
-  return segs.join(' · ');
+  return formatTeamCostSummaryWithShinyDex(metas, normalizeBuildsShiny(metas, builds));
 }
 
 function deriveTierMeta(builds) {
@@ -231,7 +189,9 @@ function buildZoneEnv(spec) {
   return env;
 }
 
-function applyTeamToState(ids, metas, builds, region, zoneId) {
+function applyTeamToState(ids, metas, rawBuilds, region, zoneId) {
+  const builds = normalizeBuildsShiny(metas, rawBuilds);
+  applyShinyDex(metas, builds);
   const G = g.Game;
   const S = G.S;
   S.mons = [];
@@ -239,7 +199,7 @@ function applyTeamToState(ids, metas, builds, region, zoneId) {
   for (let i = 0; i < ids.length; i++) {
     const b = builds[i];
     const m = metas[i];
-    const legalShiny = m.isLegend ? false : Boolean(b.s);
+    const legalShiny = !m.isLegend && Boolean(b.s) && (b.sd || 0) > 0;
     const mon = G.makeMon(ids[i], g.CONFIG.MAX_LEVEL, { shiny: legalShiny });
     mon.uid = `sim_${i + 1}`;
     mon.reg = region;
@@ -697,6 +657,7 @@ function buildEmpiricalMixTeams(spec, zone, elite, foeTypes) {
 function makeLadderBuilds(metas, ladderObj) {
   return metas.map((m) => ({
     s: m.isLegend ? false : ladderObj.s,
+    sd: !m.isLegend && ladderObj.s ? MAX_SHINY_DEX_STEP : 0,
     t: ladderObj.t,
     r: ladderObj.r
   }));
@@ -743,7 +704,7 @@ function peelTeamByCost(zone, spec, elite, ids, metas, startBuilds, runs, minWin
   for (const op of bigOps) {
     if (op.kind === 's') {
       if (!builds[op.idx].s) continue;
-      tryCommit(builds.map((b, i) => (i === op.idx ? { ...b, s: false } : { ...b })));
+      tryCommit(builds.map((b, i) => (i === op.idx ? { ...b, s: false, sd: 0 } : { ...b })));
     } else {
       const origR = builds[op.idx].r;
       if (origR <= 0) continue;
@@ -761,6 +722,23 @@ function peelTeamByCost(zone, spec, elite, ids, metas, startBuilds, runs, minWin
       }
       builds[op.idx].r = hi;
     }
+  }
+
+  // 2b. 分地区二分降档异色图鉴 sd (10 -> 1)
+  for (const reg of REGION_ORDER) {
+    const curSd = Math.max(0, ...builds.filter((b, i) => b.s && metas[i].sreg === reg).map((b) => b.sd || 0));
+    if (curSd <= 1) continue;
+    let lo = 1;
+    let hi = curSd;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (evalPassFast(zone, spec, elite, ids, metas, builds.map((b, i) => (b.s && metas[i].sreg === reg ? { ...b, sd: mid } : { ...b })), runs, minWins)) {
+        hi = mid;
+      } else {
+        lo = mid + 1;
+      }
+    }
+    builds = builds.map((b, i) => (b.s && metas[i].sreg === reg ? { ...b, sd: hi } : { ...b }));
   }
 
   // 3. 口味探底（组试探全裸 / 全天然 +10% → 细档二分或粗档快捷阶梯）
@@ -838,9 +816,25 @@ function fastPeelTeam(zone, spec, elite, ids, metas, startBuilds, runs, minWins)
     }
   }
 
-  // 3. 若有异色，尝试整组去闪
+  // 3. 若有异色，尝试整组去闪；保留闪光则分地区二分最小图鉴档位 sd (10 -> 1)
   if (builds.some((b) => b.s)) {
-    tryCommit(builds.map((b) => ({ ...b, s: false })));
+    if (!tryCommit(builds.map((b) => ({ ...b, s: false, sd: 0 })))) {
+      for (const reg of REGION_ORDER) {
+        const curSd = Math.max(0, ...builds.filter((b, i) => b.s && metas[i].sreg === reg).map((b) => b.sd || 0));
+        if (curSd <= 1) continue;
+        let lo = 1;
+        let hi = curSd;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (evalPassFast(zone, spec, elite, ids, metas, builds.map((b, i) => (b.s && metas[i].sreg === reg ? { ...b, sd: mid } : { ...b })), runs, minWins)) {
+            hi = mid;
+          } else {
+            lo = mid + 1;
+          }
+        }
+        builds = builds.map((b, i) => (b.s && metas[i].sreg === reg ? { ...b, sd: hi } : { ...b }));
+      }
+    }
   }
 
   // 4. 口味整组直探全裸 / 全天然 +10% / 半档
@@ -856,21 +850,13 @@ function fastPeelTeam(zone, spec, elite, ids, metas, startBuilds, runs, minWins)
   return builds;
 }
 
-function finalizeEntry(ids, metas, builds, vr) {
+function finalizeEntry(ids, metas, rawBuilds, vr) {
+  const builds = normalizeBuildsShiny(metas, rawBuilds);
   const costScore = teamTotalCost(metas, builds);
   const costSummary = formatTeamCostSummary(metas, builds);
   const tierMeta = deriveTierMeta(builds);
-  const monBuilds = builds.map((b, i) => {
-    const step = TASTE_STEPS[Math.min(MAX_TASTE_IDX, b.t)];
-    return {
-      s: b.s ? 1 : 0,
-      t: b.t,
-      k: step.k,
-      pct: step.pct,
-      r: b.r,
-      lbl: formatMonBuildLabel(metas[i], b)
-    };
-  });
+  const monBuilds = toMonBuildRecords(metas, builds, TASTE_STEPS);
+  const shinyDexReqs = buildShinyDexReqs(metas, builds);
   return {
     rank: 1,
     ids,
@@ -885,6 +871,7 @@ function finalizeEntry(ids, metas, builds, vr) {
     isZeroLegend: ids.every((id) => !LEGEND_SET.has(id)),
     costScore,
     costSummary,
+    ...(shinyDexReqs ? { shinyDexReqs } : {}),
     monBuilds,
     _wins: vr.wins
   };
@@ -935,6 +922,7 @@ function toSquadVariant(entry, variantIdx) {
     bossHp: entry.bossHp || 0,
     costScore: entry.costScore,
     costSummary: entry.costSummary,
+    ...(entry.shinyDexReqs ? { shinyDexReqs: entry.shinyDexReqs } : {}),
     isZeroShiny,
     isZeroTaste,
     isZeroRank,
@@ -1218,7 +1206,8 @@ async function handleSolveAndPruneBucket(task) {
     const metas = metasFor(team.ids);
     const builds = team.monBuilds
       ? team.monBuilds.map((build, slot) => ({
-          s: !metas[slot].isLegend && Boolean(build.s),
+          s: !metas[slot].isLegend && Boolean(build.s) && (build.sd || 0) > 0,
+          sd: !metas[slot].isLegend && Boolean(build.s) ? (build.sd || 0) : 0,
           t: build.k === undefined ? ([0, 1, 7, MAX_TASTE_IDX][build.t] ?? build.t) : build.t,
           r: build.r
         }))
@@ -1497,9 +1486,9 @@ async function handleSolveAndPruneBucket(task) {
     if (seedSig === existingTop0Sig) continue;
     const { ids } = seed;
     const metas = metasFor(ids);
-    let cur = seed.monBuilds.map(({ s, t, r }) => ({ s: Boolean(s), t, r }));
+    let cur = seed.monBuilds.map(({ s, sd, t, r }, i) => ({ s: !metas[i].isLegend && Boolean(s) && (sd || 0) > 0, sd: sd || 0, t, r }));
     if (cur.some((build) => build.s)) {
-      const noShiny = cur.map((build) => ({ ...build, s: false }));
+      const noShiny = cur.map((build) => ({ ...build, s: false, sd: 0 }));
       if (evalPassFast(zone, spec, elite, ids, metas, noShiny, 14, 2)) {
         cur = noShiny;
         evalAndPush(ids, metas, cur);

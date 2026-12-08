@@ -69,6 +69,9 @@ function trNoEliteReason(r?: string | null): string {
 
 interface MonBuild {
   s: number;
+  sd?: number;
+  spct?: number;
+  sreg?: string;
   t: number;
   k?: number;
   pct?: number;
@@ -85,6 +88,7 @@ interface ChallengeTeam {
   tierLabel: string;
   costScore?: number;
   costSummary?: string;
+  shinyDexReqs?: Record<string, number>;
   monBuilds?: MonBuild[];
   winRate: number;
   oldWinRate?: number;
@@ -106,6 +110,7 @@ interface SquadVariant {
   bossHp?: number;
   costScore: number;
   costSummary: string;
+  shinyDexReqs?: Record<string, number>;
   isZeroShiny: boolean;
   isZeroTaste?: boolean;
   isZeroRank?: boolean;
@@ -184,6 +189,18 @@ const universal = (challengesData as unknown as { universal?: Record<string, any
 const leagues = (leagueChallengesData as { leagues: LeagueChallenge[] }).leagues;
 const megaRaids = [...(megaRaidData as { bosses: MegaRaidChallenge[] }).bosses]
   .sort((a, b) => a.rotationOrder - b.rotationOrder);
+const LEGENDARY_MEGA_IDS = new Set(megaRaids.map((b) => b.foeId));
+// 主线赠送（Ch.86 关都御三家 4 只 + Ch.87 大嘴娃 + Ch.90 路卡利欧 + Ch.96 班基拉斯）
+// + 里程碑必给（R5 自动送：沙奈朵/暴飞龙/烈咬陆鲨；战斗塔 165F：巨金怪；饲育屋孵蛋：袋兽/差不多娃娃）
+const GUARANTEED_MEGA_IDS = new Set([
+  70031, 70061, 70062, 70091, 72481, 73031, 74481,
+  71151, 72821, 73731, 73761, 74451, 75311
+]);
+const FARMED_NON_LEGEND_MEGA_IDS = new Set(
+  (pokedexFull.list as { id: number; cat?: string }[])
+    .filter((p) => p.cat === 'mega' && !LEGENDARY_MEGA_IDS.has(p.id) && !GUARANTEED_MEGA_IDS.has(p.id))
+    .map((p) => p.id)
+);
 const typeColors: Record<string, { color: string }> = metaData.types;
 
 const regionFilter = challengeRegion;
@@ -207,6 +224,8 @@ const iconSize = ref<TeamIconSizeKey>('md');
 const sortMode = ref<SortMode>('default');
 const filtersOpen = ref(true);
 const onlyZeroLegend = ref(false);
+const onlyNoLegendMega = ref(false);
+const onlyNoRegularMega = ref(false);
 const onlyZeroShiny = ref(false);
 const onlyZeroTaste = ref(false);
 const onlyZeroRank = ref(false);
@@ -440,8 +459,6 @@ const currentBucket = computed<DiffBucket | null>(() => {
   return getBucket(currentBoss.value, selectedDiff.value);
 });
 
-const bestWinRate = computed(() => Math.max(0, ...(currentBucket.value?.top10.map((team) => team.winRate) ?? [])));
-
 // 有多阵容数据时用阵容列表，否则回退到 top10 列表
 const hasSquads = computed(() => Boolean(currentBucket.value?.squads?.length));
 
@@ -454,6 +471,8 @@ function clearMemberFilters() {
 
 function clearAllFilters() {
   onlyZeroLegend.value = false;
+  onlyNoLegendMega.value = false;
+  onlyNoRegularMega.value = false;
   onlyZeroShiny.value = false;
   onlyZeroTaste.value = false;
   onlyZeroRank.value = false;
@@ -503,7 +522,7 @@ const visiblePoolMembers = computed(() => showAllMembers.value ? bucketMembers.v
 const activeMember = computed(() => bucketMembers.value.find((member) => member.id === activeMemberId.value));
 const activeFilterCount = computed(
   () =>
-    [onlyZeroLegend, onlyZeroShiny, onlyZeroTaste, onlyZeroRank, onlySteady80].filter((flag) => flag.value).length +
+    [onlyNoLegendMega, onlyNoRegularMega, onlyZeroLegend, onlyZeroShiny, onlyZeroTaste, onlyZeroRank, onlySteady80].filter((flag) => flag.value).length +
     Object.keys(memberConstraints).length
 );
 
@@ -553,6 +572,14 @@ function isBuildZeroShiny(build: SquadVariant | ChallengeTeam): boolean {
   return 'isZeroShiny' in build ? build.isZeroShiny : isFrontierZeroShiny(build);
 }
 
+function isNoLegendMega(ids: number[]): boolean {
+  return ids.every((id) => !LEGENDARY_MEGA_IDS.has(id));
+}
+
+function isNoRegularMega(ids: number[]): boolean {
+  return ids.every((id) => !FARMED_NON_LEGEND_MEGA_IDS.has(id));
+}
+
 function matchesBoxBuild(ids: number[], builds?: MonBuild[]): boolean {
   return ids.every((id, index) => {
     const constraints = memberConstraints[id];
@@ -562,6 +589,8 @@ function matchesBoxBuild(ids: number[], builds?: MonBuild[]): boolean {
 }
 
 const activeQuickFilters = computed(() => ({
+  noLegendMega: onlyNoLegendMega.value,
+  noRegularMega: onlyNoRegularMega.value,
   zeroShiny: onlyZeroShiny.value,
   zeroTaste: onlyZeroTaste.value,
   zeroRank: onlyZeroRank.value,
@@ -571,7 +600,14 @@ const activeQuickFilters = computed(() => ({
 
 type QuickFilters = typeof activeQuickFilters.value;
 
-function matchesQuickFilters(build: SquadVariant | ChallengeTeam, zeroLegend: boolean | undefined, filters: QuickFilters): boolean {
+function matchesQuickFilters(
+  build: SquadVariant | ChallengeTeam,
+  ids: number[],
+  zeroLegend: boolean | undefined,
+  filters: QuickFilters
+): boolean {
+  if (filters.noLegendMega && !isNoLegendMega(ids)) return false;
+  if (filters.noRegularMega && !isNoRegularMega(ids)) return false;
   if (filters.zeroLegend && !zeroLegend) return false;
   if (filters.zeroShiny && !isBuildZeroShiny(build)) return false;
   if (filters.zeroTaste && !isZeroTaste(build)) return false;
@@ -580,11 +616,11 @@ function matchesQuickFilters(build: SquadVariant | ChallengeTeam, zeroLegend: bo
 }
 
 function isVariantAllowed(squad: ChallengeSquad, variant: SquadVariant, filters: QuickFilters): boolean {
-  return matchesQuickFilters(variant, squad.isZeroLegend, filters) && matchesBoxBuild(squad.ids, variant.monBuilds);
+  return matchesQuickFilters(variant, squad.ids, squad.isZeroLegend, filters) && matchesBoxBuild(squad.ids, variant.monBuilds);
 }
 
 function isFrontierTeamAllowed(team: ChallengeTeam, filters: QuickFilters): boolean {
-  return matchesQuickFilters(team, team.isZeroLegend, filters) && matchesBoxBuild(team.ids, team.monBuilds);
+  return matchesQuickFilters(team, team.ids, team.isZeroLegend, filters) && matchesBoxBuild(team.ids, team.monBuilds);
 }
 
 interface ResolvedSquadRow {
@@ -594,15 +630,21 @@ interface ResolvedSquadRow {
   isLowestFirstClear: boolean;
 }
 
-const bestFrontierCompKey = computed(() => {
-  const top = currentBucket.value?.top10?.[0];
-  if (!top) return '';
-  return [...top.ids].sort((a, b) => a - b).join(',');
-});
+function compareFirstClearBuilds(a: ChallengeTeam | SquadVariant, b: ChallengeTeam | SquadVariant): number {
+  return (a.costScore ?? 0) - (b.costScore ?? 0) || b.winRate - a.winRate;
+}
+
+function lowestFirstClear<T extends ChallengeTeam | SquadVariant>(builds: T[]): T | undefined {
+  let lowest: T | undefined;
+  for (const build of builds) {
+    if (build.winRate > 0 && (!lowest || compareFirstClearBuilds(build, lowest) < 0)) lowest = build;
+  }
+  return lowest;
+}
 
 const resolvedSquads = computed<ResolvedSquadRow[]>(() => {
   const squads = currentBucket.value?.squads || [];
-  const rows: ResolvedSquadRow[] = [];
+  const rows: Omit<ResolvedSquadRow, 'isLowestFirstClear'>[] = [];
   const filters = activeQuickFilters.value;
 
   for (const sq of squads) {
@@ -622,17 +664,17 @@ const resolvedSquads = computed<ResolvedSquadRow[]>(() => {
     rows.push({
       squad: sq,
       eligibleVariants: eligible,
-      activeVariant: active,
-      isLowestFirstClear: sq.compKey === bestFrontierCompKey.value
+      activeVariant: active
     });
   }
 
+  const lowest = lowestFirstClear(rows.map((row) => row.activeVariant));
   if (sortMode.value === 'cost') {
-    rows.sort((a, b) => a.activeVariant.costScore - b.activeVariant.costScore || b.activeVariant.winRate - a.activeVariant.winRate);
+    rows.sort((a, b) => compareFirstClearBuilds(a.activeVariant, b.activeVariant));
   } else if (sortMode.value === 'winRate') {
     rows.sort((a, b) => b.activeVariant.winRate - a.activeVariant.winRate || a.activeVariant.costScore - b.activeVariant.costScore);
   }
-  return rows;
+  return rows.map((row) => ({ ...row, isLowestFirstClear: row.activeVariant === lowest }));
 });
 
 // 回退列表（无多阵容数据时，如普通难度）
@@ -640,16 +682,28 @@ const displayedTeams = computed<ChallengeTeam[]>(() => {
   const filters = activeQuickFilters.value;
   const list = (currentBucket.value?.top10 || []).filter((team) => isFrontierTeamAllowed(team, filters));
   if (sortMode.value === 'cost') {
-    list.sort((a, b) => (a.costScore ?? 0) - (b.costScore ?? 0) || b.winRate - a.winRate || a.rank - b.rank);
+    list.sort((a, b) => compareFirstClearBuilds(a, b) || a.rank - b.rank);
   } else if (sortMode.value === 'winRate') {
     list.sort((a, b) => b.winRate - a.winRate || (a.costScore ?? 0) - (b.costScore ?? 0) || a.rank - b.rank);
   }
   return list;
 });
 
-// 回退列表的最低首通队（精英难度下 top10 首位）
-const lowestFallbackTeam = computed<ChallengeTeam | null>(() =>
-  selectedDiff.value !== '0' ? currentBucket.value?.top10?.[0] ?? null : null
+const lowestFallbackTeam = computed(() => lowestFirstClear(displayedTeams.value));
+const visibleBuilds = computed(() => hasSquads.value ? resolvedSquads.value.map((row) => row.activeVariant) : displayedTeams.value);
+const bestWinRate = computed(() => {
+  const builds = activeFilterCount.value ? visibleBuilds.value : currentBucket.value?.top10 ?? [];
+  return Math.max(0, ...builds.map((build) => build.winRate));
+});
+const minCostSummary = computed(() => {
+  if (!activeFilterCount.value) return compactBucketCost(currentBucket.value ?? undefined);
+  const cheapest = hasSquads.value
+    ? resolvedSquads.value.find((row) => row.isLowestFirstClear)?.activeVariant
+    : lowestFallbackTeam.value;
+  return cheapest ? trCostStr(cheapest.costSummary || cheapest.tierLabel) : '—';
+});
+const noObservedNormalClear = computed(() =>
+  selectedDiff.value === '0' && displayedTeams.value.length > 0 && bestWinRate.value === 0
 );
 
 // 当前难度下各快捷筛选的总可选数（决定是否显示该筛选）
@@ -657,6 +711,8 @@ const bucketFilterStats = computed(() => {
   if (hasSquads.value) {
     const squads = currentBucket.value?.squads || [];
     return {
+      noLegendMega: squads.filter((s) => isNoLegendMega(s.ids)).length,
+      noRegularMega: squads.filter((s) => isNoRegularMega(s.ids)).length,
       zeroShiny: squads.filter((s) => s.hasZeroShiny).length,
       zeroTaste: squads.filter((s) => s.hasZeroTaste ?? s.variants.some(isZeroTaste)).length,
       zeroRank: squads.filter((s) => s.hasZeroRank ?? s.variants.some(isZeroRank)).length,
@@ -666,6 +722,8 @@ const bucketFilterStats = computed(() => {
   }
   const teams = currentBucket.value?.top10 || [];
   return {
+    noLegendMega: teams.filter((team) => isNoLegendMega(team.ids)).length,
+    noRegularMega: teams.filter((team) => isNoRegularMega(team.ids)).length,
     zeroShiny: teams.filter(isFrontierZeroShiny).length,
     zeroTaste: teams.filter(isZeroTaste).length,
     zeroRank: teams.filter(isZeroRank).length,
@@ -676,7 +734,7 @@ const bucketFilterStats = computed(() => {
 
 // 在现有筛选基础上再勾选某项后的可选数
 const filterStats = computed(() => {
-  const counts = { zeroShiny: 0, zeroTaste: 0, zeroRank: 0, zeroLegend: 0, steady80: 0 };
+  const counts = { noLegendMega: 0, noRegularMega: 0, zeroShiny: 0, zeroTaste: 0, zeroRank: 0, zeroLegend: 0, steady80: 0 };
   const squads = currentBucket.value?.squads ?? [];
   const teams = currentBucket.value?.top10 ?? [];
   const active = activeQuickFilters.value;
@@ -693,7 +751,11 @@ const filterStats = computed(() => {
 const quickChipVisible = computed(() => {
   const stats = bucketFilterStats.value;
   const elite = selectedDiff.value !== '0';
+  const totalCount = (hasSquads.value ? currentBucket.value?.squads : currentBucket.value?.top10)?.length ?? 0;
   return {
+    noLegendMega: (isMegaRaid.value && selectedDiff.value === '1') ||
+      (elite && (onlyNoLegendMega.value || (stats.noLegendMega > 0 && stats.noLegendMega < totalCount))),
+    noRegularMega: elite && (stats.noRegularMega > 0 || onlyNoRegularMega.value),
     zeroShiny: elite && (stats.zeroShiny > 0 || onlyZeroShiny.value),
     zeroTaste: elite && (stats.zeroTaste > 0 || onlyZeroTaste.value),
     zeroRank: elite && (stats.zeroRank > 0 || onlyZeroRank.value),
@@ -739,30 +801,38 @@ function teamLegendBadge(team: Pick<ChallengeTeam, 'isZeroLegend' | 'legendCount
 }
 
 function slotCaption(b: MonBuild): string {
-  const label = b.s === 1 ? b.lbl.replace(/^闪·?/, '') : b.lbl;
+  const label = b.s === 1 ? b.lbl.replace(/^闪(?:·|$)/, '') : b.lbl;
   return trCostStr(label || 'R0');
 }
 
-function compactBuildCost(builds: MonBuild[]): string {
+function shinyDexCost(summary?: string): string {
+  const label = summary?.match(/\d+\s*闪\([^)]+\)/)?.[0];
+  return label ? trCostStr(label) : '';
+}
+
+function compactBuildCost(builds: MonBuild[], summary?: string): string {
   const ranks = builds.reduce((total, member) => total + member.r, 0);
   const shinies = builds.filter((member) => member.s === 1).length;
   const opened = builds.filter((member) => member.t > 0);
   const cubes = opened.reduce((total, member) => total + (member.k ?? member.t - 1), 0);
   if (ranks === 0 && shinies === 0 && opened.length === 0) return t('裸R0', 'Bare R0');
+  const shinyCost = shinyDexCost(summary);
   if (isEn.value) {
     const taste = !opened.length ? '0T' : cubes === 0 ? `${opened.length} Nat` : `${opened.length}T(${cubes}c)`;
-    return `${ranks}R · ${shinies}S · ${taste}`;
+    return `${ranks}R · ${shinyCost || `${shinies}S`} · ${taste}`;
   }
   const taste = !opened.length ? '0味' : cubes === 0 ? `${opened.length}天然` : `${opened.length}味(${cubes}颗)`;
-  return `${ranks > 0 ? '共' : ''}${ranks}阶·${shinies}闪·${taste}`;
+  return `${ranks > 0 ? '共' : ''}${ranks}阶·${shinyCost || `${shinies}闪`}·${taste}`;
 }
 
 function compactBucketCost(bucket?: DiffBucket): string {
   if (!bucket?.top10.length) return '—';
   const firstClear = bucket.top10[0];
-  return firstClear.monBuilds
-    ? compactBuildCost(firstClear.monBuilds)
-    : trCostStr(bucket.minCostSummary || bucket.minTierLabel);
+  if (!firstClear.monBuilds) return trCostStr(bucket.minCostSummary || bucket.minTierLabel);
+  const hasMega = firstClear.ids.some((id) =>
+    LEGENDARY_MEGA_IDS.has(id) || GUARANTEED_MEGA_IDS.has(id) || FARMED_NON_LEGEND_MEGA_IDS.has(id)
+  );
+  return `${hasMega ? '1M·' : ''}${compactBuildCost(firstClear.monBuilds)}`;
 }
 
 function leagueBattleCount(league: LeagueChallenge): string {
@@ -1027,12 +1097,15 @@ const UNIVERSAL_GROUPS = computed(() => [
             <div v-if="!isBoss" class="pc-kpi-row league-kpis">
               <div class="pc-kpi">
                 <span class="pc-kpi-label">{{ t('最低首通配置', 'Minimum First-Clear Build') }}</span>
-                <strong class="pc-kpi-val">{{ trCostStr(currentBucket.minCostSummary || currentBucket.minTierLabel) }}</strong>
+                <strong class="pc-kpi-val">{{ minCostSummary }}</strong>
               </div>
               <div class="pc-kpi">
                 <span class="pc-kpi-label">{{ t('榜首胜率', 'Best Win Rate') }}</span>
-                <strong class="pc-kpi-val">{{ bestWinRate }}%</strong>
+                <strong class="pc-kpi-val">{{ activeFilterCount && !visibleBuilds.length ? '—' : `${bestWinRate}%` }}</strong>
               </div>
+            </div>
+            <div v-if="noObservedNormalClear" class="normal-clear-note">
+              <span class="pc-badge pc-badge-neutral">{{ t('裸面板 R0 暂未观测到通关（0%）', 'No observed Bare R0 clear (0%)') }}</span>
             </div>
             <!-- 更多筛选 -->
             <div class="list-toolbar">
@@ -1066,6 +1139,12 @@ const UNIVERSAL_GROUPS = computed(() => [
             </div>
 
             <div v-show="filtersOpen" id="lc-more-filters" class="more-filters">
+              <p class="shiny-dex-note">
+                {{ t(
+                  '所属地区的异色图鉴完成度每提高 10%，异色加成提高 2%（+2% 至 +20%）。Mega 归属卡洛斯，配置所列图鉴百分比为最低门槛。',
+                  'Each 10% of regional Shiny Dex completion adds 2% to the Shiny bonus (+2% to +20%). Mega forms use Kalos. Builds show the minimum required Dex completion.'
+                ) }}
+              </p>
               <div class="mfp-row">
                 <span class="mf-title">{{ t('排序', 'Sort') }}</span>
                 <div class="pc-seg" role="group" :aria-label="t('配队排序方式', 'Sort Teams')">
@@ -1084,6 +1163,24 @@ const UNIVERSAL_GROUPS = computed(() => [
               </div>
 
               <div v-if="hasQuickChips" class="mfp-row">
+                <label
+                  v-if="quickChipVisible.noLegendMega"
+                  class="filter-chip"
+                  :class="{ active: onlyNoLegendMega }"
+                  :title="t('排除 8 只传说超级团体战获取的传说/幻兽 Mega 与原始形态', 'Exclude the 8 Legendary/Mythical Mega & Primal forms from Mega Raids')"
+                >
+                  <input v-model="onlyNoLegendMega" type="checkbox" :disabled="!onlyNoLegendMega && filterStats.noLegendMega === 0" />
+                  <span>{{ tf('不含传说 Mega ({n})', 'No Legendary Mega ({n})', { n: filterStats.noLegendMega }) }}</span>
+                </label>
+                <label
+                  v-if="quickChipVisible.noRegularMega"
+                  class="filter-chip"
+                  :class="{ active: onlyNoRegularMega }"
+                  :title="t('排除 29 只看概率刷取的非传说 Mega（保留主线赠送的关都御三家/大嘴娃/路卡利欧/班基拉斯，以及 R5 沙奈朵/暴飞龙/烈咬陆鲨、战斗塔 165F 巨金怪、饲育屋孵蛋袋兽/差不多娃娃）', 'Exclude the 29 RNG-farmed non-legendary Megas (keeps story gifts plus R5 Gardevoir/Salamence/Garchomp, Tower 165F Metagross, and Day Care Kangaskhan/Audino)')"
+                >
+                  <input v-model="onlyNoRegularMega" type="checkbox" :disabled="!onlyNoRegularMega && filterStats.noRegularMega === 0" />
+                  <span>{{ tf('不含刷取 Mega ({n})', 'No RNG Mega ({n})', { n: filterStats.noRegularMega }) }}</span>
+                </label>
                 <label v-if="quickChipVisible.zeroShiny" class="filter-chip" :class="{ active: onlyZeroShiny }">
                   <input v-model="onlyZeroShiny" type="checkbox" :disabled="!onlyZeroShiny && filterStats.zeroShiny === 0" />
                   <span>{{ tf('0 异色 ({n})', '0-Shiny ({n})', { n: filterStats.zeroShiny }) }}</span>
@@ -1208,6 +1305,9 @@ const UNIVERSAL_GROUPS = computed(() => [
                       <span v-if="!isBoss && teamLegendBadge(row.squad)" class="pc-badge pc-badge-neutral">
                         {{ teamLegendBadge(row.squad) }}
                       </span>
+                      <span v-if="row.eligibleVariants.length === 1 && shinyDexCost(row.activeVariant.costSummary)" class="tr-turns">
+                        {{ shinyDexCost(row.activeVariant.costSummary) }}
+                      </span>
                     </div>
                     <button
                       type="button"
@@ -1247,7 +1347,7 @@ const UNIVERSAL_GROUPS = computed(() => [
                       @click="selectVariant(row.squad.compKey, v.variantIdx)"
                     >
                       <span class="vb-wr" :class="winClass(v.winRate)">{{ v.winRate }}%</span>
-                      <span class="vb-cost">{{ compactBuildCost(v.monBuilds) }}</span>
+                      <span class="vb-cost">{{ compactBuildCost(v.monBuilds, v.costSummary) }}</span>
                     </button>
                   </div>
 
@@ -1286,6 +1386,7 @@ const UNIVERSAL_GROUPS = computed(() => [
                       <span v-if="!isBoss && teamLegendBadge(tm)" class="pc-badge pc-badge-neutral">
                         {{ teamLegendBadge(tm) }}
                       </span>
+                      <span v-if="shinyDexCost(tm.costSummary)" class="tr-turns">{{ shinyDexCost(tm.costSummary) }}</span>
                     </div>
                     <button
                       type="button"
@@ -1411,6 +1512,7 @@ const UNIVERSAL_GROUPS = computed(() => [
 
 .mega-raid-cost {
   margin-top: auto;
+  overflow-wrap: anywhere;
 }
 
 .lc-region {
@@ -1657,6 +1759,7 @@ const UNIVERSAL_GROUPS = computed(() => [
   margin-top: 4px;
   font-size: var(--pc-fs-xs);
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .league-hero {
@@ -1696,7 +1799,8 @@ const UNIVERSAL_GROUPS = computed(() => [
   line-height: 1.5;
 }
 
-.league-kpis {
+.league-kpis,
+.normal-clear-note {
   margin-bottom: 12px;
 }
 
@@ -1756,6 +1860,12 @@ const UNIVERSAL_GROUPS = computed(() => [
   border-radius: var(--pc-r-md);
   border: 1px solid var(--pc-border);
   background: var(--vp-c-bg);
+}
+
+.lc-wrap .shiny-dex-note {
+  margin: 0;
+  color: var(--pc-muted);
+  font-size: var(--pc-fs-sm);
 }
 
 .mfp-row {
@@ -1996,6 +2106,7 @@ const UNIVERSAL_GROUPS = computed(() => [
   align-items: center;
   gap: 5px;
   white-space: nowrap;
+  max-width: 100%;
   padding: 2px 8px;
   border-radius: var(--pc-r-pill);
   border: 1px solid var(--pc-border);
@@ -2024,7 +2135,8 @@ const UNIVERSAL_GROUPS = computed(() => [
 
 .vb-cost {
   color: var(--vp-c-text-2);
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* 配队卡 */
