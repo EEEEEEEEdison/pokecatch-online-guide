@@ -1656,14 +1656,21 @@ for (const [srcRel, dstName, transform] of refTransforms) {
     'plume-fossil': 566
   };
 
-  // monId -> Map(zhLabel -> { enLabel, priority })
+  const regionOrder = [...Object.keys(REGION_EN_MAP), 'other'];
+  const firstTownChapter = new Map();
+  const randomEggGifts = [];
+  // Keep both locales in the same record so habitat selection stays aligned.
   const habitatsByMon = new Map();
-  const addHabitat = (monId, labelZh, labelEn, priority = 2) => {
+  const addHabitat = (monId, labelZh, labelEn, priority, { region, route } = {}) => {
     if (!monId || !labelZh) return;
+    const chapter = Number(labelZh.match(/^Ch\.(\d+)/)?.[1]) || Infinity;
+    const chapterRegion = Number.isFinite(chapter) ? ST.CHAPTERS[chapter - 1].reg || 'kanto' : 'other';
     if (!habitatsByMon.has(monId)) habitatsByMon.set(monId, new Map());
     const m = habitatsByMon.get(monId);
     const prev = m.get(labelZh);
-    if (!prev || priority < prev.priority) m.set(labelZh, { en: labelEn || labelZh, priority });
+    if (!prev || priority < prev.priority) {
+      m.set(labelZh, { zh: labelZh, en: labelEn || labelZh, priority, chapter, region: region || chapterRegion, route });
+    }
   };
 
   for (let ci = 0; ci < (ST.CHAPTERS || []).length; ci++) {
@@ -1674,6 +1681,7 @@ for (const [srcRel, dstName, transform] of refTransforms) {
     for (const st of ch.steps || []) {
       const placeZh = tZh(st.name);
       const placeEn = tEn(st.name);
+      if (st.kind === 'heal' && !firstTownChapter.has(st.name)) firstTownChapter.set(st.name, chNo);
       if (st.kind === 'route') {
         if (st.wild) {
           const Aa = {
@@ -1696,7 +1704,8 @@ for (const [srcRel, dstName, transform] of refTransforms) {
             // Vivillon is resolved to the host time zone by zonePool. Its
             // actual pattern-specific sources are generated above.
             if (g.FORMS.baseOf(row.id) === 666) continue;
-            addHabitat(row.id, `Ch.${chNo} ${placeZh}${condText}`, `Ch.${chNo} ${placeEn}${condTextEn}`, when.length ? 3 : 2);
+            const route = `Ch.${chNo} ${placeZh}`;
+            addHabitat(row.id, `${route}${condText}`, `Ch.${chNo} ${placeEn}${condTextEn}`, when.length ? 3 : 2, { route });
           }
         }
         routeIdx++;
@@ -1726,7 +1735,13 @@ for (const [srcRel, dstName, transform] of refTransforms) {
           );
         }
       } else if (st.kind === 'egg' && st.id) {
-        addHabitat(st.id, `Ch.${chNo} ${placeZh}（剧情赠蛋）`, `Ch.${chNo} ${placeEn} (Story Egg Gift)`, 1);
+        const labelZh = `Ch.${chNo} ${placeZh}（剧情赠蛋）`;
+        const labelEn = `Ch.${chNo} ${placeEn} (Story Egg Gift)`;
+        if (Array.isArray(st.id)) {
+          randomEggGifts.push({ ids: st.id, labelZh, labelEn });
+        } else {
+          addHabitat(st.id, labelZh, labelEn, 1);
+        }
       }
 
       // 刷图掉落特殊蛋（玛纳霏 / 燃烧虫）
@@ -1845,7 +1860,8 @@ for (const [srcRel, dstName, transform] of refTransforms) {
           for (const idStr of Object.keys(pool || {})) {
             const pid = Number(idStr);
             if (Number.isInteger(pid)) {
-              addHabitat(pid, `Ch.${chNo} ${placeZh}（${wZh}现象遭遇）`, `Ch.${chNo} ${placeEn} (${wEn} Phenomenon)`, 3);
+              const route = `Ch.${chNo} ${placeZh}`;
+              addHabitat(pid, `${route}（${wZh}现象遭遇）`, `Ch.${chNo} ${placeEn} (${wEn} Phenomenon)`, 3, { route });
             }
           }
         }
@@ -1872,7 +1888,7 @@ for (const [srcRel, dstName, transform] of refTransforms) {
     for (const idStr of Object.keys(pInfo?.pool || {})) {
       const pid = Number(idStr);
       if (Number.isInteger(pid)) {
-        addHabitat(pid, `合众地区道路（现象遭遇·${kindZh}）`, `Unova Routes (Phenomenon · ${kindEn})`, 3);
+        addHabitat(pid, `合众地区道路（现象遭遇·${kindZh}）`, `Unova Routes (Phenomenon · ${kindEn})`, 3, { region: 'unova' });
       }
     }
   }
@@ -1883,7 +1899,7 @@ for (const [srcRel, dstName, transform] of refTransforms) {
     const casEn = tEn(cas.name);
     for (const pr of cas.prizes || []) {
       if (pr?.id) {
-        addHabitat(pr.id, `${casZh}（${pr.price} 代币兑换）`, `${casEn} (${pr.price.toLocaleString()} Coins)`, 2);
+        addHabitat(pr.id, `${casZh}（${pr.price} 代币兑换）`, `${casEn} (${pr.price.toLocaleString()} Coins)`, 2, { region: cas.regions?.[0] });
       }
     }
   }
@@ -1906,25 +1922,50 @@ for (const [srcRel, dstName, transform] of refTransforms) {
     }
   }
 
-  for (const trades of Object.values(storyRaw.TOWN_TRADES || {})) {
-    for (const trItem of Array.isArray(trades) ? trades : []) {
-      if (trItem?.get) {
-        addHabitat(
-          trItem.get,
-          `城镇 NPC 交换（用 ${pokeNameById(trItem.give)}）`,
-          `Town NPC Trade (for ${pokeNameEnById(trItem.give)})`,
-          1
-        );
-      }
+  // The casino guide uses the full encounter list in its original priority order.
+  const casinoSourcesByMon = new Map();
+  for (const { prizes } of g.CONFIG.CASINOS || []) {
+    for (const { id } of prizes) {
+      const sources = [...(habitatsByMon.get(id)?.values() || [])];
+      casinoSourcesByMon.set(id, sources.sort((a, b) => a.priority - b.priority));
     }
   }
 
-  const wildPlacesByMon = new Map();
-  const wildPlacesEnByMon = new Map();
-  for (const [mid, entries] of habitatsByMon.entries()) {
-    const sorted = [...entries.entries()].sort((a, b) => a[1].priority - b[1].priority);
-    wildPlacesByMon.set(mid, sorted.map(([lbl]) => lbl));
-    wildPlacesEnByMon.set(mid, sorted.map(([, val]) => val.en));
+  // A random story egg supplements the standard breeding source.
+  for (const { ids, labelZh, labelEn } of randomEggGifts) {
+    for (const id of ids) addHabitat(id, labelZh, labelEn, 1);
+  }
+
+  for (const [town, trades] of Object.entries(storyRaw.TOWN_TRADES || {})) {
+    const chapter = firstTownChapter.get(town);
+    const prefix = chapter ? `Ch.${chapter} ` : '';
+    for (const [give, get] of trades) {
+      addHabitat(
+        get,
+        `${prefix}${tZh(town)}（NPC 交换·用 ${pokeNameById(give)}）`,
+        `${prefix}${tEn(town)} (NPC Trade for ${pokeNameEnById(give)})`,
+        1
+      );
+    }
+  }
+
+  const dexHabitatsByMon = new Map();
+  for (const [mid, entries] of habitatsByMon) {
+    const sorted = [...entries.values()].sort((a, b) =>
+      regionOrder.indexOf(a.region) - regionOrder.indexOf(b.region) ||
+      a.priority - b.priority || a.chapter - b.chapter
+    );
+    const unconditionalRoutes = new Set(sorted.filter(({ route, priority }) => route && priority === 2).map(({ route }) => route));
+    const wildCountByRegion = new Map();
+    const selected = sorted.filter(({ region, priority, route }) => {
+      if (priority < 2 || (!route && priority === 2)) return true;
+      if (priority === 3 && unconditionalRoutes.has(route)) return false;
+      const count = wildCountByRegion.get(region) || 0;
+      if (count >= 4) return false;
+      wildCountByRegion.set(region, count + 1);
+      return true;
+    });
+    dexHabitatsByMon.set(mid, selected);
   }
 
   // 进化链正反向映射（为刷图掉落进化道具补全掉落概率）
@@ -2139,12 +2180,10 @@ for (const [srcRel, dstName, transform] of refTransforms) {
     }
 
     const isSpecialMon = Boolean(g.SPECIALS?.has?.(p.id) || p.id >= 90000);
-    let habitats = isSpecialMon
-      ? [...(wildPlacesByMon.get(p.id) || [])].slice(0, 3)
-      : [...(wildPlacesByMon.get(p.id) || wildPlacesByMon.get(p.num) || [])].slice(0, 3);
-    let habitatsEn = isSpecialMon
-      ? [...(wildPlacesEnByMon.get(p.id) || [])].slice(0, 3)
-      : [...(wildPlacesEnByMon.get(p.id) || wildPlacesEnByMon.get(p.num) || [])].slice(0, 3);
+    const ownHabitats = dexHabitatsByMon.get(p.id);
+    const sources = ownHabitats || (!isSpecialMon && !formSources ? dexHabitatsByMon.get(p.num) : undefined) || [];
+    let habitats = sources.map(({ zh }) => zh);
+    let habitatsEn = sources.map(({ en }) => en);
     if (p.id === 90025 && habitats.length === 0) {
       habitats = ['非正常捕获流程（Unique 特殊个体，不可野生刷新/孵蛋/交易）'];
       habitatsEn = ['Not obtainable normally (Unique special form; no wild spawns, breeding, or trading)'];
@@ -2160,9 +2199,9 @@ for (const [srcRel, dstName, transform] of refTransforms) {
       habitatsEn = megaInfo.sourcesEn;
     } else if (formSources) {
       // These forms have specific acquisition rules; exclude inherited base habitats.
-      habitats = [...(p.id === 17201 ? [] : wildPlacesByMon.get(p.id) || []), formSources[0]];
-      habitatsEn = [...(p.id === 17201 ? [] : wildPlacesEnByMon.get(p.id) || []), formSources[1]];
-      if (evoFromMap.has(p.id) && !wildPlacesByMon.has(p.id)) catchKind = 'evo';
+      habitats = [...(p.id === 17201 ? [] : habitats), formSources[0]];
+      habitatsEn = [...(p.id === 17201 ? [] : habitatsEn), formSources[1]];
+      if (evoFromMap.has(p.id) && !ownHabitats) catchKind = 'evo';
     }
     if (catchKind === 'wild' && habitats.length === 0 && evoFromMap.has(p.id)) {
       catchKind = 'evo';
@@ -2487,8 +2526,9 @@ for (const [srcRel, dstName, transform] of refTransforms) {
     let sumCoins = 0;
     let exclusiveCoins = 0;
     const prizes = (c.prizes || []).map((pr) => {
-      const habs = wildPlacesByMon.get(pr.id) || [];
-      const habsEn = wildPlacesEnByMon.get(pr.id) || [];
+      const sources = casinoSourcesByMon.get(pr.id) || [];
+      const habs = sources.map(({ zh }) => zh);
+      const habsEn = sources.map(({ en }) => en);
       const hasSeasonOnly = habs.length > 0 && habs.every((h) => /仅[春夏秋冬]/.test(h));
       let tag = 'wild';
       let tagLabel = '野外可抓（可省）';

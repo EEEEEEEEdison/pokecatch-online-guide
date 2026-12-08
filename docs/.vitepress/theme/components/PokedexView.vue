@@ -266,7 +266,9 @@ function briefSummary(p: DexEntry) {
   }
   if (p.habitats.length) {
     const list = isEn.value && p.habitatsEn?.length ? p.habitatsEn : p.habitats;
-    return tf('出没：{list}', 'Found in: {list}', { list: list.join(isEn.value ? ', ' : '、') });
+    const shown = list.slice(0, 3).join(isEn.value ? ', ' : '、');
+    const more = list.length > 3 ? t(` 等 ${list.length} 处`, ` +${list.length - 3} more`) : '';
+    return tf('出没：{list}', 'Found in: {list}', { list: shown + more });
   }
   if (isEn.value) return p.genusEn || `${regionName(p.region)} Region`;
   return p.genusZh || `${regionName(p.region)}地区`;

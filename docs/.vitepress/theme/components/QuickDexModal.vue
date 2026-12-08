@@ -82,6 +82,17 @@ const STAT_META = [
   { key: 'spe', zh: '速度', en: 'Spe' }
 ] as const;
 
+const HABITAT_REGIONS = [
+  { key: 'kanto', lastChapter: 14, keywords: /关都|玉虹市游戏城|\b(?:Kanto|Celadon (?:Game Corner|Casino))\b/i },
+  { key: 'johto', lastChapter: 31, keywords: /城都|满金市游戏城|\b(?:Johto|Goldenrod (?:Game Corner|Casino))\b/i },
+  { key: 'hoenn', lastChapter: 48, keywords: /丰缘|紫堇市游戏城|\b(?:Hoenn|Mauville (?:Game Corner|Casino))\b/i },
+  { key: 'sinnoh', lastChapter: 66, keywords: /神奥|帷幕市游戏城|\b(?:Sinnoh|Veilstone (?:Game Corner|Casino))\b/i },
+  { key: 'unova', lastChapter: 84, keywords: /合众|雷文市游戏城|\b(?:Unova|Nimbasa (?:Game Corner|Casino))\b/i },
+  { key: 'kalos', lastChapter: 102, keywords: /卡洛斯|密阿雷市游戏城|\b(?:Kalos|Lumiose (?:Game Corner|Casino)|Illumis)\b/i }
+] as const;
+const HABITAT_REGION_ORDER = [...HABITAT_REGIONS.map(({ key }) => key), 'other'] as const;
+type HabitatRegion = typeof HABITAT_REGION_ORDER[number];
+
 const monName = (p: { nameZh: string; nameEn?: string }) => (isEn.value ? p.nameEn || p.nameZh : p.nameZh);
 const monGenus = (p: DexEntry) => (isEn.value ? p.genusEn || '' : p.genusZh || '');
 const monFlavor = (p: DexEntry) => (isEn.value ? p.flavorEn || p.flavorZh : p.flavorZh);
@@ -112,6 +123,48 @@ const isMounted = ref(false);
 const selectedMon = computed<DexEntry | null>(() => {
   if (quickDexId.value === null) return null;
   return byIdMap.get(quickDexId.value) || null;
+});
+
+function habitatRegion(habitat: string): HabitatRegion {
+  const chapter = Number(habitat.match(/^Ch\.(\d+)\b/i)?.[1]);
+  const region = chapter > 0
+    ? HABITAT_REGIONS.find(({ lastChapter }) => chapter <= lastChapter)
+    : HABITAT_REGIONS.find(({ keywords }) => keywords.test(habitat.split(/[（(]/, 1)[0]));
+  return region?.key ?? 'other';
+}
+
+const preEvolutionSources = computed(() => {
+  const mon = selectedMon.value;
+  const sources: DexEntry[] = [];
+  if (!mon || mon.megaInfo || mon.legendInfo || monHabitats(mon).length || !mon.evoFrom) return sources;
+
+  const seen = new Set([mon.id]);
+  let link: EvoLink | null = mon.evoFrom;
+  while (link && !seen.has(link.id)) {
+    const previous = byIdMap.get(link.id);
+    if (!previous) break;
+    seen.add(previous.id);
+    if (monHabitats(previous).length) sources.push(previous);
+    link = previous.evoFrom;
+  }
+  return sources;
+});
+
+const habitatGroups = computed(() => {
+  const mon = selectedMon.value;
+  if (!mon || mon.megaInfo) return [];
+  const sources = preEvolutionSources.value.length ? preEvolutionSources.value : [mon];
+  const groups = new Map<HabitatRegion, Set<string>>();
+  for (const habitat of sources.flatMap(monHabitats)) {
+    const region = habitatRegion(habitat);
+    const habitats = groups.get(region);
+    if (habitats) habitats.add(habitat);
+    else groups.set(region, new Set([habitat]));
+  }
+  return HABITAT_REGION_ORDER.flatMap((region) => {
+    const habitats = groups.get(region);
+    return habitats ? [{ region, habitats: [...habitats] }] : [];
+  });
 });
 
 const dexTaste = computed(() => isEn.value ? selectedMon.value?.tasteRecEn : selectedMon.value?.tasteRec);
@@ -446,10 +499,26 @@ onUnmounted(() => {
               <div class="qd-text">{{ monFormNote(selectedMon) }}</div>
             </div>
 
-            <div v-if="!selectedMon.megaInfo && monHabitats(selectedMon).length" class="qd-section">
-              <div class="qd-sec-title">{{ t('获取与出没地点', 'Habitats & Sources') }}</div>
-              <div class="qd-chips">
-                <span v-for="h in monHabitats(selectedMon)" :key="h" class="pc-tag">{{ h }}</span>
+            <div v-if="habitatGroups.length" class="qd-section">
+              <div class="qd-sec-title">
+                {{ preEvolutionSources.length
+                  ? t('进化前出没地点（捕获后可进化）', 'Pre-Evolution Habitats')
+                  : t('获取与出没地点', 'Habitats & Sources') }}
+              </div>
+              <div v-if="preEvolutionSources.length" class="qd-chips">
+                <button
+                  v-for="source in preEvolutionSources"
+                  :key="source.id"
+                  type="button"
+                  class="pc-chip"
+                  @click="switchInModal(source.id)"
+                >{{ monName(source) }}</button>
+              </div>
+              <div v-for="{ region, habitats } in habitatGroups" :key="region" class="qd-hab-row">
+                <span class="qd-hab-reg">{{ region === 'other' ? t('其他 / 通用', 'Other / General') : regionName(region) }}</span>
+                <div class="qd-chips">
+                  <span v-for="h in habitats" :key="h" class="pc-tag">{{ h }}</span>
+                </div>
               </div>
             </div>
 
@@ -919,6 +988,20 @@ onUnmounted(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.qd-hab-row {
+  display: grid;
+  grid-template-columns: 7em minmax(0, 1fr);
+  align-items: start;
+  gap: 6px;
+  font-size: var(--pc-fs-xs);
+}
+
+.qd-hab-reg {
+  padding: 2px 0;
+  font-weight: 700;
+  color: var(--vp-c-text-1);
 }
 
 .qd-flavor-sec {
