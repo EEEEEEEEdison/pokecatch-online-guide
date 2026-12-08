@@ -42,7 +42,7 @@ interface SecretItem {
 const CATEGORIES: CategoryMeta[] = [
   { key: 'riddles', title: '石碑门扉谜题（6 处）', titleEn: 'Tablet Door Riddles (6)' },
   { key: 'mechanics', title: '隐藏机关与遮蔽剧情（5 项）', titleEn: 'Hidden Mechanisms & Veiled Events (5)' },
-  { key: 'collection', title: '特殊条件收集与形态（9 项）', titleEn: 'Special Collections & Forms (9)' },
+  { key: 'collection', title: '特殊条件收集与形态（14 项）', titleEn: 'Special Collections & Forms (14)' },
   { key: 'easter', title: '隐藏成就、机制与彩蛋（5 项）', titleEn: 'Hidden Achievements & Easter Eggs (5)' }
 ];
 
@@ -585,6 +585,117 @@ const SECRETS: SecretItem[] = [
       'Deerling (#585) & Sawsbuck (#586): Rotate Spring/Summer/Autumn/Winter forms with in-game seasons.'
     ],
     pokemonIds: [488, 491, 585, 586]
+  },
+  {
+    id: 'col-kalos-zygarde-cells',
+    category: 'collection',
+    title: '基格尔德（#718）100 个细胞收集',
+    titleEn: 'Zygarde (#718) — 100 Zygarde Cells',
+    region: '卡洛斯',
+    regionEn: 'Kalos',
+    location: '卡洛斯全探索路线 → 终结洞窟',
+    locationEn: 'Kalos Standard Routes → Terminus Cave',
+    prereq: '同时拥有哲尔尼亚斯（#716）与伊裴尔塔尔（#717）',
+    prereqEn: 'Own both Xerneas (#716) and Yveltal (#717)',
+    method: [
+      '通关卡洛斯联盟后，先完成哲尔尼亚斯（孵化 50 颗蛋）与伊裴尔塔尔（累计击败 30,000 只宝可梦）并捕获两者。',
+      '同时拥有两者后，在卡洛斯探索每战有 5% 概率掉落 1 个「基格尔德细胞」。',
+      '集齐 100 个基格尔德细胞即可解锁终结洞窟的基格尔德（#718）捕获战。'
+    ],
+    methodEn: [
+      'After clearing the Kalos League, unlock and catch both Xerneas (hatch 50 eggs) and Yveltal (defeat 30,000 Pokémon).',
+      'While owning both, every Kalos battle has a 5% chance to drop 1 Zygarde Cell.',
+      'Collect 100 Zygarde Cells to unlock the Zygarde (#718) encounter in Terminus Cave.'
+    ],
+    pokemonIds: [716, 717, 718]
+  },
+  {
+    id: 'col-kalos-horde-carbink',
+    category: 'collection',
+    title: '卡洛斯群聚对战与小碎钻（#703）→ 蒂安希（#719）',
+    titleEn: 'Kalos Horde Encounters & Carbink (#703) → Diancie (#719)',
+    region: '卡洛斯',
+    regionEn: 'Kalos',
+    location: '卡洛斯全探索路线 / 映照洞窟',
+    locationEn: 'Kalos Routes / Reflection Cave',
+    prereq: '进入卡洛斯地区',
+    prereqEn: 'Reach Kalos',
+    method: [
+      '卡洛斯专属群聚遭遇机制：每战有 2.5% 概率触发 5 只一组的群聚对战（当前群聚池仅含小碎钻 #703）。',
+      '捕获并拥有小碎钻（#703）即可直接解锁映照洞窟的蒂安希（#719）捕获战。'
+    ],
+    methodEn: [
+      'Kalos-exclusive Horde mechanic: each battle has a 2.5% chance to trigger a 5-Pokémon horde (pool currently contains only Carbink #703).',
+      'Owning Carbink (#703) directly unlocks the Diancie (#719) encounter in Reflection Cave.'
+    ],
+    pokemonIds: [703, 719]
+  },
+  {
+    id: 'col-kalos-furfrou',
+    category: 'collection',
+    title: '多丽米亚（#676）9 种口味造型',
+    titleEn: 'Furfrou (#676) — 9 Pokéblock Trims',
+    region: '卡洛斯',
+    regionEn: 'Kalos',
+    location: 'Ch.87 5号道路 → 宝可梦资料卡',
+    locationEn: 'Ch.87 Route 5 → Pokémon Summary',
+    prereq: '在 Ch.87 5号道路捕获多丽米亚',
+    prereqEn: 'Catch Furfrou on Ch.87 Route 5',
+    method: [
+      '捕获多丽米亚（#676）后喂食能量方块，改变其最高喜爱口味与讨厌口味组合。',
+      '不同的「最高喜爱 / 讨厌」口味配对会将其切换为对应 9 种特殊造型（#67601–#67609），具体对应关系可在图鉴大全的多丽米亚条目查看。'
+    ],
+    methodEn: [
+      'Catch Furfrou (#676) on Ch.87 Route 5 and feed it Pokéblocks to adjust its dominant liked and disliked flavors.',
+      'Each dominant liked/disliked flavor pair transforms it into one of 9 special trims (#67601–#67609); check the Pokédex entries for exact pairs.'
+    ],
+    pokemonIds: [676]
+  },
+  {
+    id: 'col-kalos-vivillon-goodra',
+    category: 'collection',
+    title: '彩粉蝶（#666）时区花纹与黏美龙（#706）天气进化',
+    titleEn: 'Vivillon (#666) Time-Zone Patterns & Goodra (#706) Weather Evo',
+    region: '卡洛斯',
+    regionEn: 'Kalos',
+    location: 'Ch.102 朋友狩猎场 / 进化界面',
+    locationEn: 'Ch.102 Friend Safari / Evolution',
+    prereq: '进入卡洛斯地区',
+    prereqEn: 'Reach Kalos',
+    method: [
+      '彩粉蝶（#666）花纹按设备时区分组（中国大陆、东亚含港澳、美洲、东南亚大洋洲及台湾、其他时区）决定野生与粉蝶蛹 Lv.12 进化概率，另含普通团体战轮换限定花纹；其余地区花纹需通过交换获取。',
+      '黏美儿（#705）需在「雨天、雷暴或雾天」天气下达到 Lv.50 才可进化为黏美龙（#706）。',
+      '双剑鞘（#680）使用暗之石进化为盾牌形态（#681），使用觉醒之石进化为刀剑形态（#68101）；好啦鱿（#686）仅需 Lv.30 常规进化，无倒置操作彩蛋。'
+    ],
+    methodEn: [
+      'Vivillon (#666) patterns depend on your device time-zone group for wild Ch.102 Friend Safari and Spewpa Lv.12 evolutions, plus raid-exclusive patterns; trade for other regions’ patterns.',
+      'Sliggoo (#705) evolves into Goodra (#706) at Lv.50 only during Rain, Storm, or Fog weather.',
+      'Doublade (#680) uses Dusk Stone for Shield Forme (#681) and Dawn Stone for Blade Forme (#68101); Inkay (#686) evolves normally at Lv.30 with no upside-down gimmick.'
+    ],
+    pokemonIds: [666, 706, 681]
+  },
+  {
+    id: 'col-kalos-mega-encounters',
+    category: 'collection',
+    title: '卡洛斯超级石、章节 Mega 遭遇与周二传说超级团体战',
+    titleEn: 'Kalos Mega Stones, Chapter Mega Encounters & Tuesday Mega Raids',
+    region: '卡洛斯',
+    regionEn: 'Kalos',
+    location: 'Ch.86 / Ch.90 / Ch.96 剧情 + 联盟后章节 + 周二团体战',
+    locationEn: 'Ch.86 / Ch.90 / Ch.96 Story + Post-League Chapters + Tuesday Raids',
+    prereq: '推进卡洛斯剧情并通关卡洛斯联盟',
+    prereqEn: 'Progress Kalos story and clear the Kalos League',
+    method: [
+      '剧情必得超级石：Ch.86 获关都御三家对应超级石，Ch.90 获路卡利欧进化石，Ch.96 冠军之路击败不可捕获的定点超级班基拉斯获得班基拉斯进化石。',
+      '通关卡洛斯联盟后，章节探索有 7.5% 概率触发 Mega 遭遇事件，胜利有 5% 概率掉落对应超级石（含 10% 异色超级石概率）。',
+      '通关卡洛斯联盟并拥有对应基础传说后，每周二（巴黎时间）可参加传说超级团体战，击败对应精英阶直接获得普通超级形态，击败精英 V 阶解锁闪光捕获战。'
+    ],
+    methodEn: [
+      'Story Mega Stones: Kanto starter Mega Stone in Ch.86, Lucarionite in Ch.90, and Tyranitarite by defeating the uncatchable Mega Tyranitar on Ch.96 Victory Road.',
+      'After clearing the Kalos League, chapter battles have a 7.5% chance to trigger a Mega encounter with a 5% Mega Stone drop rate (10% shiny stone chance).',
+      'After clearing the Kalos League and owning the base Legendary, join Tuesday (Paris time) Legendary Mega Raids: clear the capture tier for the normal form and Elite V to unlock the shiny encounter.'
+    ],
+    pokemonIds: [72481, 74481]
   },
 
   // 4. 隐藏成就、机制与彩蛋（4 项）

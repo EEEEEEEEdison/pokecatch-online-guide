@@ -55,6 +55,7 @@ const teamCards: HomeCard[] = [
     metaZh: '6 地区 · 102 章 · 单队通联盟',
     metaEn: '6 Regions · 102 Chapters · No-Swap League'
   },
+  /* 暂隐藏待校准栏目：挂机资源
   {
     spriteId: 150,
     accent: '#F95587',
@@ -66,6 +67,7 @@ const teamCards: HomeCard[] = [
     metaZh: '经验 · 金币 · 靛莓果 · 灵魂',
     metaEn: 'Exp · Gold · Belue · Souls'
   },
+  */
   {
     spriteId: 384,
     accent: '#6F35FC',
@@ -88,6 +90,7 @@ const teamCards: HomeCard[] = [
     metaZh: '67 神兽 · 6 地区联盟 · 8 传说超级团体战',
     metaEn: '67 Bosses · 6 Leagues · 8 Mega Raids'
   },
+  /* 暂隐藏待校准栏目：宝可方块首领 / 地下通道 / 糖果工厂
   {
     spriteId: 143,
     accent: '#A8A77A',
@@ -121,6 +124,7 @@ const teamCards: HomeCard[] = [
     metaZh: '50 层低保 · 18 属性冲层',
     metaEn: '50F Safe · 18 Types'
   },
+  */
   {
     spriteId: 493,
     accent: '#D99B26',
@@ -135,7 +139,7 @@ const teamCards: HomeCard[] = [
 ];
 
 const growthCards: HomeCard[] = [
-  /* 暂隐藏待校准栏目：养成路线 / 口味优先 / 进阶优先 / 属性强度
+  /* 暂隐藏待校准栏目：养成路线 / 异色推荐 / 口味优先 / 进阶优先 / 属性强度
   {
     spriteId: 649,
     accent: '#B7B7CE',
@@ -149,7 +153,6 @@ const growthCards: HomeCard[] = [
     featured: true,
     previewIds: [646, 487, 473, 604]
   },
-  */
   {
     spriteId: 132,
     accent: '#A98FF3',
@@ -160,8 +163,7 @@ const growthCards: HomeCard[] = [
     descEn: 'Non-legendary Shiny priority across 4 endgame modes, separating breeding, fossils, and fixed spawns.',
     metaZh: '二维象限 · 刷闪成本分级',
     metaEn: '2D Matrix · Shiny Cost'
-  }
-  /*
+  },
   {
     spriteId: 384,
     accent: '#7AC74C',
@@ -255,8 +257,8 @@ const versionLabel = computed(() =>
         <p class="home-sub">
           {{
             t(
-              '地区开荒、异色推荐、神兽与精英挑战、904 项互动图鉴。',
-              'Progression teams, Shiny priorities, Legendary Bosses and Elite Challenges, and a 904-entry interactive Pokédex.'
+              '地区开荒、神兽与精英挑战、904 项互动图鉴。',
+              'Progression teams, Legendary Bosses and Elite Challenges, and a 904-entry interactive Pokédex.'
             )
           }}
         </p>
@@ -332,7 +334,7 @@ const versionLabel = computed(() =>
     </section>
 
     <!-- 优先养成 -->
-    <section class="home-group">
+    <section v-if="growthCards.length" class="home-group">
       <div class="home-group-head">
         <span class="home-group-bar" />
         <h2 class="home-group-title">{{ t('优先养成', 'Priority & Tiers') }}</h2>
