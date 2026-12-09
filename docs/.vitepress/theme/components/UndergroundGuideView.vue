@@ -417,13 +417,18 @@ function onSpriteError(id: number) {
               {{ t('单队至多 1 只 Mega · 跨队按 UID 每日限 1 次 · 生效地区异色图鉴加成（最高 +20%）', 'Max 1 Mega/team · 1 trip/UID/day · Regional Shiny Dex bonus active (up to +20%)') }}
             </span>
             <span class="ug-rule-pill">
-              {{ t('解锁超级进化后，柜台每轮至多刷出 1 颗蛋白石（5000 碎片）。也可用 3 颗同属性传说宝石合成，本页按 3000 碎片估值。', 'After unlocking Mega Evolution, counter refreshes up to 1 Opal (5,000 shards). Opals also fuse from 3 Legend Gems (valued at 3,000 shards).') }}
+              {{ t('至尊宝石仅 9 属性，供 8 只传说 Mega 升阶，柜台 5000 碎片。传说 3 合 1 已暂停，至尊晶洞按 5000 碎片估值（超级石掉率 10%）。', 'Supreme Gems come in 9 types for the 8 Legendary Megas (5,000 shards at counter, max 1/refresh). Legend fusion is paused; Supreme Geodes are valued at 5,000 shards (10% Mega Stone rate).') }}
             </span>
             <span class="ug-rule-pill">
               {{ t('超级沙奈朵、超级暴飞龙与超级烈咬陆鲨的超级石需先将本体升至 R5 解锁。', 'Gardevoirite, Salamencite, and Garchompite unlock after raising their base form to R5.') }}
             </span>
           </div>
         </details>
+        <div class="ug-rules-inline" style="margin-top: 8px;">
+          <span class="ug-rule-pill is-warn">
+            {{ t('注意：v0.6.2 存在 Bug，非传说 Mega 进地下通道会被误按 R0 计算。本页按正常 R5 规则排班，游戏热修前暂慎用非传说 Mega。', 'Note: v0.6.2 has a sandbox bug that resets the 40 non-Legendary Megas to R0 inside Underground. Rankings here assume normal R5 behavior; avoid non-Legendary Megas until hotfixed.') }}
+          </span>
+        </div>
       </div>
 
       <!-- 三模式横幅：每日 10 趟排班 / 单副本最高冲层 / 懒人有啥上啥 -->
@@ -517,8 +522,8 @@ function onSpriteError(id: number) {
               :class="{ active: includeFarmRegMega }"
               :title="
                 t(
-                  '关闭后排除 29 只概率刷取的非传说 Mega。主线赠送与里程碑必给的 13 只仍保留（关都御三家至多上 1 只）。',
-                  'When off, excludes 29 RNG-farmed regular Megas. Keeps 13 story-gift & milestone Megas (max 1 Kanto starter).'
+                  '关闭后排除 29 只概率刷取的非传说 Mega。保留主线赠送池 7 形态（单档必得 4 只：Ch.86 关都御三家四选一 + 大嘴娃/路卡利欧/班基拉斯，其余 3 只御三家需野生刷取；每队关都御三家至多上 1 只）与 6 只里程碑必给 Mega。',
+                  'When off, excludes 29 RNG-farmed regular Megas. Keeps the 7-form story pool (4 guaranteed per save: 1 of 4 Kanto starters in Ch.86 plus Mawile/Lucario/Tyranitar; other 3 starters require wild drops; max 1 Kanto starter per team) and 6 milestone Megas.'
                 )
               "
               @click="includeFarmRegMega = !includeFarmRegMega"
@@ -586,8 +591,8 @@ function onSpriteError(id: number) {
         <div class="ug-push-note pc-meta">
           {{
             tf(
-              '满 4 槽每日 {n} 趟，6 副本共 {u} 只互不重复。按“碎片 + 晶洞（含蛋白石 3000）”总期望搭配，替补见“单副本极限冲层”。',
-              '4 slots allow {n} daily trips ({u} unique Pokémon), ranked by shard + geode value (Opal = 3,000). See Max Push for backups.',
+              '满 4 槽每日 {n} 趟，6 副本共 {u} 只互不重复。按“碎片 + 晶洞（含至尊晶洞 5000）”总期望搭配，替补见“单副本极限冲层”。',
+              '4 slots allow {n} daily trips ({u} unique Pokémon), ranked by shard + geode value (Supreme Gem = 5,000). See Max Push for backups.',
               { n: data.stamina.maxDailyTrips, u: data.stamina.maxUniqueMons }
             )
           }}
@@ -702,7 +707,7 @@ function onSpriteError(id: number) {
                       <th>{{ t('均/最高', 'Avg/Max') }}</th>
                       <th>{{ t('碎片', 'Shards') }}</th>
                       <th>{{ t('传洞', 'Leg.G') }}</th>
-                      <th>{{ t('蛋白石', 'Opal') }}</th>
+                      <th>{{ t('至尊宝石', 'Supreme') }}</th>
                       <th>{{ t('等值', 'Eq.') }}</th>
                       <th>{{ t('耗时', 'Time') }}</th>
                       <th>{{ t('时效', 'Eq/h') }}</th>
@@ -861,7 +866,7 @@ function onSpriteError(id: number) {
                       <th>{{ t('均/最高', 'Avg/Max') }}</th>
                       <th>{{ t('碎片', 'Shards') }}</th>
                       <th>{{ t('传洞', 'Leg.G') }}</th>
-                      <th>{{ t('蛋白石', 'Opal') }}</th>
+                      <th>{{ t('至尊宝石', 'Supreme') }}</th>
                       <th>{{ t('等值', 'Eq.') }}</th>
                       <th>{{ t('耗时', 'Time') }}</th>
                       <th>{{ t('时效', 'Eq/h') }}</th>

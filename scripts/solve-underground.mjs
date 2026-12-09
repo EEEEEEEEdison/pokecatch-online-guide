@@ -1,5 +1,5 @@
 /**
- * 6 核常驻并行求解「地下通道（Underground）」全局最优配队（对齐游戏 v0.6.1 / 1000 层 / 每日 10 趟）：
+ * 6 核常驻并行求解「地下通道（Underground）」全局最优配队（对齐游戏 v0.6.2 / 1000 层 / 每日 10 趟）：
  * 1. 单主题 8 队裸 R0 轮换梯队（保留兼容字段）
  * 2. 全局每日 10 趟日刷优化（4 槽满买共计 10 趟 = 30 只不重复形态 ID）：
  *    - 单队严格遵守原版 EventTeam.We -> Game.keepOne（至多 1 Mega、FORMS.single 同组互斥、TEAM_APART 互斥，排除 493 阿尔宙斯）
@@ -1425,10 +1425,12 @@ async function main() {
       enforceDailyMonotonicity(themes, pushSchedules);
     }
 
-    const opalShardEq = Math.min(
-      Number(ugCfg.GEM_PRICE?.[4] || Infinity),
-      (ugCfg.GEM_PRICE?.[3] || 1000) * (ugCfg.GEM_FUSE || 3)
-    );
+    const gemFuseTop = ugCfg.GEM_FUSE_TOP ?? 2;
+    const gemFuseMega = ugCfg.GEM_FUSE_MEGA || 5;
+    const supremeGemShardEq =
+      gemFuseTop >= 4
+        ? Math.min(Number(ugCfg.GEM_PRICE?.[4] || Infinity), (ugCfg.GEM_PRICE?.[3] || 1000) * gemFuseMega)
+        : Number(ugCfg.GEM_PRICE?.[4] || 5000);
     const maxPushMeta = {
       startFloor: 150,
       sampleRuns: 60,
@@ -1436,7 +1438,8 @@ async function main() {
       fixedClock: 1765195200000,
       shinyDexBonusPct: 20,
       r5AllShiny: true,
-      opalShardEq
+      supremeGemShardEq,
+      megaRankBackSandboxGuard: true
     };
 
     if (!maxPushOnly) {
@@ -1477,7 +1480,8 @@ async function main() {
             lootMult: ugCfg.LOOT_MULT || 1,
             gemPrices: ugCfg.GEM_PRICE || [100, 170, 340, 1000, 5000],
             gemFuse: ugCfg.GEM_FUSE || 3,
-            opalShardEq,
+            gemFuseTop,
+            supremeGemShardEq,
             startFloors: [1, ...(ugCfg.START_FLOORS || [])],
             startBonus: ugCfg.START_BONUS || {}
           },
