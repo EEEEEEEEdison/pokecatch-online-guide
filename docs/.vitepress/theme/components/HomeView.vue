@@ -91,7 +91,6 @@ const teamCards: HomeCard[] = [
     metaZh: '67 神兽 · 6 地区联盟 · 8 传说超级团体战',
     metaEn: '67 Bosses · 6 Leagues · 8 Mega Raids'
   },
-  /* 暂隐藏待校准栏目：宝可方块首领
   {
     spriteId: 143,
     accent: '#A8A77A',
@@ -103,7 +102,6 @@ const teamCards: HomeCard[] = [
     metaZh: '16 轮换首领 · 10 人战',
     metaEn: '16 Bosses · 10-Slot Raid'
   },
-  */
   {
     spriteId: 445,
     accent: '#E2BF65',
@@ -269,8 +267,8 @@ const versionLabel = computed(() =>
         <p class="home-sub">
           {{
             tf(
-              '地区开荒、养成路线、神兽与精英挑战、地下通道、糖果工厂、{n} 项互动图鉴与超级进化全资料。',
-              'Progression teams, Growth Route, Legendary & Elite Challenges, Underground, Candy Factory, {n}-entry Pokédex, and Mega Evolution guide.',
+              '地区开荒、养成路线、神兽与精英挑战、宝可方块首领、地下通道、糖果工厂、{n} 项互动图鉴与超级进化全资料。',
+              'Progression teams, Growth Route, Legendary & Elite Challenges, Pokéblock Boss, Underground, Candy Factory, {n}-entry Pokédex, and Mega Evolution guide.',
               { n: dexTotal }
             )
           }}
