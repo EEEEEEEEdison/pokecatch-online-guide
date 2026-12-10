@@ -308,7 +308,7 @@ const GEM_PRICE = ugCfg.GEM_PRICE || [100, 170, 340, 1000, 5000];
 const GEM_FUSE_TOP = ugCfg.GEM_FUSE_TOP ?? 2;
 const GEM_FUSE_MEGA = ugCfg.GEM_FUSE_MEGA || 5;
 const GEODE_UP = ugCfg.GEODE_UP || [0.1, 0.06, 0.03];
-// v0.6.2 暂停传说 3 合 1 至尊宝石，tier 4 至尊晶洞统一按柜台价 GEM_PRICE[4] = 5000 碎片折算
+// v0.6.21 柜台已暂撤至尊宝石且传说 3 合 1 仍暂停，tier 4 至尊晶洞暂沿用配置参考价 GEM_PRICE[4] = 5000 碎片折算
 const SUPREME_GEM_SHARD_EQ =
   GEM_FUSE_TOP >= 4
     ? Math.min(Number(GEM_PRICE[4] || Infinity), (GEM_PRICE[3] || 1000) * GEM_FUSE_MEGA)

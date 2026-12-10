@@ -177,6 +177,8 @@ const data = ugData as unknown as {
     baseUniqueMons: number;
     maxUniqueMons: number;
     maxFloors: number;
+    supremeGemShardEq?: number;
+    supremeGemInCounter?: boolean;
     startFloors: number[];
   };
   pushSchedules?: {
@@ -277,6 +279,8 @@ const slotTripLabel = computed(() => {
   });
   return steps.join(' · ');
 });
+
+const supremeGemEqText = computed(() => (data.stamina.supremeGemShardEq ?? 5000).toLocaleString('en-US'));
 
 const activeSchedule = computed<PushScheduleSummary | null>(() => {
   const ps = data.pushSchedules;
@@ -414,21 +418,22 @@ function onSpriteError(id: number) {
               {{ tf('各槽位日上限：{steps} 趟（满 {s} 槽 {u} 只 · 买槽 {c} 碎片）', 'Trips by slots: {steps}/day ({s} slots {u} unique · unlock {c} shards)', { steps: slotTripLabel, s: data.stamina.maxSlots, u: data.stamina.maxUniqueMons, c: data.stamina.slotCosts.join(' / ') }) }}
             </span>
             <span class="ug-rule-pill">
-              {{ t('单队至多 1 只 Mega · 跨队按 UID 每日限 1 次 · 生效地区异色图鉴加成（最高 +20%）', 'Max 1 Mega/team · 1 trip/UID/day · Regional Shiny Dex bonus active (up to +20%)') }}
+              {{ t('单队至多 1 只 Mega · 跨队按 UID 每日限 1 次 · 生效地区异色图鉴（最高 +20%，Mega 按原地区）', 'Max 1 Mega/team · 1 trip/UID/day · Regional Shiny Dex bonus active (up to +20%; Shiny Megas use base species\' region)') }}
             </span>
             <span class="ug-rule-pill">
-              {{ t('至尊宝石仅 9 属性，供 8 只传说 Mega 升阶，柜台 5000 碎片。传说 3 合 1 已暂停，至尊晶洞按 5000 碎片估值（超级石掉率 10%）。', 'Supreme Gems come in 9 types for the 8 Legendary Megas (5,000 shards at counter, max 1/refresh). Legend fusion is paused; Supreme Geodes are valued at 5,000 shards (10% Mega Stone rate).') }}
+              {{
+                tf(
+                  '至尊宝石仅 9 属性，供 8 只传说 Mega 升阶；柜台已暂撤至尊宝石，当前仅由 150F+ 至尊晶洞与周二传说超级团体战产出。传说 3 合 1 已暂停，至尊晶洞按配置参考价 {eq} 碎片估值（通关卡洛斯联盟后超级石掉率 10%）。',
+                  'Supreme Gems come in 9 types for the 8 Legendary Megas. Temporarily removed from the counter; obtained only from 150F+ Supreme Geodes and Tuesday Legendary Mega Raids. Legend fusion is paused; Supreme Geodes use the {eq}-shard config reference value (10% Mega Stone rate after Kalos League).',
+                  { eq: supremeGemEqText }
+                )
+              }}
             </span>
             <span class="ug-rule-pill">
               {{ t('超级沙奈朵、超级暴飞龙与超级烈咬陆鲨的超级石需先将本体升至 R5 解锁。', 'Gardevoirite, Salamencite, and Garchompite unlock after raising their base form to R5.') }}
             </span>
           </div>
         </details>
-        <div class="ug-rules-inline" style="margin-top: 8px;">
-          <span class="ug-rule-pill is-warn">
-            {{ t('注意：v0.6.2 存在 Bug，非传说 Mega 进地下通道会被误按 R0 计算。本页按正常 R5 规则排班，游戏热修前暂慎用非传说 Mega。', 'Note: v0.6.2 has a sandbox bug that resets the 40 non-Legendary Megas to R0 inside Underground. Rankings here assume normal R5 behavior; avoid non-Legendary Megas until hotfixed.') }}
-          </span>
-        </div>
       </div>
 
       <!-- 三模式横幅：每日 10 趟排班 / 单副本最高冲层 / 懒人有啥上啥 -->
@@ -466,7 +471,7 @@ function onSpriteError(id: number) {
           @click="viewMode = 'pool'"
         >
           <strong>{{ t('懒人有啥上啥', 'Flexible Pool Picks') }}</strong>
-          <span>{{ tf('共 {n} 只 · 按满配 R5 排序 · 任选 3 只出战', '{n} candidates · ranked at Maxed R5 · pick any 3', { n: activePool.length }) }}</span>
+          <span>{{ tf('共 {n} 只 · 按满配 R5 排序 · 按单队规则选 3 只出战', '{n} candidates · ranked at Maxed R5 · pick 3 within team rules', { n: activePool.length }) }}</span>
         </button>
       </div>
     </div>
@@ -547,7 +552,7 @@ function onSpriteError(id: number) {
                   c: activeSchedule.tripCount || data.stamina.maxDailyTrips,
                   n: activeSchedule.totalShardEq,
                   d: formatDuration(activeSchedule.maxSlotMin),
-                  status: activeSchedule.feasible === false ? t('超出 24h 上限', 'exceeds 24h') : t('24h 内打完', 'within 24h')
+                  status: activeSchedule.feasible === false ? t('超出 24h 上限', 'exceeds 24h') : t('按均值在 24h 内', 'est. within 24h')
                 }
               )
             }}
@@ -566,7 +571,7 @@ function onSpriteError(id: number) {
                   tf('{s} 槽均摊 {d} · {status}', 'Avg {d} across {s} slots · {status}', {
                     s: data.stamina.maxSlots,
                     d: formatDuration(Math.round(activeSchedule.totalDurationMin / Math.max(1, data.stamina.maxSlots))),
-                    status: activeSchedule.feasible === false ? t('超出 24 小时上限', 'exceeds 24h limit') : t('巴黎日切前可打完', 'finishes within Paris day')
+                    status: activeSchedule.feasible === false ? t('超出 24 小时上限', 'exceeds 24h limit') : t('按均值估算在 24 小时内', 'est. within 24h')
                   })
                 }}
               </div>
@@ -591,9 +596,9 @@ function onSpriteError(id: number) {
         <div class="ug-push-note pc-meta">
           {{
             tf(
-              '满 4 槽每日 {n} 趟，6 副本共 {u} 只互不重复。按“碎片 + 晶洞（含至尊晶洞 5000）”总期望搭配，替补见“单副本极限冲层”。',
-              '4 slots allow {n} daily trips ({u} unique Pokémon), ranked by shard + geode value (Supreme Gem = 5,000). See Max Push for backups.',
-              { n: data.stamina.maxDailyTrips, u: data.stamina.maxUniqueMons }
+              '满 4 槽每日 {n} 趟，6 副本共 {u} 只形态 ID 互不重复。按“碎片 + 晶洞（至尊晶洞按配置参考价 {eq}）”总期望搭配，替补见“单副本极限冲层”。',
+              '4 slots allow {n} daily trips ({u} unique form IDs), ranked by shard + geode value (Supreme Geode = {eq} config ref.). See Max Push for backups.',
+              { n: data.stamina.maxDailyTrips, u: data.stamina.maxUniqueMons, eq: supremeGemEqText }
             )
           }}
         </div>
@@ -624,7 +629,7 @@ function onSpriteError(id: number) {
             <div class="ug-push-compare">
               <div class="ug-tier-box">
                 <div class="ug-tier-head">
-                  <span class="pc-tag">{{ t('裸 R0 无味', 'Bare R0 Neutral') }}</span>
+                  <span class="pc-tag">{{ t('裸 R0 无味无异色', 'Bare R0 Neutral, Non-Shiny') }}</span>
                   <span class="pc-meta">{{ tf('收益最大：第 {f} 层起', 'Best Start: {f}F', { f: tm.r0.bestFromFloor }) }}</span>
                 </div>
                 <div class="ug-tier-nums">

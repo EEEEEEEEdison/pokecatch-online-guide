@@ -1,5 +1,5 @@
 /**
- * 地下通道（Underground）常驻并行求解 Worker（对齐游戏 v0.6.2 / 1000 层 / 每日 10 趟）
+ * 地下通道（Underground）常驻并行求解 Worker（对齐游戏 v0.6.21 / 1000 层 / 每日 10 趟）
  * 严格遵循原版 cache/app.js Underground 与 CONFIG.UNDERGROUND.LOOT：
  * - 单队规则（对齐 EventTeam.We -> Game.keepOne）：
  *   1. 全队至多 1 只 Mega（isMega）；
@@ -9,11 +9,11 @@
  *   5. 对种族值、属性、100 级招式池与基础形态完全一致的外观形态（含 v0.6.1 新增雌性形态）归并去重；
  *   6. 裸 R0 轮换梯队排除需本体 R5 解锁的 RANK_GEMS Mega（72821/73731/74451）。
  * - 跨队规则：仅限每日出场唯一（按形态 ID / UID 唯一），支持不同队伍使用不同 Mega 或 64601/64602。
- * - 异色口径（地下沙盒保留地区异色图鉴加成）：
+ * - 异色口径（地下沙盒保留地区异色图鉴加成；v0.6.21 异色 Mega 按基础种原地区计算）：
  *   - 满配 R5：全员可异色宝可梦（含传说与传说 Mega，与 bloc-boss 终局顶配一致）按异色 + 全 6 区满异色图鉴（+20%）评估；
  *   - 裸 R0：全员无异色（+0%）、无口味（+0%）；同一队 R0/R5 共用配对种子消除跨练度随机噪声。
- * - 沙盒保真（规避 v0.6.2 线上原生 Bug）：仅在 Game.inSandbox() 内跳过 Mega.rankBack()，防止 40 只非传说 Mega 在地下沙盒内被一次性迁移误清零回 R0。
- * - 掉落公式：完整计入 LOOT_MULT(1.2) × START_BONUS、BANDS[1..200]、geode4 至尊晶洞（v0.6.2 暂停传说 3 合 1 且权重降至 1/4，统一按柜台价 5000 碎片折算）与链式 GEODE_UP。
+ * - 沙盒保真：v0.6.21 原生 Mega.rankBack() 已在 Game.inSandbox() 内跳过迁移，带阶 Mega 远征自动保留原阶数，无需额外补丁。
+ * - 掉落公式：完整计入 LOOT_MULT(1.2) × START_BONUS、BANDS[1..200]、geode4 至尊晶洞（v0.6.21 柜台已暂撤至尊宝石，传说 3 合 1 仍暂停且权重维持 1/4，暂沿用配置参考价 GEM_PRICE[4] = 5000 碎片折算）与链式 GEODE_UP。
  * - 口味配置：直接复用 sim/core/taste-config.mjs（含混伤特例与满 16 颗 +20%/-20%）。
  * 支持指令：
  * 1. eval-pools：求解单主题 R0 / R5 单卡效率池（懒人展示池按物种 baseOf 去重）+ 单主题 8 队裸 R0 轮换梯队
@@ -40,15 +40,6 @@ Date.now = () => FIXED_UG_NOW;
 
 const eng = await createEngine({ autoUpdate: false });
 const g = eng.g;
-// 规避 v0.6.2 (cf7808a773) 线上原生 Bug：Underground.simulate 新建 freshState() 沙盒调用 Adventure.ensure() 时，
-// Mega.rankBack() 未判断 Game.inSandbox() 会误将 40 只非传说 Mega 清零回 R0；按预期正常规则仅在沙盒内跳过该迁移
-if (typeof g.Mega?.rankBack === 'function') {
-  const origRankBack = g.Mega.rankBack;
-  g.Mega.rankBack = function sandboxSafeRankBack(...args) {
-    if (g.Game?.inSandbox?.()) return [];
-    return origRankBack.apply(this, args);
-  };
-}
 g.Game.setClock?.(FIXED_UG_NOW);
 const ANALYTIC_SLOT_UID = 'ug_analytic_slot';
 
@@ -72,9 +63,12 @@ function applyMaxShinyDexAndAnalyticSlot() {
       mons.push({ uid: ANALYTIC_SLOT_UID, id: 1, level: 100 });
     }
   }
-  const kalosBonus = g.Game.shinyDex?.('kalos')?.bonus ?? 0;
-  if (kalosBonus < 0.199) {
-    throw new Error(`地下通道满异色图鉴初始化失败: kalos bonus=${kalosBonus}`);
+  for (const region of g.STORY?.REGIONS || []) {
+    if (!region?.dex) continue;
+    const bonus = g.Game.shinyDex?.(region.key)?.bonus ?? 0;
+    if (bonus < 0.199) {
+      throw new Error(`地下通道满异色图鉴初始化失败: ${region.key} bonus=${bonus}`);
+    }
   }
 }
 
@@ -107,8 +101,8 @@ const GEM_PRICE = ugCfg.GEM_PRICE || [100, 170, 340, 1000, 5000];
 const GEM_FUSE_TOP = ugCfg.GEM_FUSE_TOP ?? 2;
 const GEM_FUSE_MEGA = ugCfg.GEM_FUSE_MEGA || 5;
 const GEODE_UP = ugCfg.GEODE_UP || [0.1, 0.06, 0.03];
-// v0.6.2 暂停传说 3 合 1 至尊宝石（GEM_FUSE_TOP=2，且 GEM_FUSE_MEGA=5 亦对应 5000）；
-// tier 4 至尊晶洞统一按柜台价 GEM_PRICE[4] = 5000 碎片折算
+// v0.6.21 柜台已暂撤至尊宝石（Underground.offer 过滤 tier === 4），且传说 3 合 1 仍暂停（GEM_FUSE_TOP=2，GEM_FUSE_MEGA=5 亦对应 5000）；
+// tier 4 至尊晶洞暂沿用配置参考价 GEM_PRICE[4] = 5000 碎片估值
 const SUPREME_GEM_SHARD_EQ =
   GEM_FUSE_TOP >= 4
     ? Math.min(Number(GEM_PRICE[4] || Infinity), (GEM_PRICE[3] || 1000) * GEM_FUSE_MEGA)
