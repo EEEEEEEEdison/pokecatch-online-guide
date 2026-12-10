@@ -858,6 +858,7 @@ function fmtDiff(v: number): string {
                 <th>{{ t('章节', 'Chapter') }}</th>
                 <th>{{ t('同刷上限', 'Max') }}</th>
                 <th>{{ t('生效条件与同步产出', 'Active Window & Stones') }}</th>
+                <th>{{ t('推荐树果', 'Berry') }}</th>
                 <th>{{ t('实战要点 / 同章团体战', 'Notes & Chapter Raid') }}</th>
               </tr>
             </thead>
@@ -885,7 +886,12 @@ function fmtDiff(v: number): string {
                         <span class="pc-meta">
                           {{ isEn ? st.nodeEn : st.nodeZh }} ·
                           <template v-if="st.kind === 'wild'">
-                            {{ tf('{p}%/轮', '{p}%/loop', { p: st.expDropPct ?? 0 }) }}<template v-if="st.shared">{{ t('（X/Y 共享）', ' (X/Y shared)') }}</template>
+                            <template v-if="st.berryExpDropPct != null && st.berryExpDropPct !== st.expDropPct">
+                              {{ st.expDropPct ?? 0 }}% → <strong :class="st.berryExpDropPct > (st.expDropPct ?? 0) ? 'mega-berry-lift' : ''">{{ st.berryExpDropPct }}%</strong>{{ t('/轮', '/loop') }}
+                            </template>
+                            <template v-else>
+                              {{ tf('{p}%/轮', '{p}%/loop', { p: st.expDropPct ?? 0 }) }}
+                            </template><template v-if="st.shared">{{ t('（X/Y 共享）', ' (X/Y shared)') }}</template>
                           </template>
                           <template v-else>
                             {{ tf('带 {team} 拾取 1%', 'Bring {team} (1% spot)', { team: (isEn ? st.teamEn : st.teamZh)?.join('+') || '' }) }}
@@ -894,6 +900,27 @@ function fmtDiff(v: number): string {
                       </span>
                     </div>
                   </div>
+                </td>
+                <td class="mega-multi-berry">
+                  <div class="mega-berry-head">
+                    <span class="pc-rarity-pill" :class="`is-${r.recommendedBerry.rarity}`">
+                      <span class="pc-rarity-dot" aria-hidden="true"></span>
+                      {{ isEn ? r.recommendedBerry.en : r.recommendedBerry.zh }} · {{ isEn ? r.recommendedBerry.effectEn : r.recommendedBerry.effectZh }}
+                    </span>
+                    <span v-if="r.recommendedBerry.liftPct > 0" class="pc-badge pc-badge-ok">
+                      +{{ r.recommendedBerry.liftPct }}%
+                    </span>
+                  </div>
+                  <div v-if="r.recommendedBerry.conditionalZh" class="pc-meta" style="margin-top: 4px;">
+                    {{ isEn ? r.recommendedBerry.conditionalEn : r.recommendedBerry.conditionalZh }}
+                  </div>
+                  <div v-if="r.recommendedBerry.alt" class="pc-meta" style="margin-top: 4px;">
+                    {{ tf('{cond}可换：{berry}', '{cond}: switch to {berry}', {
+                      cond: isEn ? r.recommendedBerry.alt.condEn : r.recommendedBerry.alt.condZh,
+                      berry: isEn ? r.recommendedBerry.alt.en : r.recommendedBerry.alt.zh
+                    }) }}
+                  </div>
+                  <div class="mega-berry-note">{{ isEn ? r.recommendedBerry.noteEn : r.recommendedBerry.noteZh }}</div>
                 </td>
                 <td class="mega-multi-note">
                   <div>{{ isEn ? r.noteEn : r.noteZh }}</div>
@@ -909,6 +936,10 @@ function fmtDiff(v: number): string {
         </div>
 
         <ul class="mega-list" style="margin-top: 10px;">
+          <li>
+            <strong>{{ t('树果生效边界：', 'Berry scope: ') }}</strong>
+            {{ t('树果不直接提高掉石率或 10% 异色石概率，仅通过改变野生遇敌权重提速；星桃果（异色 ×2）对异色超级石无效，榴石果（群战 ×2）为负收益（群战仅最后 1 只判 1 次掉石，拉长单轮耗时）。', 'Berries never raise drop rates or the 10% shiny stone roll—they only shift wild encounter weights. Starf Berry (Shiny ×2) does not affect shiny Mega Stones, and Pomeg Berry (Horde ×2) slows farming because a horde rolls Mega.drop only once on the final KO.') }}
+          </li>
           <li>
             <strong>{{ t('注意（Ch.102 朋友狩猎不能多石同刷）：', 'Caution (Ch.102 Friend Safari cannot multi-farm): ') }}</strong>
             {{ t('朋友狩猎场按每日单属性轮换，幼基拉斯／沙基拉斯（岩／地）与大嘴娃（钢／妖精）不会同日刷新；戴鲁比在此仅白天出现，无法满足黑鲁加进化石的夜晚条件。', 'Friend Safari rotates one type per day, so Larvitar/Pupitar (Rock/Ground) and Mawile (Steel/Fairy) never spawn on the same day; Houndour only spawns during daytime there, so Houndoominite (Night) cannot drop.') }}
@@ -1822,10 +1853,33 @@ function fmtDiff(v: number): string {
 }
 
 .mega-multi-note {
-  min-width: 210px;
+  min-width: 200px;
   font-size: var(--pc-fs-xs);
   line-height: 1.5;
   color: var(--vp-c-text-2);
+}
+
+.mega-multi-berry {
+  min-width: 195px;
+  font-size: var(--pc-fs-xs);
+  line-height: 1.5;
+  color: var(--vp-c-text-2);
+}
+
+.mega-berry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.mega-berry-note {
+  margin-top: 5px;
+}
+
+.mega-berry-lift {
+  color: var(--pc-ok);
+  font-weight: 700;
 }
 
 .mega-multi-raids {

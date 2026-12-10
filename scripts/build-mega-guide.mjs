@@ -7,7 +7,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createEngine } from '../../sim/core/engine.mjs';
-import { getFullZonePool } from '../../sim/core/pools.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_ROOT = path.resolve(__dirname, '..');
@@ -749,9 +748,60 @@ export async function buildMegaGuide() {
   const MULTI_WEATHERS = ['clear', 'rain', 'sun', 'fog', 'storm', 'snow', 'gale', 'blizzard'];
   const matchesAt = (atList, nodeName, reg) =>
     !atList || atList.some((x) => x === nodeName || x === `${reg}:${nodeName}` || x === `${reg}:*`);
-  const isRowActive = (whenArr, time, weather) =>
-    !whenArr || !whenArr.length || whenArr.includes(time) || whenArr.includes(weather);
+  const isRowActive = (whenArr, time, weather) => {
+    if (!whenArr || !whenArr.length) return true;
+    const times = whenArr.filter((x) => x === 'day' || x === 'night');
+    const weathers = whenArr.filter((x) => x !== 'day' && x !== 'night');
+    return (!times.length || times.includes(time)) && (!weathers.length || weathers.includes(weather));
+  };
   const isDropCondActive = (when, time, weather) => !when || when === time || when === weather;
+
+  const BERRY_CANDIDATES = [
+    { key: 'nanab-berry', zh: '蕉香果', en: 'Nanab Berry', effectZh: '稀有 ×2', effectEn: 'Rare ×2', rarity: 'rare' },
+    { key: 'bluk-berry', zh: '墨莓果', en: 'Bluk Berry', effectZh: '罕见 ×2', effectEn: 'Uncommon ×2', rarity: 'uncommon' },
+    { key: 'cheri-berry', zh: '樱子果', en: 'Cheri Berry', effectZh: '仅普通', effectEn: 'Common only', rarity: 'common' }
+  ];
+  const BERRY_META_BY_KEY = Object.fromEntries(BERRY_CANDIDATES.map((b) => [b.key, b]));
+  const berryWeight = (id, berryKey) => {
+    if (!berryKey) return 1;
+    const cfg = g.CONFIG.BUFF_BERRIES?.[berryKey];
+    if (!cfg) return 1;
+    const tier = g.Game.tierOf(id)?.key;
+    if (cfg.only) return tier === cfg.only ? 1 : 0;
+    return tier === cfg.tier ? cfg.mult : 1;
+  };
+  const prepareRawPool = (Aa, ci) => {
+    const pool = g.Adventure.zonePool(Aa, ci, true, null, true, false) || [];
+    const onSumW = pool.filter((r) => r.on).reduce((s, r) => s + (r.w || 0), 0) || 1;
+    const offGroups = new Map();
+    for (const r of pool) {
+      if (r.on || !(r.pct > 0)) continue;
+      const base = g.FORMS?.baseOf?.(r.id) ?? r.id;
+      const root = g.Game.candyFamily?.(base) ?? base;
+      const gk = `${root}|${(r.when || []).join(',')}`;
+      if (!offGroups.has(gk)) offGroups.set(gk, []);
+      offGroups.get(gk).push(r);
+    }
+    const offW = new Map();
+    for (const rows of offGroups.values()) {
+      const totP = rows.reduce((s, r) => s + r.pct, 0);
+      const totW = totP < 1 ? (onSumW * totP) / (1 - totP) : onSumW;
+      for (const r of rows) {
+        offW.set(r, totP > 0 ? totW * (r.pct / totP) : 0);
+      }
+    }
+    return pool
+      .filter((r) => (r.pct || 0) > 0)
+      .map((r) => ({ id: r.id, when: r.when, rawW: r.on ? (r.w || 0) : (offW.get(r) || 0) }));
+  };
+  const normalizePool = (rawPool, time, weather, berryKey) => {
+    const active = rawPool.filter((r) => isRowActive(r.when, time, weather) && r.rawW > 0);
+    const weighted = active.map((r) => ({ ...r, bw: r.rawW * berryWeight(r.id, berryKey) }));
+    const sumBw = weighted.reduce((s, r) => s + r.bw, 0);
+    if (sumBw > 0) return weighted.map((r) => ({ ...r, ep: r.bw / sumBw }));
+    const sumRaw = active.reduce((s, r) => s + r.rawW, 0) || 1;
+    return active.map((r) => ({ ...r, ep: r.rawW / sumRaw }));
+  };
 
   const MULTI_NOTES = {
     1: {
@@ -784,6 +834,37 @@ export async function buildMegaGuide() {
     }
   };
 
+  const MULTI_BERRY_NOTES = {
+    1: {
+      zh: '妙蛙花与水箭龟遇敌近翻倍，大针蜂仍保底 1.68%/轮；勿吃樱子果（御三家归零且大针蜂反降至 1.75%）。',
+      en: 'Nearly doubles Venusaurite & Blastoisinite while keeping Beedrillite at 1.68%/loop; avoid Cheri Berry (zeroes starters and lowers Beedrillite to 1.75%).'
+    },
+    2: {
+      zh: '喷火龙 X/Y 与水箭龟均为稀有种，雨夜双线遇敌近翻倍，总期望提升约 +84%。',
+      en: 'Both Charizardite X/Y and Blastoisinite targets are Rare, lifting rainy-night total yield by ~+84%.'
+    },
+    33: {
+      zh: '优先补齐大嘴娃瓶颈（+79%），总期望 +25%；若大嘴娃已双色毕业改单刷波士可多拉，可换吃樱子果（0.72% → 0.82%/轮）。',
+      en: 'Boosts bottleneck Mawilite (+79%) and total yield (+25%); once both Mawilite colors are done, switch to Cheri Berry for solo Aggronite (0.72% → 0.82%/loop).'
+    },
+    18: {
+      zh: '凯罗斯与飞天螳螂均为稀有种，双石同享 +78% 遇敌提升，单轮总期望 1.48% → 2.64%。',
+      en: 'Both Pinsir and Scyther are Rare, giving a +78% lift to both stones (1.48% → 2.64%/loop total).'
+    },
+    5: {
+      zh: '狩猎地带凯罗斯遇敌 +71%（0.63% → 1.08%/轮），且不影响宝可梦塔耿鬼 15 场拾取判定。',
+      en: 'Boosts Safari Zone Pinsirite by +71% (0.63% → 1.08%/loop) without affecting Pokémon Tower Gengarite spot rolls.'
+    },
+    32: {
+      zh: '丰缘三只御三家均为稀有种，白天/夜间下雨双线均提升约 +85%～+93%，夜间下雨总期望可达 1.00%/轮。',
+      en: 'All three Hoenn starters are Rare (+85%–93% in both rainy windows; Night+Rain reaches 1.00%/loop total).'
+    },
+    39: {
+      zh: '白雾吃蕉香果提速凯罗斯（0.42% → 0.79%/轮，+88%）；夜雾双巡逻不看遇敌种，无需吃遇敌果（可按需吃凰梨果/兰萨果）。',
+      en: 'Use Nanab Berry on Day+Fog for Pinsirite (0.42% → 0.79%/loop, +88%); Night+Fog dual spots ignore wild species, so no encounter berry is needed.'
+    }
+  };
+
   // Exclude Ch.4 (strictly dominated by Ch.2) and Ch.8 (strictly dominated by Ch.1)
   const DOMINATED_CHAPTERS = new Set([4, 8]);
   const multiStoneRoutes = [];
@@ -811,83 +892,91 @@ export async function buildMegaGuide() {
           lv: st.lv || g.STORY.routeBand(ci, rIdx, routeSteps.length)
         };
         const isSafari = Boolean(g.Adventure.isSafari?.(Aa));
-        const pool = getFullZonePool(g, Aa, ci);
-        routes.push({ st, isSafari, pool, wild: st.wild });
+        const rawPool = isSafari ? [] : prepareRawPool(Aa, ci);
+        routes.push({ st, isSafari, rawPool, wild: st.wild });
         rIdx++;
       }
     }
 
+    const evalWindowDrops = (time, weather, berryKey) => {
+      const active = new Map();
+      const wildByTag = new Map();
+      for (const { st, isSafari, rawPool, wild } of routes) {
+        if (isSafari) continue;
+        const effRows = normalizePool(rawPool, time, weather, berryKey);
+
+        for (const drop of g.Mega.DROPS) {
+          if (!matchesAt(drop.at, st.name, reg)) continue;
+          if (!isDropCondActive(drop.when, time, weather)) continue;
+          const encP = effRows.filter((row) => drop.fam.includes(row.id)).reduce((sum, r) => sum + r.ep, 0);
+          if (encP <= 0) continue;
+          const expDrop = encP * wild * drop.rate;
+          const tag = drop.tag || drop.gem;
+          wildByTag.set(tag, (wildByTag.get(tag) || 0) + expDrop);
+          for (const key of [].concat(drop.gem)) {
+            const sEntry = stoneEntries.get(key);
+            const prev = active.get(key);
+            const totalExp = (prev?.expDrop || 0) + expDrop;
+            active.set(key, {
+              key,
+              megaId: sEntry?.megaId || 0,
+              stoneZh: sEntry?.stoneZh || key,
+              stoneEn: sEntry?.stoneEn || key,
+              nameZh: sEntry?.nameZh || key,
+              nameEn: sEntry?.nameEn || key,
+              kind: 'wild',
+              nodeZh: tZh(st.name),
+              nodeEn: tEn(st.name),
+              rate: drop.rate,
+              encPct: Number((encP * 100).toFixed(2)),
+              wildSlots: wild,
+              expDrop: totalExp,
+              expDropPct: Number((totalExp * 100).toFixed(2)),
+              shared: Array.isArray(drop.gem),
+              teamZh: null,
+              teamEn: null
+            });
+          }
+        }
+
+        for (const sp of g.Mega.SPOTS) {
+          if (sp.at !== `${reg}:${st.name}`) continue;
+          if (!isDropCondActive(sp.when, time, weather)) continue;
+          if (!active.has(sp.gem)) {
+            const sEntry = stoneEntries.get(sp.gem);
+            active.set(sp.gem, {
+              key: sp.gem,
+              megaId: sEntry?.megaId || 0,
+              stoneZh: sEntry?.stoneZh || sp.gem,
+              stoneEn: sEntry?.stoneEn || sp.gem,
+              nameZh: sEntry?.nameZh || sp.gem,
+              nameEn: sEntry?.nameEn || sp.gem,
+              kind: 'spot',
+              nodeZh: tZh(st.name),
+              nodeEn: tEn(st.name),
+              rate: g.Mega.SPOT_RATE,
+              encPct: null,
+              wildSlots: null,
+              expDropPct: null,
+              shared: false,
+              teamZh: sp.team.map(monNameZh),
+              teamEn: sp.team.map(monNameEn)
+            });
+          }
+        }
+      }
+      const wildTotal = [...wildByTag.values()].reduce((s, v) => s + v, 0);
+      return { active, wildTotal };
+    };
+
     const comboMap = new Map();
     for (const time of MULTI_TIMES) {
       for (const weather of MULTI_WEATHERS) {
-        const active = new Map();
-        for (const { st, isSafari, pool, wild } of routes) {
-          if (isSafari) continue;
-          const activeRows = pool.filter((row) => isRowActive(row.when, time, weather) && (row.pct || 0) > 0);
-
-          for (const drop of g.Mega.DROPS) {
-            if (!matchesAt(drop.at, st.name, reg)) continue;
-            if (!isDropCondActive(drop.when, time, weather)) continue;
-            const hits = activeRows.filter((row) => drop.fam.includes(row.id));
-            const encP = hits.reduce((sum, r) => sum + (r.pct || 0), 0);
-            if (encP <= 0) continue;
-            const expDrop = encP * wild * drop.rate;
-            for (const key of [].concat(drop.gem)) {
-              const sEntry = stoneEntries.get(key);
-              const prev = active.get(key);
-              const totalExp = (prev?.expDrop || 0) + expDrop;
-              active.set(key, {
-                key,
-                megaId: sEntry?.megaId || 0,
-                stoneZh: sEntry?.stoneZh || key,
-                stoneEn: sEntry?.stoneEn || key,
-                nameZh: sEntry?.nameZh || key,
-                nameEn: sEntry?.nameEn || key,
-                kind: 'wild',
-                nodeZh: tZh(st.name),
-                nodeEn: tEn(st.name),
-                rate: drop.rate,
-                encPct: Number((encP * 100).toFixed(2)),
-                wildSlots: wild,
-                expDrop: totalExp,
-                expDropPct: Number((totalExp * 100).toFixed(2)),
-                shared: Array.isArray(drop.gem),
-                teamZh: null,
-                teamEn: null
-              });
-            }
-          }
-
-          for (const sp of g.Mega.SPOTS) {
-            if (sp.at !== `${reg}:${st.name}`) continue;
-            if (!isDropCondActive(sp.when, time, weather)) continue;
-            if (!active.has(sp.gem)) {
-              const sEntry = stoneEntries.get(sp.gem);
-              active.set(sp.gem, {
-                key: sp.gem,
-                megaId: sEntry?.megaId || 0,
-                stoneZh: sEntry?.stoneZh || sp.gem,
-                stoneEn: sEntry?.stoneEn || sp.gem,
-                nameZh: sEntry?.nameZh || sp.gem,
-                nameEn: sEntry?.nameEn || sp.gem,
-                kind: 'spot',
-                nodeZh: tZh(st.name),
-                nodeEn: tEn(st.name),
-                rate: g.Mega.SPOT_RATE,
-                encPct: null,
-                wildSlots: null,
-                expDropPct: null,
-                shared: false,
-                teamZh: sp.team.map(monNameZh),
-                teamEn: sp.team.map(monNameEn)
-              });
-            }
-          }
-        }
+        const { active, wildTotal } = evalWindowDrops(time, weather, null);
         if (active.size >= 2) {
           const sig = [...active.keys()].sort().join(',');
           if (!comboMap.has(sig)) comboMap.set(sig, []);
-          comboMap.get(sig).push({ time, weather, stones: [...active.values()] });
+          comboMap.get(sig).push({ time, weather, stones: [...active.values()], wildTotal });
         }
       }
     }
@@ -914,17 +1003,69 @@ export async function buildMegaGuide() {
       .map((list) => {
         const times = [...new Set(list.map((x) => x.time))];
         const weathers = [...new Set(list.map((x) => x.weather))];
-        const stones = list[0].stones.map(({ expDrop, ...rest }) => rest);
+        const rep = list[0];
+        const baseWildKeys = rep.stones.filter((s) => s.kind === 'wild').map((s) => s.key);
+        let bestBerry = null;
+        let bestEval = null;
+        if (baseWildKeys.length > 0) {
+          let bestTotal = rep.wildTotal;
+          for (const b of BERRY_CANDIDATES) {
+            const ev = evalWindowDrops(rep.time, rep.weather, b.key);
+            const keepsAllWild = baseWildKeys.every((k) => ev.active.has(k));
+            if (keepsAllWild && ev.wildTotal > bestTotal + 1e-6) {
+              bestTotal = ev.wildTotal;
+              bestBerry = b;
+              bestEval = ev;
+            }
+          }
+        }
+        const stones = rep.stones.map(({ expDrop, ...rest }) => ({
+          ...rest,
+          berryExpDropPct:
+            rest.kind === 'wild' && bestEval?.active.has(rest.key)
+              ? bestEval.active.get(rest.key).expDropPct
+              : null
+        }));
         return {
           stoneCount: stones.length,
           anyTime: times.length === MULTI_TIMES.length,
           anyWeather: weathers.length === MULTI_WEATHERS.length,
           condZh: formatCond(times, weathers, false),
           condEn: formatCond(times, weathers, true),
+          baseTotalDropPct: Number((rep.wildTotal * 100).toFixed(2)),
+          berryKey: bestBerry?.key || null,
+          berryTotalDropPct: bestEval ? Number((bestEval.wildTotal * 100).toFixed(2)) : null,
           stones
         };
       })
-      .sort((a, b) => b.stoneCount - a.stoneCount || Number(b.anyWeather) - Number(a.anyWeather));
+      .sort((a, b) => b.stoneCount - a.stoneCount || Number(b.anyWeather) - Number(a.anyWeather) || b.baseTotalDropPct - a.baseTotalDropPct);
+
+    const primaryWin = windows.find((w) => w.berryKey) || windows[0];
+    const recBerryMeta = primaryWin?.berryKey ? BERRY_META_BY_KEY[primaryWin.berryKey] : null;
+    const berryNote = MULTI_BERRY_NOTES[chNo] || { zh: '', en: '' };
+    const altBerry =
+      chNo === 33
+        ? { key: 'cheri-berry', zh: '樱子果', en: 'Cheri Berry', condZh: '单刷波士可多拉', condEn: 'Solo Aggronite' }
+        : null;
+    const recommendedBerry = {
+      key: recBerryMeta?.key || null,
+      zh: recBerryMeta?.zh || '无需遇敌果',
+      en: recBerryMeta?.en || 'No encounter berry',
+      effectZh: recBerryMeta?.effectZh || '仅巡逻判定',
+      effectEn: recBerryMeta?.effectEn || 'Spot rolls only',
+      rarity: recBerryMeta?.rarity || 'common',
+      baseTotalDropPct: primaryWin?.baseTotalDropPct ?? 0,
+      berryTotalDropPct: primaryWin?.berryTotalDropPct ?? null,
+      liftPct:
+        primaryWin?.berryTotalDropPct != null && primaryWin.baseTotalDropPct > 0
+          ? Math.round(((primaryWin.berryTotalDropPct - primaryWin.baseTotalDropPct) / primaryWin.baseTotalDropPct) * 100)
+          : 0,
+      conditionalZh: chNo === 39 ? '仅白雾生效；夜雾无需' : '',
+      conditionalEn: chNo === 39 ? 'Day+Fog only; none on Night+Fog' : '',
+      alt: altBerry,
+      noteZh: berryNote.zh,
+      noteEn: berryNote.en
+    };
 
     const chRaids = g.MegaChapters.RAIDS.filter(
       (r) => r.reg === reg && (ch.steps || []).some((st) => st.name === r.at[0])
@@ -960,6 +1101,7 @@ export async function buildMegaGuide() {
       maxStones,
       bestEase,
       windows,
+      recommendedBerry,
       chapterRaids: chRaids,
       noteZh: note.zh,
       noteEn: note.en
