@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createEngine } from '../../sim/core/engine.mjs';
+import { getFullZonePool } from '../../sim/core/pools.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_ROOT = path.resolve(__dirname, '..');
@@ -118,14 +119,24 @@ const PLACE_FALLBACK = {
   'Tour Maîtrise': { zh: '卡洛斯精练之塔', en: 'Tower of Mastery', region: 'kalos' }
 };
 
+const RARITY_META = {
+  common: { key: 'common', zh: '普通', en: 'Common', gemZh: '普通宝石', gemEn: 'Common Gem', gemTier: 0, color: '#9aa4b1' },
+  uncommon: { key: 'uncommon', zh: '罕见', en: 'Uncommon', gemZh: '罕见宝石', gemEn: 'Uncommon Gem', gemTier: 1, color: '#3b82f6' },
+  rare: { key: 'rare', zh: '稀有', en: 'Rare', gemZh: '稀有宝石', gemEn: 'Rare Gem', gemTier: 2, color: '#a855f7' },
+  legendary: { key: 'legendary', zh: '传说', en: 'Legendary', gemZh: '传说宝石', gemEn: 'Legendary Gem', gemTier: 3, color: '#f5c518' },
+  mega: { key: 'supreme', zh: '至尊', en: 'Supreme', gemZh: '至尊宝石', gemEn: 'Supreme Gem', gemTier: 4, color: '#f5b84a' }
+};
+
+const SUPREME_TYPE_ORDER = ['psychic', 'fighting', 'dragon', 'flying', 'water', 'ground', 'fire', 'rock', 'fairy'];
+
 function fmtPct(v) {
   const p = v * 100;
   return Number.isInteger(p) ? `${p}%` : `${Number(p.toFixed(2))}%`;
 }
 
 function extractStoneHints(appSrc, zhDict, enDict) {
-  const marker = 've={venusaurite:';
-  const start = appSrc.indexOf(marker);
+  const match = appSrc.match(/[A-Za-z_$][A-Za-z0-9_$]*=\{venusaurite:\(\)=>/);
+  const start = match ? match.index : -1;
   if (start < 0) throw new Error('Cannot locate Mega Stone hints block in cache/app.js');
   const end = appSrc.indexOf('};', start);
   const block = appSrc.slice(start, end + 2);
@@ -414,10 +425,11 @@ export async function buildMegaGuide() {
       const wEn = raid.when ? WEATHER_EN[raid.when] || raid.when : '';
       const extraNoteZh = extraZh.length ? `（${extraZh.join('、')}仅同步天气，不开战）` : '';
       const extraNoteEn = extraEn.length ? ` (${extraEn.join(', ')} syncs weather only)` : '';
+      const shinyOverall = fmtPct(dropRate * g.CONFIG.MEGA_CHAPTER.SHINY);
       row.normalSourcesZh.push(`联盟后 Ch.${chNo} ${placeZh}${wZh ? `（${wZh}）` : ''}小时窗口普通首领，胜 ${fmtPct(dropRate)} 掉普通石${extraNoteZh}`);
       row.normalSourcesEn.push(`Post-League: Ch.${chNo} ${placeEn}${wEn ? ` (${wEn})` : ''} hourly normal boss (${fmtPct(dropRate)} drop on win)${extraNoteEn}`);
-      row.shinySourcesZh.push(`同地点 10% 刷出异色首领，胜 ${fmtPct(dropRate)} 掉异色石（总计每胜 0.5%，重复色作废）`);
-      row.shinySourcesEn.push(`Same node: 10% shiny boss spawn, ${fmtPct(dropRate)} shiny stone drop on win (0.5% overall; duplicate color is discarded)`);
+      row.shinySourcesZh.push(`同地点 10% 刷出异色首领，胜 ${fmtPct(dropRate)} 掉异色石（总计每胜 ${shinyOverall}，重复色作废）`);
+      row.shinySourcesEn.push(`Same node: 10% shiny boss spawn, ${fmtPct(dropRate)} shiny stone drop on win (${shinyOverall} overall; duplicate color is discarded)`);
     }
   }
 
@@ -429,10 +441,10 @@ export async function buildMegaGuide() {
     if (!row) continue;
     pushUnique(row.categories, 'milestone');
     row.dualRule = 'exact_split';
-    row.normalSourcesZh.push(`联盟后持有普通 R${rankMax} ${monNameZh(baseId)}进化链必得（支持补发）`);
-    row.normalSourcesEn.push(`Post-League: own a normal Rank ${rankMax} ${monNameEn(baseId)} line (retroactive)`);
-    row.shinySourcesZh.push(`联盟后持有异色 R${rankMax} ${monNameZh(baseId)}进化链必得（支持补发）`);
-    row.shinySourcesEn.push(`Post-League: own a shiny Rank ${rankMax} ${monNameEn(baseId)} line (retroactive)`);
+    row.normalSourcesZh.push(`联盟后持有普通 R${rankMax} ${monNameZh(baseId)}（须最终形态）必得（支持补发）`);
+    row.normalSourcesEn.push(`Post-League: own a normal Rank ${rankMax} ${monNameEn(baseId)} (final form only; retroactive)`);
+    row.shinySourcesZh.push(`联盟后持有异色 R${rankMax} ${monNameZh(baseId)}（须最终形态）必得（支持补发）`);
+    row.shinySourcesEn.push(`Post-League: own a shiny Rank ${rankMax} ${monNameEn(baseId)} (final form only; retroactive)`);
   }
 
   {
@@ -466,21 +478,21 @@ export async function buildMegaGuide() {
       pushUnique(row.categories, 'milestone');
       row.dualRule = 'exact_split';
       const need = g.Mega.NURSE_EGGS;
-      row.normalSourcesZh.push(`联盟后将普通差不多娃娃留在培育屋，期间累计孵任意蛋 ${need} 颗必得`);
-      row.normalSourcesEn.push(`Post-League: keep a normal Audino at Day Care while hatching ${need} eggs (any species)`);
-      row.shinySourcesZh.push(`联盟后将异色差不多娃娃留在培育屋，独立累计孵任意蛋 ${need} 颗必得（可与普通并行）`);
-      row.shinySourcesEn.push(`Post-League: keep a shiny Audino at Day Care while hatching ${need} eggs (tracked independently; runs in parallel)`);
+      row.normalSourcesZh.push(`联盟后将普通差不多娃娃留在培育屋（单独配百变怪正常产自己蛋；同屋有其他亲代且未获石时显示“照看新生命 · n / ${need}”），期间累计孵任意蛋 ${need} 颗必得`);
+      row.normalSourcesEn.push(`Post-League: keep a normal Audino at Day Care (lays its own eggs when alone with Ditto; shows "Watching over births · n / ${need}" when another parent is present until earned) while hatching ${need} eggs (any species)`);
+      row.shinySourcesZh.push(`联盟后将异色差不多娃娃留在培育屋（单独配百变怪同样正常产自己蛋；同屋有其他亲代且未获石时照看孵蛋），独立累计孵任意蛋 ${need} 颗必得（可与普通并行）`);
+      row.shinySourcesEn.push(`Post-League: keep a shiny Audino at Day Care (likewise lays own eggs alone with Ditto, or watches over births with another parent until earned) while hatching ${need} eggs (tracked independently; runs in parallel)`);
     }
   }
 
-  // 1f. Underground Mega Geode (3 stones)
+  // 1f. Underground Supreme Geode (3 stones)
   const geodeCfg = g.CONFIG.UNDERGROUND.MEGA_STONES;
   for (const key of geodeCfg.KEYS) {
     const row = stoneEntries.get(key);
     if (!row) continue;
     pushUnique(row.categories, 'geode');
-    const zhText = `联盟后开启地下超级晶洞（150F 起掉落），在必得 1 蛋白石外追加 ${fmtPct(geodeCfg.RATE)} 从未齐 3 石中均分抽 1 颗`;
-    const enText = `Post-League: open an Underground Mega Geode (from 150F+) for a ${fmtPct(geodeCfg.RATE)} bonus roll shared evenly across incomplete stones in the 3-stone pool`;
+    const zhText = `联盟后开启地下至尊晶洞（150F 起掉落），在必得 1 枚至尊宝石（9 属性池）外追加 ${fmtPct(geodeCfg.RATE)} 从未齐 3 石中均分抽 1 颗`;
+    const enText = `Post-League: open an Underground Supreme Geode (from 150F+) for 1 guaranteed Supreme Gem (9-type pool) plus a ${fmtPct(geodeCfg.RATE)} bonus roll shared evenly across incomplete stones in the 3-stone pool`;
     row.normalSourcesZh.push(zhText);
     row.normalSourcesEn.push(enText);
     row.shinySourcesZh.push(zhText);
@@ -562,8 +574,8 @@ export async function buildMegaGuide() {
       burstKey: z.burst,
       burstZh: burstMove?.nameZh || z.burst,
       burstEn: burstMove?.nameEn || z.burst,
-      opalMain: mDex.types[0],
-      opalSub: mDex.types[1] || mDex.types[0],
+      gemMain: mDex.types[0],
+      gemSub: mDex.types[1] || mDex.types[0],
       hpMult: z.hp,
       power: z.power,
       hps: {
@@ -618,12 +630,26 @@ export async function buildMegaGuide() {
       .map((k, i) => ({ key: k, diff: statsDiff[i] }))
       .filter((x) => x.diff < 0);
 
+    const tierRaw = g.Game.tierOf(f.id);
+    const baseTierRaw = g.Game.tierOf(f.base);
+    const rm = RARITY_META[tierRaw?.key] || RARITY_META.uncommon;
+    const baseRm = RARITY_META[baseTierRaw?.key] || RARITY_META.common;
+
     return {
       id: f.id,
       baseId: f.base,
       tag: f.tag,
       kind: legendSet.has(f.id) ? 'legend' : 'stone',
       stoneKey: gemByMega.get(f.id) || null,
+      rarity: rm.key,
+      rarityZh: rm.zh,
+      rarityEn: rm.en,
+      rarityColor: rm.color,
+      baseRarity: baseRm.key,
+      rarityUpgraded: rm.key !== 'supreme' && rm.gemTier > baseRm.gemTier,
+      rankGemTier: rm.gemTier,
+      rankGemZh: rm.gemZh,
+      rankGemEn: rm.gemEn,
       nameZh: monNameZh(f.id),
       nameEn: monNameEn(f.id),
       baseNameZh: monNameZh(f.base),
@@ -691,6 +717,259 @@ export async function buildMegaGuide() {
     }))
   };
 
+  const supremeTypeSet = new Set(
+    forms.filter((f) => f.rarity === 'supreme').flatMap((f) => f.types)
+  );
+  const supremeGemTypes = [
+    ...SUPREME_TYPE_ORDER.filter((tp) => supremeTypeSet.has(tp)),
+    ...[...supremeTypeSet].filter((tp) => !SUPREME_TYPE_ORDER.includes(tp))
+  ];
+
+  const lootItems = g.CONFIG.UNDERGROUND.LOOT.ITEMS || [];
+  const geode4Item = lootItems.find((it) => it.id === 'geode4');
+  const calcGeode4Band = (bandIdx, label) => {
+    const w = geode4Item?.w?.[bandIdx] || 0;
+    const wallTot = lootItems.reduce((sum, it) => sum + (it.w?.[bandIdx] || 0), 0);
+    const guardTot = lootItems.filter((it) => it.guard).reduce((sum, it) => sum + (it.w?.[bandIdx] || 0), 0);
+    return {
+      band: label,
+      weight: w,
+      wallPct: wallTot > 0 ? Number(((w / wallTot) * 100).toFixed(3)) : 0,
+      guardPct: guardTot > 0 ? Number(((w / guardTot) * 100).toFixed(3)) : 0
+    };
+  };
+  const geode4Bands = [
+    { band: '1–149F', weight: 0, wallPct: 0, guardPct: 0 },
+    calcGeode4Band(5, '150–199F'),
+    calcGeode4Band(6, '200–1000F')
+  ];
+
+  // --- 5. Multi-Stone Farming Overlap Routes (computed from engine zone pools + DROPS + SPOTS + Chapter Raids) ---
+  const MULTI_TIMES = ['day', 'night'];
+  const MULTI_WEATHERS = ['clear', 'rain', 'sun', 'fog', 'storm', 'snow', 'gale', 'blizzard'];
+  const matchesAt = (atList, nodeName, reg) =>
+    !atList || atList.some((x) => x === nodeName || x === `${reg}:${nodeName}` || x === `${reg}:*`);
+  const isRowActive = (whenArr, time, weather) =>
+    !whenArr || !whenArr.length || whenArr.includes(time) || whenArr.includes(weather);
+  const isDropCondActive = (when, time, weather) => !when || when === time || when === weather;
+
+  const MULTI_NOTES = {
+    1: {
+      zh: '每轮仅 10 战，白天下雨同刷 3 石（非雨天白天稳定双刷妙蛙花 + 大针蜂），狂风天可切大比鸟团体战；同路线 Ch.8 亦可但轮次更长、遇率更低。',
+      en: 'Only 10 battles/loop: 3 stones on rainy days (2 stones on non-rain days: Venusaurite + Beedrillite), plus Gale Pidgeotite raid. Ch.8 shares these routes but is slower with lower encounter rates.'
+    },
+    2: {
+      zh: '雨夜同时连刷喷火龙 X/Y 与水箭龟 3 石（6 槽）；非雨夜稳定刷喷火龙 X/Y，小火龙遇率略高于 Ch.4 9号道路。',
+      en: 'Rainy nights farm Charizardite X/Y + Blastoisinite (3 stones / 6 slots) in one loop; non-rain nights farm X/Y with slightly higher Charmander odds than Ch.4 Route 9.'
+    },
+    33: {
+      zh: '全游戏唯一 24 小时无昼夜与天气限制的双石挂机图，石之洞窟同节点兼出大嘴娃（3%）与波士可多拉（1%）。',
+      en: 'The only 24/7 no-time, no-weather dual-stone wild farm in the game: Granite Cave drops both Mawilite (3%) and Aggronite (1%) on the same node.'
+    },
+    18: {
+      zh: '白天无天气限制，自然公园同节点双 3% 掉率同步刷凯罗斯与巨钳螳螂（注意关都狩猎地带不掉巨钳螳螂石）。',
+      en: 'Daytime with any weather: National Park farms both Pinsirite (3%) and Scizorite (3%) on the same node (Kanto Safari Zone does not drop Scizorite).'
+    },
+    5: {
+      zh: '白天队伍携带耿鬼，一轮同步推宝可梦塔拾取点与狩猎地带凯罗斯（3%）；雨天开窗时可顺手切 12-13 号道路呆壳兽团体战。',
+      en: 'Bring Gengar during daytime to roll both Pokémon Tower spot (Gengarite) and Safari Zone Pinsirite (3%); switch to the Route 12–13 Slowbronite raid during Rain windows.'
+    },
+    32: {
+      zh: '下雨天可昼夜不换章连续双刷丰缘御三家：白天下雨刷蜥蜴王 + 巨沼怪，夜晚下雨刷火焰鸡 + 巨沼怪。',
+      en: 'During Rain, stay in Ch.32 across day and night for Hoenn starters: Day+Rain farms Sceptilite + Swampertite, Night+Rain farms Blazikenite + Swampertite.'
+    },
+    39: {
+      zh: '白雾带恰雷姆双刷凯罗斯 + 恰雷姆；夜雾同时带恰雷姆与诅咒娃娃时，引擎先判恰雷姆，待其出点待拾或双色齐后再判诅咒娃娃；下雪可切冰鬼护团体战。',
+      en: 'Day+Fog with Medicham farms Pinsirite + Medichamite; on Night+Fog with Medicham + Banette, Medichamite rolls first until waiting on the ground or both colors are owned, then Banettite rolls. Snow opens Glalitite raid.'
+    }
+  };
+
+  // Exclude Ch.4 (strictly dominated by Ch.2) and Ch.8 (strictly dominated by Ch.1)
+  const DOMINATED_CHAPTERS = new Set([4, 8]);
+  const multiStoneRoutes = [];
+
+  for (let ci = 0; ci < g.STORY.CHAPTERS.length; ci++) {
+    const chNo = ci + 1;
+    if (DOMINATED_CHAPTERS.has(chNo)) continue;
+    const ch = g.STORY.CHAPTERS[ci];
+    const reg = ch.reg || 'kanto';
+    const routeSteps = (ch.steps || []).filter((s) => s.kind === 'route');
+
+    const routes = [];
+    let rIdx = 0;
+    for (const st of ch.steps || []) {
+      if (st.kind === 'route' && st.wild) {
+        const Aa = {
+          name: st.name,
+          bg: st.bg,
+          areas: st.areas,
+          species: st.species,
+          habitat: st.habitat,
+          indoor: st.indoor,
+          climate: st.climate,
+          ch: ci,
+          lv: st.lv || g.STORY.routeBand(ci, rIdx, routeSteps.length)
+        };
+        const isSafari = Boolean(g.Adventure.isSafari?.(Aa));
+        const pool = getFullZonePool(g, Aa, ci);
+        routes.push({ st, isSafari, pool, wild: st.wild });
+        rIdx++;
+      }
+    }
+
+    const comboMap = new Map();
+    for (const time of MULTI_TIMES) {
+      for (const weather of MULTI_WEATHERS) {
+        const active = new Map();
+        for (const { st, isSafari, pool, wild } of routes) {
+          if (isSafari) continue;
+          const activeRows = pool.filter((row) => isRowActive(row.when, time, weather) && (row.pct || 0) > 0);
+
+          for (const drop of g.Mega.DROPS) {
+            if (!matchesAt(drop.at, st.name, reg)) continue;
+            if (!isDropCondActive(drop.when, time, weather)) continue;
+            const hits = activeRows.filter((row) => drop.fam.includes(row.id));
+            const encP = hits.reduce((sum, r) => sum + (r.pct || 0), 0);
+            if (encP <= 0) continue;
+            const expDrop = encP * wild * drop.rate;
+            for (const key of [].concat(drop.gem)) {
+              const sEntry = stoneEntries.get(key);
+              const prev = active.get(key);
+              const totalExp = (prev?.expDrop || 0) + expDrop;
+              active.set(key, {
+                key,
+                megaId: sEntry?.megaId || 0,
+                stoneZh: sEntry?.stoneZh || key,
+                stoneEn: sEntry?.stoneEn || key,
+                nameZh: sEntry?.nameZh || key,
+                nameEn: sEntry?.nameEn || key,
+                kind: 'wild',
+                nodeZh: tZh(st.name),
+                nodeEn: tEn(st.name),
+                rate: drop.rate,
+                encPct: Number((encP * 100).toFixed(2)),
+                wildSlots: wild,
+                expDrop: totalExp,
+                expDropPct: Number((totalExp * 100).toFixed(2)),
+                shared: Array.isArray(drop.gem),
+                teamZh: null,
+                teamEn: null
+              });
+            }
+          }
+
+          for (const sp of g.Mega.SPOTS) {
+            if (sp.at !== `${reg}:${st.name}`) continue;
+            if (!isDropCondActive(sp.when, time, weather)) continue;
+            if (!active.has(sp.gem)) {
+              const sEntry = stoneEntries.get(sp.gem);
+              active.set(sp.gem, {
+                key: sp.gem,
+                megaId: sEntry?.megaId || 0,
+                stoneZh: sEntry?.stoneZh || sp.gem,
+                stoneEn: sEntry?.stoneEn || sp.gem,
+                nameZh: sEntry?.nameZh || sp.gem,
+                nameEn: sEntry?.nameEn || sp.gem,
+                kind: 'spot',
+                nodeZh: tZh(st.name),
+                nodeEn: tEn(st.name),
+                rate: g.Mega.SPOT_RATE,
+                encPct: null,
+                wildSlots: null,
+                expDropPct: null,
+                shared: false,
+                teamZh: sp.team.map(monNameZh),
+                teamEn: sp.team.map(monNameEn)
+              });
+            }
+          }
+        }
+        if (active.size >= 2) {
+          const sig = [...active.keys()].sort().join(',');
+          if (!comboMap.has(sig)) comboMap.set(sig, []);
+          comboMap.get(sig).push({ time, weather, stones: [...active.values()] });
+        }
+      }
+    }
+
+    if (!comboMap.size) continue;
+
+    const formatCond = (times, weathers, isEn) => {
+      const timeStr =
+        times.length === MULTI_TIMES.length
+          ? isEn ? 'Any time' : '全天'
+          : times.map((x) => (isEn ? WEATHER_EN[x] : WEATHER_ZH[x])).join('/');
+      const wStr =
+        weathers.length === MULTI_WEATHERS.length
+          ? isEn ? 'Any weather' : '任意天气'
+          : weathers.length === MULTI_WEATHERS.length - 1
+            ? isEn
+              ? `Non-${WEATHER_EN[MULTI_WEATHERS.find((w) => !weathers.includes(w))]}`
+              : `非${WEATHER_ZH[MULTI_WEATHERS.find((w) => !weathers.includes(w))]}`
+            : weathers.map((x) => (isEn ? WEATHER_EN[x] : WEATHER_ZH[x])).join('/');
+      return `${timeStr} · ${wStr}`;
+    };
+
+    const windows = [...comboMap.values()]
+      .map((list) => {
+        const times = [...new Set(list.map((x) => x.time))];
+        const weathers = [...new Set(list.map((x) => x.weather))];
+        const stones = list[0].stones.map(({ expDrop, ...rest }) => rest);
+        return {
+          stoneCount: stones.length,
+          anyTime: times.length === MULTI_TIMES.length,
+          anyWeather: weathers.length === MULTI_WEATHERS.length,
+          condZh: formatCond(times, weathers, false),
+          condEn: formatCond(times, weathers, true),
+          stones
+        };
+      })
+      .sort((a, b) => b.stoneCount - a.stoneCount || Number(b.anyWeather) - Number(a.anyWeather));
+
+    const chRaids = g.MegaChapters.RAIDS.filter(
+      (r) => r.reg === reg && (ch.steps || []).some((st) => st.name === r.at[0])
+    ).map((r) => {
+      const sEntry = stoneEntries.get(r.key);
+      return {
+        key: r.key,
+        megaId: r.mega,
+        stoneZh: sEntry?.stoneZh || r.key,
+        stoneEn: sEntry?.stoneEn || r.key,
+        weatherZh: r.when ? WEATHER_ZH[r.when] || r.when : '无天气要求',
+        weatherEn: r.when ? WEATHER_EN[r.when] || r.when : 'Any weather',
+        nodeZh: tZh(r.at[0]),
+        nodeEn: tEn(r.at[0])
+      };
+    });
+
+    const wildBattles = routes.reduce((sum, r) => sum + r.wild, 0);
+    const trainers = (ch.steps || []).filter((s) => s.kind === 'trainer' || s.kind === 'gym').length;
+    const maxStones = Math.max(...windows.map((w) => w.stoneCount));
+    const bestEase = Math.max(...windows.map((w) => (w.anyTime && w.anyWeather ? 3 : w.anyWeather ? 2 : 1)));
+    const note = MULTI_NOTES[chNo] || { zh: '', en: '' };
+
+    multiStoneRoutes.push({
+      chapter: chNo,
+      region: reg,
+      regionZh: REGION_ZH[reg] || reg,
+      regionEn: REGION_EN[reg] || reg,
+      chapterNameZh: tZh(ch.name),
+      chapterNameEn: tEn(ch.name),
+      wildBattles,
+      totalBattles: wildBattles + trainers,
+      maxStones,
+      bestEase,
+      windows,
+      chapterRaids: chRaids,
+      noteZh: note.zh,
+      noteEn: note.en
+    });
+  }
+
+  multiStoneRoutes.sort(
+    (a, b) => b.maxStones - a.maxStones || b.bestEase - a.bestEase || a.totalBattles - b.totalBattles || a.chapter - b.chapter
+  );
+
   const payload = {
     generatedAt: new Date().toISOString(),
     gameVersion: metaRaw.gameVersion,
@@ -700,6 +979,9 @@ export async function buildMegaGuide() {
       regularMegas: stoneEntries.size,
       stoneSlots: stoneEntries.size * 2,
       legendRaids: legendRaids.length,
+      supremeForms: forms.filter((f) => f.rarity === 'supreme').length,
+      rareForms: forms.filter((f) => f.rarity === 'rare').length,
+      uncommonForms: forms.filter((f) => f.rarity === 'uncommon').length,
       chapterRaids: chapterRaids.length,
       typeChanged: forms.filter((f) => f.typeChanged).length,
       statDrop: forms.filter((f) => f.hasStatDrop).length,
@@ -708,17 +990,22 @@ export async function buildMegaGuide() {
     mechanics: {
       rankMax: g.CONFIG.UNDERGROUND.RANK_MAX,
       rankCosts: [1, 2, 3, 4, 5],
-      rankTotalOpals: 15,
+      rankTotalGems: 15,
       rankStatBase: g.CONFIG.UNDERGROUND.RANK_STAT,
       rankXpBase: g.CONFIG.UNDERGROUND.RANK_XP,
       eliteOverFactor: g.CONFIG.ELITE.OVER,
-      opalFuseNeed: g.CONFIG.UNDERGROUND.GEM_FUSE,
-      opalShopPrice: g.CONFIG.UNDERGROUND.GEM_PRICE[4],
-      opalShopHours: g.CONFIG.UNDERGROUND.OFFER_HOURS,
-      opalShopSlots: g.CONFIG.UNDERGROUND.OFFER,
-      opalShopRerollBase: g.CONFIG.UNDERGROUND.REROLL,
+      gemFuseTop: g.CONFIG.UNDERGROUND.GEM_FUSE_TOP,
+      gemPrices: g.CONFIG.UNDERGROUND.GEM_PRICE,
+      supremeGemInShop: false,
+      supremeGemShopPrice: null,
+      gemShopHours: g.CONFIG.UNDERGROUND.OFFER_HOURS,
+      gemShopSlots: g.CONFIG.UNDERGROUND.OFFER,
+      gemShopRerollBase: g.CONFIG.UNDERGROUND.REROLL,
+      supremeGemTypes,
+      geode4Bands,
       geodeStoneRate: g.CONFIG.UNDERGROUND.MEGA_STONES.RATE,
       geodeStoneKeys: g.CONFIG.UNDERGROUND.MEGA_STONES.KEYS,
+      audiniteEggs: g.Mega.NURSE_EGGS,
       chapterWindowThreshold: g.CONFIG.MEGA_CHAPTER.EVENT,
       chapterWindowEffectivePct: 6.98,
       chapterDropRate: g.CONFIG.MEGA_CHAPTER.GEM,
@@ -732,6 +1019,7 @@ export async function buildMegaGuide() {
       shinyDexDenominators: { kanto: 146, johto: 94, hoenn: 125, sinnoh: 91, unova: 138, kalos: 66 }
     },
     stones: [...stoneEntries.values()],
+    multiStoneRoutes,
     chapterRaids,
     legendRaids,
     forms,
