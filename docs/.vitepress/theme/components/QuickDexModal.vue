@@ -174,6 +174,11 @@ const habitatGroups = computed(() => {
   });
 });
 
+const showHoneyTreeGuide = computed(() =>
+  !route.path.includes('/reference/honey-tree') &&
+  habitatGroups.value.some(group => group.habitats.some(h => /甜甜蜜树|Honey Tree/.test(h)))
+);
+
 const dexTaste = computed(() => isEn.value ? selectedMon.value?.tasteRecEn : selectedMon.value?.tasteRec);
 const routeTaste = computed(() => {
   const mon = selectedMon.value;
@@ -542,6 +547,12 @@ onUnmounted(() => {
                   ? t('进化前出没地点（捕获后可进化）', 'Pre-Evolution Habitats')
                   : t('获取与出没地点', 'Habitats & Sources') }}
               </div>
+              <a
+                v-if="showHoneyTreeGuide"
+                :href="withBase(localePath('/reference/honey-tree'))"
+                class="pc-btn pc-btn-sm"
+                @click="closeQuickDex"
+              >{{ t('查看甜甜蜜树位置与轮换日期', 'View Honey Tree locations and dates') }}</a>
               <div v-if="preEvolutionSources.length" class="qd-chips">
                 <button
                   v-for="source in preEvolutionSources"

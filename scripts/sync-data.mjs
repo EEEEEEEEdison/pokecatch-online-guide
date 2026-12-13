@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildMegaGuide } from './build-mega-guide.mjs';
+import { buildHoneyTree } from './build-honey-tree.mjs';
 import { createEngine } from '../../sim/core/engine.mjs';
 import { createWildDirectory } from './pokedex-habitats.mjs';
 
@@ -225,6 +226,7 @@ writeJson('meta.json', {
 });
 
 writeJson('pokemon-index.json', pokemonIndex);
+writeJson('honey-tree.json', buildHoneyTree(g));
 
 const WHEN_COND_EN = {
   仅夜晚: 'Night only',
