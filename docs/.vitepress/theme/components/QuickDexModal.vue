@@ -1041,6 +1041,16 @@ onUnmounted(() => {
   font-size: var(--pc-fs-xs);
 }
 
+.qd-hab-row .pc-tag {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+@media (max-width: 600px) {
+  .qd-hab-row { grid-template-columns: minmax(0, 1fr); }
+}
+
 .qd-hab-reg {
   padding: 2px 0;
   font-weight: 700;
