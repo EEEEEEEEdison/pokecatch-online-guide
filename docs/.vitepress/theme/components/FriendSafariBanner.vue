@@ -18,6 +18,7 @@ const pools = friendSafari.pools as Record<string, SafariEntry[]>;
 const parisToday = ref('');
 const selectedOffset = ref(0);
 const calendarExpanded = ref(false);
+const poolExpanded = ref(false);
 const condFilter = ref<CondFilter>('all');
 const countdown = ref('');
 
@@ -174,9 +175,21 @@ onUnmounted(() => {
         <h2 id="friend-safari-title">{{ t('朋友狩猎属性日历', 'Friend Safari Type Calendar') }}</h2>
         <span class="safari-badge-meta">{{ t('卡洛斯 · 18 天固定循环', 'Kalos · 18-day fixed cycle') }}</span>
       </div>
-      <div v-if="countdown" class="safari-reset" role="timer">
-        {{ t('距属性轮换', 'Next rotation in') }}
-        <strong>{{ countdown }}</strong>
+      <div v-if="countdown" class="safari-calendar-actions">
+        <div class="safari-reset" role="timer">
+          {{ t('距属性轮换', 'Next rotation in') }}
+          <strong>{{ countdown }}</strong>
+        </div>
+        <button
+          type="button"
+          class="safari-expand-btn"
+          aria-controls="safari-calendar"
+          :aria-expanded="calendarExpanded"
+          @click="calendarExpanded = !calendarExpanded"
+        >
+          {{ calendarExpanded ? t('收起 18 天日历', 'Collapse 18-day calendar') : t('展开完整 18 天日历', 'Show full 18-day calendar') }}
+          <span class="safari-chevron" aria-hidden="true" />
+        </button>
       </div>
     </div>
 
@@ -206,7 +219,7 @@ onUnmounted(() => {
     </div>
 
     <div v-if="visibleDays.length" class="safari-calendar-wrap">
-      <div class="safari-calendar-grid" :class="{ 'is-expanded': calendarExpanded }">
+      <div id="safari-calendar" class="safari-calendar-grid" :class="{ 'is-expanded': calendarExpanded }">
         <button
           v-for="day in visibleDays"
           :key="day.date"
@@ -271,18 +284,19 @@ onUnmounted(() => {
         <button
           type="button"
           class="safari-expand-btn"
-          :aria-expanded="calendarExpanded"
-          @click="calendarExpanded = !calendarExpanded"
+          aria-controls="safari-pool"
+          :aria-expanded="poolExpanded"
+          @click="poolExpanded = !poolExpanded"
         >
-          {{ calendarExpanded ? t('收起 18 天日历', 'Collapse 18-day calendar') : t('展开完整 18 天日历', 'Show full 18-day calendar') }}
+          {{ poolExpanded ? t('收起宝可梦列表', 'Hide Pokémon list') : t('展开宝可梦列表', 'Show Pokémon list') }}
           <span class="safari-chevron" aria-hidden="true" />
         </button>
       </div>
     </div>
 
-    <div v-if="filteredEntries.length" class="safari-pool-grid">
+    <div id="safari-pool" v-show="poolExpanded" class="safari-pool-grid">
       <button
-        v-for="entry in filteredEntries"
+        v-for="entry in poolExpanded ? filteredEntries : []"
         :key="entry.id"
         type="button"
         class="safari-mon"
@@ -372,6 +386,12 @@ onUnmounted(() => {
   font-size: var(--pc-fs-xs);
   font-weight: 600;
   line-height: 1.5;
+}
+
+.safari-calendar-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
 }
 
 .safari-reset {
@@ -681,6 +701,9 @@ onUnmounted(() => {
 @media (max-width: 640px) {
   .safari-banner {
     padding: 14px 12px;
+  }
+  .safari-calendar-actions {
+    align-items: flex-start;
   }
   .safari-calendar-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

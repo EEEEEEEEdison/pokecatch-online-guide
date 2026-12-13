@@ -8,6 +8,7 @@ import { openQuickDex } from '../utils/quickDex';
 import { pokemonSpriteUrl } from '../utils/sprite';
 import DailyShinyRaidBanner from './DailyShinyRaidBanner.vue';
 import FriendSafariBanner from './FriendSafariBanner.vue';
+import ChapterRaidSchedule from './ChapterRaidSchedule.vue';
 import SiteFooterLine from './SiteFooterLine.vue';
 
 interface StageMon {
@@ -90,6 +91,8 @@ const versionLabel = computed(() =>
     <DailyShinyRaidBanner />
 
     <FriendSafariBanner />
+
+    <ChapterRaidSchedule />
 
     <SiteFooterLine />
   </div>
