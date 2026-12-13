@@ -21,6 +21,7 @@ import {
   typeCategory,
   typeDim,
   undergroundTheme,
+  undergroundGuideMode,
   worldBossPhase,
   type PriorityDimKey,
   type PriorityTopN,
@@ -104,7 +105,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    v-if="pageKind !== 'other'"
+    v-if="pageKind !== 'other' && (pageKind !== 'underground' || undergroundGuideMode !== 'push')"
     class="top-ctx-bar"
     :style="{ top: stickyTop }"
     :aria-label="t('当前页面快捷切换', 'Page Quick Controls')"

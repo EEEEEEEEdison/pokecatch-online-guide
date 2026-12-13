@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitepress';
+import { resolveGameVersion } from '../../scripts/local-game-version.mjs';
 
 const base = process.env.SITE_BASE || '/';
 
@@ -7,6 +8,7 @@ export default defineConfig({
   lastUpdated: false,
   cleanUrls: true,
   vite: {
+    define: { __PC_LOCAL_GAME_VERSION__: JSON.stringify(resolveGameVersion()) },
     build: {
       rollupOptions: {
         output: {

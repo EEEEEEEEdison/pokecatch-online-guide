@@ -46,6 +46,7 @@ export const typeCategory = ref<TypeCategoryKey>('all');
 export const typeBuild = ref<TypeBuildKey>('r0');
 export const typeDim = ref<TypeDimKey>('combo');
 export const undergroundTheme = ref<UndergroundThemeKey>('flooded');
+export const undergroundGuideMode = ref<'push' | 'maxpush' | 'pool'>('push');
 export const secretCategory = ref<SecretCategoryKey>('all');
 export const megaTab = ref<MegaTabKey>('rules');
 
