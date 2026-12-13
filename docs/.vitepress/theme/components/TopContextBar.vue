@@ -423,7 +423,7 @@ onBeforeUnmount(() => {
       </div>
     </template>
 
-    <!-- 游戏城：顶栏切换 老虎机省钱 / 5 区奖品避坑 / 弹珠机保底 -->
+    <!-- 游戏城：顶栏切换 老虎机省钱 / 地区奖品 / 弹珠机保底 -->
     <template v-else-if="pageKind === 'casino'">
       <div class="ctx-group" role="tablist" :aria-label="t('切换游戏城板块', 'Select Game Corner Section')">
         <button
@@ -444,7 +444,7 @@ onBeforeUnmount(() => {
           :class="{ active: casinoTab === 'prizes' }"
           @click="casinoTab = 'prizes'"
         >
-          {{ t('5 区奖品避坑', 'Prize Guide') }}
+          {{ t('地区奖品', 'Prize Guide') }}
         </button>
         <button
           type="button"

@@ -21,13 +21,19 @@ function readJson(relPath) {
   return JSON.parse(fs.readFileSync(path.join(DATA_ROOT, relPath), 'utf8'));
 }
 
+// Keep source-language keys intact; normalize only the Chinese display names.
+function displayNameReplacer(key, value) {
+  if (value === '負电拍拍' && (key === 'nameZh' || key === 'baseNameZh')) return '负电拍拍';
+  return value;
+}
+
 function writeJson(filename, data) {
   if (data && typeof data === 'object' && !Array.isArray(data) && typeof meta === 'object') {
     if ('gameVersion' in data && meta.gameVersion) data.gameVersion = meta.gameVersion;
     if ('build' in data && meta.build) data.build = meta.build;
   }
   const dest = path.join(OUT_DATA_DIR, filename);
-  fs.writeFileSync(dest, JSON.stringify(data), 'utf8');
+  fs.writeFileSync(dest, JSON.stringify(data, displayNameReplacer), 'utf8');
   const kb = (fs.statSync(dest).size / 1024).toFixed(1);
   console.log(`  ✓ ${filename} (${kb} KB)`);
 }
@@ -1441,8 +1447,9 @@ function buildEvolutionsMd(rawText, isEn = false) {
     if (line.startsWith('## 1. 进化链总表')) {
       inEvo = true;
       inForms = false;
-      const cntMatch = line.match(/(\d+)/);
-      out.push(isEn ? `## 1. Evolution Chains (${cntMatch?.[1] || ''} total)` : line);
+      const count = line.match(/共\s*(\d+)\s*条/)?.[1];
+      const title = count ? `## 1. Evolution Chains (${count} total)` : '## 1. Evolution Chains';
+      out.push(isEn ? title : line);
       continue;
     }
     if (line.startsWith('## 2. 多形态宝可梦')) {
@@ -2458,7 +2465,7 @@ for (const [srcRel, dstName, transform] of refTransforms) {
   }
   writeJson('pokedex-grid.json', { regions: gridRegions, dexNoById, formIds, baseById });
 
-  // 游戏城攻略精确数据（全 8,000 组合老虎机数学期望 + 5 区奖品避坑表 + 弹珠机保底与掉落）
+  // 游戏城攻略精确数据（全 8,000 组合老虎机数学期望 + 地区奖品表 + 弹珠机保底与掉落）
   const SLOT_REELS = [
     'seven berry psy koki pika bar magneti berry psy koki seven pika magneti berry koki psy bar pika magneti berry',
     'bar psy seven koki berry magneti pika koki psy bar berry magneti seven pika koki psy berry magneti pika koki',

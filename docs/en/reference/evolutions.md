@@ -6,7 +6,7 @@ aside: false
 
 <TableQuickFilter placeholder="Search Pokémon, evolution item, condition, or form" :presets="['Linking Cord', 'Soothe Bell', 'Stone', 'party', 'Form', 'Drive']" />
 
-## 1. Evolution Chains (1 total)
+## 1. Evolution Chains (375 total)
 | Evolves From | Evolves To | Condition |
 | --- | --- | --- |
 | Bulbasaur (#1) | Ivysaur (#2) | Level 16 |

@@ -275,8 +275,19 @@ const expandedBaseIds = ref<Record<string, boolean>>({});
 const highTier = ref<TierKey>('r2');
 const highKind = ref<'legend' | 'nonLegend'>('legend');
 const selectedTypeKey = ref<string>('grass');
-const showMilestones = ref(false);
-const showTypeRanking = ref(false);
+const typePicker = ref<HTMLDetailsElement | null>(null);
+const detailHeading = ref<HTMLElement | null>(null);
+const activeTier = computed({
+  get: () => activeGoal.value === 'baseline' ? baseTier.value : highTier.value,
+  set(value: TierKey) {
+    if (activeGoal.value === 'baseline') baseTier.value = value;
+    else highTier.value = value;
+  }
+});
+const failedKey = ref('');
+const copyError = computed(() => t('未能复制，请手动复制队员名称。', 'Could not copy. Copy the names manually.'));
+const copyKey = (id: string) => `${id}-${activeTier.value}-${excludeLegendMega.value}-${excludeFarmedMega.value}`;
+const highCopyKey = computed(() => copyKey(`high-${currentType.value.type}-${highKind.value}`));
 const copiedKey = ref('');
 
 function getLegendVariant(tp: TypeGuide): TypeTeam {
@@ -416,15 +427,24 @@ function toggleExpandBase(id: string) {
   };
 }
 
-function selectTypeAndScroll(typeKey: string) {
+function pickType(typeKey: string) {
   selectedTypeKey.value = typeKey;
-  if (typeof window !== 'undefined') {
-    const el = document.getElementById('cf-high-detail');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (typePicker.value) {
+    typePicker.value.open = false;
+    typePicker.value.querySelector('summary')?.focus();
   }
 }
 
+function selectTypeAndScroll(typeKey: string) {
+  selectedTypeKey.value = typeKey;
+  if (typePicker.value) typePicker.value.open = false;
+  detailHeading.value?.focus({ preventScroll: true });
+  detailHeading.value?.scrollIntoView({ block: 'start' });
+}
+
 async function copyTeam(key: string, label: string, ids: number[], names: string[]) {
+  copiedKey.value = '';
+  failedKey.value = '';
   try {
     await navigator.clipboard.writeText(`${label}: ${ids.map((id, i) => displayName(id, names[i])).join(' / ')}`);
     copiedKey.value = key;
@@ -432,14 +452,8 @@ async function copyTeam(key: string, label: string, ids: number[], names: string
       if (copiedKey.value === key) copiedKey.value = '';
     }, 1500);
   } catch {
-    // 忽略无剪贴板权限环境
+    failedKey.value = key;
   }
-}
-
-function passTone(stat: UnivTierStat) {
-  if (stat.fullPass50Types === typeCount) return 'pc-badge-ok';
-  if (stat.pass50Types >= typeCount - 2) return 'pc-badge-warn';
-  return 'pc-badge-neutral';
 }
 
 function perTypeCellClass(pt: UnivPerType) {
@@ -447,13 +461,196 @@ function perTypeCellClass(pt: UnivPerType) {
   if (pt.avg >= baselineFloor) return 'is-tight';
   return 'is-short';
 }
+
+const legendMegaHelp = computed(() => t('排除 8 只传说超级团体战获取的传说/幻兽 Mega 与原始形态', 'Exclude the 8 Legendary/Mythical Mega & Primal forms from Mega Raids'));
+const farmedMegaHelp = computed(() => t('仅排除 29 只概率刷取的非传说 Mega。保留主线赠送池（单档必得 4 只：Ch.86 关都御三家四选一 + 大嘴娃/路卡利欧/班基拉斯，其余 3 只御三家需野生刷取）、R5 必给（沙奈朵/暴飞龙/烈咬陆鲨）、对战塔 165F 巨金怪与孵蛋必给（袋兽/差不多娃娃）。', 'Exclude 29 RNG-farmed non-legendary Megas. Keeps the story pool (4 guaranteed per save: 1 of 4 Kanto starters in Ch.86 plus Mawile/Lucario/Tyranitar; other 3 starters require wild drops), R5 (Gardevoir, Salamence, Garchomp), Tower 165F Metagross, and Daycare (Kangaskhan, Audino).'));
 </script>
 
 <template>
   <div class="cf-wrap">
-    <!-- ==================== 目标 1：50 层低保 ==================== -->
+    <div v-if="activeGoal === 'baseline'" class="cf-goal">
+      <strong>{{ tf('{floor} 层拿满 {rare} 颗神奇糖', 'Get all {rare} Rare Candies at F{floor}', { floor: baselineFloor, rare: rareCandyCap }) }}</strong>
+      <span>{{ tf('{n} 个属性共用一队，每队 {size} 只', 'One team of {size} for all {n} types', { n: typeCount, size: rules.teamSize ?? 6 }) }}</span>
+    </div>
+    <div v-else id="cf-high-detail" ref="detailHeading" tabindex="-1">
+      <div class="cf-goal" aria-live="polite" :style="{ borderLeftColor: currentType.color }">
+        <strong>{{ tf('{tp}属性日 · {n} 只冲层队', '{tp} day · Team of {n}', { tp: typeName(currentType.type, currentType.typeZh), n: activeHighTeam.ids.length }) }}</strong>
+        <span>{{ tf('平均 {avg} 层，范围 {min} 至 {max} 层', 'Average {avg}F, range {min} to {max}F', { avg: activeHighStat.avg, min: activeHighStat.min, max: activeHighStat.max }) }}</span>
+      </div>
+      <details class="cf-picker" ref="typePicker">
+        <summary>{{ tf('切换属性（{n} 种，显示平均层数）', 'Change type (average floors for {n} types)', { n: typeCount }) }}</summary>
+        <div class="cf-type-grid" role="group" :aria-label="t('选择今日糖果工厂属性', 'Select Daily Type')">
+          <button
+            v-for="tp in data.types"
+            :key="tp.type"
+            type="button"
+            :aria-pressed="selectedTypeKey === tp.type"
+            class="cf-type-btn"
+            :class="{ active: selectedTypeKey === tp.type }"
+            :style="{ '--tp-color': tp.color }"
+            @click="pickType(tp.type)"
+          >
+            <span class="cf-dot" :style="{ backgroundColor: tp.color }" />
+            <strong class="cf-tb-name">{{ typeName(tp.type, tp.typeZh) }}</strong>
+            <span class="cf-tb-fl">
+              {{ (highKind === 'legend' ? getLegendTeam(tp) : getNonLegendTeam(tp)).tiers[highTier].avg }}F
+            </span>
+          </button>
+        </div>
+      </details>
+    </div>
+
+    <div class="cf-controls">
+      <div class="pc-seg cf-tiers" role="group" :aria-label="t('参考练度', 'Build tier')">
+        <button v-for="tl in data.tierLabels" :key="tl.key" type="button" class="pc-seg-btn"
+          :aria-pressed="activeTier === tl.key" :class="{ active: activeTier === tl.key }" @click="activeTier = tl.key">
+          {{ trTierLabel(tl.label) }}
+        </button>
+      </div>
+      <template v-if="activeGoal === 'high'">
+        <div class="pc-seg" role="group" :aria-label="t('切换含传说或纯非传说', 'Toggle Legendary / 0-Legend')">
+          <button
+            type="button"
+            class="pc-seg-btn"
+            :class="{ active: highKind === 'legend' }"
+            :aria-pressed="highKind === 'legend'" @click="highKind = 'legend'"
+          >
+              {{ t('含传说顶配', 'With Legendaries') }}
+          </button>
+          <button
+            type="button"
+            class="pc-seg-btn"
+            :class="{ active: highKind === 'nonLegend' }"
+            :aria-pressed="highKind === 'nonLegend'" @click="highKind = 'nonLegend'"
+          >
+              {{ t('纯非传说', '0-Legendary') }}
+          </button>
+        </div>
+      </template>
+      <div class="cf-switches">
+        <button
+          type="button"
+          role="switch"
+          :aria-checked="excludeLegendMega"
+          class="cf-switch-btn"
+          :class="{ active: excludeLegendMega }"
+          :title="legendMegaHelp"
+          @click="excludeLegendMega = !excludeLegendMega"
+        >
+          <span class="cf-switch-track" aria-hidden="true"><span class="cf-switch-thumb" /></span>
+          <span>{{ t('不含传说 Mega', 'No Legendary Mega') }}</span>
+        </button>
+        <button
+          type="button"
+          role="switch"
+          :aria-checked="excludeFarmedMega"
+          class="cf-switch-btn"
+          :class="{ active: excludeFarmedMega }"
+          :title="farmedMegaHelp"
+          @click="excludeFarmedMega = !excludeFarmedMega"
+        >
+          <span class="cf-switch-track" aria-hidden="true"><span class="cf-switch-thumb" /></span>
+          <span>{{ t('不含刷取 Mega', 'No Farmed Mega') }}</span>
+        </button>
+      </div>
+    </div>
+    <details class="pc-details cf-mega-help">
+      <summary>{{ t('哪些 Mega 会被排除？', 'Which Megas do the filters exclude?') }}</summary>
+      <p><strong>{{ t('不含传说 Mega', 'No Legendary Mega') }}</strong> · {{ legendMegaHelp }}</p>
+      <p><strong>{{ t('不含刷取 Mega', 'No Farmed Mega') }}</strong> · {{ farmedMegaHelp }}</p>
+    </details>
     <template v-if="activeGoal === 'baseline'">
-      <!-- 核心规则收进首行折叠条，让推荐配队直接进首屏 -->
+      <p v-if="excludeFarmedMega || excludeLegendMega" class="pc-meta">{{ t('Mega 筛选只影响高配通用队。', 'Mega filters apply only to the premium universal team.') }}</p>
+      <div class="cf-list">
+        <article
+          v-for="bt in visibleBaselineTeams"
+          :key="bt.id"
+          class="cf-card"
+          :class="{ featured: bt.featured }"
+        >
+          <div class="cf-head">
+            <strong>{{ isEn ? BASE_TEAM_TEXT_EN[bt.id]?.title || bt.title : bt.title }}</strong>
+            <button type="button" class="pc-btn" aria-live="polite"
+              @click="copyTeam(copyKey(bt.id), isEn ? BASE_TEAM_TEXT_EN[bt.id]?.title || bt.title : bt.title, bt.ids, bt.namesZh)">
+              {{ copiedKey === copyKey(bt.id) ? t('已复制', 'Copied') : t('复制队伍', 'Copy team') }}
+            </button>
+          </div>
+          <p v-if="failedKey === copyKey(bt.id)" role="alert">{{ copyError }}</p>
+          <div class="cf-outcome">
+            <strong>{{ tf('{n}/{total} 个属性每次模拟都通过 {floor} 层', '{n}/{total} types cleared F{floor} in every simulation', { n: bt.tiers[baseTier].fullPass50Types, total: typeCount, floor: baselineFloor }) }}</strong>
+            <span>{{ tf('全属性平均 {f} 层', 'Average {f}F', { f: bt.tiers[baseTier].avgFloor }) }}</span>
+            <span>{{ tf('最低均值：{tp} {f} 层', 'Lowest average: {tp} {f}F', { tp: typeName(bt.tiers[baseTier].worstType, bt.tiers[baseTier].worstTypeZh), f: bt.tiers[baseTier].worstFloor }) }}</span>
+          </div>
+          <TeamAvatarStrip
+            :ids="bt.ids"
+            :names="bt.ids.map((id, i) => displayName(id, bt.namesZh[i]))"
+            :captions="buildCaptions(bt.flavors, baseTier)"
+            :shinies="bt.isLegendFlags.map((isLeg) => !isLeg && (baseTier === 'r2' || baseTier === 'r5'))"
+            show-order
+            size="md"
+          />
+          <div class="cf-foot-row">
+            <span>{{ isEn ? BASE_TEAM_TEXT_EN[bt.id]?.tierTag || bt.tierTag : bt.tierTag }}</span>
+            <span>{{ tf('平均特大糖 ×{b} · {xp}', 'Avg. Mega XL ×{b} · {xp}', { b: bt.tiers[baseTier].avgBig, xp: fmtXp(bt.tiers[baseTier].avgXp) }) }}</span>
+            <button
+              type="button"
+              class="cf-expand-btn"
+              :aria-expanded="!!expandedBaseIds[bt.id]"
+              @click="toggleExpandBase(bt.id)"
+            >
+              {{ expandedBaseIds[bt.id] ? t('收起各属性结果', 'Hide Results by Type') : t('展开各属性结果', 'Show Results by Type') }}
+            </button>
+          </div>
+
+          <div v-if="expandedBaseIds[bt.id]" class="cf-type-check-grid">
+            <div
+              v-for="pt in bt.tiers[baseTier].perType"
+              :key="`${bt.id}-${pt.type}`"
+              class="cf-type-check-cell"
+              :class="perTypeCellClass(pt)"
+            >
+              <span class="cf-dot" :style="{ backgroundColor: pt.color }" />
+              <span class="cf-tc-name">{{ typeName(pt.type, pt.typeZh) }}</span>
+              <strong class="cf-tc-val">{{ pt.avg }}F</strong>
+              <span>{{ tf('{n}% 过关', '{n}% clear', { n: pt.pass50Rate }) }}</span>
+            </div>
+          </div>
+        </article>
+      </div>
+      <details class="pc-details">
+        <summary>{{ t('对比经验糖的买入价、经验和卖价', 'Compare candy prices, XP and resale value') }}</summary>
+        <div class="cf-outcome">
+          <span v-if="shopRatio !== null && bigCandy" class="pc-meta">{{ tf('特大糖（{badges} 徽章）每金币经验是 S 糖的 {ratio} 倍', 'Mega XL Candy ({badges} badges) gives {ratio}× the XP per gold of Candy S', { badges: bigCandy.badges, ratio: shopRatio }) }}</span>
+        </div>
+        <div class="pc-table-wrap">
+          <table class="pc-table">
+            <thead>
+              <tr>
+                <th>{{ t('道具', 'Item') }}</th>
+                <th>{{ t('单颗经验', 'XP') }}</th>
+                <th>{{ t('商店买入价', 'Shop Price') }}</th>
+                <th>{{ t('每金币经验', 'XP / Gold') }}</th>
+                <th>{{ t('卖店回收价', 'Sell Price') }}</th>
+                <th>{{ t('解锁徽章', 'Badges') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="c in data.candyShop" :key="c.id">
+                <td><strong>{{ trCandyItem(c.nameZh) }}</strong></td>
+                <td class="pc-num">{{ fmtNum(c.xp) }} XP</td>
+                <td class="pc-num">{{ fmtNum(c.price) }} ₽</td>
+                <td class="pc-num">
+                  <span class="pc-badge" :class="c.xpPerGold >= 3 ? 'pc-badge-ok' : 'pc-badge-neutral'">
+                  {{ c.xpPerGold }} XP/₽
+                  </span>
+                </td>
+                <td class="pc-num">{{ fmtNum(c.sellPrice) }} ₽</td>
+                <td class="pc-num">{{ c.badges }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
       <details class="pc-details cf-rules-details">
         <summary>
           {{
@@ -488,990 +685,279 @@ function perTypeCellClass(pt: UnivPerType) {
         </div>
         <p class="pc-meta">{{ megaRules }} {{ tf('配队数据 v{version}。', 'Team data v{version}.', { version: data.gameVersion }) }}</p>
       </details>
-
-      <!-- 3 档免换队低保通用阵容 -->
-      <div class="pc-panel">
-        <div class="pc-section-title" style="margin-bottom: 14px;">
-          <span>{{ tf('全 {n} 属性通用低保配队', 'Universal F{floor} Teams Across {n} Types', { n: typeCount, floor: baselineFloor }) }}</span>
-          <div class="cf-controls">
-            <button
-              type="button"
-              role="switch"
-              :aria-checked="excludeLegendMega"
-              class="cf-switch-btn"
-              :class="{ active: excludeLegendMega }"
-              :title="t('排除 8 只传说超级团体战获取的传说/幻兽 Mega 与原始形态', 'Exclude the 8 Legendary/Mythical Mega & Primal forms from Mega Raids')"
-              @click="excludeLegendMega = !excludeLegendMega"
-            >
-              <span class="cf-switch-track" aria-hidden="true"><span class="cf-switch-thumb" /></span>
-              <span>{{ t('不含传说 Mega', 'No Legendary Mega') }}</span>
-            </button>
-            <button
-              type="button"
-              role="switch"
-              :aria-checked="excludeFarmedMega"
-              class="cf-switch-btn"
-              :class="{ active: excludeFarmedMega }"
-              :title="t('仅排除 29 只概率刷取的非传说 Mega。保留主线赠送池（单档必得 4 只：Ch.86 关都御三家四选一 + 大嘴娃/路卡利欧/班基拉斯，其余 3 只御三家需野生刷取）、R5 必给（沙奈朵/暴飞龙/烈咬陆鲨）、对战塔 165F 巨金怪与孵蛋必给（袋兽/差不多娃娃）。', 'Exclude 29 RNG-farmed non-legendary Megas. Keeps the story pool (4 guaranteed per save: 1 of 4 Kanto starters in Ch.86 plus Mawile/Lucario/Tyranitar; other 3 starters require wild drops), R5 (Gardevoir, Salamence, Garchomp), Tower 165F Metagross, and Daycare (Kangaskhan, Audino).')"
-              @click="excludeFarmedMega = !excludeFarmedMega"
-            >
-              <span class="cf-switch-track" aria-hidden="true"><span class="cf-switch-thumb" /></span>
-              <span>{{ t('不含刷取 Mega', 'No Farmed Mega') }}</span>
-            </button>
-            <div class="pc-seg" role="group" :aria-label="t('切换参考练度', 'Build Tier')">
-              <button
-                v-for="tl in data.tierLabels"
-                :key="tl.key"
-                type="button"
-                class="pc-seg-btn"
-                :class="{ active: baseTier === tl.key }"
-                @click="baseTier = tl.key"
-              >
-                {{ trTierLabel(tl.label) }}
-              </button>
-            </div>
-          </div>
+    </template>
+    <template v-else>
+      <div class="cf-head">
+        <strong>{{ t('出战顺序', 'Battle order') }}</strong>
+        <button type="button" class="pc-btn" aria-live="polite"
+          @click="copyTeam(highCopyKey, tf('{tp}属性日冲层队', '{tp} Day Team', { tp: typeName(currentType.type, currentType.typeZh) }), activeHighTeam.ids, activeHighTeam.namesZh)">
+          {{ copiedKey === highCopyKey ? t('已复制', 'Copied') : t('复制队伍', 'Copy team') }}
+        </button>
+      </div>
+      <p v-if="failedKey === highCopyKey" role="alert">{{ copyError }}</p>
+      <div class="cf-outcome">
+        <strong>{{ tf('平均特大糖 ×{b}，XL ×{x}', 'Avg. Mega XL ×{b}, XL ×{x}', { b: activeHighStat.big, x: activeHighStat.xl }) }}</strong>
+        <span>{{ tf('{xp}，卖店可得 {gold}', '{xp}, sells for {gold}', { xp: fmtXp(activeHighStat.totalXp), gold: fmtGold(activeHighStat.sellGold) }) }}</span>
+      </div>
+      <TeamAvatarStrip
+        :ids="activeHighTeam.ids"
+        :names="activeHighTeam.ids.map((id, i) => displayName(id, activeHighTeam.namesZh[i]))"
+        :captions="buildCaptions(activeHighTeam.flavors, highTier)"
+        :shinies="activeHighTeam.isLegendFlags.map((isLeg) => !isLeg && (highTier === 'r2' || highTier === 'r5'))"
+        show-order
+        size="md"
+      />
+      <div v-if="activeSubs.length" class="cf-subs-box">
+        <div class="cf-subs-head">
+          <strong>{{ tf('替补候选（{n} 只）', 'Substitutes ({n})', { n: activeSubs.length }) }}</strong>
+          <span class="pc-meta">{{ t('层数为 R2 单只模拟结果，不代表换人后的队伍层数。', 'Floors are solo R2 results, not team results after a swap.') }}</span>
         </div>
-
-        <div class="cf-list">
-          <article
-            v-for="bt in visibleBaselineTeams"
-            :key="bt.id"
-            class="cf-card"
-            :class="{ featured: bt.featured }"
-          >
-            <div class="cf-head">
-              <div class="cf-head-left">
-                <span class="cf-tier-tag">{{ isEn ? BASE_TEAM_TEXT_EN[bt.id]?.tierTag || bt.tierTag : bt.tierTag }}</span>
-                <span v-if="bt.id === 'legend' && excludeLegendMega" class="pc-tag">{{ t('不含传说 Mega', 'No Legendary Mega') }}</span>
-                <span v-if="bt.id === 'legend' && excludeFarmedMega" class="pc-tag">{{ t('不含刷取 Mega', 'No Farmed Mega') }}</span>
-                <strong class="cf-title">{{ isEn ? BASE_TEAM_TEXT_EN[bt.id]?.title || bt.title : bt.title }}</strong>
-              </div>
-              <div class="cf-badges">
-                <span class="pc-badge" :class="passTone(bt.tiers[baseTier])">
-                  {{ tf('稳过 {floor} 层 · {n}/{total} 属性', 'F{floor} Safe · {n}/{total} Types', { floor: baselineFloor, n: bt.tiers[baseTier].fullPass50Types, total: typeCount }) }}
-                </span>
-                <span class="pc-badge pc-badge-neutral">
-                  {{ tf('全属性均 {f} 层', 'Avg {f}F', { f: bt.tiers[baseTier].avgFloor }) }}
-                </span>
-                <span class="pc-tag">
-                  {{ tf('短板：{tp} {f} 层', 'Weakest: {tp} {f}F', { tp: typeName(bt.tiers[baseTier].worstType, bt.tiers[baseTier].worstTypeZh), f: bt.tiers[baseTier].worstFloor }) }}
-                </span>
-                <span class="pc-tag">
-                  {{ tf('均产特大×{b}（{xp}）', 'Avg XL+ ×{b} ({xp})', { b: bt.tiers[baseTier].avgBig, xp: fmtXp(bt.tiers[baseTier].avgXp) }) }}
-                </span>
-                <button
-                  type="button"
-                  class="pc-btn pc-btn-sm"
-                  @click="copyTeam(`base-${bt.id}`, isEn ? BASE_TEAM_TEXT_EN[bt.id]?.title || bt.title : bt.title, bt.ids, bt.namesZh)"
-                >
-                  {{ copiedKey === `base-${bt.id}` ? t('已复制', 'Copied') : t('复制队伍', 'Copy Team') }}
-                </button>
-              </div>
-            </div>
-
-            <TeamAvatarStrip
-              :ids="bt.ids"
-              :names="bt.ids.map((id, i) => displayName(id, bt.namesZh[i]))"
-              :captions="buildCaptions(bt.flavors, baseTier)"
-              :shinies="bt.isLegendFlags.map((isLeg) => !isLeg && (baseTier === 'r2' || baseTier === 'r5'))"
-              show-order
-              size="md"
-            />
-
-            <div class="cf-foot-row">
-              <button
-                type="button"
-                class="cf-expand-btn"
-                @click="toggleExpandBase(bt.id)"
-              >
-                {{ expandedBaseIds[bt.id] ? t('收起各属性结果', 'Hide Results by Type') : t('展开各属性结果', 'Show Results by Type') }}
-              </button>
-            </div>
-
-            <div v-if="expandedBaseIds[bt.id]" class="cf-type-check-grid">
-              <div
-                v-for="pt in bt.tiers[baseTier].perType"
-                :key="`${bt.id}-${pt.type}`"
-                class="cf-type-check-cell"
-                :class="perTypeCellClass(pt)"
-              >
-                <span class="cf-dot" :style="{ backgroundColor: pt.color }" />
-                <span class="cf-tc-name">{{ typeName(pt.type, pt.typeZh) }}</span>
-                <strong class="cf-tc-val">{{ pt.avg }}F</strong>
-              </div>
-            </div>
-          </article>
+        <div class="cf-subs-grid">
+          <PokemonSlot
+            v-for="s in activeSubs"
+            :key="`sub-${currentType.type}-${s.id}`"
+            :id="s.id"
+            :name="displayName(s.id, s.nameZh)"
+            :caption="`${trFlavor(s.flavorZh)}+20% · ${s.soloR2}F`"
+            :shiny="!s.isLegend"
+            variant="avatar"
+            size="sm"
+          />
         </div>
       </div>
-
-      <!-- 商店经验糖果性价比与卖店对照 -->
-      <div class="pc-panel">
-        <div class="pc-section-title" style="margin-bottom: 12px;">
-          <span>{{ t('商店经验糖果与卖店价值对照', 'Shop Exp. Candy Efficiency & Sell Value') }}</span>
-          <span v-if="shopRatio !== null && bigCandy" class="pc-meta">{{ tf('特大糖（{badges} 徽章）每金币经验是 S 糖的 {ratio} 倍', 'Mega XL Candy ({badges} badges) gives {ratio}× the XP per gold of Candy S', { badges: bigCandy.badges, ratio: shopRatio }) }}</span>
+      <p v-else class="pc-meta">{{ t('当前条件下没有替补，可切换练度或队伍类型。', 'No substitutes for this selection. Try a different tier or team type.') }}</p>
+      <details class="pc-details">
+        <summary>{{ tf('{tp}属性日：进攻、抗性和主要对手', '{tp} day: attacks, resistances and key foes', { tp: typeName(currentType.type, currentType.typeZh) }) }}</summary>
+        <div class="cf-counter-chips">
+          <span class="pc-meta">{{ t('进攻优先：', 'Best Offense: ') }}</span>
+          <span
+            v-for="ot in currentType.enemy.bestOffTypes"
+            :key="ot.key"
+            class="pc-tag"
+          >
+            {{ typeName(ot.key, ot.zh) }} ×{{ ot.avgMult }}
+          </span>
         </div>
-
+        <div v-if="currentType.enemy.resistTypes.length" class="cf-counter-chips">
+          <span class="pc-meta">{{ t('联防抗性：', 'Key Resists: ') }}</span>
+          <span
+            v-for="rt in currentType.enemy.resistTypes.slice(0, 4)"
+            :key="rt.key"
+            class="pc-tag"
+          >
+            {{ typeName(rt.key, rt.zh) }} {{ rt.mult === 0 ? t('免疫', 'Immune') : t('半减', '0.5×') }}
+          </span>
+        </div>
+        <div class="cf-foes-inline">
+          <span class="pc-meta">{{ t('敌池强敌：', 'Key Foes: ') }}</span>
+          <button
+            v-for="f in currentType.enemy.topFoes"
+            :key="f.id"
+            type="button"
+            class="cf-foe-chip"
+            :title="tf('打开 {name} 临时图鉴', 'Open {name} quick Pokédex', { name: displayName(f.id, f.nameZh) })"
+            @click="openQuickDex(f.id)"
+          >
+            {{ displayName(f.id, f.nameZh) }}
+          </button>
+        </div>
+      </details>
+      <details class="pc-details">
+        <summary>{{ t('对比各档练度的层数和收益', 'Compare floors and rewards by tier') }}</summary>
+        <div class="cf-tier-strip">
+          <button
+            v-for="tl in data.tierLabels"
+            :key="tl.key"
+            type="button"
+            class="cf-tier-cell"
+            :class="{ active: highTier === tl.key }"
+            :aria-pressed="highTier === tl.key" @click="highTier = tl.key"
+          >
+            <span class="cf-tc-label">{{ trTierLabel(tl.label) }}</span>
+            <strong>{{ tf('平均 {f} 层', 'Avg. {f}F', { f: activeHighTeam.tiers[tl.key].avg }) }}</strong>
+            <span class="pc-meta">{{ tf('特大糖 ×{b}', 'Mega XL ×{b}', { b: activeHighTeam.tiers[tl.key].big }) }} · {{ fmtGold(activeHighTeam.tiers[tl.key].sellGold) }}</span>
+          </button>
+        </div>
+      </details>
+      <details class="pc-details">
+        <summary>{{ t('Mega 出战条件和配队版本', 'Mega requirements and team data version') }}</summary>
+        <p class="pc-meta">{{ megaRules }} {{ tf('配队数据 v{version}。', 'Team data v{version}.', { version: data.typeResultsVersion ?? data.gameVersion }) }}</p>
+      </details>
+      <details class="pc-details">
+        <summary>{{ t('高层奖励与敌方强度', 'High-floor rewards and opponent strength') }}</summary>
+        <span class="pc-meta">{{ tf('{bigFloor} 层起掉落特大糖 · 超过 {overFloor} 层后每 {step} 层增加 {rate}% · 神奇糖满额后，神奇糖奖励层发双倍经验糖', 'Mega XL drops from F{bigFloor} · After F{overFloor}, +{rate}% every {step} floors · Double Exp. Candy on Rare Candy floors after the cap', { bigFloor: rules.bigCandyFromFloor ?? 30, overFloor: rules.overPayFloor ?? 56, step: rules.rewardEvery ?? 5, rate: rules.overPayRatePct ?? 21 }) }}</span>
         <div class="pc-table-wrap">
           <table class="pc-table">
             <thead>
               <tr>
-                <th>{{ t('道具', 'Item') }}</th>
-                <th>{{ t('单颗经验', 'XP') }}</th>
-                <th>{{ t('商店买入价', 'Shop Price') }}</th>
-                <th>{{ t('每金币经验', 'XP / Gold') }}</th>
-                <th>{{ t('卖店回收价', 'Sell Price') }}</th>
-                <th>{{ t('解锁徽章', 'Badges') }}</th>
+                <th>{{ t('到达层数', 'Floor') }}</th>
+                <th>{{ t('敌方强度', 'Enemy') }}</th>
+                <th>{{ t('该层结糖', 'Floor Drop') }}</th>
+                <th>{{ t('累计特大糖', 'Total Mega XL') }}</th>
+                <th>{{ t('累计经验（含 XL）', 'Total XP (incl. XL)') }}</th>
+                <th>{{ t('经验糖卖店价值', 'Candy Sell Value') }}</th>
+                <th>{{ t('节点说明', 'Milestone') }}</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="c in data.candyShop" :key="c.id">
-                <td><strong>{{ trCandyItem(c.nameZh) }}</strong></td>
-                <td class="pc-num">{{ fmtNum(c.xp) }} XP</td>
-                <td class="pc-num">{{ fmtNum(c.price) }} ₽</td>
+              <tr v-for="m in data.milestones" :key="m.floor" :class="{ 'cf-row-key': m.floor === baselineFloor || m.floor === 80 || m.floor === 100 }">
+                <td><strong>{{ m.floor }}F</strong></td>
                 <td class="pc-num">
-                  <span class="pc-badge" :class="c.xpPerGold >= 3 ? 'pc-badge-ok' : 'pc-badge-neutral'">
-                    {{ c.xpPerGold }} XP/₽
+                Lv.{{ m.enemyLv }}
+                  <span v-if="m.enemyRank > 0">· R{{ m.enemyRank }}</span>
+                  <span v-if="m.enemyMult > 1">· ×{{ m.enemyMult }}</span>
+                </td>
+                <td class="pc-num">
+                  <span>{{ m.stepCandyId === 'exp-candy-xl' ? 'XL' : t('特大', 'Mega XL') }}×{{ m.stepCandyQty }}</span>
+                  <span v-if="m.stepDoubled" class="cf-x2-pill">×2</span>
+                </td>
+                <td class="pc-num"><strong>{{ m.cumBig }}</strong></td>
+                <td class="pc-num">{{ fmtXp(m.totalXp) }}</td>
+                <td class="pc-num">{{ fmtGold(m.sellGold) }}</td>
+                <td>
+                  <span v-if="m.tag" class="pc-badge" :class="m.floor === baselineFloor ? 'pc-badge-purple' : m.stepDoubled ? 'pc-badge-ok' : 'pc-badge-neutral'">
+                  {{ trMilestoneTag(m.tag) }}
                   </span>
                 </td>
-                <td class="pc-num">{{ fmtNum(c.sellPrice) }} ₽</td>
-                <td class="pc-num">{{ c.badges }}</td>
               </tr>
             </tbody>
           </table>
         </div>
-      </div>
-    </template>
-
-    <!-- ==================== 目标 2：冲击高层 ==================== -->
-    <template v-else>
-      <!-- 每日 18 属性选择器与专属冲层配队 -->
-      <div id="cf-high-detail" class="pc-panel">
-        <div class="pc-section-title" style="margin-bottom: 12px;">
-          <span>{{ t('按今日属性选冲层 6 人队', 'High-Floor Team by Daily Type') }}</span>
-          <div class="cf-controls">
-            <button
-              type="button"
-              role="switch"
-              :aria-checked="excludeLegendMega"
-              class="cf-switch-btn"
-              :class="{ active: excludeLegendMega }"
-              :title="t('排除 8 只传说超级团体战获取的传说/幻兽 Mega 与原始形态', 'Exclude the 8 Legendary/Mythical Mega & Primal forms from Mega Raids')"
-              @click="excludeLegendMega = !excludeLegendMega"
-            >
-              <span class="cf-switch-track" aria-hidden="true"><span class="cf-switch-thumb" /></span>
-              <span>{{ t('不含传说 Mega', 'No Legendary Mega') }}</span>
-            </button>
-            <button
-              type="button"
-              role="switch"
-              :aria-checked="excludeFarmedMega"
-              class="cf-switch-btn"
-              :class="{ active: excludeFarmedMega }"
-              :title="t('仅排除 29 只概率刷取的非传说 Mega。保留主线赠送池（单档必得 4 只：Ch.86 关都御三家四选一 + 大嘴娃/路卡利欧/班基拉斯，其余 3 只御三家需野生刷取）、R5 必给（沙奈朵/暴飞龙/烈咬陆鲨）、对战塔 165F 巨金怪与孵蛋必给（袋兽/差不多娃娃）。', 'Exclude 29 RNG-farmed non-legendary Megas. Keeps the story pool (4 guaranteed per save: 1 of 4 Kanto starters in Ch.86 plus Mawile/Lucario/Tyranitar; other 3 starters require wild drops), R5 (Gardevoir, Salamence, Garchomp), Tower 165F Metagross, and Daycare (Kangaskhan, Audino).')"
-              @click="excludeFarmedMega = !excludeFarmedMega"
-            >
-              <span class="cf-switch-track" aria-hidden="true"><span class="cf-switch-thumb" /></span>
-              <span>{{ t('不含刷取 Mega', 'No Farmed Mega') }}</span>
-            </button>
-            <div class="pc-seg" role="group" :aria-label="t('切换含传说或纯非传说', 'Toggle Legendary / 0-Legend')">
-              <button
-                type="button"
-                class="pc-seg-btn"
-                :class="{ active: highKind === 'legend' }"
-                @click="highKind = 'legend'"
+      </details>
+      <details class="pc-details">
+        <summary>{{ tf('按平均层数比较 {n} 个属性', 'Compare all {n} types by average floor', { n: typeCount }) }}</summary>
+        <div class="pc-table-wrap">
+          <table class="pc-table cf-rank-table">
+            <thead>
+              <tr>
+                <th>{{ t('顺位', '#') }}</th>
+                <th>{{ t('今日属性', 'Type') }}</th>
+                <th>{{ t('含传说顶配', 'With Legend') }}</th>
+                <th>{{ t('顶配特大糖', 'Legend Mega XL') }}</th>
+                <th>{{ t('纯非传说', '0-Legend') }}</th>
+                <th>{{ t('非传说特大糖', '0-Leg Mega XL') }}</th>
+                <th>{{ t('顶配核心阵容', 'Top Core Roster') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="(tp, idx) in sortedTypesByFloor"
+                :key="`rk-${tp.type}`"
+                class="cf-rank-row"
+                :class="{ active: selectedTypeKey === tp.type }"
+                @click="selectTypeAndScroll(tp.type)"
               >
-                {{ t('含传说顶配', 'With Legendaries') }}
-              </button>
-              <button
-                type="button"
-                class="pc-seg-btn"
-                :class="{ active: highKind === 'nonLegend' }"
-                @click="highKind = 'nonLegend'"
-              >
-                {{ t('纯非传说', '0-Legendary') }}
-              </button>
-            </div>
-            <div class="pc-seg" role="group" :aria-label="t('切换参考练度', 'Build Tier')">
-              <button
-                v-for="tl in data.tierLabels"
-                :key="tl.key"
-                type="button"
-                class="pc-seg-btn"
-                :class="{ active: highTier === tl.key }"
-                @click="highTier = tl.key"
-              >
-                {{ trTierLabel(tl.label) }}
-              </button>
-            </div>
-          </div>
+                <td class="pc-num">{{ idx + 1 }}</td>
+                <td>
+                  <button type="button" class="pc-type-pill" :aria-pressed="selectedTypeKey === tp.type"
+                    :style="{ backgroundColor: tp.color, color: getTypeTextColor(tp.type) }"
+                  >
+                  {{ typeName(tp.type, tp.typeZh) }}
+                  </button>
+                </td>
+                <td class="pc-num"><strong>{{ getLegendTeam(tp).tiers[highTier].avg }}F</strong></td>
+                <td class="pc-num">
+                  <span class="pc-badge" :class="getLegendTeam(tp).tiers[highTier].big >= 150 ? 'pc-badge-ok' : 'pc-badge-neutral'">
+                  ×{{ getLegendTeam(tp).tiers[highTier].big }}
+                  </span>
+                </td>
+                <td class="pc-num">{{ getNonLegendTeam(tp).tiers[highTier].avg }}F</td>
+                <td class="pc-num">×{{ getNonLegendTeam(tp).tiers[highTier].big }}</td>
+                <td class="cf-roster-cell">{{ getLegendTeam(tp).ids.map((id, i) => displayName(id, getLegendTeam(tp).namesZh[i])).join(' / ') }}</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
-
-        <p class="pc-meta">{{ megaRules }} {{ tf('配队数据 v{version}。', 'Team data v{version}.', { version: data.typeResultsVersion ?? data.gameVersion }) }}</p>
-
-        <!-- 18 属性彩色快选网格 -->
-        <div class="cf-type-grid" role="tablist" :aria-label="t('选择今日糖果工厂属性', 'Select Daily Type')">
-          <button
-            v-for="tp in data.types"
-            :key="tp.type"
-            type="button"
-            role="tab"
-            :aria-selected="selectedTypeKey === tp.type"
-            class="cf-type-btn"
-            :class="{ active: selectedTypeKey === tp.type }"
-            :style="{ '--tp-color': tp.color }"
-            @click="selectedTypeKey = tp.type"
-          >
-            <span class="cf-dot" :style="{ backgroundColor: tp.color }" />
-            <strong class="cf-tb-name">{{ typeName(tp.type, tp.typeZh) }}</strong>
-            <span class="cf-tb-fl">
-              {{ (highKind === 'legend' ? getLegendTeam(tp) : getNonLegendTeam(tp)).tiers[highTier].avg }}F
-            </span>
-          </button>
-        </div>
-
-        <!-- 选中属性敌池与配队详情 -->
-        <div class="cf-detail-box">
-          <div class="cf-detail-top">
-            <div class="cf-detail-title">
-              <span
-                class="pc-type-pill cf-type-pill-lg"
-                :style="{ backgroundColor: currentType.color, color: getTypeTextColor(currentType.type) }"
-              >
-                {{ tf('{tp}属性日', '{tp} Day', { tp: typeName(currentType.type, currentType.typeZh) }) }}
-              </span>
-              <div class="cf-counter-chips">
-                <span class="pc-meta">{{ t('进攻优先：', 'Best Offense: ') }}</span>
-                <span
-                  v-for="ot in currentType.enemy.bestOffTypes"
-                  :key="ot.key"
-                  class="pc-tag"
-                >
-                  {{ typeName(ot.key, ot.zh) }} ×{{ ot.avgMult }}
-                </span>
-              </div>
-              <div v-if="currentType.enemy.resistTypes.length" class="cf-counter-chips">
-                <span class="pc-meta">{{ t('联防抗性：', 'Key Resists: ') }}</span>
-                <span
-                  v-for="rt in currentType.enemy.resistTypes.slice(0, 4)"
-                  :key="rt.key"
-                  class="pc-tag"
-                >
-                  {{ typeName(rt.key, rt.zh) }} {{ rt.mult === 0 ? t('免疫', 'Immune') : t('半减', '0.5×') }}
-                </span>
-              </div>
-            </div>
-
-            <div class="cf-foes-inline">
-              <span class="pc-meta">{{ t('敌池强敌：', 'Key Foes: ') }}</span>
-              <button
-                v-for="f in currentType.enemy.topFoes"
-                :key="f.id"
-                type="button"
-                class="cf-foe-chip"
-                :title="tf('打开 {name} 临时图鉴', 'Open {name} quick Pokédex', { name: displayName(f.id, f.nameZh) })"
-                @click="openQuickDex(f.id)"
-              >
-                {{ displayName(f.id, f.nameZh) }}
-              </button>
-            </div>
-          </div>
-
-          <!-- 主力 6 人阵容卡片 -->
-          <div class="cf-card featured">
-            <div class="cf-head">
-              <div class="cf-head-left">
-                <span class="cf-tier-tag">{{ highKind === 'legend' ? t('含传说顶配', 'With Legendaries') : t('纯非传说', '0-Legendary') }}</span>
-                <span v-if="highKind === 'legend' && excludeLegendMega" class="pc-tag">{{ t('不含传说 Mega', 'No Legendary Mega') }}</span>
-                <span v-if="excludeFarmedMega" class="pc-tag">{{ t('不含刷取 Mega', 'No Farmed Mega') }}</span>
-                <strong class="cf-title">{{ tf('{tp}属性日 · 推荐冲层 6 人队', '{tp} Day · Recommended 6-Mon Team', { tp: typeName(currentType.type, currentType.typeZh) }) }}</strong>
-              </div>
-              <div class="cf-badges">
-                <span class="pc-badge pc-badge-ok">
-                  {{ tf('均 {avg} 层（{min}~{max}）', 'Avg {avg}F ({min}–{max})', { avg: activeHighStat.avg, min: activeHighStat.min, max: activeHighStat.max }) }}
-                </span>
-                <span class="pc-badge pc-badge-purple">
-                  {{ tf('特大×{b} + XL×{x}', 'Mega XL×{b} + XL×{x}', { b: activeHighStat.big, x: activeHighStat.xl }) }}
-                </span>
-                <span class="pc-tag">{{ fmtXp(activeHighStat.totalXp) }}</span>
-                <span class="pc-tag">{{ t('卖店 ', 'Sell ') }}{{ fmtGold(activeHighStat.sellGold) }}</span>
-                <button
-                  type="button"
-                  class="pc-btn pc-btn-sm"
-                  @click="copyTeam(`high-${currentType.type}-${highKind}`, tf('{tp}属性日冲层队', '{tp} Day Team', { tp: typeName(currentType.type, currentType.typeZh) }), activeHighTeam.ids, activeHighTeam.namesZh)"
-                >
-                  {{ copiedKey === `high-${currentType.type}-${highKind}` ? t('已复制', 'Copied') : t('复制队伍', 'Copy Team') }}
-                </button>
-              </div>
-            </div>
-
-            <TeamAvatarStrip
-              :ids="activeHighTeam.ids"
-              :names="activeHighTeam.ids.map((id, i) => displayName(id, activeHighTeam.namesZh[i]))"
-              :captions="buildCaptions(activeHighTeam.flavors, highTier)"
-              :shinies="activeHighTeam.isLegendFlags.map((isLeg) => !isLeg && (highTier === 'r2' || highTier === 'r5'))"
-              show-order
-              size="md"
-            />
-
-            <!-- 4 档练度速览条 -->
-            <div class="cf-tier-strip">
-              <button
-                v-for="tl in data.tierLabels"
-                :key="tl.key"
-                type="button"
-                class="cf-tier-cell"
-                :class="{ active: highTier === tl.key }"
-                @click="highTier = tl.key"
-              >
-                <span class="cf-tc-label">{{ trTierLabel(tl.label) }}</span>
-                <strong>{{ tf('均 {f} 层', 'Avg {f}F', { f: activeHighTeam.tiers[tl.key].avg }) }}</strong>
-                <span class="pc-meta">{{ tf('特大×{b}', 'XL+×{b}', { b: activeHighTeam.tiers[tl.key].big }) }} · {{ fmtGold(activeHighTeam.tiers[tl.key].sellGold) }}</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- 同属性高光替补单卡池 -->
-          <div v-if="activeSubs.length" class="cf-subs-box">
-            <div class="cf-subs-head">
-              <strong>{{ t('缺人平替候选', 'Substitutes') }} ({{ highKind === 'legend' ? t('传说替补', 'Legendary') : t('非传说替补', 'Non-Legendary') }})</strong>
-              <span class="pc-meta">{{ t('数字为 R2 单卡层数', 'Solo R2 floor') }}</span>
-            </div>
-            <div class="cf-subs-grid">
-              <PokemonSlot
-                v-for="s in activeSubs"
-                :key="`sub-${currentType.type}-${s.id}`"
-                :id="s.id"
-                :name="displayName(s.id, s.nameZh)"
-                :caption="`${trFlavor(s.flavorZh)}+20% · ${s.soloR2}F`"
-                :shiny="!s.isLegend"
-                variant="avatar"
-                size="sm"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 底部默认折叠：高层奖励复利与敌方强度节点 -->
-      <div class="pc-panel cf-collapse-panel">
-        <button
-          type="button"
-          class="cf-collapse-trigger"
-          :aria-expanded="showMilestones"
-          @click="showMilestones = !showMilestones"
-        >
-          <div class="cf-collapse-head-left">
-            <strong class="cf-collapse-title">{{ t('高层奖励复利与敌方强度节点', 'High-Floor Reward Scaling & Enemy Milestones') }}</strong>
-            <span class="pc-meta">{{ tf('{bigFloor} 层起掉落特大糖 · 超过 {overFloor} 层后每 {step} 层增加 {rate}% · 神奇糖满额后，神奇糖奖励层发双倍经验糖', 'Mega XL drops from F{bigFloor} · After F{overFloor}, +{rate}% every {step} floors · Double Exp. Candy on Rare Candy floors after the cap', { bigFloor: rules.bigCandyFromFloor ?? 30, overFloor: rules.overPayFloor ?? 56, step: rules.rewardEvery ?? 5, rate: rules.overPayRatePct ?? 21 }) }}</span>
-          </div>
-          <span class="cf-collapse-state">{{ showMilestones ? t('收起', 'Hide') : t('展开', 'Show') }}</span>
-        </button>
-
-        <div v-if="showMilestones" class="cf-collapse-body">
-          <div class="pc-table-wrap">
-            <table class="pc-table">
-              <thead>
-                <tr>
-                  <th>{{ t('到达层数', 'Floor') }}</th>
-                  <th>{{ t('敌方强度', 'Enemy') }}</th>
-                  <th>{{ t('该层结糖', 'Floor Drop') }}</th>
-                  <th>{{ t('累计特大糖', 'Total Mega XL') }}</th>
-                  <th>{{ t('累计经验（含 XL）', 'Total XP (incl. XL)') }}</th>
-                  <th>{{ t('经验糖卖店价值', 'Candy Sell Value') }}</th>
-                  <th>{{ t('节点说明', 'Milestone') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="m in data.milestones" :key="m.floor" :class="{ 'cf-row-key': m.floor === baselineFloor || m.floor === 80 || m.floor === 100 }">
-                  <td><strong>{{ m.floor }}F</strong></td>
-                  <td class="pc-num">
-                    Lv.{{ m.enemyLv }}
-                    <span v-if="m.enemyRank > 0">· R{{ m.enemyRank }}</span>
-                    <span v-if="m.enemyMult > 1">· ×{{ m.enemyMult }}</span>
-                  </td>
-                  <td class="pc-num">
-                    <span>{{ m.stepCandyId === 'exp-candy-xl' ? 'XL' : t('特大', 'Mega XL') }}×{{ m.stepCandyQty }}</span>
-                    <span v-if="m.stepDoubled" class="cf-x2-pill">×2</span>
-                  </td>
-                  <td class="pc-num"><strong>{{ m.cumBig }}</strong></td>
-                  <td class="pc-num">{{ fmtXp(m.totalXp) }}</td>
-                  <td class="pc-num">{{ fmtGold(m.sellGold) }}</td>
-                  <td>
-                    <span v-if="m.tag" class="pc-badge" :class="m.floor === baselineFloor ? 'pc-badge-purple' : m.stepDoubled ? 'pc-badge-ok' : 'pc-badge-neutral'">
-                      {{ trMilestoneTag(m.tag) }}
-                    </span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <!-- 底部默认折叠：全 18 属性冲层难易排行与特化收益 -->
-      <div class="pc-panel cf-collapse-panel">
-        <button
-          type="button"
-          class="cf-collapse-trigger"
-          :aria-expanded="showTypeRanking"
-          @click="showTypeRanking = !showTypeRanking"
-        >
-          <div class="cf-collapse-head-left">
-            <strong class="cf-collapse-title">{{ t('全 18 属性冲层难易排行', 'All 18 Types Difficulty Ranking') }}</strong>
-          </div>
-          <span class="cf-collapse-state">{{ showTypeRanking ? t('收起', 'Hide') : t('展开', 'Show') }}</span>
-        </button>
-
-        <div v-if="showTypeRanking" class="cf-collapse-body">
-          <div class="pc-table-wrap">
-            <table class="pc-table cf-rank-table">
-              <thead>
-                <tr>
-                  <th>{{ t('顺位', '#') }}</th>
-                  <th>{{ t('今日属性', 'Type') }}</th>
-                  <th>{{ t('含传说顶配', 'With Legend') }}</th>
-                  <th>{{ t('顶配特大糖', 'Legend Mega XL') }}</th>
-                  <th>{{ t('纯非传说', '0-Legend') }}</th>
-                  <th>{{ t('非传说特大糖', '0-Leg Mega XL') }}</th>
-                  <th>{{ t('顶配核心阵容', 'Top Core Roster') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="(tp, idx) in sortedTypesByFloor"
-                  :key="`rk-${tp.type}`"
-                  class="cf-rank-row"
-                  :class="{ active: selectedTypeKey === tp.type }"
-                  @click="selectTypeAndScroll(tp.type)"
-                >
-                  <td class="pc-num">{{ idx + 1 }}</td>
-                  <td>
-                    <span
-                      class="pc-type-pill"
-                      :style="{ backgroundColor: tp.color, color: getTypeTextColor(tp.type) }"
-                    >
-                      {{ typeName(tp.type, tp.typeZh) }}
-                    </span>
-                  </td>
-                  <td class="pc-num"><strong>{{ getLegendTeam(tp).tiers[highTier].avg }}F</strong></td>
-                  <td class="pc-num">
-                    <span class="pc-badge" :class="getLegendTeam(tp).tiers[highTier].big >= 150 ? 'pc-badge-ok' : 'pc-badge-neutral'">
-                      ×{{ getLegendTeam(tp).tiers[highTier].big }}
-                    </span>
-                  </td>
-                  <td class="pc-num">{{ getNonLegendTeam(tp).tiers[highTier].avg }}F</td>
-                  <td class="pc-num">×{{ getNonLegendTeam(tp).tiers[highTier].big }}</td>
-                  <td class="cf-roster-cell">{{ getLegendTeam(tp).ids.map((id, i) => displayName(id, getLegendTeam(tp).namesZh[i])).join(' / ') }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+      </details>
     </template>
   </div>
 </template>
 
 <style scoped>
 .cf-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  container: candy / inline-size;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
-
-/* 4 格 KPI */
-.cf-kpi-grid {
+.cf-goal, .cf-head, .cf-subs-head, .cf-outcome, .cf-controls, .cf-switches, .cf-foot-row,
+.cf-counter-chips, .cf-foes-inline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.cf-goal, .cf-picker { padding: 9px 12px; background: var(--tint); }
+.cf-goal { border-left: 4px solid var(--accent); justify-content: space-between; }
+.cf-goal strong, .cf-head strong, .cf-subs-head strong { font-size: 17px; }
+.cf-goal strong, .cf-outcome strong, .cf-expand-btn, .cf-picker summary { color: var(--accent); }
+#cf-high-detail, .cf-picker summary { scroll-margin-top: 170px; }
+.cf-wrap .cf-mega-help { margin: 4px 0 12px; padding-block: 8px; }
+.cf-picker { border-top: 1px dashed var(--keyline); }
+.cf-picker summary, .cf-expand-btn { font-weight: 650; cursor: pointer; line-height: 1.75; }
+.cf-controls { margin: 12px 0; }
+.cf-controls .pc-seg-btn { height: auto; padding: 6px 10px; white-space: normal; }
+.cf-switch-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; font-size: 13px; color: var(--vp-c-text-2); font-weight: 650; }
+.cf-switch-btn.active { color: var(--accent); }
+.cf-switch-track { display: flex; align-items: center; padding: 3px; width: 30px; background: var(--vp-c-text-2); border-radius: 5px; }
+.cf-switch-thumb { width: 12px; height: 12px; border-radius: 2px; background: var(--pc-surface); }
+.cf-switch-btn.active .cf-switch-track { justify-content: flex-end; background: var(--accent); }
+.cf-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.cf-list .cf-card { padding: 10px 12px 4px; border: 1px solid var(--keyline); background: var(--pc-surface); }
+.cf-list .featured { border-top: 3px solid var(--accent); }
+.cf-head, .cf-foot-row, .cf-subs-head { justify-content: space-between; }
+.cf-head { border-bottom: 1px dashed var(--keyline); padding-bottom: 8px; }
+.cf-head .pc-btn { color: var(--accent); border-color: var(--keyline); min-width: 96px; }
+.cf-outcome { margin: 8px 0 12px; }
+.cf-foot-row, .cf-wrap .pc-meta, .cf-wrap .pc-tag, .cf-type-check-cell { font-size: 13px; color: var(--vp-c-text-2); }
+.cf-foot-row { margin-top: 4px; }
+.cf-expand-btn { min-height: 38px; }
+.cf-type-grid, .cf-type-check-grid, .cf-subs-grid, .cf-tier-strip, .cf-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-}
-
-@media (max-width: 1040px) {
-  .cf-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 540px) {
-  .cf-kpi-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.cf-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.cf-switch-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 10px;
-  border-radius: var(--pc-r-sm);
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg-soft);
-  color: var(--vp-c-text-2);
-  font-size: var(--pc-fs-xs);
-  font-weight: 600;
-  line-height: 1.2;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
-}
-
-.cf-switch-btn:hover {
-  border-color: var(--vp-c-brand-1);
-  color: var(--vp-c-text-1);
-}
-
-.cf-switch-btn.active {
-  border-color: var(--vp-c-brand-1);
-  background: var(--vp-c-brand-soft);
-  color: var(--vp-c-brand-1);
-}
-
-.cf-switch-track {
-  position: relative;
-  width: 28px;
-  height: 16px;
-  border-radius: 999px;
-  background: var(--vp-c-divider);
-  transition: background 0.15s ease;
-  flex-shrink: 0;
-}
-
-.cf-switch-btn.active .cf-switch-track {
-  background: var(--vp-c-brand-1);
-}
-
-.cf-switch-thumb {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-  transition: transform 0.15s ease;
-}
-
-.cf-switch-btn.active .cf-switch-thumb {
-  transform: translateX(12px);
-}
-
-.cf-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.cf-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: var(--pc-r-md);
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
-}
-
-.cf-card.featured {
-  border-left: 3px solid var(--vp-c-brand-1);
-}
-
-.cf-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px 14px;
-}
-
-.cf-head-left {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.cf-tier-tag {
-  font-size: var(--pc-fs-xs);
-  font-weight: 700;
-  color: var(--vp-c-brand-1);
-}
-
-.cf-title {
-  font-size: var(--pc-fs-md);
-  color: var(--vp-c-text-1);
-}
-
-.cf-badges {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 6px;
+  margin: 10px 0;
 }
-
-.cf-foot-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--pc-border);
+.cf-type-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); }
+.cf-type-btn, .cf-type-check-cell { display: flex; align-items: center; gap: 5px; min-height: 40px; padding: 6px; }
+.cf-type-btn, .cf-tier-cell { border-radius: 5px; border: 1px solid var(--keyline); background: var(--pc-surface); }
+.cf-type-btn.active, .cf-tier-cell.active, .cf-type-btn:hover, .cf-tier-cell:hover { border-color: var(--accent); color: var(--accent); }
+.cf-type-btn.active { box-shadow: inset 0 -3px var(--tp-color); }
+.cf-dot { width: 9px; height: 9px; flex: none; box-shadow: inset 0 0 0 1px #0002; }
+.cf-tb-fl { margin-left: auto; font-size: 13px; }
+.cf-type-check-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 178px), 1fr)); }
+.cf-type-check-cell { flex-wrap: wrap; border-bottom: 1px solid var(--keyline); }
+.cf-tc-val { margin-left: auto; }
+.is-ok .cf-tc-val { color: var(--pc-ok); }
+.is-tight .cf-tc-val, .is-short .cf-tc-val { color: var(--pc-warn); }
+.cf-subs-box { margin: 18px 0; padding-top: 12px; border-top: 1px dashed var(--keyline); }
+.cf-subs-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 116px), 1fr)); }
+.cf-subs-grid :deep(.ps-avatar-chip) { min-width: 0; width: 100%; background: var(--vp-c-bg-soft); border-bottom: 2px solid var(--keyline); }
+.cf-wrap :deep(.ps-avatar-cap), .cf-subs-grid :deep(.ps-avatar-name) { font-size: 13px; line-height: 1.45; }
+.cf-counter-chips, .cf-foes-inline { margin-top: 8px; }
+.cf-counter-chips .pc-tag { background: none; border: 0; padding: 0; }
+.cf-foe-chip { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; min-height: 36px; }
+.cf-tier-cell { display: grid; align-content: start; gap: 3px; padding: 8px; }
+.cf-tier-cell.active, .cf-wrap .cf-row-key td, .cf-wrap .cf-rank-row.active td { background: var(--tint); }
+.cf-wrap .pc-kpi-val { font-size: 17px; white-space: normal; }
+.cf-wrap .pc-table-wrap { margin-top: 10px; }
+.cf-x2-pill { color: var(--accent); margin-left: 4px; }
+.cf-rank-row { cursor: pointer; }
+.cf-roster-cell { min-width: 220px; white-space: normal; }
+@container candy (max-width: 660px) {
+  .cf-controls .pc-seg { width: 100%; }
+  .cf-controls .pc-seg-btn { flex: 1 1 0; padding-inline: 4px; }
+  .cf-controls .cf-tiers, .cf-tier-strip, .cf-kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cf-list .cf-card { padding-inline: 8px; }
+  .cf-head strong { flex: 1 1 140px; }
+  .cf-outcome { gap: 2px 10px; }
+  .cf-outcome strong { width: 100%; }
 }
-
-.cf-expand-btn {
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg-soft);
-  color: var(--vp-c-brand-1);
-  border-radius: var(--pc-r-sm);
-  padding: 3px 10px;
-  font-size: var(--pc-fs-xs);
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.cf-expand-btn:hover {
-  border-color: var(--vp-c-brand-1);
-}
-
-/* 18 属性低保校验网格 */
-.cf-type-check-grid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
-}
-
-@media (max-width: 900px) {
-  .cf-type-check-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 480px) {
-  .cf-type-check-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.cf-type-check-cell {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 8px;
-  border-radius: var(--pc-r-sm);
-  border: 1px solid var(--pc-border);
-  font-size: var(--pc-fs-xs);
-}
-
-.cf-type-check-cell.is-ok {
-  background: var(--pc-ok-bg);
-  border-color: transparent;
-}
-
-.cf-type-check-cell.is-tight {
-  background: var(--pc-warn-bg);
-  border-color: transparent;
-}
-
-.cf-type-check-cell.is-short {
-  background: var(--pc-danger-bg);
-  border-color: transparent;
-}
-
-.cf-tc-name {
-  color: var(--vp-c-text-1);
-}
-
-.cf-tc-val {
-  margin-left: auto;
-  font-variant-numeric: tabular-nums;
-  color: var(--vp-c-text-1);
-}
-
-.cf-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-/* 里程碑高亮 */
-.cf-row-key td {
-  background: var(--vp-c-bg-soft);
-}
-
-.cf-x2-pill {
-  display: inline-block;
-  margin-left: 5px;
-  padding: 0 5px;
-  border-radius: var(--pc-r-pill);
-  background: var(--pc-ok-bg);
-  color: var(--pc-ok);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-/* 18 属性快选按钮网 */
-.cf-type-grid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
-  margin-bottom: 14px;
-}
-
-@media (max-width: 960px) {
-  .cf-type-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 480px) {
-  .cf-type-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.cf-type-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 10px;
-  border-radius: var(--pc-r-md);
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
-  cursor: pointer;
-  font-size: var(--pc-fs-sm);
-  color: var(--vp-c-text-1);
-  transition: border-color 0.14s ease, background-color 0.14s ease;
-}
-
-.cf-type-btn:hover {
-  border-color: var(--tp-color, var(--vp-c-brand-1));
-}
-
-.cf-type-btn.active {
-  border-color: var(--vp-c-brand-1);
-  background: var(--vp-c-brand-soft);
-}
-
-.cf-tb-name {
-  font-size: var(--pc-fs-sm);
-}
-
-.cf-tb-fl {
-  margin-left: auto;
-  font-size: var(--pc-fs-xs);
-  color: var(--pc-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.cf-type-btn.active .cf-tb-fl {
-  color: var(--vp-c-brand-1);
-  font-weight: 700;
-}
-
-/* 选中属性详情 */
-.cf-detail-box {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.cf-detail-top {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: var(--pc-r-md);
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
-}
-
-.cf-detail-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-
-.cf-type-pill-lg {
-  font-size: var(--pc-fs-sm);
-  padding: 2px 10px;
-}
-
-.cf-counter-chips {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-}
-
-.cf-foes-inline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.cf-foe-chip {
-  padding: 2px 8px;
-  border-radius: var(--pc-r-pill);
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg-soft);
-  color: var(--vp-c-text-1);
-  font-size: var(--pc-fs-xs);
-  cursor: pointer;
-}
-
-.cf-foe-chip:hover {
-  border-color: var(--vp-c-brand-1);
-  color: var(--vp-c-brand-1);
-}
-
-/* 4 档练度速览条 */
-.cf-tier-strip {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-@media (max-width: 780px) {
-  .cf-tier-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.cf-tier-cell {
-  text-align: left;
-  padding: 8px 10px;
-  border-radius: var(--pc-r-sm);
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg-soft);
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: var(--pc-fs-xs);
-  color: var(--vp-c-text-1);
-}
-
-.cf-tier-cell.active {
-  border-color: var(--vp-c-brand-1);
-  background: var(--vp-c-brand-soft);
-}
-
-.cf-tc-label {
-  color: var(--pc-muted);
-}
-
-.cf-tier-cell.active .cf-tc-label {
-  color: var(--vp-c-brand-1);
-  font-weight: 700;
-}
-
-/* 替补单卡池 */
-.cf-subs-box {
-  padding: 12px 14px;
-  border-radius: var(--pc-r-md);
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.cf-subs-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--pc-fs-sm);
-}
-
-.cf-subs-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* 18 属性排行表 */
-.cf-rank-row {
-  cursor: pointer;
-}
-
-.cf-rank-row:hover td {
-  background: var(--vp-c-bg-soft);
-}
-
-.cf-rank-row.active td {
-  background: var(--vp-c-brand-soft);
-}
-
-.cf-roster-cell {
-  font-size: var(--pc-fs-xs);
-  color: var(--pc-muted);
-  white-space: nowrap;
-}
-
-/* 底部默认折叠面板 */
-.cf-collapse-panel {
-  padding: 0;
-  overflow: hidden;
-}
-
-.cf-collapse-trigger {
-  width: 100%;
-  border: none;
-  background: transparent;
-  padding: 14px 18px;
-  cursor: pointer;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px 14px;
-  text-align: left;
-  transition: background-color 0.14s ease;
-}
-
-.cf-collapse-trigger:hover {
-  background: var(--vp-c-bg);
-}
-
-.cf-collapse-head-left {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 12px;
-}
-
-.cf-collapse-title {
-  font-size: var(--pc-fs-md);
-  color: var(--vp-c-text-1);
-}
-
-.cf-collapse-state {
-  padding: 2px 10px;
-  border-radius: var(--pc-r-sm);
-  border: 1px solid var(--pc-border);
-  background: var(--vp-c-bg);
-  color: var(--vp-c-brand-1);
-  font-size: var(--pc-fs-xs);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.cf-collapse-body {
-  padding: 0 18px 16px;
+@container candy (max-width: 420px) {
+  .cf-kpi-grid { grid-template-columns: 1fr; }
+  .cf-foot-row { gap: 0 6px; }
+  .cf-switches { gap: 0 12px; }
 }
 </style>
