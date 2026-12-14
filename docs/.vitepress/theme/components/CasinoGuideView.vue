@@ -2,6 +2,9 @@
 import { computed, nextTick, ref } from 'vue';
 import { withBase } from 'vitepress';
 import casinoData from '../../data/casino.json';
+import { mechanics } from '../../data/mega-guide.json';
+
+const pusher = (mechanics as { coinPusher?: { cost: number; skyEvery: number; eligibleThreshold: number } }).coinPusher;
 import { casinoTab } from '../utils/pageContext';
 import { useLocale } from '../utils/i18n';
 import PokemonSlot from './PokemonSlot.vue';
@@ -426,16 +429,16 @@ const goldenRules = computed(() => [
         <h2 class="pc-section-title">{{ t('卡洛斯推币机', 'Kalos coin pusher') }}</h2>
         <div class="pusher">
           <PokemonSlot :id="70651" :sub-text="t('胡地进化石 · 普通 / 异色', 'Alakazite · Normal / Shiny')" variant="inline" />
-          <strong>{{ t('通关卡洛斯联盟后解锁，每次 10 币。', 'Unlocks after the Kalos League. Each drop costs 10 Coins.') }}</strong>
-          <a :href="withBase(localePath('/reference/mega?tab=raids'))">{{ t('查看超级进化资料', 'Mega Evolution reference') }}</a>
+          <strong>{{ tf('通关卡洛斯联盟后解锁，每枚 {cost} 代币。', 'Unlocks after the Kalos League. Each drop costs {cost} Coins.', { cost: pusher?.cost ?? 10 }) }}</strong>
+          <a :href="withBase(localePath('/reference/mega?tab=raids#sec-coin-pusher'))">{{ t('查看超级进化资料', 'Mega Evolution reference') }}</a>
         </div>
         <details class="pc-details">
           <summary>{{ t('查看胡地进化石出盘和落槽规则', 'Alakazite spawn and payout rules') }}</summary>
           <ul>
-            <li>{{ t('普通和异色尚未集齐，且盘面和待落队列都没有进化石时，第 2,000 次合资格投币必定在中央展示位排入 1 颗胡地进化石。', 'If you are missing either color and no stone is on the tray or in the queue, the 2,000th eligible drop adds an Alakazite to the center display.') }}</li>
-            <li>{{ t('每 100 枚优先触发普通天降，这次投币不计入保底。', 'Every 100th coin triggers a regular sky drop instead and does not advance the counter.') }}</li>
+            <li>{{ tf('第 {n} 枚有效币让胡地进化石进入中央展示位，计数归零。出盘不代表获奖。', 'Eligible drop {n} queues Alakazite at center and resets the counter. This is not a payout.', { n: (pusher?.eligibleThreshold ?? 3300).toLocaleString('en-US') }) }}</li>
+            <li>{{ tf('每 {n} 枚优先触发普通天降，该枚不计数。盘面、空中或队列已有石头，或正在发奖时，也不计数。', 'Every {n}th drop triggers a regular sky prize first and does not count. Counting also pauses while a stone is on the tray, airborne, queued or being awarded.', { n: pusher?.skyEvery ?? 100 }) }}</li>
             <li>{{ t('推入有效奖槽才发放。两色都缺时，普通占 90%，异色占 10%。已有一色时，必得另一色。', 'Only a prize slot awards the stone. If both colors are missing, the odds are 90% normal and 10% shiny. If you have one color, you get the other.') }}</li>
-            <li>{{ t('落入侧边损失格会回传，冷却 1,400 ms 后重新累计。', 'A side loss returns the stone. The counter restarts after a 1,400 ms cooldown.') }}</li>
+            <li>{{ t('使用中的石头也算持有。两色齐全后停止计数。推币机与兑换、弹珠机分别计数。', 'Stones in use count as owned. Counting stops once you own both colors. Redemptions and Pachinko do not advance this counter.') }}</li>
           </ul>
         </details>
       </section>

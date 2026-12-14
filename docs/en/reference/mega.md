@@ -1,6 +1,6 @@
 ---
 aside: false
-description: "Complete PokeCatch Online v0.6.21 Mega Evolution reference: all 50 Mega & Primal forms (Uncommon/Rare/Supreme), 84 Mega Stone slots with hints, chapter & Tuesday Legendary Mega Raids, 9-type Supreme Gems, and 14-mode eligibility."
+description: "PokeCatch Online v0.6.24 Mega Evolution: 50 forms, 42 stones with 84 color slots, separate chapter raid pity counters, eight-week Legendary Raid predictions, rank gems and team limits."
 ---
 
 # Mega Evolution

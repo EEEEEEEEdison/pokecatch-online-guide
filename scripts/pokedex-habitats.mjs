@@ -60,7 +60,8 @@ function routeVariants(key, daily, habitat) {
       : spot.zones.length > 1 ? [['丑丑鱼每日轮换至此处时', 'When the daily Feebas spot is here']] : [];
     // A singleton schedule selects this route on any build date. The engine
     // applies the correct cloak for the terrain when adding the honey pool.
-    variants.push({ spots: [{ ...spot, zones: [zone], rare: undefined }], gifts: {}, conditions });
+    variants.push({ spots: [{ ...spot, zones: [zone], rare: undefined }], gifts: {}, conditions,
+      sourceKind: spot.honey ? 'honey' : 'feebas' });
   }
   for (const k of Object.keys(habitat || {})) {
     if (!k.startsWith('quest:')) continue;
@@ -68,21 +69,79 @@ function routeVariants(key, daily, habitat) {
     const name = quests[quest];
     if (!name) throw new Error('Unknown Pokédex quest: ' + quest);
     const label = ['完成' + name[0] + '任务后', 'After the ' + name[1] + ' quest'];
-    variants.push({ spots: [], gifts: { [quest]: true }, conditions: [label] });
+    variants.push({ spots: [], gifts: { [quest]: true }, conditions: [label], questKey: quest });
   }
   return variants;
 }
 
-function routeAxes(g, node, habitat, safari) {
+// Pass the collected wild rows, not a family tree: each appliance has its own
+// flag, while wild evolutions can inherit a quest without being listed in it.
+export function buildHabitatQuests(g, rows) {
+  const byKey = {};
+  for (const { id, encounterWindows } of rows) {
+    for (const { questKey } of encounterWindows) {
+      if (!questKey) continue;
+      const quest = byKey[questKey] ??= { questKey, relatedIds: [], questSteps: [] };
+      if (!quest.relatedIds.includes(id)) quest.relatedIds.push(id);
+    }
+  }
+  for (const [ci, chapter] of g.STORY.CHAPTERS.entries()) {
+    for (const step of chapter.steps) {
+      const place = { chapter: ci + 1, location: step.name };
+      const find = step.questFind;
+      if (find && byKey[find.until]) {
+        byKey[find.until].questSteps.push({ ...place, kind: 'questFind', item: find.item,
+          rate: find.p, unit: 'route', upTo: find.upTo });
+      }
+      for (const [key, loot] of Object.entries(step.loot || {})) {
+        if (!byKey[key] || !key.startsWith('egg:')) continue;
+        byKey[key].questSteps.push({ ...place, kind: 'egg', id: Number(key.slice(4)),
+          badge: loot.badge, skies: [...loot.skies], sure: loot.sure });
+      }
+      if (step.kind !== 'static' || !byKey[step.once]) continue;
+      const event = { ...place, kind: 'static', id: step.id };
+      for (const key of ['day', 'night', 'skies', 'caught', 'needs', 'needN', 'chance']) {
+        if (key in step) event[key] = Array.isArray(step[key]) ? [...step[key]] : step[key];
+      }
+      byKey[step.once].questSteps.push(event);
+    }
+  }
+  for (const quest of Object.values(byKey)) {
+    quest.relatedIds.sort((a, b) => a - b);
+    if (!quest.questSteps.length) throw new Error('Missing first encounter: ' + quest.questKey);
+  }
+  return byKey;
+}
+
+export function routeAxes(g, node, habitat, safari) {
   const climate = g.DAYTIME.indoorNode(node) ? null : g.WEATHER.climateOf(node);
   const seasons = g.DAYTIME.SEASONS.map(s => s.key);
   const skies = ['clear', ...Object.keys(climate || {}).filter(k => climate[k] > 0)];
   return [
     { key: 'rotation', values: safari ? safari.types : [null], required: Boolean(safari) },
     { key: 'season', values: seasons.some(k => habitat?.[k]) ? seasons : [seasons[0]] },
-    { key: 'phase', values: !habitat || habitat.morning ? ['morning', 'day', 'night'] : ['day', 'night'] },
+    { key: 'phase', values: safari || !habitat || habitat.morning ? ['morning', 'day', 'night'] : ['day', 'night'] },
     { key: 'weather', values: skies, nightValues: skies.filter(k => !g.CONFIG.WEATHER.TYPES[k]?.daylight) }
   ];
+}
+
+// The text can omit an unrestricted sky; a machine-readable window must not
+// imply a Cartesian product that includes e.g. sun at night.
+function encounterWindows(window, axes, details) {
+  const { rotation = [], season, phase, weather } = Object.fromEntries(window);
+  const [, , time, sky] = axes;
+  const phases = phase || time.values;
+  const daytime = phases.filter(p => p !== 'night');
+  if (!time.values.includes('morning') && daytime.includes('day')) daytime.unshift('morning');
+  const common = { ...details, rotation, ...(season && { season }) };
+  const skies = weather || sky.values;
+  const night = skies.filter(key => sky.nightValues.includes(key));
+  if (!phases.includes('night')) return [{ ...common, phase: daytime, weather: skies }];
+  if (night.length === skies.length) return [{ ...common, phase: [...daytime, 'night'], weather: skies }];
+  const result = [];
+  if (daytime.length) result.push({ ...common, phase: daytime, weather: skies });
+  if (night.length) result.push({ ...common, phase: ['night'], weather: night });
+  return result;
 }
 
 // The explicit zonePool phase/weather override skips seasonal logic. Use the
@@ -104,7 +163,7 @@ export function createWildDirectory(g, types) {
     const baseline = new Set();
     const result = [];
     try {
-      for (const { spots, gifts, conditions } of routeVariants(key, daily, habitat)) {
+      for (const { spots, gifts, conditions, questKey, sourceKind } of routeVariants(key, daily, habitat)) {
         CONFIG.DAILY_SPOTS = spots;
         const hits = new Map(); // Group by exact ID and encounter method.
         const state = { ...Game.S, adv: { ...Game.S.adv, gifts } };
@@ -143,7 +202,11 @@ export function createWildDirectory(g, types) {
         });
         for (const { id, rows, evolved } of hits.values()) {
           const qualifiers = [...conditions];
-          if (node.tide) qualifiers.push(labels[node.tide]);
+          const requires = questKey ? ['quest:' + questKey] : [];
+          if (node.tide) {
+            qualifiers.push(labels[node.tide]);
+            requires.push('tide:' + node.tide);
+          }
           if (node.veil?.ids?.includes(id) || node.veil?.types?.some(type => Game.DEX[id].types.includes(type))) {
             const requirement = {
               'silph-scope': ['取得西尔佛检视镜后', 'With the Silph Scope'],
@@ -151,13 +214,19 @@ export function createWildDirectory(g, types) {
             }[node.veil.after];
             if (!requirement) throw new Error('Unknown capture requirement: ' + node.veil.after);
             qualifiers.push(requirement);
+            requires.push(node.veil.after);
           }
           if (evolved) qualifiers.push(['野生进化型', 'Wild evolved form']);
           if (id === 666) qualifiers.push(['花纹受世界分区限制', 'Pattern depends on world region']);
           for (const window of groupWindows(rows, axes)) {
             const parts = [...qualifiers, ...window.map(([key, values]) => describe(key, values, axes.find(a => a.key === key).values, types))];
+            const windows = encounterWindows(window, axes, {
+              chapter: ci + 1, location: node.name, sourceKind: sourceKind || (safari ? 'safari' : 'wild'),
+              method: evolved ? 'evolved' : 'direct', requires, ...(questKey && { questKey })
+            });
             for (const form of id === 666 ? patterns : [id]) {
-              result.push({ id: form, zh: parts.map(p => p[0]).join('，'), en: parts.map(p => p[1]).join(', ') });
+              result.push({ id: form, zh: parts.map(p => p[0]).join('，'), en: parts.map(p => p[1]).join(', '),
+                encounterWindows: windows });
             }
           }
         }
