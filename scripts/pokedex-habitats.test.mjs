@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { buildHabitatQuests, createWildDirectory, groupWindows } from './pokedex-habitats.mjs';
+import { buildHabitatQuests, createWildDirectory, groupWindows, staticEncounterWindows } from './pokedex-habitats.mjs';
+import { encounterPlace, matchesEncounter } from './encounter-location.mjs';
 
 const load = name => JSON.parse(readFileSync(new URL('../docs/.vitepress/data/' + name + '.json', import.meta.url), 'utf8'));
 const dex = load('pokedex-full');
@@ -114,10 +115,47 @@ function routeNode(g, ci, step) {
   return { ...step, ch: ci, lv: step.lv || g.STORY.routeBand(ci, routes.indexOf(step), routes.length) };
 }
 
-function matchesWindow(w, rotation, phase, weather, gifts) {
-  return (!w.rotation.length || w.rotation.includes(rotation)) && w.phase.includes(phase) &&
-    w.weather.includes(weather) && w.requires.every(key => key.startsWith('quest:') && gifts[key.slice(6)]);
-}
+test('Frost Rotom needs a local night blizzard and switches sources after the quest', {skip: !existsSync(engine)}, async () => {
+  const { createEngine } = await import(engine.href);
+  const { g } = await createEngine({ autoUpdate: false });
+  g.Game.load();
+  const ci = 55;
+  const { steps } = g.STORY.CHAPTERS[ci];
+  const step = steps.find(s => s.once === 'rotom-frost');
+  const route = steps.find(s => s.kind === 'route' && s.name === step.name);
+  const lake = steps.find(s => s.kind === 'route' && g.I18N.en[s.name] === 'Lake Acuity');
+  const rows = createWildDirectory(g, load('meta').types)(routeNode(g, ci, route), ci);
+  const frost = rows.filter(row => row.id === 47903);
+  const [wild] = frost.flatMap(row => row.encounterWindows);
+  const [first] = staticEncounterWindows(g, step, ci);
+  assert.deepEqual(buildHabitatQuests(g, frost)['rotom-frost'].questSteps.at(-1).encounterWindows, [first]);
+  assert.deepEqual([first.region, first.chapter, first.location, first.locationKey],
+    ['sinnoh', 56, 'Route 217', 'sinnoh-route-217']);
+  assert.deepEqual([first.sourceKind, first.questStage, first.chance, first.caught], ['static', 'before', 0.25, [479]]);
+  assert.deepEqual([wild.sourceKind, wild.questStage, wild.locationKey], ['wild', 'after', first.locationKey]);
+  assert.ok(!('chance' in wild));
+  assert.equal(frost.length, 1);
+  assert.equal(frost[0].zh, '完成结冰洛托姆任务后，夜晚，暴风雪');
+  assert.equal(frost[0].en, 'After the Frost Rotom quest, Night, Blizzard');
+  const local = { ...encounterPlace(g, route, ci), phase: 'night', weather: 'blizzard',
+    unlocked: true, gifts: {}, caught: [479] };
+  const sources = (...observations) => [first, wild].filter(w => observations.some(o => matchesEncounter(w, o)));
+  const done = { ...local, gifts: { 'rotom-frost': true } };
+  assert.deepEqual(sources(local), [first]);
+  assert.deepEqual(sources(done), [wild]);
+  assert.deepEqual(sources({ ...local, caught: [] }), []);
+  assert.deepEqual(sources({ ...local, gifts: { 'rotom-fan': true } }), [first]);
+  for (const sample of [local, done]) {
+    assert.deepEqual(sources({ ...sample, weather: 'snow' }, { ...sample, ...encounterPlace(g, lake, ci) }), []);
+    for (const change of [{ phase: 'day' }, { region: 'kalos' }, { chapter: 55 }, { locationKey: lake.scene }, { unlocked: false }]) {
+      assert.deepEqual(sources({ ...sample, ...change }), []);
+    }
+    for (const key of ['location', 'locationKey', 'weather', 'phase', 'gifts', 'unlocked']) {
+      const w = sample === local ? first : wild;
+      assert.equal(matchesEncounter(w, { ...sample, [key]: undefined }), null, key);
+    }
+  }
+});
 
 test('Safari windows reproduce each active engine encounter before and after individual quests', {skip: !existsSync(engine)}, async () => {
   const { createEngine } = await import(engine.href);
@@ -128,6 +166,8 @@ test('Safari windows reproduce each active engine encounter before and after ind
   const ci = 101;
   const step = g.STORY.CHAPTERS[ci].steps.find(s => s.kind === 'route' && s.name === safari.zone);
   const node = routeNode(g, ci, step);
+  const site = { ...encounterPlace(g, node, ci), unlocked: true };
+  const matchesWindow = (w, rotation, phase, weather, gifts) => matchesEncounter(w, { ...site, rotation, phase, weather, gifts });
   const rows = createWildDirectory(g, load('meta').types)(node, ci);
   const index = new Map();
   for (const row of rows) {
@@ -213,6 +253,7 @@ test('quest flags keep the first encounter separate from each post-quest route a
         const keys = Object.keys(habitat || {}).filter(key => key.startsWith('quest:'));
         if (!keys.length) continue;
         const local = wild(node, ci);
+        const site = { ...encounterPlace(g, node, ci), unlocked: true };
         rows.push(...local);
         if (Adventure.isSafari(node)) continue; // All rotations are compared above.
         const climate = DAYTIME.indoorNode(node) ? {} : g.WEATHER.climateOf(node) || {};
@@ -230,7 +271,7 @@ test('quest flags keep the first encounter separate from each post-quest route a
                   const live = Adventure.zonePool(scene, ci, true, null, true)
                     .filter(e => ids.includes(e.id) && e.on && e.pct > 0).map(e => e.id);
                   const shown = local.filter(row => ids.includes(row.id) && row.encounterWindows.some(w =>
-                    matchesWindow(w, null, phase, weather, gifts))).map(row => row.id);
+                    matchesEncounter(w, { ...site, phase, weather, gifts }))).map(row => row.id);
                   assert.deepEqual(shown.sort(), live.sort(), [ci + 1, quest, phase, weather].join('/'));
                   if (!gifts[quest]) assert.equal(live.length, 0, quest);
                 }

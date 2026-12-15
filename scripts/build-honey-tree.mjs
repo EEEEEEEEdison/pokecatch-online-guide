@@ -1,3 +1,5 @@
+import { allowedWeather, encounterPlace, matchesEncounter } from './encounter-location.mjs';
+
 const DAY = 86_400_000;
 
 function weightedPool(base, extra = {}) {
@@ -9,15 +11,7 @@ function weightedPool(base, extra = {}) {
     .sort((a, b) => b.weight - a.weight);
 }
 
-function allowedWeather(g, node) {
-  // climateOf falls back to the current chapter unless the node supplies ch.
-  const climate = g.DAYTIME.indoorNode(node) ? null : g.WEATHER.climateOf(node);
-  const day = ['clear', ...Object.keys(climate || {}).filter(k => climate[k] > 0)];
-  const night = day.filter(k => !g.CONFIG.WEATHER.TYPES[k]?.daylight);
-  return { morning: day, day, night };
-}
-
-function encounterExamples(g, spot, routes, locations, pools, preview) {
+function encounterExamples(g, spot, routes, locations, pools, preview, firstDay, days) {
   const { CONFIG, Game, DAYTIME, Adventure } = g;
   const daily = CONFIG.DAILY_SPOTS;
   const phase = DAYTIME.forced;
@@ -32,10 +26,20 @@ function encounterExamples(g, spot, routes, locations, pools, preview) {
         if (preview.seasons.some(key => habitat?.[key])) {
           throw new Error(`Honey Tree needs seasonal examples: ${node.name}`);
         }
-        CONFIG.DAILY_SPOTS = [{ ...spot, zones: [node.name], rare: undefined }];
+        // A preview needs an actual visit in the published schedule, not just
+        // membership in spot.zones. Weather is hypothetical, never a forecast.
+        const offset = days.indexOf(index);
+        if (offset < 0) throw new Error(`No scheduled Honey Tree: ${node.name}`);
+        const day = firstDay + offset;
+        const visit = { day, zone: Adventure.spotOn(spot, day), sourceKind: 'honey' };
+        const place = encounterPlace(g, node, node.ch);
+        const window = { ...place, sourceKind: 'honey', dailyZone: node.name,
+          phase: [preview.phase], weather: loc.allowedWeather[preview.phase] };
+        CONFIG.DAILY_SPOTS = [{ ...spot, zones: [visit.zone], rare: undefined }];
         const examples = {};
         for (const [mode, sky] of Object.entries(preview.weather)) {
-          if (!loc.allowedWeather[preview.phase].includes(sky)) continue;
+          const local = { ...place, day, spot: visit, unlocked: true, phase: preview.phase, weather: sky };
+          if (!matchesEncounter(window, local)) continue;
           const scene = { ...node, weather: sky === 'clear' ? null : sky };
           // Include wild evolutions and ordinary encounters of the same form.
           const rows = Adventure.zonePool(scene, node.ch, false, null, true, preview.boosts);
@@ -46,6 +50,7 @@ function encounterExamples(g, spot, routes, locations, pools, preview) {
             return [id, entry.pct * 100];
           }));
         }
+        if (!examples.base) throw new Error(`Missing regular Honey Tree preview: ${node.name}`);
         return examples;
       });
     } finally {
@@ -91,6 +96,6 @@ export function buildHoneyTree(g, year = new Date().getUTCFullYear()) {
     weather: { base: 'clear', sun: 'sun' }, boosts: false
   };
   // Same location indices as days; both poolShare and encounter values are percentages.
-  const encounterPctByLocation = encounterExamples(g, spot, routes, locations, pools, preview);
+  const encounterPctByLocation = encounterExamples(g, spot, routes, locations, pools, preview, firstDay, days);
   return { firstDay, days, locations, pool, share: spot.share, pools, preview, encounterPctByLocation };
 }

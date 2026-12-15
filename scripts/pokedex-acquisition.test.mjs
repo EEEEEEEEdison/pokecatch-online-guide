@@ -17,8 +17,8 @@ const get = id => dex.get(id);
 const edge = id => get(id).evoFrom.itemSource;
 const legend = id => get(id).legendInfo;
 
-test('0.6.24：重复生成不改变结果、顺序或其他渠道', () => {
-  assert.equal(g.CONFIG.VERSION, '0.6.24');
+test('0.6.245：重复生成不改变结果、顺序或其他渠道', () => {
+  assert.equal(g.CONFIG.VERSION, '0.6.245');
   assert.equal(list.length, 908);
   assert.deepEqual(list.map(p => p.id), original.map(p => p.id));
   for (const p of original) {

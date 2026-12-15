@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { nextVisits, parisDay } from '../docs/.vitepress/theme/utils/honeyTree.ts';
 import { buildHoneyTree } from './build-honey-tree.mjs';
+import { encounterPlace, matchesEncounter } from './encounter-location.mjs';
+import { createWildDirectory } from './pokedex-habitats.mjs';
 
 const data = JSON.parse(readFileSync(new URL('../docs/.vitepress/data/honey-tree.json', import.meta.url)));
 const engine = new URL('../../sim/core/engine.mjs', import.meta.url);
@@ -14,6 +16,15 @@ test('Paris midnight falls at different UTC hours in winter and summer', () => {
     const day = Math.floor(stamp / DAY) + 1;
     assert.equal(parisDay(new Date(stamp - 1)), day - 1);
     assert.equal(parisDay(new Date(stamp)), day);
+  }
+});
+
+test('Paris clock changes leave the rotation on the same calendar day', () => {
+  for (const date of ['2026-03-29', '2026-10-25']) {
+    const day = Date.parse(date) / DAY;
+    for (const stamp of ['00:59:59', '01:00:00']) {
+      assert.equal(parisDay(new Date(`${date}T${stamp}Z`)), day);
+    }
   }
 });
 
@@ -115,6 +126,40 @@ test('Honey Tree shares use the full active weights, not the local encounter den
   ]);
 });
 
+test('only the unlocked, scheduled stop with local daylight sun qualifies for Sunshine Form', offline, async () => {
+  const g = await loadGame();
+  const spot = g.CONFIG.DAILY_SPOTS.find(s => s.honey);
+  const { firstDay, days, locations } = buildHoneyTree(g, year);
+  const wild = createWildDirectory(g, JSON.parse(readFileSync(new URL('../docs/.vitepress/data/meta.json', import.meta.url))).types);
+  const stops = locations.map((loc, i) => {
+    const ci = loc.chapter - 1;
+    const step = g.STORY.CHAPTERS[ci].steps.find(s => s.wild && g.I18N.en[s.name] === loc.en);
+    const windows = wild({ ...step, ch: ci }, ci).filter(row => row.id === 42101).flatMap(row => row.encounterWindows);
+    const day = firstDay + days.indexOf(i);
+    const visit = { day, zone: g.Adventure.spotOn(spot, day), sourceKind: 'honey' };
+    const local = { ...encounterPlace(g, step, ci), day, spot: visit, phase: 'day', weather: 'sun', unlocked: true };
+    assert.equal(visit.zone, step.name);
+    assert.equal(windows.length, loc.allowedWeather.day.includes('sun') ? 1 : 0, loc.en);
+    return { local, windows };
+  });
+  const all = stops.flatMap(s => s.windows);
+  assert.equal(all.length, 13);
+  assert.ok(all.every(w => w.sourceKind === 'honey' && w.dailyZone === w.location));
+  const { local, windows: [window] } = stops[0];
+  const other = stops.find(s => s.local.chapter === local.chapter && s.local.location !== local.location).local;
+  const here = { ...local, weather: 'clear' };
+  const elsewhere = { ...other, day: local.day, spot: local.spot };
+  assert.ok(!all.some(w => matchesEncounter(w, here) || matchesEncounter(w, elsewhere)));
+  for (const phase of ['morning', 'day']) assert.equal(matchesEncounter(window, { ...local, phase }), true);
+  for (const change of [{ phase: 'night' }, { unlocked: false }, { day: local.day + 1 },
+    { spot: { ...local.spot, zone: other.location } }, { spot: { ...local.spot, sourceKind: 'feebas' } }]) {
+    assert.equal(matchesEncounter(window, { ...local, ...change }), false);
+  }
+  for (const key of ['weather', 'phase', 'spot', 'day', 'unlocked']) {
+    assert.equal(matchesEncounter(window, { ...local, [key]: undefined }), null);
+  }
+});
+
 test('Sunshine Cherrim matches both Pokédex languages and excludes Route 215 and night', offline, async () => {
   const g = await loadGame();
   const { locations, encounterPctByLocation: odds } = buildHoneyTree(g, year);
@@ -172,6 +217,11 @@ test('unboosted day examples match active zonePool entries in every season and c
           if (weather) ids.push(42101);
           const expected = Object.fromEntries(ids.map(id => [id, active.find(p => p.on && p.id === id).pct * 100]));
           assert.deepEqual(odds[i][mode], expected, `${loc.en} ${key} ${mode}`);
+          const total = active.filter(p => p.on).reduce((n, p) => n + p.w, 0);
+          for (const id of ids) {
+            const weight = active.find(p => p.on && p.id === id).w;
+            assert.ok(Math.abs(odds[i][mode][id] - weight * 100 / total) < 1e-10, `${loc.en} ${mode} #${id}`);
+          }
         }
       }
     }

@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createEngine } from '../../sim/core/engine.mjs';
 import { buildMegaGuide } from './build-mega-guide.mjs';
-import { buildMegaRules, extractCoinPusher, advanceCoinPusher, chapterDry, stoneColor } from './mega-rules.mjs';
+import { buildMegaRules, readMegaApp, extractCoinPusher, extractSpotPity, extractNormalCapture,
+  advanceCoinPusher, chapterDry, stoneColor } from './mega-rules.mjs';
 
+const app = readMegaApp();
 const { g } = await createEngine({ autoUpdate: false });
 g.Game.load();
-const app = readFileSync(new URL('../../cache/app.js', import.meta.url), 'utf8');
 const rules = buildMegaRules(g, { appSrc: app });
 const sources = key => rules.sourcesByKey[key];
 const plain = obj => JSON.parse(JSON.stringify(obj));
@@ -27,7 +28,54 @@ test('胡地石：普通天降优先，只有有效投币达到阈值才入盘',
   }
 });
 
+test('定点递增和精英 I 投球分支缺失、重复或改变时停止提取', () => {
+  const changed = app.replace('{FROM:30,STEP:.005}', '{FROM:30,STEP:.01}');
+  assert.throws(() => extractSpotPity(changed, g.Mega), /spot pity/);
+  assert.throws(() => extractSpotPity(app + app, g.Mega), /spot pity/);
+  assert.throws(() => extractNormalCapture(app.replaceAll('.stats.throws++', '.stats.throws+=2'), g.CONFIG), /Elite capture/);
+  assert.throws(() => extractNormalCapture(app, { ...g.CONFIG, MEGA_RAID: { REWARDS: { 1: 'gem' } } }), /Elite capture/);
+});
+
+function verifyCurve(curve, field, after, step, cap, mean, points) {
+  const { rows } = curve;
+  assert.deepEqual([curve.after, curve.step, curve.guarantee, rows.length], [after, step, cap, cap]);
+  const expected = field === 'check' ? curve.expectedChecks : curve.expectedWins;
+  assert.equal(expected.toFixed(2), mean);
+  for (const [n, rate] of points) assert.ok(Math.abs(rows[n - 1].rate - rate) < 1e-12, `${field} ${n}`);
+  let cumulative = 0, weighted = 0;
+  for (const [i, row] of rows.entries()) {
+    const probability = (1 - cumulative) * row.rate;
+    weighted += probability * (i + 1);
+    cumulative += probability;
+    assert.equal(row[field], i + 1);
+    assert.ok(Math.abs(row.cumulative - cumulative) < 1e-12);
+    assert.equal(row.cumulative === 1, i + 1 === cap);
+    assert.equal(row.rate === 1, i + 1 === cap);
+  }
+  assert.ok(Math.abs(weighted - expected) < 1e-10);
+}
+
+test('六颗定点石按石计数，共用逐次概率表', () => {
+  const { rows, ...pity } = rules.spotPity;
+  verifyCurve(rules.spotPity, 'check', 30, .005, 228, '37.60',
+    [[30,.01],[31,.015],[32,.02],[226,.99],[227,.995],[228,1]]);
+  assert.equal(rows[0].rate, .01);
+  for (const [key, chapter, team, when] of [
+    ['gengarite',5,[94],null], ['ampharosite',20,[181],null], ['medichamite',39,[308],'fog'],
+    ['cameruptite',35,[323],'sun'], ['banettite',39,[354],'night'], ['galladite',52,[475,282],null]
+  ]) {
+    const spot = sources(key).find(s => s.channel === 'spot');
+    assert.deepEqual(spot.locations.map(l => l.chapter), [chapter]);
+    assert.deepEqual(spot.team, team);
+    assert.deepEqual(spot.conditions, { afterLeague: 'kalos', when });
+    assert.deepEqual([spot.rate, spot.gap, spot.rollUnit, spot.blocksPending], [.01, 15, 'discoveryCheck', true]);
+    assert.deepEqual([spot.counterKey, spot.resetOn, spot.pity], [key, 'spawn', pity]);
+    assert.deepEqual(spot.migration, { missingOnly: true, from: 'q', to: 'qd', zeroIfOwned: true, pendingTo: 'wait' });
+  }
+});
+
 test('九场天气团战与引擎逐胜对照，旧档分色只继承一次', () => {
+  assert.equal(rules.chapterRaids.filter(r => r.pity).length, 9);
   for (const raid of rules.chapterRaids) {
     const { key, pity } = raid;
     if (key === 'lucarionite') {
@@ -38,25 +86,29 @@ test('九场天气团战与引擎逐胜对照，旧档分色只继承一次', ()
       assert.deepEqual(sources(key).map(s => s.color), ['normal', 'shiny']);
       continue;
     }
-    for (const [color, field, cap, ev] of [['normal', 'n', 79, 22.90], ['shiny', 's', 15, 7.65]]) {
-      const curve = pity[color];
-      assert.equal(curve.guarantee, cap);
-      assert.equal(+curve.expectedWins.toFixed(2), ev);
-      assert.equal(curve.rows.length, cap);
-      for (const { win, rate, cumulative } of curve.rows) {
+    verifyCurve(pity.normal, 'win', 30, .01, 127, '23.91', [[30,.03],[31,.04],[32,.05],[79,.52],[126,.99],[127,1]]);
+    verifyCurve(pity.shiny, 'win', 5, .01, 102, '13.15', [[5,.03],[6,.04],[7,.05],[15,.13],[101,.99],[102,1]]);
+    for (const [color, field] of [['normal', 'n'], ['shiny', 's']]) {
+      for (const { win, rate } of pity[color].rows) {
         g.Game.S.mega = { g: {}, s: {}, r: {}, dry: { [key]: { n: 0, s: 0, [field]: win - 1 } } };
         assert.equal(rate, g.MegaChapters.gemChance(key, color === 'shiny'));
-        assert.equal(cumulative === 1, win === cap);
       }
     }
-    for (const [r, n, s] of [[30, .05, .03], [50, .45, .13], [78, 1, .33]]) {
+    for (const [r, n, s] of [[0,.03,.03], [9,.03,.03], [10,.03,.03], [30,.04,.03], [50,.24,.04], [1200,1,1]]) {
       g.Game.S.mega = { g: {}, s: {}, r: { [key]: r } };
       const dry = chapterDry(raid, r);
       for (const [shiny, value] of [[false, n], [true, s]]) {
         assert.ok(Math.abs(g.MegaChapters.gemChance(key, shiny) - value) < 1e-10);
       }
       assert.deepEqual(plain(g.Game.S.mega.dry[key]), dry);
+      assert.deepEqual(dry, { n: r, s: Math.floor(r / 10) });
       assert.deepEqual(chapterDry(raid, 99, dry), dry);
+    }
+    for (const dry of [{ n: 0, s: 5 }, { n: 30, s: 0 }]) {
+      g.Game.S.mega = { g: {}, s: {}, r: { [key]: 1200 }, dry: { [key]: { ...dry } } };
+      for (const shiny of [false, true]) assert.equal(g.MegaChapters.gemChance(key, shiny), (shiny ? dry.s : dry.n) ? .04 : .03);
+      assert.deepEqual(g.Game.S.mega.dry[key], dry);
+      assert.equal(chapterDry(raid, 1200, dry), dry);
     }
   }
 });
@@ -123,6 +175,25 @@ test('仅内存生成：42 石、84 色槽、50 形态、7 组同图、8 周传�
   assert.deepEqual(plain(data.legendRaids.map(r => r.foeId)), plain(g.MegaRaid.BOSSES));
   assert.equal(data.legendRaids[2].previewDate, '2026-12-15');
   assert.deepEqual(Object.values(data.mechanics.legendRewards), ['capture','gem','frame','gem','gem']);
+  assert.deepEqual(data.mechanics.normalCapture, { tier: 1, ballsPerWin: 1, rate: .01, retryTier: 1 });
+  assert.match(data.mechanics.normalCaptureZh, /精英 I 可投 1 球.*1%.*再胜精英 I.*成功捕获.*解锁精英 II/);
+  assert.match(data.mechanics.normalCaptureEn, /Elite I win.*1 throw.*1%.*Elite I again.*successful catch.*Elite II/);
+  assert.match(data.mechanics.migrationZh, /10%.*向下取整.*使用中.*原色/);
+  assert.match(data.mechanics.migrationEn, /10%.*rounded down.*in use.*keep their color/);
+  assert.deepEqual(data.mechanics.spotPity, rules.spotPity);
+  for (const s of data.stones.filter(s => s.categories.includes('spot'))) {
+    for (const color of ['normal', 'shiny']) {
+      assert.match(s[`${color}SourcesZh`].join(' '), /15 场战斗.*30 次.*1%.*31 次.*0\.5 个百分点.*37\.60 次.*228 次.*出现时清零/);
+      assert.match(s[`${color}SourcesEn`].join(' '), /15 battles.*30 checks.*1%.*0\.5 percentage points.*31.*37\.60 checks.*228.*resets on spawn/);
+    }
+  }
+  for (const raid of data.chapterRaids.filter(r => r.pity)) {
+    const stone = data.stones.find(s => s.key === raid.key);
+    for (const lang of ['Zh', 'En']) {
+      assert.match(stone[`normalSources${lang}`].join(' '), /23\.91.*127/);
+      assert.match(stone[`shinySources${lang}`].join(' '), /13\.15.*102/);
+    }
+  }
   assert.equal(data.forms.length, 50);
   for (const f of data.forms) {
     assert.equal(f.shinyRegion, g.Game.shinyRegion(f.baseId));
@@ -171,7 +242,8 @@ function scenario(unlocked, run) {
   g.Game.sandbox(state, () => run(state));
 }
 
-test('六处定点检查队伍、间隔、待拾取及补色', () => {
+test('六处定点检查队伍、间隔、待拾取及补色', t => {
+  t.mock.method(g.Game, 'fixedRoll', () => 0);
   for (const spot of g.Mega.SPOTS) scenario(g.STORY.CHAPTERS.length, state => {
     const key = spot.gem;
     const [region, name] = spot.at.split(':');
@@ -184,10 +256,7 @@ test('六处定点检查队伍、间隔、待拾取及补色', () => {
     assert.equal(check(), null);
     assert.equal(state.mega.q?.[key], undefined);
     state.stats.battles++;
-    // Choose an eligible encounter index using the engine's own deterministic roll.
-    let index = 0;
-    while (index < 10000 && g.Game.fixedRoll('spot:' + key, index, 0) >= g.Mega.SPOT_RATE) index++;
-    assert.ok(index < 10000);
+    const index = 30;
     state.mega.q = { [key]: index };
     assert.deepEqual(plain(check()), { key, shiny: true });
     state.stats.battles += 15;

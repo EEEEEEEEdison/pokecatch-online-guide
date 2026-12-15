@@ -2,10 +2,11 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, withBase } from 'vitepress';
 import pokemonIndex from '../../data/pokemon-index.json';
+import megaGuide from '../../data/mega-guide.json';
 import {
-  deoxysForms, deoxysSteps, genesectDrives, genesectSteps, localWorldTrade, patternRegions,
-  patternWeights, questTrades, questTradeSteps, raidOnly, specialNotes, tradeSteps, worldForms,
-  worldTrade, zoneChangeDays
+  deoxysForms, deoxysSteps, genesectDrives, genesectSteps, patternRegions, patternWeights,
+  questTrades, questTradeSteps, raidOnly, specialNotes, tradeHistory, tradeHistorySteps, tradeSteps,
+  wantedPatterns, worldTrade, worldTradePatterns, zoneChangeDays
 } from '../../../../scripts/reference-special.mjs';
 import PokemonSlot from './PokemonSlot.vue';
 import { secretCategory, type SecretCategoryKey } from '../utils/pageContext';
@@ -84,6 +85,58 @@ function patternRows(language: 'zh' | 'en') {
   });
 }
 
+function versionTag(version: string): SecretItem['statusTag'] {
+  return { label: `v${version}`, labelEn: `v${version}`, tone: 'neutral' };
+}
+
+function megaSteps(): Pair[] {
+  const chapters = megaGuide.chapterRaids.filter(raid => raid.dropPolicy === 'perColor');
+  const { dropRate, pity, migration } = chapters[0];
+  const sources = megaGuide.stones.flatMap(stone => stone.sources);
+  const spots = sources.filter(source => source.channel === 'spot');
+  const spot = spots[0];
+  const heracross = sources.find(source => source.channel === 'wild' && source.stoneKey === 'heracronite')!;
+  const capture = megaGuide.mechanics.normalCapture;
+  const tiers = ['', 'I', 'II', 'III', 'IV', 'V'];
+  const percent = (rate: number) => Number((rate * 100).toFixed(2));
+  const colors = [
+    { zh: '普通石', en: 'Regular', curve: pity!.normal },
+    { zh: '异色石', en: 'Shiny', curve: pity!.shiny }
+  ];
+  const checks = spot.pity;
+  return [
+    { zh: `章节团体战：通关卡洛斯联盟后，旧地区的 ${chapters.length} 场天气团体战每小时判定是否开放。受天气影响的附加地点不一定有首领。天气结束后，剩余离线时间回到原章节。`,
+      en: `Chapter raids: after the Kalos League, ${chapters.length} weather raids in earlier regions check availability hourly. Extra locations with the same weather may not host the boss. Remaining offline time returns to the original chapter when the weather ends.` },
+    { zh: '每个首领按颜色分开计数。只计仍缺该色石时战胜同色首领的场次，战败不计，掉石只重置该色。使用中的石也算持有。获得普通石后首领必为异色，两色齐全后不再掉石。',
+      en: 'Each boss counts wins separately by color. Only wins against that color while missing its stone count. Losses do not count. A drop resets only that color. Stones in use count as owned. With the regular stone, the boss is always Shiny. Drops stop once you own both colors.' },
+    ...colors.map(({ zh, en, curve }) => ({
+      zh: `${zh}：从零开始，前 ${curve.after} 胜每胜掉率为 ${percent(dropRate)}%，从第 ${curve.after + 1} 胜起每胜加 ${percent(curve.step)} 个百分点。平均 ${curve.expectedWins.toFixed(2)} 胜，最迟第 ${curve.guarantee} 胜必掉。`,
+      en: `${en} stone: starting from zero, each of the first ${curve.after} wins has a ${percent(dropRate)}% drop chance. Add ${percent(curve.step)} percentage point per win from win ${curve.after + 1}. Average: ${curve.expectedWins.toFixed(2)} wins. Guaranteed by win ${curve.guarantee}.`
+    })),
+    { zh: `旧档仅在缺少该首领的分色记录时，用历史总胜场作为普通计数，异色计数取总胜场的 ${percent(migration!.shinyShare)}% 向下取整。已有记录即使为零也保留，下次按继承值加 1 判定。`,
+      en: `Only if an older save lacks color counts for that boss, regular starts at total wins and Shiny at ${percent(migration!.shinyShare)}% of those wins rounded down. Existing counts, including zero, stay unchanged. The next win uses the inherited count plus one.` },
+    { zh: '超级路卡利欧例外：Ch.90 精练之塔剧情给普通石。联盟后可尔妮战固定异色，胜利必得尚未持有的异色石，不受天气和保底影响。',
+      en: 'Mega Lucario is the exception. The Ch.90 Tower of Mastery story gives regular Lucarionite. After the League, Korrina always uses Shiny Mega Lucario. Victory guarantees the missing Shiny stone regardless of weather or pity.' },
+    { zh: `定点拾取：${spots.length} 颗石各自计数，同一颗石不分颜色。符合联盟、地点、队伍、时段和天气要求才做有效判定。首次无需等待，之后同一颗石至少间隔 ${spot.gap} 场战斗，等得更久也不补判。`,
+      en: `Fixed pickups: each of the ${spots.length} stones has one counter shared by both colors. Only checks that meet the League, location, party, time and weather requirements count. The first check needs no wait. Later checks for that stone require at least ${spot.gap} battles between them. Waiting longer does not bank extra checks.` },
+    ...(checks ? [{ zh: `从零开始，前 ${checks.after} 次有效判定每次有 ${percent(spot.rate!)}% 概率出现拾取点，从第 ${checks.after + 1} 次起每次加 ${percent(checks.step)} 个百分点。平均 ${checks.expectedChecks.toFixed(2)} 次有效判定，最迟第 ${checks.guarantee} 次必出现。`,
+      en: `From zero, each of the first ${checks.after} eligible checks has a ${percent(spot.rate!)}% chance to spawn a pickup. Add ${percent(checks.step)} percentage points per check from check ${checks.after + 1}. Average: ${checks.expectedChecks.toFixed(2)} eligible checks. Guaranteed by check ${checks.guarantee}.` }] : []),
+    { zh: '未出现时只增加该石的计数。拾取点出现时立即清零，拾取时不再判定。该石待拾取或两色齐全时暂停判定，不影响其他石。',
+      en: 'A miss increments only that stone’s counter. It resets when the pickup appears. Collecting it grants no extra check. Pending pickups and owning both colors block checks for that stone only.' },
+    { zh: '旧档保留该石已有的定点计数和待拾取颜色。缺少计数时，已获得任一颜色就从零开始；两色都没有才沿用该石的旧判定次数，缺失按零计，不用总战斗数。',
+      en: 'Older saves keep existing pickup counters and pending colors. If the counter is missing, owning either color starts it at zero. With neither color, use that stone’s old check count or zero if absent, never total battles.' },
+    { zh: `野生掉石：每次符合条件的击败独立判定，没有保底。通关卡洛斯联盟后，只有白天（含早晨）在城都 Ch.16 的 33 号道路或 Ch.21 的 42 号道路击败野生赫拉克罗斯，才有 ${percent(heracross.rate!)}% 概率掉石。朋友狩猎在虫系或格斗系轮换日的夜晚能遇到赫拉克罗斯，但不掉石。`,
+      en: `Wild drops: each eligible defeat rolls independently, without pity. After the Kalos League, defeating wild Heracross by day (including morning) has a ${percent(heracross.rate!)}% drop chance only on Johto Route 33 (Ch.16) or Route 42 (Ch.21). Night encounters in Friend Safari on Bug or Fighting days cannot drop the stone.` },
+    { zh: `传说超级团体战：通关卡洛斯联盟并持有对应基础种后，等该首领在巴黎时间周二轮到。${megaGuide.legendRaids.length} 周轮换为客户端预测。`,
+      en: `Legendary Mega Raids: clear the Kalos League and own the matching base species. Wait for its Tuesday slot (Paris time). The ${megaGuide.legendRaids.length}-week rotation is a client prediction.` },
+    ...(capture ? [{ zh: `每次击败精英 ${tiers[capture.tier]} 后可投 ${capture.ballsPerWin} 球，普通形态捕获率为 ${percent(capture.rate)}%。失败只记胜利，必须重新击败精英 ${tiers[capture.retryTier]} 才能再投，没有保底。捕获成功才获得普通形态并解锁精英 II，不发超级石。`,
+      en: `Each Elite ${tiers[capture.tier]} win gives ${capture.ballsPerWin} throw with a ${percent(capture.rate)}% chance to catch the regular form. A failed throw records only the win. Defeat Elite ${tiers[capture.retryTier]} again to retry. There is no guaranteed catch. Only a successful catch grants the form and unlocks Elite II. No Mega Stone is awarded.` }] : []),
+    { zh: '精英 II、IV 各给 1 枚主属性至尊宝石，III 给相框。V 给副属性至尊宝石并解锁独立的异色捕获战，仍需另行捕获。',
+      en: 'Elite II and IV each award a primary-type Supreme Gem. III awards a frame. V awards a secondary-type Supreme Gem and unlocks a separate Shiny capture battle. You still need to catch the Shiny form.' }
+  ];
+}
+
+const mega = localizedSteps(megaSteps());
 const SECRETS: SecretItem[] = [
   // 1. 石碑门扉谜题（6 处）
   {
@@ -387,8 +440,9 @@ const SECRETS: SecretItem[] = [
     titleEn: 'World Trainer trades: offers, Mystery Shinies and daily limits',
     region: '全地区', regionEn: 'All regions',
     location: '世界交换板', locationEn: 'World Trade board',
-    prereq: `仅交换规则对比 ${worldTrade.sourceVersion} 和 ${localWorldTrade.sourceVersion}。报价可见不代表可以成交。`,
-    prereqEn: `Only trade rules are compared for ${worldTrade.sourceVersion} and ${localWorldTrade.sourceVersion}. A visible offer may still be locked.`,
+    prereq: '报价可见不代表可以成交，仍须满足物种、地区和任务条件。',
+    prereqEn: 'Visible offers still require species, region and quest eligibility.',
+    statusTag: versionTag(worldTrade.sourceVersion),
     ...localizedSteps(tradeSteps),
     pokemonIds: []
   },
@@ -815,7 +869,8 @@ const SECRETS: SecretItem[] = [
       `从 v0.6.22 起，首次触发花纹判定时按设备时区绑定分区。距上次绑定满 ${zoneChangeDays} 天且设备时区所属分区改变，下次判定才会更新。仅更改同一分区内的时区不会更新。`,
       '本地野生和粉蝶蛹 Lv.12 进化按以下花纹权重分配。这些比例只表示抽到各花纹的概率，不是遇见率或交换报价比例。',
       ...patternRows('zh'),
-      `跨区：世界训练家交换从 ${worldForms.length} 种常规花纹中选取。幻彩花纹（#${raidOnly[0]}）和球球花纹（#${raidOnly[1]}）仅限普通团体战轮换，不进入常规交换池。`,
+      `世界训练家可提供全球 ${worldTradePatterns.length} 种常规花纹，包括本体（#666）和其他分区的花纹，不限于本地野生池。`,
+      `“想要的物种”按花纹筛选时保留 ${wantedPatterns.length} 种常规花纹。实际可选项还取决于物种、地区和任务资格。幻彩花纹（#${raidOnly[0]}）和球球花纹（#${raidOnly[1]}）仅限普通团体战轮换，不在这两个候选池内，登记后也不能点选。`,
       'Ch.102 朋友狩猎每天轮换一种属性。直接遇到彩粉蝶需虫系或飞行系日的白天。虫系日夜晚雷暴还可能遇到野生进化型。粉蝶蛹 Lv.12 进化不受轮换影响。',
       '黏美儿（#705）需在「雨天、雷暴或雾天」天气下达到 Lv.50 才可进化为黏美龙（#706）。',
       '双剑鞘（#680）使用暗之石进化为盾牌形态（#681），使用觉醒之石进化为刀剑形态（#68101）；好啦鱿（#686）仅需 Lv.30 常规进化，无倒置操作彩蛋。'
@@ -824,7 +879,8 @@ const SECRETS: SecretItem[] = [
       `Since v0.6.22, the first pattern roll binds your region to your device time zone. A later roll updates it only after ${zoneChangeDays} days and only if the zone now maps to another region. Moving within a region does not reset it.`,
       'Local wild Vivillon and Lv.12 Spewpa evolutions use these pattern weights. They are not encounter rates or World Trade offer rates.',
       ...patternRows('en'),
-      `World Trainer trades can draw from ${worldForms.length} regular patterns across regions. Fancy (#${raidOnly[0]}) and Poké Ball (#${raidOnly[1]}) rotate in normal raids only and are outside the regular trade pool.`,
+      `World Trainers can offer all ${worldTradePatterns.length} regular patterns worldwide, including the base form (#666) and patterns outside your local wild pool.`,
+      `The Wanted Species pattern filter keeps ${wantedPatterns.length} regular patterns. Actual choices still depend on species, region and quest eligibility. Fancy (#${raidOnly[0]}) and Poké Ball (#${raidOnly[1]}) rotate in normal raids only. Neither pool includes them, even after registration.`,
       'Ch.102 Friend Safari rotates one type daily. Direct encounters require daytime on Bug or Flying days. Wild evolutions can also appear on Bug nights during a Storm. Lv.12 Spewpa evolution ignores the rotation.',
       'Sliggoo (#705) evolves into Goodra (#706) at Lv.50 only during Rain, Storm, or Fog weather.',
       'Doublade (#680) uses Dusk Stone for Shield Forme (#681) and Dawn Stone for Blade Forme (#68101); Inkay (#686) evolves normally at Lv.30 with no upside-down gimmick.'
@@ -842,23 +898,16 @@ const SECRETS: SecretItem[] = [
     locationEn: 'Ch.86 / Ch.87 / Ch.90 / Ch.96 Story + Post-League Chapters + Tuesday Raids',
     prereq: '推进卡洛斯剧情并通关卡洛斯联盟',
     prereqEn: 'Progress Kalos story and clear the Kalos League',
+    statusTag: versionTag(megaGuide.gameVersion),
     method: [
       '剧情必得超级石：Ch.86 获关都御三家对应超级石；Ch.87 串连地洞击败不可捕获的定点超级大嘴娃（#73031）获大嘴娃进化石；Ch.90 获路卡利欧进化石；Ch.96 冠军之路击败不可捕获的定点超级班基拉斯（#72481）获班基拉斯进化石。超级大嘴娃与超级班基拉斯均为必胜首领战，战败会团灭并阻塞章节推进。',
       '超级进化要用对应颜色的超级石，并保留等阶。放生已用石的非传说超级进化个体，会失去该个体和培养结果，只返还对应颜色的石，不返还基础个体。8 种无石形态不适用。',
-      '通关卡洛斯联盟后，旧地区 9 场天气团体战每小时判定是否开放。未获得普通石时，首领有 10% 概率为异色，即使已获得异色石也一样。持有普通石后首领必为异色。使用中的石也算持有，两色齐全不再掉石。',
-      '每个首领按颜色分开累计，只计战胜相应颜色且尚未获得该色石的场次。从零开始，首胜均为 3%。普通从第 31 胜起每胜加 2 个百分点，最迟第 79 胜；异色从第 6 胜起每胜加 10 个百分点，最迟第 15 胜。',
-      '天气结束后，剩余离线时间回到原章节。Ch.90 精练之塔剧情给普通路卡利欧进化石。联盟后可尔妮战固定异色，胜利必得尚未持有的异色石，不受天气和递增规则影响。',
-      '符合条件的普通、异色胜场期望分别为 22.90、7.65。旧档缺少该石的分色记录时，普通按历史总胜场、异色按总胜场的 10% 向下取整估算。已有分色记录不变。',
-      '通关卡洛斯联盟并拥有对应基础传说后，每周二（巴黎时间）可参加传说超级团体战，击败 I 阶直接获得普通超级形态，击败 V 阶解锁 ✦ 异色捕获战。'
+      ...mega.method
     ],
     methodEn: [
       'Story Mega Stones: Kanto starter Mega Stone in Ch.86; Mawilite by defeating the uncatchable Mega Mawile (#73031) in Ch.87 Connecting Cave; Lucarionite in Ch.90; and Tyranitarite by defeating the uncatchable Mega Tyranitar (#72481) on Ch.96 Victory Road. Both Mega Mawile and Mega Tyranitar are mandatory chapter bosses — losing causes a defeat and blocks chapter progression.',
       'Mega Evolution requires a matching-color stone and preserves rank. Releasing a non-Legendary Mega that used a stone permanently loses the individual and its training. Only the matching stone returns, not the base Pokémon. The eight stone-free forms are excluded.',
-      'After the Kalos League, nine weather raids in earlier regions check availability hourly. Without the regular stone the boss has a 10% Shiny chance, even if you own the Shiny stone. With the regular stone the boss is always Shiny. In-use stones count. Owning both colors ends stone drops.',
-      'Count wins separately for each boss and color, only while missing that color. From zero, both start at 3%. Regular odds rise by 2 percentage points per win from win 31, guaranteed by win 79. Shiny odds rise by 10 points from win 6, guaranteed by win 15.',
-      'After the weather ends, remaining offline time resumes the original chapter. The Ch.90 Tower of Mastery story gives regular Lucarionite. Korrina’s post-League battle is always Shiny and guarantees the missing Shiny stone on victory, without weather or escalating odds.',
-      'Expected qualifying wins from zero: 22.90 regular and 7.65 Shiny. When an older save lacks color counts for a stone, regular starts at historical wins and Shiny at 10% of those wins rounded down. Existing color counts stay unchanged.',
-      'After clearing the Kalos League and owning the base Legendary, join Tuesday (Paris time) Legendary Mega Raids: clear Elite I for the normal form and Elite V to unlock the ✦ shiny capture battle.'
+      ...mega.methodEn
     ],
     link: '/reference/mega',
     linkLabel: '查看超级进化、84 个颜色槽和团体战 →',
@@ -1050,7 +1099,8 @@ const requestedId = ref<number>();
 function dexTarget(item: SecretItem) {
   const id = requestedId.value;
   if (id && (item.pokemonIds.includes(id) ||
-    (item.id === 'col-kalos-vivillon-goodra' && [...worldForms, ...raidOnly].includes(id)) ||
+    (item.id === 'col-kalos-vivillon-goodra' && [...worldTradePatterns, ...raidOnly].includes(id)) ||
+    (item.id === 'col-kalos-mega-encounters' && megaGuide.forms.some(form => form.id === id)) ||
     (item.id === 'col-arceus' && id >= 49301 && id <= 49316) ||
     (item.id === 'quest-trade' && questTrades.some(q => q.id === id)))) return id;
   return item.pokemonIds[0];
@@ -1156,11 +1206,13 @@ function clearSearch() {
             <li v-for="(step, index) in item.steps.slice(0, item.shown)" :key="index">{{ step }}</li>
           </ol>
           <details v-if="item.id === 'world-trade' && item.shown" class="note">
-            <summary>{{ t('查看交换规则来源', 'View trade rule sources') }}</summary>
-            <p v-for="source in [worldTrade, localWorldTrade]" :key="source.build">
-              {{ source.sourceVersion }} · {{ source.build }} · SHA-256: {{ source.sha256 }}
+            <summary>{{ t('查看交换规则来源和历史版本', 'View trade sources and history') }}</summary>
+            <p>{{ worldTrade.sourceVersion }} · {{ worldTrade.build }} · SHA-256: {{ worldTrade.sha256 }}</p>
+            <strong>{{ t('历史版本', 'Previous versions') }}</strong>
+            <p v-for="(source, index) in tradeHistory" :key="source.build">
+              {{ isEn ? tradeHistorySteps[index].en : tradeHistorySteps[index].zh }}
+              <br />{{ source.build }} · SHA-256: {{ source.sha256 }}
             </p>
-            {{ t('仅对照交换规则。官方包缺失或摘要变化时需重新核验。', 'Trade rules only. Recheck if the official bundle is missing or its hash changes.') }}
           </details>
           <div v-if="item.note && item.shown === item.steps.length" class="note">
             {{ isEn ? item.noteEn || item.note : item.note }}
@@ -1311,7 +1363,7 @@ function clearSearch() {
 }
 .sc-steps li { max-width: 65ch; margin-block: 6px; }
 .sc-steps li::marker { color: var(--accent); font-weight: 800; }
-.note { padding: 4px 0 6px 10px; }
+.note { padding: 4px 0 6px 10px; overflow-wrap: anywhere; }
 .step-actions { margin-top: 8px; gap: 0 14px; }
 .step-actions .reveal { padding-inline: 12px; border-radius: 5px; background: var(--tint); box-shadow: inset 0 -2px var(--keyline); }
 .step-actions .reveal:hover { color: white; background: var(--ink); box-shadow: inset 0 -2px var(--stamp); text-decoration: none; }

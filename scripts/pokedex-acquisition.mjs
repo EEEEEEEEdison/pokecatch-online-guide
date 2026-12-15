@@ -1,6 +1,6 @@
 import {
   specialNotes, deoxysForms, deoxysSteps, genesectDrives, genesectSteps,
-  questTrades, patternRegions, patternWeights, worldForms, raidOnly, zoneChangeDays
+  questTrades, patternRegions, patternWeights, worldTradePatterns, wantedPatterns, raidOnly, zoneChangeDays
 } from './reference-special.mjs';
 
 // Enrich the in-memory fullList before sync-data writes it. Never load generated data here.
@@ -370,22 +370,37 @@ function sharedNotes(g, byId) {
       entry.formNoteEn = entry.formNoteEn?.replace(/ and (?:cannot be traded online|is untradeable|untradeable online)/i, '');
     }
   }
-  for (const id of [...worldForms, ...raidOnly]) {
+  for (const id of [...worldTradePatterns, ...raidOnly]) {
     const entry = byId.get(id);
     entry.guideLinks = [secrets('col-kalos-vivillon-goodra')];
-    if (raidOnly.includes(id)) continue;
+    if (raidOnly.includes(id)) {
+      entry.formNote = '普通团体战轮换限定花纹。世界训练家不提供此花纹，也不能在“想要的物种”中选择。';
+      entry.formNoteEn = 'Only available in the regular raid rotation. World Trainers do not offer this pattern, and it cannot be selected in Wanted species.';
+      continue;
+    }
     const region = patternRegions.find(r => r.tiers.flat().includes(id));
     const tier = region.tiers.findIndex(ids => ids.includes(id));
     const share = percent(patternWeights[tier] / region.tiers[tier].length);
     entry.formNote = `${region.zh}分区：野生彩粉蝶或粉蝶蛹 Lv.12 进化时，此花纹占 ${share}。进化不受朋友狩猎轮换限制。首次遇到彩粉蝶时按设备时区绑定分区，满 ${zoneChangeDays} 天且时区分区改变才更新。其他分区可通过世界交换获得。`;
     entry.formNoteEn = `${region.en}: ${share} of wild Vivillon or Lv.12 Spewpa evolutions have this pattern. Evolution ignores the Friend Safari rotation. The first encounter binds the device time zone group. It changes only after ${zoneChangeDays} days and a change of group. Other regions can use World Trade.`;
+    if (wantedPatterns.includes(id)) {
+      entry.formNote += '满足交换条件后，可在“想要的物种”中选择此花纹。';
+      entry.formNoteEn += ' Once eligible, you can select this pattern in Wanted species.';
+    }
   }
 }
 
-function sunshine(g, byId, steps) {
+function sunshine(g, byId, steps, honeyTree) {
   const spot = g.CONFIG.DAILY_SPOTS.find(s => s.honey && s.when?.sun?.[42101]);
   const sunny = steps.filter(s => s.kind === 'route' && spot?.zones.includes(s.name) &&
     g.STORY.regionOf(s.ch).key === 'sinnoh' && g.WEATHER.climateOf(s)?.sun > 0);
+  if (honeyTree) {
+    const expected = honeyTree.locations.filter(loc => loc.allowedWeather.day.includes('sun'));
+    if (sunny.length !== expected.length || sunny.some(step => {
+      const { en } = local(g, step.name);
+      return !expected.some(loc => loc.chapter === step.ch + 1 && loc.en === en);
+    })) throw new Error('Pokédex and Honey Tree disagree on natural sunny locations');
+  }
   if (!sunny.length) throw new Error('Missing sunny Honey Tree pool');
   const entry = byId.get(42101);
   entry.formSources = [
@@ -400,7 +415,7 @@ function sunshine(g, byId, steps) {
 }
 
 /** Called synchronously after fullList is complete, before writing pokedex-full.json. */
-export function enrichPokedex(entries, { g }) {
+export function enrichPokedex(entries, { g, honeyTree }) {
   const byId = new Map(entries.map(entry => [entry.id, entry]));
   const steps = g.STORY.CHAPTERS.flatMap(({ steps }, ch) => steps.map(step => ({ ...step, ch })));
   evolutions(g, byId, steps);
@@ -408,7 +423,7 @@ export function enrichPokedex(entries, { g }) {
   legends(g, byId, steps);
   quests(g, byId, steps);
   sharedNotes(g, byId);
-  sunshine(g, byId, steps);
+  sunshine(g, byId, steps, honeyTree);
   for (const entry of entries) {
     if (entry.guideLinks) entry.guideLinks = entry.guideLinks.map(path =>
       path.replace('/reference/secrets#', `/reference/secrets?id=${entry.id}#`));

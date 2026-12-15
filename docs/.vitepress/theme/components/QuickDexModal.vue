@@ -432,8 +432,18 @@ onUnmounted(() => {
                 <strong v-if="selectedMon.id === 17201">{{ t('单存档限 1 只 · 不可交易', 'One per save · Untradeable') }}</strong>
                 <dl class="qd-figures">
                   <div>
-                    <dt>{{ selectedMon.catchKind === 'mega' || changesPlate ? t('获取方式', 'Acquisition') : t('单球基础捕获率', 'Base catch rate') }}</dt>
-                    <dd>{{ changesPlate ? t('石板转换', 'Plate change') : selectedMon.catchKind === 'mega' ? t('超级进化', 'Mega evolution') : selectedMon.catchPct + '%' }}</dd>
+                    <template v-if="selectedMon.megaInfo?.raid">
+                      <dt>{{ t('团战单球捕获率', 'Raid catch rate per Ball') }}</dt>
+                      <dd>{{ selectedMon.catchPct }}%</dd>
+                    </template>
+                    <template v-else-if="changesPlate || selectedMon.catchKind === 'mega'">
+                      <dt>{{ t('获取方式', 'Acquisition') }}</dt>
+                      <dd>{{ changesPlate ? t('石板转换', 'Plate change') : t('超级进化', 'Mega evolution') }}</dd>
+                    </template>
+                    <template v-else>
+                      <dt>{{ t('单球基础捕获率', 'Base catch rate') }}</dt>
+                      <dd>{{ selectedMon.catchPct }}%</dd>
+                    </template>
                   </div>
                   <div><dt>{{ t('原版捕获度', 'Capture value') }}</dt><dd>{{ selectedMon.captureRate }}</dd></div>
                   <div><dt>{{ t('基础经验', 'Base Exp') }}</dt><dd>{{ selectedMon.baseExp }}</dd></div>

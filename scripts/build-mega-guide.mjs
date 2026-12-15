@@ -3,7 +3,7 @@
  * 输出：site/docs/.vitepress/data/mega-guide.json
  */
 
-import { buildMegaRules, matchesAt } from './mega-rules.mjs';
+import { buildMegaRules, matchesAt, readMegaApp } from './mega-rules.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -168,6 +168,7 @@ function extractChapterIntroCutscenes(appSrc) {
 }
 
 export async function buildMegaGuide({ write = true, pokemon, types } = {}) {
+  const appSrc = readMegaApp();
   const eng = await createEngine({ autoUpdate: false });
   const { g } = eng;
   g.Game.load();
@@ -180,7 +181,6 @@ export async function buildMegaGuide({ write = true, pokemon, types } = {}) {
   const pdMap = new Map(list.map((p) => [p.id, p]));
   const moveMap = new Map(movesRaw.map((m) => [m.key, m]));
 
-  const appSrc = fs.readFileSync(path.join(REPO_ROOT, 'cache', 'app.js'), 'utf8');
   const zhDict = g.I18N?.['zh-Hans'] || {};
   const enDict = g.I18N?.en || {};
   const enData = g.I18N_DATA?.en || {};
@@ -206,7 +206,7 @@ export async function buildMegaGuide({ write = true, pokemon, types } = {}) {
     return base;
   };
   const rules = buildMegaRules(g, { appSrc, types: typeLabels });
-  const { coinPusher, stonePolicy, partyRules } = rules;
+  const { coinPusher, stonePolicy, partyRules, spotPity, normalCapture } = rules;
   const sources = Object.values(rules.sourcesByKey).flat();
 
   const chapterRoutes = g.STORY.CHAPTERS.flatMap((ch, ci) => {
@@ -388,7 +388,7 @@ export async function buildMegaGuide({ write = true, pokemon, types } = {}) {
     }
   }
 
-  // 1c. Hidden spots (post-Kalos League, team requirement, 1% every >=15 battles)
+  // 1c. Hidden spots: one discovery counter per stone, shared by both colors
   for (const source of sources.filter(s => s.channel === 'spot')) {
     const spot = { gem: source.stoneKey, when: source.conditions.when, team: source.team };
     const row = stoneEntries.get(spot.gem);
@@ -404,8 +404,9 @@ export async function buildMegaGuide({ write = true, pokemon, types } = {}) {
     const pEn = locations.map((route) => routeLabel(route, true)).join(' or ');
     const wZh = spot.when ? `（${WEATHER_ZH[spot.when] || spot.when}）` : '';
     const wEn = spot.when ? ` (${WEATHER_EN[spot.when] || spot.when})` : '';
-    const zhText = `通关卡洛斯联盟后，队伍同时携带${teamZh}，在${pZh}${wZh}战斗。每次判定有 ${fmtPct(source.rate)} 概率生成拾取点。同一颗石两次判定至少相隔 ${source.gap} 场战斗，有待拾取的石头时不再判定。`;
-    const enText = `After the Kalos League, bring ${teamEn} together to ${pEn}${wEn}. Each check has a ${fmtPct(source.rate)} chance to spawn a pickup. Checks for this stone are at least ${source.gap} battles apart and pause while a pickup is pending.`;
+    const { after, step, guarantee, expectedChecks } = source.pity;
+    const zhText = `通关卡洛斯联盟后，带上${teamZh}，在${pZh}${wZh}战斗。首次符合条件即可判定，之后同一颗石至少间隔 ${source.gap} 场战斗。前 ${after} 次有效判定的出现率为 ${fmtPct(source.rate)}，第 ${after + 1} 次起每次增加 ${step * 100} 个百分点。平均 ${expectedChecks.toFixed(2)} 次，最迟第 ${guarantee} 次出现拾取点。两色共用计数，出现时清零，待拾取期间只暂停这颗石的判定。`;
+    const enText = `After the Kalos League, battle at ${pEn}${wEn} with ${teamEn}. The first eligible battle counts immediately. Later checks for this stone are at least ${source.gap} battles apart. The first ${after} checks have a ${fmtPct(source.rate)} chance each, rising by ${step * 100} percentage points per check from check ${after + 1}. A pickup appears after ${expectedChecks.toFixed(2)} checks on average and by check ${guarantee} at the latest. Both colors share a counter. It resets on spawn and pauses only for this stone until pickup.`;
     row.normalSourcesZh.push(zhText);
     row.normalSourcesEn.push(enText);
     row.shinySourcesZh.push(zhText);
@@ -480,8 +481,8 @@ export async function buildMegaGuide({ write = true, pokemon, types } = {}) {
       const shiny = fmtPct(rule.bossColorRule.shinyBeforeNormal);
       for (const [color, curve] of Object.entries(pity)) {
         const normal = color === 'normal';
-        row[`${color}SourcesZh`].push(`通关卡洛斯联盟后，在 Ch.${chNo} ${placeZh}（${wZh}）开放时段击败${normal ? '普通' : '异色'}首领${extraNoteZh}。同色首胜 ${fmtPct(dropRate)}，第 ${curve.after + 1} 胜起每胜增加 ${curve.step * 100} 个百分点，最迟第 ${curve.guarantee} 胜获得。${normal ? '' : `未得普通石时首领有 ${shiny} 概率为异色，已有普通石后必为异色。`}`);
-        row[`${color}SourcesEn`].push(`After the Kalos League, defeat the ${color} boss during a Ch.${chNo} ${placeEn} (${wEn}) window${extraNoteEn}. Same-color wins: ${fmtPct(dropRate)} initially, +${curve.step * 100} percentage points per win from win ${curve.after + 1}, guaranteed by win ${curve.guarantee}.${normal ? '' : ` Shiny boss chance: ${shiny} before the normal stone, then 100%.`}`);
+        row[`${color}SourcesZh`].push(`通关卡洛斯联盟后，在 Ch.${chNo} ${placeZh}（${wZh}）开放时段击败${normal ? '普通' : '异色'}首领${extraNoteZh}。只计缺少该色石时对该首领的同色胜场。前 ${curve.after} 胜掉率为 ${fmtPct(dropRate)}，第 ${curve.after + 1} 胜起每胜增加 ${curve.step * 100} 个百分点。平均 ${curve.expectedWins.toFixed(2)} 胜，最迟第 ${curve.guarantee} 胜获得。${normal ? '' : `未得普通石时首领有 ${shiny} 概率为异色，已有普通石后必为异色。`}`);
+        row[`${color}SourcesEn`].push(`After the Kalos League, defeat the ${color} boss during a Ch.${chNo} ${placeEn} (${wEn}) window${extraNoteEn}. Only wins against this boss of the matching color count while the stone is missing. The first ${curve.after} wins have a ${fmtPct(dropRate)} drop chance each, rising by ${curve.step * 100} percentage point per win from win ${curve.after + 1}. The stone drops after ${curve.expectedWins.toFixed(2)} wins on average and by win ${curve.guarantee} at the latest.${normal ? '' : ` Shiny boss chance: ${shiny} before the normal stone, then 100%.`}`);
       }
     }
   }
@@ -1186,6 +1187,12 @@ export async function buildMegaGuide({ write = true, pokemon, types } = {}) {
       chapterShinyRate: g.CONFIG.MEGA_CHAPTER.SHINY,
       spotGap: g.Mega.SPOT_GAP,
       spotRate: g.Mega.SPOT_RATE,
+      spotPity,
+      migrationZh: `旧档保留已有计数。若首领没有分色记录，普通石沿用该首领的历史总胜场，异色石取总胜场的 ${fmtPct(g.CONFIG.MEGA_CHAPTER.SHINY)}，向下取整。若定点石没有未出现次数，两色都没拿到才沿用该石的历史判定次数，缺记录按 0 次算。已有任一色（含使用中）则从 0 开始。待拾取的石头保留原色。`,
+      migrationEn: `Old saves keep existing counters. If a boss has no color counters, normal starts at all past wins against that boss and shiny at ${fmtPct(g.CONFIG.MEGA_CHAPTER.SHINY)} of those wins, rounded down. A missing spot counter starts at the stone's past check count (or zero if absent) only if neither color is owned. Owning either color, including one in use, starts it at zero. Pending pickups keep their color.`,
+      normalCapture,
+      normalCaptureZh: `每次战胜精英 I 可投 ${normalCapture.ballsPerWin} 球，捕获率为 ${fmtPct(normalCapture.rate)}。失败只记胜场，须再胜精英 I 才能重试。成功捕获才获得普通形态并解锁精英 II，不发超级石。`,
+      normalCaptureEn: `Each Elite I win gives ${normalCapture.ballsPerWin} throw at a ${fmtPct(normalCapture.rate)} catch rate. A miss counts as a win, but you must beat Elite I again to retry. Only a successful catch awards the normal form and unlocks Elite II. No Mega Stone is awarded.`,
       coinPusher, stonePolicy, partyRules,
       legendRewards: { ...g.CONFIG.MEGA_RAID.REWARDS },
       coinPusherCost: coinPusher.cost,

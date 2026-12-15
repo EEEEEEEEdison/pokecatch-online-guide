@@ -165,17 +165,27 @@ function openMonFromUrl() {
   else if (quickDexId.value !== null) closeQuickDex();
 }
 
-// Keep this history entry useful on Back without adding an entry for each keystroke.
+// Push only when opening a detail from the list. A direct link has no list entry to pop.
 watch([query, quickDexId], ([term, id]) => {
   const url = currentDexUrl();
   if (!url) return;
+  const history = window.history;
   if (term) url.searchParams.set('q', term);
   else url.searchParams.delete('q');
+
+  if (id !== null && !url.searchParams.has('id')) {
+    if (url.href !== window.location.href) history.replaceState(history.state, '', url.href);
+    url.searchParams.set('id', String(id));
+    history.pushState({ ...history.state, dexFromList: true }, '', url.href);
+    return;
+  }
+  if (id === null && url.searchParams.has('id') && history.state?.dexFromList) {
+    history.back();
+    return;
+  }
   if (id !== null) url.searchParams.set('id', String(id));
   else url.searchParams.delete('id');
-  if (url.href !== window.location.href) {
-    window.history.replaceState(window.history.state, '', url.href);
-  }
+  if (url.href !== window.location.href) history.replaceState(history.state, '', url.href);
 });
 
 onMounted(() => {
@@ -305,6 +315,7 @@ function getTypeColor(key: string) {
 
 function catchLabel(p: DexEntry) {
   if (p.num === 493 && p.id !== 493) return t('石板转换', 'Plate change');
+  if (p.megaInfo?.raid) return tf('团战捕获 {n}%', 'Raid catch {n}%', { n: p.catchPct });
   if (p.catchKind === 'mega') return t('超级进化', 'Mega Evo');
   if (p.catchKind === 'roaming') return tf('游走 {n}%', 'Roaming {n}%', { n: p.catchPct });
   if (p.catchKind === 'legend') return tf('传说 {n}%', 'Legendary {n}%', { n: p.catchPct });
@@ -313,7 +324,7 @@ function catchLabel(p: DexEntry) {
 }
 
 function catchBadgeClass(p: DexEntry) {
-  if (p.catchKind === 'mega') return 'pc-badge-neutral';
+  if (p.catchKind === 'mega' && !p.megaInfo?.raid) return 'pc-badge-neutral';
   if (p.catchPct <= 2) return 'pc-badge-warn';
   if (p.catchPct >= 30) return 'pc-badge-ok';
   return 'pc-badge-neutral';

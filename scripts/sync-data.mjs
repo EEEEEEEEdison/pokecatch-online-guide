@@ -4,9 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { buildMegaGuide } from './build-mega-guide.mjs';
 import { buildHoneyTree } from './build-honey-tree.mjs';
 import { createEngine } from '../../sim/core/engine.mjs';
-import { buildHabitatQuests, createWildDirectory } from './pokedex-habitats.mjs';
+import { buildHabitatQuests, createWildDirectory, staticEncounterWindows } from './pokedex-habitats.mjs';
 import { buildFriendSafari } from './build-friend-safari.mjs';
 import { enrichPokedex } from './pokedex-acquisition.mjs';
+import { buildCasinoMilestones } from './casino-milestones.mjs';
+import { validateTradeEngine } from './reference-special.mjs';
 
 const referenceOnly = process.argv.includes('--reference-only');
 const referenceFiles = new Set(['honey-tree.json', 'friend-safari.json', 'pokedex-full.json', 'casino.json', 'mega-guide.json']);
@@ -133,6 +135,7 @@ const meta = readJson('meta.json');
 if (meta.build !== eng.manifest.build || meta.gameVersion !== g.CONFIG.VERSION) {
   throw new Error(`Extracted data ${meta.gameVersion}/${meta.build} does not match cached engine ${g.CONFIG.VERSION}/${eng.manifest.build}`);
 }
+validateTradeEngine(g);
 const typesRaw = readJson('raw/types.json');
 const typeMap = {};
 for (const [k, v] of Object.entries(typesRaw.types || {})) {
@@ -882,7 +885,7 @@ function buildMegaInfo() {
     info.set(megaId, { stoneKey: key, stoneZh, stoneEn, sources, sourcesZh, sourcesEn });
   }
 
-  // Legendary raid icons are display items, while the raid rewards the Pokémon directly.
+  // Raid icons are not stones. A victory grants one throw, not a guaranteed Pokémon.
   const raidIcons = {
     71501: ['超梦进化石 X', 'Mewtwonite X'],
     71502: ['超梦进化石 Y', 'Mewtwonite Y'],
@@ -893,15 +896,18 @@ function buildMegaInfo() {
     73841: ['陨石', 'Meteorite'],
     77191: ['蒂安希进化石', 'Diancite']
   };
-  const captureTier = Object.keys(g.CONFIG.MEGA_RAID.REWARDS).find((tier) => g.CONFIG.MEGA_RAID.REWARDS[tier] === 'capture');
+  const capture = megaGuide.mechanics.normalCapture;
+  const tier = ROMAN_MAP[capture.tier];
+  const retry = ROMAN_MAP[capture.retryTier];
+  const rate = capture.rate * 100;
+  if (!tier || !retry || capture.ballsPerWin !== 1) throw new Error('Unexpected Legendary Mega Raid capture rules');
   for (const id of g.Mega.legendMegas()) {
     const zone = g.MegaRaid.zone(id);
     const [stoneZh, stoneEn] = raidIcons[id];
-    const tier = ROMAN_MAP[captureTier] || captureTier;
     info.set(id, {
-      stoneZh, stoneEn, raid: true,
-      sourcesZh: [`通关卡洛斯联盟并拥有${pokeNameById(zone.base)}。轮到该首领时，于巴黎时间周二参加传说超级团体战（${tZh(zone.zone)}）。击败精英 ${tier} 阶直接获得普通形态，击败精英 V 阶后解锁闪光捕获战`],
-      sourcesEn: [`Clear the Kalos League and own ${pokeNameEnById(zone.base)}. Join the Legendary Mega Raid at ${tEn(zone.zone)} on Tuesday (Paris time) when this boss is in rotation. Defeat Elite ${tier} to receive the normal form and Elite V to unlock the shiny capture battle`]
+      stoneZh, stoneEn, raid: true, normalCapture: capture,
+      sourcesZh: [`通关卡洛斯联盟并拥有${pokeNameById(zone.base)}。轮到该首领时，于巴黎时间周二参加传说超级团体战（${tZh(zone.zone)}）。击败精英 ${tier} 后投 1 球，普通形态捕获率为 ${rate}%。捕获失败须重新击败精英 ${retry}。击败精英 V 后解锁异色捕获战。`],
+      sourcesEn: [`Clear the Kalos League and own ${pokeNameEnById(zone.base)}. When this boss is in rotation, join the Legendary Mega Raid at ${tEn(zone.zone)} on Tuesday (Paris time). Defeat Elite ${tier} for one throw with a ${rate}% chance to catch the normal form. If it escapes, defeat Elite ${retry} again. Defeat Elite V to unlock the Shiny capture battle.`]
     });
   }
   return info;
@@ -1639,6 +1645,12 @@ for (const [srcRel, dstName, transform] of referenceOnly ? [] : refTransforms) {
             'Ch.' + chNo + ' ' + placeEn + ' (Gift after defeating the ghost with the Silph Scope)', 1);
         }
       } else if (st.kind === 'static' && st.id && !st.nocatch) {
+        // Keep the one-time roll separate from wild encounters after quest completion.
+        const staticWindows = staticEncounterWindows(g, st, ci);
+        if (staticWindows.length) {
+          if (!windowsById.has(st.id)) windowsById.set(st.id, []);
+          windowsById.get(st.id).push(...staticWindows);
+        }
         const conds = [];
         const condsEn = [];
         if (st.night) {
@@ -2118,7 +2130,7 @@ for (const [srcRel, dstName, transform] of referenceOnly ? [] : refTransforms) {
     let catchKind = 'wild';
     if (megaInfo) {
       catchKind = 'mega';
-      catchPct = 0;
+      catchPct = megaInfo.raid ? megaInfo.normalCapture.rate * 100 : 0;
     } else if (isRoam) {
       catchPct = Math.round(ROAM_CATCH * 10000) / 100;
       catchKind = 'roaming';
@@ -2344,14 +2356,9 @@ for (const [srcRel, dstName, transform] of referenceOnly ? [] : refTransforms) {
     };
   });
 
-  enrichPokedex(fullList, { g });
+  enrichPokedex(fullList, { g, honeyTree });
   // Keep structured engine steps separate from each entry's localized questSteps.
   const habitatQuests = buildHabitatQuests(g, wildRows);
-  writeJson('pokedex-full.json', {
-    total: fullList.length,
-    list: fullList,
-    habitatQuests
-  });
 
   // The client Pokédex's ee() groups forms by base, then appends regional forms.
   // Its Ve() predicate is true while the region is locked.
@@ -2469,6 +2476,17 @@ for (const [srcRel, dstName, transform] of referenceOnly ? [] : refTransforms) {
   const evPerSpin = sumPay / 8000;
   const sdPerSpin = Math.sqrt(sumSq / 8000 - evPerSpin * evPerSpin);
   const goldPerCoin = 2500 / evPerSpin;
+  const shinyPity = buildCasinoMilestones(g, fs.readFileSync(path.join(SITE_ROOT, '..', 'cache', 'app.js'), 'utf8'), goldPerCoin);
+  const dexById = new Map(fullList.map(entry => [entry.id, entry]));
+  for (const [index, milestone] of shinyPity.entries()) {
+    const { id, at, unlock, unlockEn } = milestone;
+    const mon = dexById.get(id);
+    if (!mon) throw new Error(`Unknown Pachinko reward: ${id}`);
+    const coins = at.toLocaleString('en-US');
+    mon.habitats.push(`游戏城弹珠机（异色）：${unlock}，第 ${index + 1} 档需在该档投入 ${coins} 枚代币，限领一次。`);
+    mon.habitatsEn.push(`Game Corner Pachinko (Shiny): ${unlockEn}. Spend ${coins} Coins in tier ${index + 1} for this one-time reward.`);
+  }
+  writeJson('pokedex-full.json', { total: fullList.length, list: fullList, habitatQuests });
 
   const symbolBreakdown = Object.entries(SLOT_LABELS)
     .map(([key, meta]) => {
@@ -2633,12 +2651,7 @@ for (const [srcRel, dstName, transform] of referenceOnly ? [] : refTransforms) {
       sidePocketGold: 750,
       centerPocketReward: '神奇糖果 ×1',
       centerPocketRewardEn: 'Rare Candy ×1',
-      shinyPity: [
-        { at: 25000, id: 137, nameZh: '多边兽', nameEn: 'Porygon', unlock: '关都联盟后即解锁', unlockEn: 'After Kanto League', estGold: Math.round(25000 * goldPerCoin) },
-        { at: 50000, id: 233, nameZh: '多边兽２型', nameEn: 'Porygon2', unlock: '关都联盟后即解锁', unlockEn: 'After Kanto League', estGold: Math.round(50000 * goldPerCoin) },
-        { at: 100000, id: 474, nameZh: '多边兽乙型', nameEn: 'Porygon-Z', unlock: '解锁神奥地区后开启', unlockEn: 'After reaching Sinnoh', estGold: Math.round(100000 * goldPerCoin) },
-        { at: 150000, id: 556, nameZh: '沙铃仙人掌', nameEn: 'Maractus', unlock: '解锁合众地区后开启', unlockEn: 'After reaching Unova', estGold: Math.round(150000 * goldPerCoin) }
-      ],
+      shinyPity,
       holeDrops: [
         {
           tier: '常见 (53.5%)',

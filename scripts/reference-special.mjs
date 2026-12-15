@@ -1,28 +1,36 @@
 // Browser-safe reference data shared by the guide and the Pokédex generator.
 const text = (zh, en) => ({ zh, en });
-const pct = value => `${Math.round(value * 100)}%`;
+const pct = value => `${Number((value * 100).toFixed(2))}%`;
 
-// Only the World Trade diff was verified against 0.6.241. Never merge it into CONFIG.
+// Keep historical snapshots out of the current engine checks.
 const tradeLimits = {
   shiny: 0.2, offers: 3, wishes: 5, dailyCaps: [2, 2, 1],
   bonusLeagues: ['johto', 'sinnoh', 'kalos'], timeZone: 'Europe/Paris'
 };
-export const localWorldTrade = {
+const trade024 = {
   ...tradeLimits, sourceVersion: '0.6.24', build: 'b2fa474af7',
   sha256: '1cf3568bf000c556d0b9baf07ad5ae28a37100ba61f7427cfe7155f10c643666',
   offerWeights: { perSpecies: 6, max: 25 }, lifetime: { minutes: 10, max: 30 },
   heldPreference: 0.4, mystery: 0.2
 };
-export const worldTrade = {
+const trade0241 = {
   ...tradeLimits, sourceVersion: '0.6.241', build: 'f2c4ba62a1',
   sha256: '0f1c482e35197abe0cb1c630a6d5632dd1fa3feb19394e2be1d9802e7da5d40b',
   offerWeights: { perSpecies: 2, max: 8 }, lifetime: { minutes: 30, max: 90 },
   heldPreference: 0.1, mystery: 0.02
 };
 
+export const tradeHistory = [trade0241, trade024];
+export const worldTrade = {
+  ...tradeLimits, sourceVersion: '0.6.245', build: '293b5bb7e4',
+  sha256: 'c9ec8e40412167bd6f3612986f3a731c07fc3675cab1ab9c7845dbc0a9d51258',
+  offerWeights: { perSpecies: 2, max: 8 }, lifetime: { minutes: 30, max: 90 },
+  heldPreference: 0.1, mystery: 0.02, wishRate: 0.032
+};
+
 export function checkTradeSource(source) {
   if (!source || source.sourceVersion !== worldTrade.sourceVersion || source.build !== worldTrade.build || source.sha256 !== worldTrade.sha256) {
-    throw new Error('世界训练家交换：官方包缺失或来源指纹不符，请重新核验 0.6.241 的交换规则。');
+    throw new Error(`世界训练家交换：来源指纹不符，请重新核验 ${worldTrade.sourceVersion} / ${worldTrade.build}。`);
   }
 }
 
@@ -38,11 +46,17 @@ function tradeComparison(rules) {
     `${v}: offer weight per species ${w.perSpecies}, cap ${w.max}; lifetime parameter ${l.minutes} minutes, maximum ${l.max}. With suitable candidates, requests favor a species you own ${pct(heldPreference)} of the time. Non-wish offers have a base ${pct(shiny)} Shiny roll. Of eligible Shiny offers, ${eligible} are Mystery Shinies.`
   );
 }
+export const tradeHistorySteps = tradeHistory.map(tradeComparison);
+const oldWishRate = 0.25;
 const [first, second, third] = worldTrade.dailyCaps;
 export const tradeSteps = [
   text(`最多同时发布 ${worldTrade.offers} 条报价，心愿单最多 ${worldTrade.wishes} 项。系统按供需评分生成报价，显示条数不固定。保留时间随机，优先索要的概率不是成交率。`,
     `Post up to ${worldTrade.offers} offers at once and list ${worldTrade.wishes} wishes. Supply and demand affect how many offers appear. Lifetimes vary. A preference for owned species is not a trade success rate.`),
-  tradeComparison(worldTrade), tradeComparison(localWorldTrade),
+  text(`额外愿望报价的尝试门槛从 ${pct(oldWishRate)} 降至 ${pct(worldTrade.wishRate)}。异色愿望还要乘以 ${worldTrade.shiny}。只有符合条件的愿望才参与判定，通过后也可能无法生成有效报价。`,
+    `The threshold for attempting an extra wish offer fell from ${pct(oldWishRate)} to ${pct(worldTrade.wishRate)}. Multiply it by ${worldTrade.shiny} for a Shiny wish. Only eligible wishes get a roll, and a successful roll may still yield no valid offer.`),
+  text('普通报价也可能包含目标物种。愿望门槛不能用来推算目标物种的出现率或成交率。',
+    'Regular offers can also include the requested species. The wish threshold does not predict the chance of seeing it or completing a trade.'),
+  tradeComparison(worldTrade),
   text('只有已判为异色的报价才可能是神秘异色。愿望报价、索要任意异色、同种换形态均不参与。愿望可指定颜色，不能按全部可见报价计算神秘异色比例。',
     'Only offers already rolled Shiny qualify for a Mystery roll. Wishes, requests for any Shiny and same-species form swaps are excluded. Wishes can specify color, so the rate does not apply to all visible offers.'),
   text(`异色交换按巴黎日期重置。三个稀有度档位每天分别限 ${first}、${second}、${third} 次。城都、神奥、卡洛斯联盟每通关一个，第一档增加 1 次，最多 ${first + worldTrade.bonusLeagues.length} 次。`,
@@ -88,8 +102,37 @@ export const patternRegions = [
   { key: 'eu', ...text('其他时区', 'Other time zones'), tiers: [[666], [66602], [66609]] }
 ];
 export const patternWeights = [0.6, 0.3, 0.1];
-export const worldForms = patternRegions.flatMap(region => region.tiers.flat());
+export const worldTradePatterns = patternRegions.flatMap(region => region.tiers.flat());
+export const worldForms = worldTradePatterns;
 export const raidOnly = [66604, 66613];
+// Pattern eligibility only. The player's unlocked regions and trade requirements still apply.
+export const wantedPatterns = [666, ...Array.from({ length: 19 }, (_, i) => 66601 + i)]
+  .filter(id => worldTradePatterns.includes(id));
+
+export function validateTradeEngine(g) {
+  if (g.CONFIG?.VERSION !== worldTrade.sourceVersion) {
+    throw new Error(`世界训练家交换：请核对游戏版本，预期 ${worldTrade.sourceVersion}。`);
+  }
+  const expected = {
+    PER_SPECIES: worldTrade.offerWeights.perSpecies, PER_MAX: worldTrade.offerWeights.max,
+    LIFE: worldTrade.lifetime.minutes, LIFE_MAX: worldTrade.lifetime.max,
+    HELD: worldTrade.heldPreference, BOARD_SHINY: worldTrade.shiny, MYSTERY_SHARE: worldTrade.mystery,
+    OFFERS: worldTrade.offers, WISH_MAX: worldTrade.wishes, WISH_RATE: worldTrade.wishRate
+  };
+  for (const [key, value] of Object.entries(expected)) {
+    const actual = g.CONFIG.WORLD_TRADE?.[key];
+    if (actual !== value) throw new Error(`WORLD_TRADE.${key}：预期 ${value}，实际 ${actual}。`);
+  }
+  const patterns = g.FORMS.vivillonAll();
+  const raids = g.Raids.RAID_FORMS[666];
+  if (patterns.length !== 18 || new Set(patterns).size !== 18 || worldTradePatterns.length !== 18 ||
+      patterns.some((id, i) => id !== worldTradePatterns[i] || !wantedPatterns.includes(id))) {
+    throw new Error('彩粉蝶：请核对 FORMS.vivillonAll() 的 18 种常规花纹。');
+  }
+  if (raids.length !== raidOnly.length || raids.some((id, i) => id !== raidOnly[i] || wantedPatterns.includes(id))) {
+    throw new Error('彩粉蝶：请核对仅限团体战的花纹。');
+  }
+}
 
 export const deoxysForms = [
   { id: 386, ...text('普通', 'Normal') }, { id: 38601, ...text('攻击', 'Attack') },

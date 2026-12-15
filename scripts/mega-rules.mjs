@@ -1,4 +1,5 @@
 // Offline rules shared by the Pokédex and the Mega guide. No generated guide input.
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createWildDirectory } from './pokedex-habitats.mjs';
 
@@ -35,24 +36,70 @@ export function stoneColor(policy, normal, shiny, roll) {
   return !shiny && roll < policy.shinyFirst ? 'shiny' : 'normal';
 }
 
-function curve(base, after, step) {
-  if (!(step > 0 && base > 0 && after >= 0)) throw new Error('Invalid Mega Chapter pity');
+// Another build with the same version number has a different Elite I reward.
+export function readMegaApp() {
+  const { build } = JSON.parse(readFileSync(new URL('../../cache/manifest.json', import.meta.url), 'utf8'));
+  const src = readFileSync(new URL('../../cache/app.js', import.meta.url), 'utf8');
+  if (build !== '293b5bb7e4' || createHash('sha256').update(src).digest('hex') !==
+      'c9ec8e40412167bd6f3612986f3a731c07fc3675cab1ab9c7845dbc0a9d51258') {
+    throw new Error('Expected Mega rules from 0.6.245 / 293b5bb7e4');
+  }
+  return src;
+}
+
+// The engine exports the base and gap, but keeps the ramp beside the qd initializer.
+export function extractSpotPity(src, mega) {
+  const defs = [...src.matchAll(/const ([\w$]+)=([.\d]+),([\w$]+)=(\d+),([\w$]+)=\{FROM:(\d+),STEP:([.\d]+)\},([\w$]+)=[\w$]+=>\{const [^;]{1,100}\.qd\|\|=\{\};/g)];
+  if (defs.length !== 1) throw new Error('Missing or ambiguous Mega spot pity');
+  const [def] = defs;
+  const [, rateVar, rate, gapVar, gap, pityVar, after, step, dryVar] = def;
+  const local = src.slice(def.index, def.index + 6000);
+  const formula = local.match(/=([\w$]+)=>Math\.min\(1,([\w$]+)\+Math\.max\(0,([\w$]+)\(\1\)\+1-([\w$]+)\.FROM\)\*\4\.STEP\)/);
+  if (+rate !== mega.SPOT_RATE || +gap !== mega.SPOT_GAP || +after !== 30 || +step !== .005 ||
+      !local.includes(`SPOT_RATE:${rateVar},SPOT_GAP:${gapVar},spot:`) ||
+      formula?.[2] !== rateVar || formula[3] !== dryVar || formula[4] !== pityVar ||
+      !local.includes('.fixedRoll("spot:"+')) {
+    throw new Error('Mega spot pity changed: verify the discovery check before generating guides');
+  }
+  return curve(+rate, +after, +step, 'discoveryCheck');
+}
+
+export function extractNormalCapture(src, config) {
+  const tiers = Object.entries(config.MEGA_RAID.REWARDS).filter(([, reward]) => reward === 'capture');
+  const tier = Number(tiers[0]?.[0]);
+  const rate = config.ELITE.CHROMA.CATCH;
+  // Four shake checks settle one ball. A miss returns a victory before the tier award.
+  const branches = [...src.matchAll(/\.eliteBest\([\w$]+\.zone\)<[\w$]+\.elite&&[\w$]+\.eliteReward\([\w$]+\.elite,[\w$]+\.zone\)==="capture"\)\{([^}]{1,350}success:!1.{1,250}?\.battle=null,[^;]{1,50}?)\}const /g)];
+  const miss = branches[0]?.[1] ?? '';
+  const throwOnce = /^const ([\w$]+)=[\w$]+\.ELITE\.CHROMA\.CATCH,([\w$]+)=Math\.pow\(\1,\.25\);let ([\w$]+)=0;for\([\w$]+\.S\.stats\.throws\+\+;\3<4&&[\w$]+\(\)<\2;\)\3\+\+;if\(\3<4\)return /;
+  if (tiers.length !== 1 || tier !== 1 || rate !== .01 || branches.length !== 1 || !throwOnce.test(miss) ||
+      !miss.includes('.stats.wins++') || !miss.includes('type:"victory"') ||
+      miss.includes('.zone.won') || miss.includes('eliteWin')) {
+    throw new Error('Mega Elite capture changed: verify throws and tier progression');
+  }
+  return { tier, ballsPerWin: 1, rate, retryTier: tier };
+}
+
+function curve(base, after, step, rollUnit = 'missingColorWin') {
+  if (!(step > 0 && base > 0 && base <= 1 && Number.isInteger(after) && after >= 0)) throw new Error('Invalid Mega pity');
+  const checks = rollUnit === 'discoveryCheck';
   const rows = [];
-  let survival = 1, expectedWins = 0;
-  for (let win = 1; ; win++) {
-    const rate = Math.min(1, base + Math.max(0, win - after) * step);
-    expectedWins += survival;
+  let survival = 1, expected = 0;
+  for (let n = 1; ; n++) {
+    const rate = Math.min(1, base + Math.max(0, n - after) * step);
+    expected += survival;
     survival *= 1 - rate;
-    // A nearly certain result can round to 1 before the actual guaranteed win.
+    // Rounding the cumulative chance must not move the guarantee forward.
     const cumulative = rate === 1 ? 1 : Math.min(1 - Number.EPSILON, 1 - survival);
-    rows.push({ win, rate, cumulative });
-    if (rate === 1) return { after, step, guarantee: win, expectedWins, rows };
+    rows.push({ [checks ? 'check' : 'win']: n, rate, cumulative });
+    if (rate === 1) return { after, step, guarantee: n, [checks ? 'expectedChecks' : 'expectedWins']: expected, rows };
   }
 }
 
 export function chapterDry(raid, historicalWins, existing) {
   if (!raid.migration) return null;
-  return existing ?? { n: historicalWins, s: Math.floor(historicalWins * raid.migration.shinyShare) };
+  const wins = Math.max(0, Math.floor(+historicalWins || 0));
+  return existing ?? { n: wins, s: Math.floor(wins * raid.migration.shinyShare) };
 }
 
 function chapterRule(g, raid) {
@@ -106,7 +153,10 @@ function eligibleLocations(g, types) {
 }
 
 export function buildMegaRules(g, { appSrc, types } = {}) {
-  appSrc ??= readFileSync(new URL('../../cache/app.js', import.meta.url), 'utf8');
+  appSrc ??= readMegaApp();
+  if (g.CONFIG.VERSION !== '0.6.245') throw new Error('Unexpected Mega engine version');
+  const normalCapture = extractNormalCapture(appSrc, g.CONFIG);
+  const spotPity = extractSpotPity(appSrc, g.Mega);
   types ??= Object.fromEntries(g.CONFIG.SAFARI_DAYS.types.map(t => [t, { zh: t, en: t }]));
   const coinPusher = extractCoinPusher(appSrc);
   const stonePolicy = { limitPerColor: 1, countsUsed: true, duplicateHandling: 'trimReadyAndFillMissingShinyOnLoad',
@@ -139,8 +189,11 @@ export function buildMegaRules(g, { appSrc, types } = {}) {
     for (const key of candidates) add(key, 'wild', 'eligibleDefeat', { locations, familyIds: [...drop.fam],
       allowedAt: drop.at ? [...drop.at] : null, when: drop.when, rate: drop.rate, candidates, tag: drop.tag || key });
   }
+  const { after, step, guarantee, expectedChecks } = spotPity;
   for (const spot of g.Mega.SPOTS) add(spot.gem, 'spot', 'discoveryCheck', { locations: findLocations(spot, true),
-    team: [...spot.team], when: spot.when, rate: g.Mega.SPOT_RATE, gap: g.Mega.SPOT_GAP, blocksPending: true });
+    team: [...spot.team], when: spot.when, rate: g.Mega.SPOT_RATE, gap: g.Mega.SPOT_GAP, blocksPending: true,
+    pity: { after, step, guarantee, expectedChecks }, counterKey: spot.gem, resetOn: 'spawn',
+    migration: { missingOnly: true, from: 'q', to: 'qd', zeroIfOwned: true, pendingTo: 'wait' } });
   for (const raid of chapterRaids) {
     const { key, chapter, battleAt, weather, dropRate, dropPolicy, bossColorRule, weatherOnlyAt } = raid;
     add(key, 'chapter_raid', 'missingColorWin', { chapter, location: battleAt, weatherOnlyAt, when: weather, rate: dropRate,
@@ -156,5 +209,5 @@ export function buildMegaRules(g, { appSrc, types } = {}) {
   add('alakazite', 'casino', 'prizeSlot', { coinPusher });
   const daily = cfg => ({ baseRuns: 1, extraAfter: [...cfg.MORE], partySize: cfg.TEAM });
   const partyRules = { candy: daily(g.CONFIG.CANDY_RUN), bloc: daily(g.CONFIG.BLOC_BOSS) };
-  return { sourcesByKey, chapterRaids, stonePolicy, coinPusher, partyRules };
+  return { sourcesByKey, chapterRaids, stonePolicy, coinPusher, partyRules, spotPity, normalCapture };
 }

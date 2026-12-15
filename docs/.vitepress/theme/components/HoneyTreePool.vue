@@ -19,7 +19,9 @@ const mode = ref<Mode>('base');
 const locationIndex = ref(0);
 const location = computed(() => schedule.locations[locationIndex.value]);
 const examples = computed(() => tree.encounterPctByLocation?.[locationIndex.value]);
-watch(locationIndex, () => { if (!examples.value?.sun) mode.value = 'base'; });
+const naturalSun = computed(() => location.value.allowedWeather?.day.includes('sun'));
+const sunnyExample = computed(() => naturalSun.value && examples.value?.sun);
+watch(locationIndex, () => { if (!sunnyExample.value) mode.value = 'base'; });
 const pool = computed(() => {
   const rates = examples.value?.[mode.value];
   const rows = tree.pools?.[mode.value] ?? tree.pool.map(p => ({ id: p.id, poolShare: p.percent }));
@@ -43,16 +45,16 @@ const pool = computed(() => {
             </option>
           </select>
         </label>
-        <div class="modes" role="group" :aria-label="t('蜜树天气', 'Tree weather')">
+        <div class="modes" role="group" :aria-label="t('当地天气示例', 'Local weather examples')">
           <button type="button" :aria-pressed="mode === 'base'" @click="mode = 'base'">{{ t('常规', 'Regular') }}</button>
-          <button type="button" :aria-pressed="mode === 'sun'" :disabled="!examples.sun" @click="mode = 'sun'">{{ t('大晴天', 'Sunny') }}</button>
+          <button type="button" :aria-pressed="mode === 'sun'" :disabled="!sunnyExample" @click="mode = 'sun'">{{ t('大晴天', 'Sunny') }}</button>
         </div>
       </div>
       <p class="conditions" aria-live="polite">
         {{ mode === 'sun'
-          ? t('条件预览：蜜树轮到此处，白天大晴天，四季相同，无树果等加成。', 'Example: the tree is here on a sunny day, in any season, without Berries or other boosts.')
+          ? t('条件预览：蜜树轮到此处，当地白天为大晴天，四季相同，无树果等加成。', 'Example: the tree is here and this location has Sunny weather during the day, in any season, without Berries or other boosts.')
           : t('条件预览：蜜树轮到此处，白天无特殊天气，四季相同，无树果等加成。', 'Example: the tree is here during the day in clear weather, in any season, without Berries or other boosts.') }}
-        <strong v-if="!examples.sun">{{ t('此处可轮到蜜树，但不会自然出现大晴天，遇不到晴天形态的樱花儿。', 'The tree can rotate here, but Sunny weather never occurs naturally, so Sunshine Form Cherrim cannot appear.') }}</strong>
+        <strong v-if="naturalSun === false">{{ t('此处可轮到蜜树，但不会自然出现大晴天。', 'The tree can rotate here, but Sunny weather never occurs naturally.') }}</strong>
       </p>
     </template>
     <p v-else>{{ t('当前仅有常规蜜树占比，暂无地点遭遇率。', 'Only regular tree shares are available. Local encounter rates are unavailable.') }}</p>
