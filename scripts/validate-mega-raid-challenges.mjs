@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { isTeamLegal } from '../../sim/core/pools.mjs';
+import { canUseLegendLineup } from './legend-lineup-rules.mjs';
+import { beforeRaidReward, signature, targets, wilson } from './raid-repeat.mjs';
+import { prepareLegendCandidates } from './prune-worker.mjs';
+import { evalTeamCostV2 } from './elite-cost-model.mjs';
+import { readCorePool } from './elite-core-preference.mjs';
+import { sourceStats } from './union-raid-repeat.mjs';
 import { shinyDexRegionOf } from './shiny-dex-helper.mjs';
 import { FINAL_EVAL_RUNS, MAX_SQUADS_PER_BUCKET, MAX_VARIANTS_PER_SQUAD, tasteSteps } from './elite-frontier.mjs';
-import { findEliteCostInversions } from './validate-legend-challenges.mjs';
+import { assertQuotaGroups, findEliteCostInversions, usesLineupRules, usesQuotaGroups, validationPool } from './validate-legend-challenges.mjs';
 
 const BOSS_COUNT = 8;
 const ELITE_TIERS = ['1', '2', '3', '4', '5'];
@@ -70,12 +75,14 @@ export function validateMegaRaids(data, game) {
   assert.equal(steps.length, 18, '17 taste levels plus bare');
   const stats = { bosses: data.bosses.length, buckets: 0, teams: 0, squads: 0, variants: 0 };
 
-  function validateRoster(roster, bossBaseId, key) {
-    assert.ok(isTeamLegal(game, roster.ids, knownIds), `${key} illegal team composition`);
+  const modern = usesLineupRules(data.schema);
+  const withPairs = usesQuotaGroups(data.schema);
+  function validateRoster(roster, bossBaseId, key, available) {
+    assert.ok(roster.ids.length === 6 && roster.ids.every(id => available.has(id)) && canUseLegendLineup(game, roster.ids), `${key} illegal team composition`);
     assert.ok(Array.isArray(roster.namesZh) && roster.namesZh.length === roster.ids.length, `${key} roster names`);
     assert.ok(roster.ids.filter((id) => game.FORMS.isMega(id)).length <= 1, `${key} Mega limit`);
     const members = roster.ids.map((id, slot) => {
-      assert.notEqual(game.FORMS.baseOf(id), bossBaseId, `${key} includes the boss species (#${id})`);
+      if (!modern) assert.notEqual(game.FORMS.baseOf(id), bossBaseId, `${key} includes the boss species (#${id})`);
       const entry = dex.get(id);
       assert.ok(entry?.nameZh && entry.tasteRec?.main, `${key} missing Pokédex name or taste for #${id}`);
       assert.equal(roster.namesZh[slot], entry.nameZh, `${key} canonical Chinese name for #${id}`);
@@ -98,7 +105,64 @@ export function validateMegaRaids(data, game) {
     assert.deepEqual(Object.keys(boss.elites ?? {}), ELITE_TIERS, `#${boss.foeId} tiers`);
 
     for (const [tier, bucket] of Object.entries(boss.elites)) {
+      const policy = tier === '1' ? targets[boss.foeId] : undefined;
+      if (policy) assert(bucket.repeat, 'Missing repeat-battle report for #' + boss.foeId);
+      if (bucket.repeat) {
+        assert(policy && bucket.repeat.minRate === policy.minRate && bucket.repeat.build === policy.build);
+        assert.equal(bucket.repeat.catchRate, game.CONFIG.ELITE.CHROMA.CATCH);
+        assert.equal(bucket.repeat.version, game.CONFIG.VERSION);
+        assert.equal(bucket.repeat.catchRate, policy.catchRate);
+        assert.equal(bucket.repeat.version, policy.version);
+        assert(bucket.repeat.union, 'Missing repeat raid union for #' + boss.foeId);
+        {
+          const core=readCorePool();
+          const rows=bucket.squads.flatMap(s=>{
+            assert.equal(s.coreCount,s.ids.filter(id=>core.has(id)).length);
+            return s.variants.map(v=>({...v,ids:v.orderIds??s.ids}));
+          });
+          assert.equal(new Set(rows.map(signature)).size,rows.length);
+          for(const row of rows){
+            const valid=['regular','preferred','special'].filter(name=>row.sources.includes(name));
+            assert(valid.length>0);
+            assert.deepEqual(row.sources,valid);
+          }
+          assert.deepEqual(bucket.repeat.union,sourceStats(rows,core));
+        }
+        for (const miss of bucket.repeat.misses) {
+          assert(miss.n>=10000 && miss.rate===100*miss.wins/miss.n);
+          assert.deepEqual(miss.ci95,wilson(miss.wins,miss.n));
+          assert(miss.ci95[0]<policy.minRate);
+        }
+        assert.equal(bucket.minCostScore,Math.min(...bucket.squads.flatMap(s=>s.variants.map(v=>v.costScore))));
+        const ctx = prepareLegendCandidates({spec:{foeId:boss.foeId,zoneId:boss.foeId,elite:1,chroma:0},elite:1,existingTop10:[]});
+        const reachable = beforeRaidReward(game,boss.foeId,ctx.spec.legalPool);
+        const verify=(ids,v)=>{
+          assert(ids.every(id=>reachable.has(id))&&ctx.eligible(ids,v.monBuilds));
+          assert.equal(evalTeamCostV2(ctx.metasFor(ids),v.monBuilds),v.costScore);
+          const {wins,n,ci95,start}=v.evidence;
+          assert(Number.isInteger(start)&&start>=100000000&&n>=10000);
+          assert.equal(v.winRate,100*wins/n);
+          assert.deepEqual(ci95,wilson(wins,n));
+          assert(ci95[0]>=policy.minRate);
+          if(Math.abs(v.winRate-policy.minRate)<=2)assert(n>=40000);
+        };
+        for(const row of bucket.top10){
+          verify(row.ids,row);
+          assert(bucket.squads.some(s=>s.variants.some(v=>
+            signature({ids:v.orderIds??s.ids,monBuilds:v.monBuilds})===signature(row) &&
+            v.evidence.wins===row.evidence.wins && v.evidence.n===row.evidence.n && v.costScore===row.costScore)), 'Missing measured lineup');
+        }
+        for(const s of bucket.squads)for(const v of s.variants){
+          const ids=v.orderIds??s.ids;
+          assert.deepEqual([...ids].sort(),[...s.ids].sort());
+          verify(ids,v);
+        }
+      }
       const label = `#${boss.foeId}/${tier}`;
+      if (modern && !bucket.repeat) assert.equal(bucket.trials, FINAL_EVAL_RUNS, `${label} trials`);
+      const available = validationPool(game, knownIds, {
+        zoneId: boss.foeId, foeId: boss.foeId, elite: Number(tier),
+      }, data.schema);
       assert.equal(bucket.elite, Number(tier), `${label} elite`);
       const { top10, squads } = bucket;
       assert.ok(Array.isArray(top10) && top10.length >= 1 && top10.length <= 10, `${label} team count`);
@@ -109,7 +173,7 @@ export function validateMegaRaids(data, game) {
       for (const [teamIndex, team] of top10.entries()) {
         const key = `${label} team #${teamIndex + 1}`;
         assert.equal(team.rank, teamIndex + 1, `${key} rank`);
-        validateBuild(team, validateRoster(team, baseId, key), steps, key, game);
+        validateBuild(team, validateRoster(team, baseId, key, available), steps, key, game);
         if (teamIndex > 0) {
           const previous = top10[teamIndex - 1];
           assert.ok(previous.costScore < team.costScore && previous.winRate < team.winRate, `${key} frontier`);
@@ -121,7 +185,7 @@ export function validateMegaRaids(data, game) {
       for (const [squadIndex, squad] of squads.entries()) {
         const key = `${label} squad #${squadIndex + 1}`;
         assert.equal(squad.rank, squadIndex + 1, `${key} rank`);
-        const members = validateRoster(squad, baseId, key);
+        const members = validateRoster(squad, baseId, key, available);
         const compKey = [...squad.ids].sort((a, b) => a - b).join(',');
         assert.equal(squad.compKey, compKey, `${key} compKey`);
         assert.ok(!compKeys.has(compKey), `${key} duplicate compKey`);
@@ -132,7 +196,9 @@ export function validateMegaRaids(data, game) {
         for (const [variantIndex, variant] of variants.entries()) {
           const variantKey = `${key} variant #${variantIndex + 1}`;
           assert.equal(variant.variantIdx, variantIndex + 1, `${variantKey} index`);
-          const { shiny, taste, rank } = validateBuild(variant, members, steps, variantKey, game);
+          const ordered = bucket.repeat && variant.orderIds
+            ? variant.orderIds.map(id => members.find(m => m.id === id)) : members;
+          const { shiny, taste, rank } = validateBuild(variant, ordered, steps, variantKey, game);
           assert.equal(variant.isZeroShiny, shiny === 0, `${variantKey} 0-shiny`);
           assert.equal(variant.isZeroTaste, taste === 0, `${variantKey} 0-taste`);
           assert.equal(variant.isZeroRank, rank === 0, `${variantKey} 0-rank`);
@@ -153,11 +219,12 @@ export function validateMegaRaids(data, game) {
         }
         stats.variants += variants.length;
       }
+      assertQuotaGroups(bucket, label, withPairs);
       stats.teams += top10.length;
       stats.squads += squads.length;
       stats.buckets++;
     }
-    inversions.push(...findEliteCostInversions(boss.elites, game, `#${boss.foeId}`));
+    inversions.push(...findEliteCostInversions(boss.elites, game, '#'+boss.foeId, withPairs));
   }
   assert.equal(stats.buckets, data.totalBuckets, 'actual bucket count');
   assert.ok(!inversions.length, `Elite cost monotonicity failed (${inversions.length}):\n${inversions.join('\n')}`);

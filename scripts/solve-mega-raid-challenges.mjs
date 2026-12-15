@@ -5,11 +5,12 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
+import { availableChallengeWorkers } from './challenge-worker-budget.mjs';
 import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { createEngine } from '../../sim/core/engine.mjs';
-import { FINAL_EVAL_RUNS } from './elite-frontier.mjs';
+import { targets as repeatTargets } from './raid-repeat.mjs';
+import { CHALLENGE_SCHEMA, FINAL_EVAL_RUNS, eliteHistory } from './elite-frontier.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_DIR = path.resolve(__dirname, '..');
@@ -18,7 +19,7 @@ const META_PATH = path.join(SITE_DIR, 'docs', '.vitepress', 'data', 'meta.json')
 const POKEDEX_PATH = path.join(SITE_DIR, 'docs', '.vitepress', 'data', 'pokedex-full.json');
 const OUT_PATH = path.join(SITE_DIR, 'docs', '.vitepress', 'data', 'mega-raid-challenges.json');
 
-const NUM_WORKERS = Math.min(6, Math.max(2, Math.floor(os.cpus().length / 4)));
+const NUM_WORKERS = await availableChallengeWorkers();
 
 const ZONE_LABELS = {
   'Caverne Azurée': { zh: '华蓝洞窟', en: 'Cerulean Cave' },
@@ -85,6 +86,13 @@ async function main() {
     ? JSON.parse(fs.readFileSync(OUT_PATH, 'utf8')).bosses || []
     : [];
   const prevByFoe = new Map(previousBosses.map((b) => [b.foeId, b]));
+  for (const [id, policy] of Object.entries(repeatTargets)) {
+    const repeat = prevByFoe.get(Number(id))?.elites?.[1]?.repeat;
+    if (!process.argv.some(a => a.startsWith('--only=')) &&
+        (repeat?.build !== eng.manifest.build || repeat?.minRate !== policy.minRate || !repeat?.union)) {
+      throw new Error('Regenerate repeat-battle results first for #' + id);
+    }
+  }
 
   const rotationIds = [...(g.MegaRaid?.BOSSES || [])];
   if (rotationIds.length !== 8) {
@@ -148,10 +156,14 @@ async function main() {
         const prior = prevByFoe.get(b.foeId);
         const buckets = await Promise.all(
           [1, 2, 3, 4, 5].map(async (elite) => {
+            if (elite === 1 && repeatTargets[b.foeId] && prior?.elites?.[1]?.repeat) {
+              done++;
+              return { elite, bucket: prior.elites[1] };
+            }
             const res = await pool.run({
-              spec: b.spec,
+              spec: { ...b.spec, elite, chroma: 0 },
               elite,
-              existingTop10: prior?.elites?.[String(elite)]?.top10 || []
+              ...eliteHistory(prior, elite, b.foeId)
             });
             done++;
             console.log(
@@ -181,13 +193,14 @@ async function main() {
   const engineVersion = String(g.CHANGELOG?.[0]?.v || '').replace(/^v/i, '') || siteMeta.gameVersion || '0.6.21';
   const engineBuild = eng.manifest?.build || siteMeta.build || 'unknown';
   const out = {
+    schema: CHALLENGE_SCHEMA,
     generatedAt: new Date().toISOString(),
     gameVersion: engineVersion,
     build: engineBuild,
     totalBosses: bosses.length,
     totalBuckets: totalTasks,
     rules: {
-      elite: `传说超级团体战（每周二巴黎时间轮换，共 8 只）：需通关卡洛斯联盟并持有对应基础传说/幻兽。直入精英 I–V 阶，全 6 区通池（#1–#721 含 Mega，排除目标同基础物种与世界 Boss 阿尔宙斯），每队限 1 只传说或幻兽、最多 1 只 Mega（推荐配队中传说与幻兽锁非闪）。I 阶首通直接获得普通 Mega/原始形态，II/IV/V 阶获对应属性至尊宝石，III 阶解锁边框，V 阶后解锁闪光捕获战。每套配置均用固定种子终验 ${FINAL_EVAL_RUNS} 局，至少 2 胜入围。`
+      elite: `传说超级团体战（每周二巴黎时间轮换，共 8 只）：需通关卡洛斯联盟并持有对应基础传说/幻兽。直入精英 I–V 阶，全 6 区通池（#1–#721 含 Mega，不含世界 Boss 阿尔宙斯）。普通本体视为已解锁，不计获取成本。I 阶首通不能使用本次奖励形态。每队限 1 只传说或幻兽、最多 1 只 Mega（推荐配队中传说与幻兽锁非闪）。I 阶每次击败后有 1% 概率捕获，失败须重打 I 阶，II/IV/V 阶获对应属性至尊宝石，III 阶解锁边框，V 阶后解锁闪光捕获战。重复挑战按各关标注的通关率与样本数验收；其余配置用固定种子终验 ${FINAL_EVAL_RUNS} 局，至少 2 胜入围。`
     },
     bosses
   };
