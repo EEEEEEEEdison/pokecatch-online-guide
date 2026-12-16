@@ -28,7 +28,8 @@ const LEAGUE_PATH = path.join(DATA_DIR, 'league-challenges.json');
 const SNOWBALL_PATH = path.join(DATA_DIR, 'snowball.json');
 const OUT_PATH = path.join(DATA_DIR, 'growth-route.json');
 
-const ugDailyTripCap = (slots) => (slots >= 4 ? 12 : slots === 3 ? 10 : slots === 2 ? 9 : 8);
+// The fourth slot allows parallel trips, without increasing the daily quota.
+const ugDailyTripCap = slots => 8 + Math.min(2, Math.max(0, slots - 1));
 
 function computeUgRates(ugList, slots = 4) {
   const rows = (ugList || []).map((u) => ({
@@ -40,8 +41,9 @@ function computeUgRates(ugList, slots = 4) {
   const active = sorted.slice(0, dailyTripCap);
   const sumActiveShards = active.reduce((s, r) => s + r.dailyShards, 0);
   const sumActiveReal = active.reduce((s, r) => s + r.realShardsDaily, 0);
-  const sumFullShards = rows.reduce((s, r) => s + r.dailyShards, 0);
-  const sumFullReal = rows.reduce((s, r) => s + r.realShardsDaily, 0);
+  const full = sorted.slice(0, ugDailyTripCap(4));
+  const sumFullShards = full.reduce((s, r) => s + r.dailyShards, 0);
+  const sumFullReal = full.reduce((s, r) => s + r.realShardsDaily, 0);
   return {
     slots,
     dailyTripCap,
@@ -470,7 +472,7 @@ function main() {
     }
     if (ev.dw) {
       const prevUgWeekly = cumUgWeekly;
-      const ugScale = isV7 && curUgSlots < 4 ? (ugDailyTripCap(curUgSlots) / 12) : 1;
+      const ugScale = isV7 ? Math.min(1, ugDailyTripCap(curUgSlots) / Math.max(1, ugDetails.length)) : 1;
       cumUgWeekly += (ev.dw.ug || 0) * ugScale;
       if (ev.dw.ug && prevUgWeekly > 0) {
         curUgRealDaily = Math.max(0, curUgRealDaily * (cumUgWeekly / prevUgWeekly));

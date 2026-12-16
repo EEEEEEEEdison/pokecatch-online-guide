@@ -10,6 +10,7 @@ import { useLocale } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
 import { pokemonSpriteUrl } from '../utils/sprite';
 import PokemonSlot from './PokemonSlot.vue';
+import review from '../../data/underground-review.json';
 import UndergroundDailyBatches from './UndergroundDailyBatches.vue';
 
 const { t, tf, pokeName, typeName } = useLocale();
@@ -184,6 +185,8 @@ const currentTheme = computed<UgTheme>(
   () => data.themes.find((t) => t.key === undergroundTheme.value) || data.themes[0]
 );
 
+const liveTypes = computed(() => (review.themeMap as Record<string, string[]>)[currentTheme.value.key] ?? currentTheme.value.types);
+
 function pickMaxPushTeams(th: UgTheme, mode: PoolMode): MaxPushTeam[] {
   if (mode === 'nonLegend') return th.maxPushNonLegendTeams || [];
   if (mode === 'nonLegendNoFarmMega') return th.maxPushNonLegendNoFarmMegaTeams || [];
@@ -334,13 +337,13 @@ const farmedMegaHelp = computed(() => t( '关闭后排除 29 只概率刷取的�
         <strong class="ug-theme-name">{{ trUgTheme(currentTheme.shortZh) }}</strong>
         <div class="ug-theme-types">
           <span
-            v-for="(tk, idx) in currentTheme.types"
+            v-for="(tk, idx) in liveTypes"
             :key="tk"
             class="pc-type-pill"
             :data-type="tk"
             :style="getTypeStyle(tk)"
           >
-            {{ typeName(tk, currentTheme.typesZh[idx]) }}
+            {{ typeName(tk, typeMap[tk]?.zh ?? currentTheme.typesZh[idx]) }}
           </span>
         </div>
         <span class="ug-aim" aria-live="polite">
@@ -388,7 +391,7 @@ const farmedMegaHelp = computed(() => t( '关闭后排除 29 只概率刷取的�
         </button>
       </div>
       <p class="ug-push-note pc-meta">
-      {{ tf('旧版参考：v{g} 生成，v{v} 原版复核（{b}）。未按 v0.6.232 复验，不当作新版极限结论。', 'Archived reference: generated on v{g}, verified on native v{v} ({b}). Not revalidated on v0.6.232.', { g: data.generatedFrom?.gameVersion || data.gameVersion || '?', v: data.verifiedAgainst?.gameVersion || data.gameVersion || '?', b: data.build || '?' }) }}
+      {{ tf('旧版参考：v{g} 生成，v{v} 原版复核（{b}）。远古旧榜只含龙、格斗。属性标签显示当前版本，旧榜不代表新版极限。', 'Archived reference: generated on v{g}, verified on native v{v} ({b}). Ancient results predate Fairy. Type labels are current; archived results are not current limits.', { g: data.generatedFrom?.gameVersion || data.gameVersion || '?', v: data.verifiedAgainst?.gameVersion || data.gameVersion || '?', b: data.build || '?' }) }}
       </p>
       <p v-if="viewMode === 'maxpush'" class="ug-condition">{{ t('按满配 R5 的平均层数排序，不计跨队每日出场限制。每队至多 1 只 Mega。', 'Ranked by average floor at maxed R5. Daily limits across teams are ignored. One Mega per team at most.') }}</p>
       <details class="pc-details ug-rules-fold">

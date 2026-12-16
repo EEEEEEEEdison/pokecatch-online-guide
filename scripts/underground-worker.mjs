@@ -291,6 +291,8 @@ function analyticScoreAgainstTypes(id, foeTypesList, rank = 0) {
  * Be(fromFloor) = START_BONUS[fromFloor] * LOOT_MULT(1.2)
  */
 function calcExpectedLoot(fromFloor, reachedFloor) {
+  const plates = g.Underground.arceusOut();
+  const supreme = g.Mega.open();
   if (reachedFloor < fromFloor) {
     return { directShards: 0, geodeShards: 0, shardEq: 0, g2: 0, g3: 0, g4: 0, gold: 0 };
   }
@@ -308,7 +310,7 @@ function calcExpectedLoot(fromFloor, reachedFloor) {
     });
     gold += lootCfg.FIGHT[b] * bonus;
 
-    const wallPool = lootCfg.ITEMS.filter((it) => it.w[b] > 0 && it.kind !== 'plate');
+    const wallPool = lootCfg.ITEMS.filter((it) => it.w[b] > 0 && (plates || it.kind !== 'plate') && (supreme || it.tier !== 4));
     const wallTot = wallPool.reduce((a, x) => a + x.w[b], 0);
     const wallRolls = lootCfg.WALL_ROLLS * bonus;
     for (const it of wallPool) {
@@ -325,7 +327,7 @@ function calcExpectedLoot(fromFloor, reachedFloor) {
 
     if (ugCfg.GUARD_EVERY && f % ugCfg.GUARD_EVERY === 0) {
       directShards += lootCfg.GUARD_SHARDS[b] * bonus;
-      const gPool = lootCfg.ITEMS.filter((it) => it.w[b] > 0 && it.guard && it.kind !== 'plate');
+      const gPool = lootCfg.ITEMS.filter((it) => it.w[b] > 0 && it.guard && (plates || it.kind !== 'plate') && (supreme || it.tier !== 4));
       const gTot = gPool.reduce((a, x) => a + x.w[b], 0);
       const gRolls = lootCfg.GUARD_ROLLS * bonus;
       for (const it of gPool) {

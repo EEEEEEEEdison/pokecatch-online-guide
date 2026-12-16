@@ -1,3 +1,4 @@
+import { reviewedGrowth } from '../docs/.vitepress/theme/utils/undergroundProjection.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 
 const dataDir = new URL('../docs/.vitepress/data/', import.meta.url);
@@ -119,9 +120,9 @@ if (v7) {
     'v7Meta.eliteThreshold must specify 200 trials and minWins=2');
   if (ugSlotMilestone) {
     check(ugSlotMilestone.fromSlots === 3 && ugSlotMilestone.slot === 4 &&
-      ugSlotMilestone.fromTrips === 10 && ugSlotMilestone.toTrips === 12 &&
+      ugSlotMilestone.fromTrips === 10 && ugSlotMilestone.toTrips === (route.gameVersion === 'v0.5.22' ? 12 : 10) &&
       ugSlotMilestone.realShardsSpent === 1000,
-      'ugSlotMilestone must record 3→4 slots (10→12 trips/day) for 1000 real shards');
+      'ugSlotMilestone must record 3→4 slots with version-specific trip cap for 1000 real shards');
   }
   const clearsList = list(eliteClears, 'eliteClears');
   const seenKeys = new Set();
@@ -212,10 +213,21 @@ function checkOpeningCoverage(ids, label) {
   }
 }
 
+const ugCandidates = route.gameVersion === 'v0.5.22' ? 12 : route.baseline.ugDetails.length;
+check(ugCandidates >= 10, 'At least ten underground teams required');
+if (route.gameVersion === 'v0.5.22') {
+  const published = reviewedGrowth(route, readJson('growth-underground.json'));
+  for (const snap of published.stageSnapshots) {
+    const active = snap.ugDetails.filter(t => t.dispatched);
+    check(snap.ugDailyTripCap === 10 && active.length === 10, 'Incorrect published daily trip count');
+    check(new Set(active.flatMap(t => t.ids)).size === 30, 'Repeated active member');
+    check(Math.abs(active.reduce((s, t) => s + t.dailyShards, 0) - snap.ugDailyShards) <= 5, 'Underground daily yield mismatch');
+  }
+}
 const startingForms = new Set(list(route.startingForms, 'startingForms'));
 const baseline = {};
 for (const [mode, spec] of Object.entries({
-  ugDetails: { expectedCount: 12, teamSize: 3 },
+  ugDetails: { expectedCount: ugCandidates, teamSize: 3 },
   candyDetails: { expectedCount: 18, teamSize: 6 },
   blocDetails: { expectedCount: 16, teamSize: 10 }
 })) {
@@ -653,17 +665,17 @@ if (v6) {
     const ug = list(snap.ugDetails, `stageSnapshots[${idx}].ugDetails`);
     const candy = list(snap.candyDetails, `stageSnapshots[${idx}].candyDetails`);
     const bloc = list(snap.blocDetails, `stageSnapshots[${idx}].blocDetails`);
-    check(ug.length === 12, `stageSnapshots[${idx}].ugDetails must have 12 teams`);
+    check(ug.length === ugCandidates, `stageSnapshots[${idx}].ugDetails must have ${ugCandidates} teams`);
     check(candy.length === 18, `stageSnapshots[${idx}].candyDetails must have 18 teams`);
     check(bloc.length === 16, `stageSnapshots[${idx}].blocDetails must have 16 teams`);
     const ugIds = ug.flatMap(u => u.ids ?? []);
-    check(ugIds.length === 36 && new Set(ugIds).size === 36,
-      `stageSnapshots[${idx}] UG lineup must have 36 unique IDs; got ${new Set(ugIds).size}/${ugIds.length}`);
+    check(ugIds.length === ugCandidates * 3 && new Set(ugIds).size === ugIds.length,
+      `stageSnapshots[${idx}] UG lineup must have unique IDs; got ${new Set(ugIds).size}/${ugIds.length}`);
   }
   // 终态三副本快照与顶部 KPI 守恒校验（杜绝冻结节点 0 卡片；v7 按当前槽位上限 10/12 行核算）
   const finalSnap = snapshots.at(-1);
   if (finalSnap && lastNode?.kpi) {
-    const activeCap = v7 ? (finalSnap.ugDailyTripCap ?? lastNode.kpi.ugDailyTripCap ?? 12) : 12;
+    const activeCap = v7 ? (finalSnap.ugDailyTripCap ?? lastNode.kpi.ugDailyTripCap ?? 10) : ugCandidates;
     const snapUgRows = [...(finalSnap.ugDetails ?? [])].sort((a, b) => (b.dailyShards ?? 0) - (a.dailyShards ?? 0)).slice(0, activeCap);
     const snapUgSum = snapUgRows.reduce((s, u) => s + (u.dailyShards ?? 0), 0);
     const snapCandyAvg = Math.round((finalSnap.candyDetails ?? []).reduce((s, c) => s + (c.dailyXp ?? 0), 0) / Math.max(1, finalSnap.candyDetails?.length ?? 1));

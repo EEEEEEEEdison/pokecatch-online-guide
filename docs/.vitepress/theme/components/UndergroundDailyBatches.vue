@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import rawData from '../../data/underground-daily-batches.json';
+import frozenSchedule from '../../data/underground-daily-batches.json';
+import review from '../../data/underground-review.json';
+import { reviewedSchedule } from '../utils/undergroundProjection.mjs';
 import pokemonIndex from '../../data/pokemon-index.json';
 import loadouts from '../../data/underground-daily-loadouts.json';
 import { pokemonSpriteUrl } from '../utils/sprite';
@@ -11,7 +13,7 @@ type ProfileKey = 'fourWaves' | 'allRobust';
 type Team = { id: string; key: string; ids: number[]; bodyIds: number[]; names: string[]; namesEn?: string[]; fromFloor: number; holdout: { meanEq: number; meanMin: number; meanFloor: number; runs: number } };
 type Route = { missing: string[]; waves: string[][]; observedMaxWallMin?: number };
 type Profile = { q: number[]; teams: Team[]; routes: Route[]; holdout: { runs: number; meanEq: number; meanWallMin: number; maxWallMin: number; scenarioCount?: number; atOrOver24h?: number } };
-const data = rawData as unknown as { schema: number; gameVersion: string; build: string; themeKeys: string[]; defaultProfile: ProfileKey; profiles: Record<ProfileKey, Profile>; certificate?: { trainingHash?: string }; limits: { slots: number; maxTrips: number; fromFloor: number; endMarginMin: number; launchMin: number; claimMin: number }; comparison: { meanDelta: number; ci95: number[]; pairs: number } };
+const data = reviewedSchedule(frozenSchedule, review) as unknown as { schema: number; gameVersion: string; build: string; themeKeys: string[]; defaultProfile: ProfileKey; profiles: Record<ProfileKey, Profile>; certificate?: { trainingHash?: string }; limits: { slots: number; maxTrips: number; fromFloor: number; endMarginMin: number; launchMin: number; claimMin: number }; comparison: { meanDelta: number; ci95: number[]; pairs: number } };
 const { t, tf, pokeName, isEn } = useLocale();
 const { trUgTheme, trFlavor } = useDomainI18n();
 const byTheme: Record<string, string> = { flooded: '淹没洞窟', volcanic: '熔岩洞窟', crystal: '结晶洞窟', dark: '幽暗洞窟', ancient: '远古洞窟', galleries: '普通坑道' };
@@ -37,6 +39,10 @@ const currentWave = ref(0);
 const waveHeading = ref<HTMLElement | null>(null);
 const editStart = ref(false);
 const profile = computed(() => data.profiles[profileKey.value]);
+const measured = computed(() => review.profiles[profileKey.value]);
+const daily = computed(() => measured.value.resources);
+const ancient = review.profiles.fourWaves.teams.H;
+const gems = computed(() => [daily.value.gem0, daily.value.gem1, daily.value.gem2, daily.value.gem3, daily.value.gem4].map(n => n.toFixed(2)).join(' / '));
 const unionRoster = new Set(Object.values(data.profiles).flatMap(p => p.teams.flatMap(t => t.bodyIds))).size;
 function waveRange(key: ProfileKey) {
   const counts = data.profiles[key].routes.map(r => r.waves.length);
@@ -208,6 +214,22 @@ function finishWave(index: number) {
         <summary>{{ t('提前备队：10 队、30 只', 'Prepare all ten teams: 30 Pokémon') }}</summary>
         <ul><li v-for="team in profile.teams" :key="team.id"><strong>{{ team.id }} · {{ themeName(team.key) }}</strong>：{{ team.ids.map((_, i) => localizedName(team, i)).join(isEn ? ', ' : '、') }}</li></ul>
         <p>{{ tf('每套只需 30 只，跨日两套换着用则共备 {n} 只。队号不能跨方案混用。', 'Either plan needs 30 Pokémon; prepare {n} to switch plans on different days. Team letters don’t carry over.', { n: unionRoster }) }}</p>
+      </details>
+      <details>
+        <summary>{{ t('每日资源与远古洞窟变化', 'Daily resources and Ancient Cavern changes') }}</summary>
+        <p>{{ tf('所选方案每天 10 趟，预计直接获得 {s} 碎片。宝石按 0 至 4 阶依次为 {g} 颗。', 'Over 10 trips, the selected plan yields {s} actual shards and {g} gems (tiers 0 to 4) per day on average.', { s: daily.shards.toFixed(2), g: gems }) }}</p>
+        <p>{{ tf('另有神奇糖果 {c} 颗、经验糖果合计 {x} 经验、金币 {m}、化石 {f} 个。', 'Also: {c} Rare Candies, {x} XP from Exp. Candies, {m} coins and {f} fossils.', { c: daily.rareCandy.toFixed(2), x: num(daily.xp), m: num(daily.money), f: daily.fossil.toFixed(2) }) }}</p>
+        <p>{{ t('按全区、超级进化和石板掉落已开放估算。碎片等值包含宝石，至尊宝石按配置参考价 5,000 折算，柜台暂不出售。', 'Assumes all regions, Mega Evolution and plate drops are unlocked. Shard value includes gems. Supreme Gems count as 5,000 each for comparison and are unavailable at the counter.') }}</p>
+        <ul>
+          <li v-for="(r, key) in measured.byTheme" :key="key">{{ themeName(String(key)) }} · {{ tf('{s} 碎片，合计 {v} 碎片等值', '{s} actual shards, {v} shard equivalents in total', { s: r.shards.toFixed(2), v: num(r.eq) }) }}</li>
+        </ul>
+        <p>{{ t('远古洞窟新增妖精属性，与龙、格斗并列。全区解锁后，野怪从 37 种增至 53 种，守卫从 5 种增至 6 种，新增波克基斯。收益优先不派远古。', 'Fairy joins Dragon and Fighting in Ancient Cavern. With all regions unlocked, the wild pool grows from 37 to 53 and the guard pool from 5 to 6, adding Togekiss. The higher-yield plan skips this cave.') }}</p>
+        <p>{{ tf('省时方案保留 H 队，从 150 层出发，平均到达 {f} 层，{n}/{r} 次到达 300 层。', 'The faster plan keeps team H. From 150F it averaged {f}F and reached 300F in {n}/{r} runs.', { f: ancient.meanFloor, n: ancient.hits300, r: ancient.runs }) }}</p>
+        <p>{{ t('两套排班都不派阿尔宙斯。另测替补时，允许使用已培养的妖精阿尔宙斯（#49317），未把它列为必练。下列数值是相对原队每趟的碎片等值差和 95% 区间。', 'Neither schedule uses Arceus. The optional comparison assumes a trained Fairy Arceus (#49317). It is not required. Changes per trip vs. team H are in shard equivalents with 95% intervals.') }}</p>
+        <ul>
+          <li v-for="(trial, i) in review.alternatives.slice(1)" :key="i">{{ i === 0 ? t('比克提尼替超级艾路雷朵', 'Victini replaces Mega Gallade') : t('妖精阿尔宙斯替烈空坐', 'Fairy Arceus replaces Rayquaza') }} · {{ signed(trial.delta) }} ({{ signed(trial.ci95[0]) }} ~ {{ signed(trial.ci95[1]) }})</li>
+        </ul>
+        <p>{{ t('17 种石板都可抽时，远古洞窟抽到石板后有 4/26 的概率是妖精石板。已持有、已转形或在途的石板不再参与抽取。石板权重不影响宝石属性。', 'When all 17 plates are eligible, a plate drawn in Ancient Cavern has a 4/26 chance to be the Fairy Plate. Owned, converted and in-transit plates are excluded. Plate weights do not affect gem types.') }}</p>
       </details>
       <details>
         <summary>{{ t('收益、耗时与样本对比', 'Compare yield, time and samples') }}</summary>

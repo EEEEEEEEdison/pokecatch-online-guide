@@ -328,7 +328,9 @@ function calcUgExpectedLoot(fromFloor, reachedFloor) {
   const bonus = +(ugCfg.START_BONUS?.[fromFloor] || 1) * LOOT_MULT;
   let directShards = 0;
   let geodeShards = 0;
-  const activeItems = lootCfg.ITEMS.filter((it) => it.kind !== 'plate');
+  const plates = g.Underground.arceusOut();
+  const supreme = g.Mega.open();
+  const activeItems = lootCfg.ITEMS.filter(it => (plates || it.kind !== 'plate') && (supreme || it.tier !== 4));
   for (let f = fromFloor; f <= reachedFloor; f++) {
     let b = 0;
     lootCfg.BANDS.forEach((lim, idx) => {

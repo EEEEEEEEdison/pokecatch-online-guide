@@ -2,6 +2,8 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { withBase } from 'vitepress';
 import growthRouteData from '../../data/growth-route.json';
+import ugReview from '../../data/growth-underground.json';
+import { reviewedGrowth } from '../utils/undergroundProjection.mjs';
 import metaData from '../../data/meta.json';
 import pokemonIndex from '../../data/pokemon-index.json';
 import { openQuickDex } from '../utils/quickDex';
@@ -417,7 +419,8 @@ interface RouteStage {
   swapCount: number;
 }
 
-const data = growthRouteData as any;
+const data = reviewedGrowth(growthRouteData, ugReview) as any;
+const ugGemCounts = (r: typeof ugReview.core.resources) => [r.gem0, r.gem1, r.gem2, r.gem3, r.gem4].map(n => n.toFixed(2)).join(' / ');
 const isV5 = data.schemaVersion >= 5;
 const isV6 = data.schemaVersion >= 6;
 const isV7 = data.schemaVersion >= 7;
@@ -542,12 +545,12 @@ const cavernTypes: Record<string, string[]> = {
   volcanic: ['fire', 'rock', 'ground'],
   crystal: ['ice', 'psychic', 'steel'],
   dark: ['ghost', 'dark', 'poison'],
-  ancient: ['dragon', 'fighting'],
+  ancient: ['dragon', 'fighting', 'fairy'],
   galleries: ['normal', 'bug', 'flying']
 };
 
 const resourceTabs = [
-  { key: 'ug', zh: '地下通道', en: 'Underground', countZh: '6 窟 12 队', countEn: '6 caverns, 12 teams' },
+  { key: 'ug', zh: '地下通道', en: 'Underground', countZh: '10 队出勤，2 队备选', countEn: '10 active, 2 reserves' },
   { key: 'candy', zh: '糖果工厂', en: 'Candy Factory', countZh: '18 关', countEn: '18' },
   { key: 'bloc', zh: '方块首领', en: 'Block Bosses', countZh: '16 只', countEn: '16' }
 ] as const;
@@ -921,7 +924,7 @@ function stageR5Label(ids: number[]) {
 function stageTitleText(stage: RouteStage, detailed = false) {
   const parts: string[] = [];
   if (stage.hasUgSlot) {
-    parts.push(isEn.value ? 'Unlock 4th UG Slot (10→12 trips/d)' : '解锁地下第 4 槽（10→12 趟/日）');
+    parts.push(isEn.value ? 'Unlock 4th UG Slot (10 trips/day)' : '解锁地下第 4 槽（每天仍为 10 趟）');
   }
   if (stage.r5BossIds.length) {
     parts.push(detailed ? stage.r5BossIds.map(id => `${monDisplayName(id)} R5`).join(', ') : stageR5Label(stage.r5BossIds));
@@ -1177,10 +1180,6 @@ const progressSnapshot = computed(() => {
     } : nodeKpi;
   }
 
-  const realShards = kpi.ugDailyRealShards ?? (data.schemaVersion === 4
-    ? Math.round((kpi.ugDailyShards / Math.max(1, openingBaseKpi.ugDailyShards)) * 197)
-    : undefined);
-
   // 2. Per-Pokémon cumulative Rank & Taste state up to activeCol
   const trained = new Map<number, { rank: number; taste: string }>();
   if (!isInitial) {
@@ -1220,6 +1219,10 @@ const progressSnapshot = computed(() => {
       : [...stageSnapshots].reverse().find((s: any) => s.col <= activeCol) ?? stageSnapshots[0];
   }
 
+  const measured = activeStageSnap ?? stageSnapshots[0];
+  kpi = { ...kpi, ugDailyShards: measured.ugDailyShards, ugDailyRealShards: measured.ugDailyRealShards,
+    ugSlots: measured.ugSlots, ugDailyTripCap: measured.ugDailyTripCap };
+  const realShards = measured.ugDailyRealShards;
   const ugBaseBySlot = new Map<number, any>();
   data.baseline.ugDetails.forEach((u: any, idx: number) => ugBaseBySlot.set(u.slot ?? idx, u));
   const ugCompareBySlot = new Map<number, any>();
@@ -1234,6 +1237,7 @@ const progressSnapshot = computed(() => {
         return {
           ...baseU,
           theme: snapU.theme,
+        dispatched: snapU.dispatched,
           startFloor: snapU.startFloor ?? baseU?.startFloor ?? 1,
           avgClearedFloors: snapU.avgClearedFloors ?? baseU?.avgClearedFloors ?? 0,
           openingIds,
@@ -1388,7 +1392,7 @@ const progressSnapshot = computed(() => {
     }
     const group = ugByTheme.get(u.theme)!;
     group.teams.push(u);
-    group.totalShards += u.currentShards;
+    if (u.dispatched) group.totalShards += u.currentShards;
     if (u.updated) group.anyUpdated = true;
   }
   const ugGroups = [...ugByTheme.values()]
@@ -1403,6 +1407,7 @@ const progressSnapshot = computed(() => {
     baseKpi,
     kpi,
     realShards,
+    ugResources: measured.ugResources,
     ugGroups,
     candy: candyView,
     bloc: blocView,
@@ -1571,7 +1576,7 @@ const chapterDeltaBadges = computed(() => {
     list.push({
       key: 'slot',
       tone: 'warn',
-      label: isEn.value ? 'UG Slot 4 (10→12 trips/d)' : '地下第 4 槽（10→12 趟/日）'
+      label: isEn.value ? 'UG Slot 4 (10 trips/day)' : '地下第 4 槽（每天仍为 10 趟）'
     });
   }
   if (st.summary.ugFloorsHit.length) {
@@ -1842,21 +1847,19 @@ const resourceOptions = computed<ResourceOption[]>(() => {
   switch (baselineTab.value) {
     case 'ug':
       return ugGroups.map(cavern => {
-        const avgCavernFloor = cavern.teams.length
-          ? Math.round(cavern.teams.reduce((s: number, t: any) => s + (t.avgClearedFloors || 0), 0) / cavern.teams.length)
-          : 0;
+        const active = cavern.teams.filter((team: any) => team.dispatched).length;
         return {
           key: cavern.theme,
           label: isEn.value ? cavern.themeEn : cavern.themeZh,
           types: cavernTypes[cavern.theme],
           summary: isEn.value
-            ? `2 teams · avg ${avgCavernFloor}F · ${cavern.totalShards.toLocaleString()} eq./d`
-            : `2 队均 ${avgCavernFloor} 层 · ${cavern.totalShards.toLocaleString()} 等效/天`,
+            ? `${active} active · ${cavern.totalShards.toLocaleString()} eq./d`
+            : `出勤 ${active} 队 · ${cavern.totalShards.toLocaleString()} 等效/天`,
           teams: cavern.teams.map((team: any) => ({
             ...team,
-            detail: isEn.value
+            detail: (team.dispatched ? '' : (isEn.value ? 'Reserve · ' : '备选 · ')) + (isEn.value
               ? `${team.startFloor && team.startFloor > 1 ? `${team.startFloor}→` : ''}${team.avgClearedFloors} F · ${team.currentShards} eq./d`
-              : `${team.startFloor && team.startFloor > 1 ? `${team.startFloor}→` : ''}${team.avgClearedFloors} 层 · ${team.currentShards} 等效/天`
+              : `${team.startFloor && team.startFloor > 1 ? `${team.startFloor}→` : ''}${team.avgClearedFloors} 层 · ${team.currentShards} 等效/天`)
           })),
           updated: cavern.anyUpdated
         };
@@ -2679,11 +2682,15 @@ onUnmounted(() => {
                 : `${progressSnapshot.kpi.ugSlots} 槽 · ${progressSnapshot.kpi.ugDailyTripCap} 趟/日` }}
             </template>
           </div>
-          <div v-if="isV7 && progressSnapshot.kpi.ugSlots === 3 && data.baseline.ugFullCapacityDailyShards" class="gr-kpi-sub">
-            {{ isEn
-              ? `12-team capacity: ${data.baseline.ugFullCapacityDailyShards.toLocaleString()} eq./d`
-              : `12 队满槽参考：${data.baseline.ugFullCapacityDailyShards.toLocaleString()} 等效/日` }}
-          </div>
+          <details class="gr-kpi-sub">
+                <summary>{{ isEn ? 'Daily resources · v0.6.247' : '每日资源 · v0.6.247' }}</summary>
+                <p>{{ isEn ? 'Gems (tiers 0–4)' : '宝石（0 至 4 阶）' }}：{{ ugGemCounts(progressSnapshot.ugResources) }}</p>
+                <p>{{ isEn ? 'Rare Candies' : '神奇糖果' }}：{{ progressSnapshot.ugResources.rareCandy.toFixed(2) }} · {{ isEn ? 'Candy XP' : '糖果经验' }}：{{ Math.round(progressSnapshot.ugResources.xp).toLocaleString() }}</p>
+                <p>{{ isEn ? 'Coins' : '金币' }}：{{ Math.round(progressSnapshot.ugResources.money).toLocaleString() }} · {{ isEn ? 'Fossils' : '化石' }}：{{ progressSnapshot.ugResources.fossil.toFixed(2) }}</p>
+                <p>{{ isEn ? 'Assumes all regions and Mega Evolution unlocked, before plate drops. Only the ten active trips count. The fourth slot only adds concurrency. Training order, costs and dates follow the archived 54-Pokémon route.' : '按全区和超级进化已开放、石板尚未入池估算。只计出勤的 10 趟，第 4 槽只增加并发。培养顺序、成本和日期沿用 54 只开局的历史路线。' }}</p>
+                <p>{{ isEn ? 'Separate Kalos opening (68 Pokémon, R0): keep the existing roster and teams. In 32 paired trials, the original Ancient team reached 100F 9 times vs. 12 with Mega Charizard Y replacing Latios.' : '卡洛斯 68 只 R0 开局单独复测：保留原核心和队伍。32 组配对中，远古原队 9 次到达 100 层，超级喷火龙 Y 替拉帝欧斯后为 12 次。' }}</p>
+                <p>{{ isEn ? 'Kalos opening: actual shards / gems (tiers 0–4)' : '卡洛斯开局：实收碎片 / 0 至 4 阶宝石' }}：{{ ugReview.core.resources.shards.toFixed(2) }} / {{ ugGemCounts(ugReview.core.resources) }}</p>
+              </details>
           <div v-if="ugMilestoneStatus.length" class="gr-kpi-badges">
             <span
               v-for="milestone in ugMilestoneStatus"
@@ -3337,10 +3344,8 @@ onUnmounted(() => {
                     : `${step.fromSlots}→${step.slot} 槽 · 每日 ${step.fromTrips}→${step.toTrips} 趟` }}
                 </span>
               </div>
-              <div v-if="ugSlotMilestone?.beforeDailyShards != null && ugSlotMilestone?.afterDailyShards != null" class="gr-ug-slot-detail">
-                {{ isEn
-                  ? `Daily Shard-Equiv: ${ugSlotMilestone.beforeDailyShards.toLocaleString()} → ${ugSlotMilestone.afterDailyShards.toLocaleString()} eq./d (Real shards: ${ugSlotMilestone.beforeRealShardsDaily} → ${ugSlotMilestone.afterRealShardsDaily}/d)`
-                  : `地下日等效碎片：${ugSlotMilestone.beforeDailyShards.toLocaleString()} → ${ugSlotMilestone.afterDailyShards.toLocaleString()} 等效/日（真实碎片 ${ugSlotMilestone.beforeRealShardsDaily} → ${ugSlotMilestone.afterRealShardsDaily}/日）` }}
+              <div class="gr-ug-slot-detail">
+                {{ isEn ? 'The fourth slot lets another team run at the same time. Daily trips remain capped at 10.' : '第 4 槽可以多派一队同时远征，每天仍限 10 趟。' }}
               </div>
             </template>
             <template v-else-if="step.subType === 'ug_breakthrough'">
@@ -3657,7 +3662,7 @@ onUnmounted(() => {
                     {{ checkpointLabel(node.milestones[0].number, node.milestones.at(-1)!.number) }}
                   </div>
                   <span v-if="ugSlotMilestone?.atUid === node.uid" class="gr-tower-badge gr-node-tower">
-                    {{ isEn ? 'UG Slot 4 (10→12)' : '地下第 4 槽' }}
+                    {{ isEn ? 'UG Slot 4 (concurrency only)' : '地下第 4 槽' }}
                   </span>
                   <span v-if="towerFloorsByUid.has(node.uid)" class="gr-tower-badge gr-node-tower">
                     {{ towerLabel(towerFloorsByUid.get(node.uid)!) }}
@@ -4000,8 +4005,8 @@ onUnmounted(() => {
 
         <p class="gr-arceus-note">
           {{ isEn
-            ? 'Note: Arceus opens a 24-hour capture window after the server shield breaks. Defer Poison Plate conversion until the 17th form to avoid diluting the Underground Rank 3 gem pool from 16 to 17 types.'
-            : '注意：阿尔宙斯需等全服破盾开启 24 小时捕获窗口。毒石板建议留到第 17 形态再转化，避免提前将地下 3 阶宝石池从 16 属性稀释为 17 属性。' }}
+            ? 'Note: Arceus opens a 24-hour capture window after the server shield breaks. Fairy Arceus (#49317) adds no new Legendary gem type. If Poison is missing, converting to Poison expands the pool from 17 to 18 types.'
+            : '注意：阿尔宙斯需等全服破盾开启 24 小时捕获窗口。妖精阿尔宙斯（#49317）不增加传说宝石种类。若池中还没有毒属性，转成毒属性会把传说宝石池从 17 种扩为 18 种。' }}
         </p>
       </div>
     </details>
