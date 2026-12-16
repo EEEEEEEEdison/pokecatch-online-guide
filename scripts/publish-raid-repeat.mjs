@@ -1,105 +1,150 @@
+// node site/scripts/publish-raid-repeat.mjs kyogre-0247-research
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import assert from 'node:assert/strict';
-import { context, readData, dataPath, signature, summarizeHoldouts, wilson } from './raid-repeat.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createHash } from 'node:crypto';
+import { createEngine } from '../../sim/core/engine.mjs';
+import { summarizeHoldouts, dataPath, readData, signature, wilson } from './raid-repeat.mjs';
+import { restrictedMisses } from './raid-restrictions.mjs';
 import { validateMegaRaids } from './validate-mega-raid-challenges.mjs';
-import { quotaGroups } from '../shared/challenge-quotas.mjs';
-import { evalTeamCostV2 } from './elite-cost-model.mjs';
+import { auditBoss } from './audit-raid-union.mjs';
 import { readCorePool } from './elite-core-preference.mjs';
-import { mergeScreens, sourceStats } from './union-raid-repeat.mjs';
 
-const [dir]=process.argv.slice(2);
-const read=n=>JSON.parse(fs.readFileSync(path.join(dir,n+'.json'),'utf8'));
-const {foeId,build,final}=read('verified');
-const base=read('baseline');
-const {old}=base;
-const search=read('search');
-const supplements=['refinement','value','trim','budget'].filter(n=>fs.existsSync(path.join(dir,n+'.json'))).map(read);
-for(const input of [base,search,...supplements]){
-  assert.equal(input.build,build);
-  assert.equal(input.foeId,foeId);
+const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+const names = { water:'水', psychic:'超能力', dragon:'龙', rock:'岩石', ground:'地面', flying:'飞行', fire:'火', fairy:'妖精', fighting:'格斗' };
+export function firstReward(g, foeId) {
+  const { LegendZones: zones } = g;
+  assert.equal(zones.eliteReward(1, foeId), 'gem');
+  const [type, tier] = zones.eliteGem(foeId, 1).split(':');
+  assert.equal(tier, '4');
+  assert(names[type], 'Unknown Supreme Gem type: ' + type);
+  return { kind:'gem', type, zh:names[type] + '属性至尊宝石', en:type[0].toUpperCase() + type.slice(1) + ' Supreme Gem' };
 }
-const {cfg,ctx,g,legal}=await context(foeId);
-assert.equal(build,cfg.build);
-const special=[final,...supplements.map(x=>x.final)];
-const union=read('union');
-const core=readCorePool();
-assert.equal(union.foeId,foeId);
-assert.equal(union.build,build);
-assert.deepEqual(union.coreIds,[...core].sort((a,b)=>a-b));
-const branches=['regular','preferred'].map(name=>{
-  const archive=read('union-'+name);
-  assert.equal(archive.source,name);
-  assert.equal(archive.foeId,foeId);
-  assert.deepEqual(archive.cfg,cfg);
-  assert.deepEqual(archive.coreIds,name==='preferred'?union.coreIds:[]);
-  return archive.result.bucket.qualifiedArchive;
-});
-const screened=mergeScreens(...branches,cfg.minRate);
-const bySignature=new Map(screened.map(({row,screens})=>[signature(row),Object.keys(screens)]));
-const previous=new Set(special.flat().map(signature));
-const expected=screened.map(x=>signature(x.row)).filter(key=>!previous.has(key));
-assert.deepEqual(union.final.map(signature),expected,'Missing independent checks for union candidates');
-const measured=summarizeHoldouts({cfg,g},search.results,...special,union.final);
-const categories=measured.categories;
-const eligible=measured.eligible.map(row=>{
-  const key=signature(row);
-  const sources=[...(bySignature.get(key)??[]),...(previous.has(key)?['special']:[])];
-  assert(sources.length);
-  return {...row,sources};
-});
-const statsBySource=sourceStats(eligible,core);
-assert.deepEqual(statsBySource,union.stats);
-assert.deepEqual(eligible.map(x=>[signature(x),x.sources]),union.origins);
-const preserved=read('union-before');
-const included=new Map(eligible.map(row=>[signature(row),row]));
-for(const squad of preserved.squads)for(const variant of squad.variants){
-  const oldRow=included.get(signature({...variant,ids:variant.orderIds??squad.ids}));
-  assert(oldRow?.sources.includes('special'),'Prior specialist variant missing');
-  assert.deepEqual(oldRow.evidence,variant.evidence);
+export function raidOrder(g) {
+  const ids = [...g.MegaRaid.BOSSES];
+  const first = ids.indexOf(73821);
+  assert(first >= 0 && new Set(ids).size === 8 && ids.length === 8);
+  return ids.slice(first).concat(ids.slice(0,first));
 }
-const data=readData(), target=data.bosses.find(b=>b.foeId===foeId);
-const before=structuredClone(data);
-if(!target.elites[1].repeat)assert.deepEqual(target.elites[1],old);
-else if(!target.elites[1].repeat.union)assert.deepEqual(target.elites[1],preserved,'Unexpected changes to specialist bucket');
-const labels={all:['不限','Any team'],zeroLegend:['零传说','No Legendary'],zeroShiny:['零异色','No Shiny'],zeroTaste:['零口味','No flavor'],zeroRank:['零进阶','No ranks'],zeroShinyTaste:['零异色、零口味','No Shiny or flavor'],zeroRankTaste:['零进阶、零口味','No ranks or flavor'],zeroShinyRank:['零异色、零进阶','No Shiny or ranks'],zeroAll:['零进阶、零口味、零异色','No ranks, flavor or Shiny'],noMega:['无 Mega','No Mega'],noLegendMega:['无传说 Mega','No Legendary Mega'],noRegularMega:['不含刷取 Mega','No RNG Mega']};
-const misses=categories.filter(x=>x.minimum===null).map(({lane,peak,n,wins,ci95})=>({lane,label:labels[lane][0],en:labels[lane][1],rate:peak,n,wins,ci95}));
-const groups=new Map(),top10=[];
-for(const x of eligible){
-  const {ids,namesZh,legendCount,isZeroLegend,_wins,rank,...entry}=x;
-  const {wins,n,ci95}=entry.evidence;
-  assert(n>=10000&&wins===_wins&&entry.winRate===100*wins/n&&ci95[0]>=cfg.minRate);
-  assert.deepEqual(ci95,wilson(wins,n));
-  assert(legal(ids,entry.monBuilds));
-  assert.equal(evalTeamCostV2(ctx.metasFor(ids),entry.monBuilds),entry.costScore);
-  const compKey=[...ids].sort((a,b)=>a-b).join(',');
-  if(!groups.has(compKey))groups.set(compKey,{compKey,ids,namesZh,legendCount,isZeroLegend,coreCount:ids.filter(id=>core.has(id)).length,variants:[]});
-  const group=groups.get(compKey);
-  const variant={...entry,variantIdx:group.variants.length+1,isZeroRank:entry.monBuilds.every(b=>!b.r),isZeroShiny:entry.monBuilds.every(b=>!b.s),isZeroTaste:entry.monBuilds.every(b=>!b.t)};
-  if(ids.some((id,i)=>group.ids[i]!==id))variant.orderIds=ids;
-  group.variants.push(variant);
-  if(top10.length<10 && (!top10.length || (entry.costScore>top10.at(-1).costScore&&entry.winRate>top10.at(-1).winRate))) {
-    top10.push({...entry,rank:top10.length+1,ids,namesZh,legendCount,isZeroLegend});
+export const variants = bucket => bucket.squads.flatMap(s => s.variants.map(v => ({...v, ids:v.orderIds ?? s.ids})));
+export function checkStages(row, id, build) {
+  assert.equal(row.foeId,id);
+  assert.equal(row.build,build);
+  const { capture, elite1 } = row;
+  assert.equal(capture.elite,1);
+  assert.equal(capture.repeat.build,build);
+  assert.equal(capture.repeat.version,'0.6.247');
+  assert.equal(capture.repeat.catchRate,0.01);
+  assert.equal(capture.repeat.minRate,80);
+  assert.equal(elite1.elite,1);
+  assert(!elite1.repeat && elite1 !== capture);
+  const rows=variants(capture);
+  assert.equal(new Set(rows.map(signature)).size, rows.length);
+  assert.equal(capture.repeat.union.combined.variants,rows.length);
+  assert.equal(capture.repeat.union.combined.teams,capture.squads.length);
+  for(const v of rows){
+    const {wins,n,ci95}=v.evidence;
+    assert(n>=10000 && Number.isInteger(wins) && v.winRate===100*wins/n);
+    assert.deepEqual(ci95,wilson(wins,n));
+    assert(ci95[0]>=capture.repeat.minRate);
+    assert(!v.ids.includes(id));
+  }
+  if(rows.length)assert.equal(capture.minCostScore,Math.min(...rows.map(r=>r.costScore)));
+  const first=variants(elite1);
+  assert(first.length && first.every(v=>v.winRate>1 && v.winRate<=100));
+  assert.equal(elite1.minCostScore,Math.min(...first.map(r=>r.costScore)));
+}
+export function assemble(source,results,engine) {
+  const g=engine.g,build=engine.manifest.build;
+  assert.equal(build,'c3fc96bd86');
+  assert.equal(g.CONFIG.VERSION,'0.6.247');
+  assert.equal(g.CONFIG.ELITE.OVER,0.1);
+  assert.equal(g.CONFIG.ELITE.CHROMA.CATCH,0.01);
+  const data=structuredClone(source), order=raidOrder(g);
+  assert.deepEqual(data.bosses.map(b=>b.foeId),[...g.MegaRaid.BOSSES]);
+  for(const id of order){
+    const boss=data.bosses.find(b=>b.foeId===id);
+    const row=results.get(id);
+    assert(row,'Missing completed stage results for #'+id);
+    checkStages(row,id,build);
+    boss.capture=row.capture;
+    boss.elites[1]=row.elite1;
+    boss.eliteReward=firstReward(g,id);
+    for(const tier of [2,3,4,5])assert.deepEqual(boss.elites[tier],source.bosses.find(b=>b.foeId===id).elites[tier]);
+  }
+  data.build=build;
+  data.gameVersion=g.CONFIG.VERSION;
+  data.totalBuckets=data.bosses.length*5;
+  data.totalCaptureBuckets=data.bosses.length;
+  data.rules.elite='普通捕获：击败率目标至少 80%，每次击败后有 1% 概率捕获，可离线重复挑战。捕获后解锁精英 I。精英 I、II、IV、V 首通奖励对应属性至尊宝石，III 解锁边框，V 后解锁异色挑战。普通捕获和精英 I 均按精英 I 参数战斗，无阶级光环，超过 R1 的阶级收益只计 10%。精英首通按培养成本排序，100 场至少 2 胜。';
+  return data;
+}
+export function verifyBattleChecks(check,engine){
+  const {g,manifest}=engine;
+  assert.equal(check.build,manifest.build);
+  assert.equal(check.version,g.CONFIG.VERSION);
+  assert.equal(check.passed,true);
+  assert.equal(check.over,0.1);
+  assert.equal(check.capture.mcap,true);
+  assert.equal(check.capture.elite,1);
+  assert.equal(check.capture.startZone,7);
+  assert.equal(check.capture.catchRate,g.CONFIG.ELITE.CHROMA.CATCH);
+  assert.equal(check.elite1.startZone,1);
+  assert.equal(check.elite1.reward,'gem');
+  assert.equal(check.bosses.length,8);
+  for(const id of raidOrder(g)){
+    const b=check.bosses.find(item=>item.foeId===id);
+    assert(b?.passed && b.elite===1 && b.rank===1 && b.aura===false,'Invalid battle check for #'+id);
+    const knobs=g.LegendZones.eliteKnobs(id,id,1,0);
+    assert.equal(b.hpPower,knobs.hp);
+    assert.equal(b.power,knobs.power);
+    assert(b.trials.length && b.trials.every(t=>t.bossHp===b.hp));
+    for(const t of b.trials.filter(t=>t.cleared))assert.equal(t.gem,g.LegendZones.eliteGem(id,1));
   }
 }
-assert(top10.length,'No independently verified team at the requested threshold');
-const squads=[...groups.values()].map((s,i)=>{
-  const a=s.variants, cheapest=a[0], nonShiny=a.find(x=>x.isZeroShiny);
-  return {...s,rank:i+1,hasZeroShiny:!!nonShiny,hasZeroRank:a.some(x=>x.isZeroRank),hasZeroTaste:a.some(x=>x.isZeroTaste),
-    maxWinRate:Math.max(...a.map(x=>x.winRate)),minCostScore:cheapest.costScore,minCostSummary:cheapest.costSummary,
-    ...(nonShiny?{minNoShinyCostScore:nonShiny.costScore}:{})};
-});
-const first=top10[0];
-assert.equal(new Set(eligible.map(signature)).size,eligible.length);
-target.elites[1]={elite:1,repeat:{...cfg,misses,union:statsBySource},minTierKey:first.tierKey,minTierLabel:first.tierLabel,minCostScore:first.costScore,
-  minCostSummary:first.costSummary,bossHp:first.bossHp,top10,squads,quotaGroups:quotaGroups(squads),bestTestedWinRate:Math.max(...eligible.map(v=>v.winRate))};
-data.rules.elite=data.rules.elite.replace('I 阶首通直接获得普通 Mega/原始形态','I 阶每次击败后有 1% 概率捕获，失败须重打 I 阶').replace('每套配置均用固定种子终验 100 局，至少 2 胜入围。','重复挑战按各关标注的通关率与样本数验收；其余首通配置按原规则保留。');
-const stats=validateMegaRaids(data,g);
-const current=readData();
-assert.deepEqual(current,before,'Source data changed while generating recommendations');
-for(const boss of current.bosses)for(const [level,bucket] of Object.entries(boss.elites)){
-  if(boss.foeId!==foeId||level!=='1')assert.deepEqual(data.bosses.find(x=>x.foeId===boss.foeId).elites[level],bucket);
+export async function publish(dir){
+  const read=n=>JSON.parse(fs.readFileSync(path.join(dir,n+'.json'),'utf8'));
+  const original=fs.readFileSync(dataPath);
+  const source=readData();
+  const shiny=new URL('../docs/.vitepress/data/legend-capture-challenges.json',import.meta.url);
+  const previous=sha(fs.readFileSync(shiny));
+  const engine=await createEngine({autoUpdate:false,indexStoryForSimulation:true});
+  engine.g.Game.load();
+  verifyBattleChecks(read('engine-check'),engine);
+  const results=new Map();
+  for(const id of raidOrder(engine.g)){
+    const row=read(String(id));
+    const evidence=read(id+'/evidence');
+    assert.equal(evidence.build,engine.manifest.build);
+    assert.equal(evidence.foeId,id);
+    const lanes=evidence.categories;
+    assert.equal(new Set(lanes.map(c=>c.lane)).size,12,'Incomplete restriction measurements');
+    const summary=summarizeHoldouts({cfg:row.capture.repeat,g:engine.g},lanes,evidence.capture);
+    assert.deepEqual(summary.categories,lanes,'Restriction measurements changed for #'+id);
+    row.capture.repeat.misses=restrictedMisses(summary.categories);
+    results.set(id,row);
+  }
+  const data=assemble(source,results,engine);
+  const stats=validateMegaRaids(data,engine.g);
+  // Verify the actual seed windows, orders and search sources before replacing the site data.
+  const core=readCorePool();
+  for(const boss of data.bosses) auditBoss(dir,boss,engine.g,core);
+  if(JSON.stringify(data)!==JSON.stringify(source))data.generatedAt=new Date().toISOString();
+  const dest=fileURLToPath(dataPath),tmp=dest+'.'+process.pid+'.part';
+  assert.equal(sha(fs.readFileSync(shiny)),previous);
+  assert(fs.readFileSync(dataPath).equals(original),'Stage source changed during assembly');
+  if(!source.bosses.find(b=>b.foeId===73821).capture){
+    const backup=path.join(dir,'before-publish.json');
+    if(!fs.existsSync(backup))fs.writeFileSync(backup,original,{flag:'wx'});
+    else assert(fs.readFileSync(backup).equals(original),'Earlier source snapshot differs');
+  }
+  fs.writeFileSync(tmp,JSON.stringify(data),{flag:'wx'});
+  try {
+    assert(fs.readFileSync(dataPath).equals(original),'Concurrent data change');
+    fs.renameSync(tmp,dest);
+  } finally {if(fs.existsSync(tmp))fs.unlinkSync(tmp)}
+  assert.equal(sha(fs.readFileSync(shiny)),previous);
+  console.log(JSON.stringify({stats,shiny:previous,stages:data.bosses.map(b=>[b.foeId,b.eliteReward.type,b.capture.squads.length,variants(b.capture).length,b.capture.minCostScore,b.elites[1].minCostScore])}));
 }
-fs.writeFileSync(dataPath,JSON.stringify(data));
-fs.writeFileSync(path.join(dir,'summary.json'),JSON.stringify({build,foeId,union:statsBySource,categories,eligible},null,2));
-console.log(JSON.stringify({stats,squads:squads.length,variants:eligible.length,first,misses}));
+if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url)await publish(process.argv[2]??'kyogre-0247-research');

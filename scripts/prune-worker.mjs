@@ -177,19 +177,20 @@ function applyTeamToState(ids, metas, rawBuilds, region, zoneId) {
 }
 
 let battleCount = 0;
-function isCaptureRaid(zone, elite, chroma) {
-  return !!zone.mega && elite === 1 && !chroma && g.LegendZones.eliteReward(elite, zone.id) === 'capture';
+function isCaptureRaid(zone, elite, spec) {
+  return !!zone.mega && elite === 1 && !spec.chroma && spec.mcap === true && spec.foeId === zone.id;
 }
 
-function runFastSingleBattle(zone, foeId, elite, teamLen, chroma = 0, seed) {
+function runFastSingleBattle(zone, spec, elite, teamLen, seed) {
+  const { foeId, chroma = 0, mcap } = spec;
   battleCount++;
   // A failed raid capture still emits victory, but not eliteWin.
-  const singleAttempt = Boolean(chroma) || !elite || isCaptureRaid(zone, elite, chroma);
+  const singleAttempt = Boolean(chroma) || !elite || isCaptureRaid(zone, elite, spec);
   const G = g.Game;
   const Adv = g.Adventure;
   const roam = zone.roam && !elite && !chroma;
   if (roam) prepareRoamTrial(g, foeId, g.CONFIG.ROAMING.WEATHER[foeId] ?? 'clear');
-  else prepareZoneTrial(g, zone, foeId, { elite, chroma });
+  else prepareZoneTrial(g, zone, foeId, { elite, chroma, mcap });
   eng.setSeed(seed);
   const adv = Adv.state;
   if (G.activeTeam().length !== teamLen) throw new Error(`Invalid active lineup for #${foeId}: ${G.activeTeam().length}/${teamLen}`);
@@ -238,6 +239,16 @@ function runFastSingleBattle(zone, foeId, elite, teamLen, chroma = 0, seed) {
   return { cleared, steps, totalTurns, ko, bossHp, totalDmg };
 }
 
+// The raid route owns a separate offline session earned through normal encounters.
+function measureTrial(zone, spec, elite, ids, metas, builds, seed) {
+  if (spec.raidTrial) {
+    battleCount++;
+    return spec.raidTrial(ids, metas, builds, seed);
+  }
+  applyTeamToState(ids, metas, builds, spec.region, zone.id);
+  return runFastSingleBattle(zone, spec, elite, ids.length, seed);
+}
+
 function evalFastPrefix(zone, spec, elite, ids, metas, builds, runs, minWins = null) {
   const key = signature(ids, builds);
   let prefix = probeCache.get(key);
@@ -250,9 +261,8 @@ function evalFastPrefix(zone, spec, elite, ids, metas, builds, runs, minWins = n
   const decided = () => minWins !== null && (prefix[trial] >= minWins || trial - prefix[trial] > maxLosses);
   if (trial === runs || decided()) return prefix[trial];
   while (trial < runs) {
-    applyTeamToState(ids, metas, builds, spec.region, zone.id);
     const seed = trialSeed(spec.foeId, spec.chroma ? 6 + spec.chroma : elite, 0, trial);
-    const { cleared } = runFastSingleBattle(zone, spec.foeId, elite, ids.length, spec.chroma, seed);
+    const { cleared } = measureTrial(zone, spec, elite, ids, metas, builds, seed);
     const wins = prefix[trial] + Number(cleared);
     prefix.push(wins);
     trial++;
@@ -268,11 +278,11 @@ function evalFullFast(zone, spec, elite, ids, metas, builds, runs, phase = 0) {
   let totalKo = 0;
   let bossHp = 0;
   for (let i = 0; i < runs; i++) {
-    applyTeamToState(ids, metas, builds, spec.region, zone.id);
-    const seed = spec.preferredCore && phase === 1
+    // Both capture searches measure identical builds on the same stage-specific trials.
+    const seed = spec.preferredCore && elite > 0 && !spec.chroma && phase === 1
       ? eliteFinalSeed(spec.foeId, elite, i)
       : trialSeed(spec.foeId, spec.chroma ? 6 + spec.chroma : elite, phase, i);
-    const r = runFastSingleBattle(zone, spec.foeId, elite, ids.length, spec.chroma, seed);
+    const r = measureTrial(zone, spec, elite, ids, metas, builds, seed);
     if (r.cleared) wins++;
     totalSteps += r.steps;
     totalTurns += r.totalTurns;
@@ -432,9 +442,9 @@ function scoreCandidatesEmpirical(zone, spec, elite, foeTypes, statRankings) {
     let dmg = 0;
     const runs = 2;
     for (let i = 0; i < runs; i++) {
-      applyTeamToState([id], [meta], [build], spec.region, zone.id);
+
       const seed = trialSeed(spec.foeId, spec.chroma ? 6 + spec.chroma : elite, 2, i);
-      const r = runFastSingleBattle(zone, spec.foeId, elite, 1, spec.chroma, seed);
+      const r = measureTrial(zone, spec, elite, [id], [meta], [build], seed);
       dmg += r.cleared ? Math.max(r.bossHp || 50000, r.totalDmg) : r.totalDmg;
     }
     const weight = elite ? investmentWeight(meta, build.r, build.s) : investmentWeight(meta, 2);
@@ -873,25 +883,30 @@ export function historySearchPlan(verified, activeKeys, minFinalWins, normal = f
   return { mode: 'targeted', teams: teams.length, lanes };
 }
 
-async function handleSolveAndPruneBucket(task) {
+async function handleSolveAndPruneBucket(task, raidTrial = null) {
   const { spec, eligible, foeTypes, metasFor, existingTop10, replay } = prepareLegendCandidates(task);
   const { elite, legalPool: legalPoolSet } = spec;
   task = { ...task, elite };
   const { keys: activeKeys, codes, axes, pairs, categories } = searchPlan(task);
   const repeat = task.repeatMinRate != null;
   const capture = repeat || elite === 0 || spec.chroma > 0;
+  if (!repeat && (spec.mcap || task.repeatLegalPool != null)) throw new Error('Missing repeat raid threshold');
   if (repeat) {
     const zone = g.LegendZones.get(spec.zoneId);
-    if (!isCaptureRaid(zone, elite, spec.chroma) || spec.foeId !== zone.id ||
+    if (!isCaptureRaid(zone, elite, spec) ||
         !Number.isFinite(task.repeatMinRate) || task.repeatMinRate <= 0 || task.repeatMinRate > 100 ||
         !(task.repeatLegalPool instanceof Set)) throw new Error('Invalid repeat raid task');
     for (const id of legalPoolSet) if (!task.repeatLegalPool.has(id)) legalPoolSet.delete(id);
   }
   const minFinalWins = capture ? Math.ceil((task.repeatMinRate ?? NORMAL_MIN_WIN_RATE) * FINAL_EVAL_RUNS / 100) : 2;
-  if ((!capture || repeat) && task.preferredCore instanceof Set && task.preferredCore.size) {
+  if (task.preferredCore instanceof Set && task.preferredCore.size) {
     spec.preferredCore = task.preferredCore;
   } else {
     delete spec.preferredCore;
+  }
+  if (task.captureAudit) {
+    if (!capture || repeat || !task.includeQualifiedArchive) throw new Error('Expected a capture archive');
+    task = { ...task, preferredCore: spec.preferredCore };
   }
   const maxLegends = elite ? g.CONFIG.ELITE.LEGENDS : 6;
   const DBG = Boolean(process.env.DEBUG_BENCH);
@@ -988,17 +1003,26 @@ async function handleSolveAndPruneBucket(task) {
     pushCand(ids);
   }
 
-  const initTeam = candidates[0].map((id) => ({ id, level: 100, shiny: false, rank: 0, reg: spec.region }));
-  if (DBG) console.log(`[DBG ${spec.foeId}:E${elite}] cands=${candidates.length} first=${candidates[0]?.join(',')} time=${spec.time} isBossBefore=${g.MegaRaid?.isBoss?.(spec.foeId)}`);
-  // Initialize the save and encounter state. Scored battles use the fast path below.
-  await eng.runOnce(
-    { mode: 'zone', target: spec.zoneId, foeId: spec.foeId, elite, chroma: spec.chroma, team: initTeam, env: { ...buildZoneEnv(spec), maxSteps: 1 } },
-    210000 + spec.foeId * 59 + elite * 521,
-    false
-  );
-  if (spec.time != null) g.Game.setClock(spec.time);
-  if (zone.mega) g.MegaRaid?.force?.(spec.foeId);
-  if (DBG) console.log(`[DBG ${spec.foeId}:E${elite}] after runOnce isBoss=${g.MegaRaid?.isBoss?.(spec.foeId)} clock=${g.Game.time?.()} S.elite=${JSON.stringify(g.Game.S.elite?.[spec.zoneId])}`);
+  if (zone.mega && spec.chroma) {
+    if (elite !== 5 || spec.chroma !== 2 || typeof raidTrial !== 'function') {
+      throw new Error('Raid chroma requires a completed raid route');
+    }
+    spec.raidTrial = raidTrial;
+  } else {
+    if (raidTrial) throw new Error('Encounter adapter only valid for raid chroma');
+    const initTeam = candidates[0].map((id) => ({ id, level: 100, shiny: false, rank: 0, reg: spec.region }));
+    if (DBG) console.log(`[DBG ${spec.foeId}:E${elite}] cands=${candidates.length} first=${candidates[0]?.join(',')} time=${spec.time} isBossBefore=${g.MegaRaid?.isBoss?.(spec.foeId)}`);
+    // Initialize the save and encounter state. Scored battles use the fast path below.
+    await eng.runOnce(
+      { mode: 'zone', target: spec.zoneId, foeId: spec.foeId, elite, chroma: spec.chroma,
+        ...(spec.mcap ? { mcap: true } : {}), team: initTeam, env: { ...buildZoneEnv(spec), maxSteps: 1 } },
+      210000 + spec.foeId * 59 + elite * 521,
+      false
+    );
+    if (spec.time != null) g.Game.setClock(spec.time);
+    if (zone.mega) g.MegaRaid?.force?.(spec.foeId);
+    if (DBG) console.log(`[DBG ${spec.foeId}:E${elite}] after runOnce isBoss=${g.MegaRaid?.isBoss?.(spec.foeId)} clock=${g.Game.time?.()} S.elite=${JSON.stringify(g.Game.S.elite?.[spec.zoneId])}`);
+  }
 
   const verified = new Map();
   // 回退到完整搜索时，缓存只复用本轮战绩，不占用原有的探索名额。
@@ -1515,7 +1539,12 @@ export function finishBucket(task, verified, minFinalWins, activeKeys) {
       searchQuotaKeys: activeKeys,
       // 仅计实际执行的短测、单体探测和终验，不计缓存命中或初始化。
       searchBattles: battleCount,
-      ...(task.includeQualifiedArchive && !capture ? { qualifiedArchive: qualified } : {}),
+      ...(task.includeQualifiedArchive ? { qualifiedArchive: qualified } : {}),
+      ...(task.captureAudit ? { captureAudit: {
+        preference: task.preferredCore?.size ?? 0,
+        minimumWins: minFinalWins,
+        candidates: evaluated.length,
+      } } : {}),
       bestTestedWinRate: Math.max(0, ...evaluated.map(e => e.winRate)),
       ...(spec.chroma ? { chromaPhase: spec.chroma } : {})
     }
@@ -1526,6 +1555,7 @@ export { handleSolveAndPruneBucket, finalizeEntry, buildSquadFromEntries };
 
 export async function replayZoneTrials(spec, elite, ids, builds, seeds) {
   const zone = g.LegendZones.get(spec.zoneId);
+  if (zone.mega && spec.chroma) throw new Error('Replay raid chroma via openRoute');
   const metas = ids.map(id => getMonMetaForBoss(id, g.Game.DEX[spec.foeId].types));
   builds = normalizeBuildsShiny(metas, builds);
   const shinyDex = Object.fromEntries(Object.entries(buildShinyDexReqs(metas, builds) ?? {})
@@ -1535,12 +1565,13 @@ export async function replayZoneTrials(spec, elite, ids, builds, seeds) {
     id, level: 100, reg: spec.region, rank: builds[i].r, shiny: builds[i].s,
     ...(builds[i].t ? { taste: makeTasteObj(metas[i], builds[i].t) } : {}),
   }));
-  const zoneAttempt = Boolean(spec.chroma) || !elite || isCaptureRaid(zone, elite, spec.chroma);
-  const request = { mode: 'zone', target: spec.zoneId, foeId: spec.foeId, elite, chroma: spec.chroma, zoneAttempt, team, env };
+  const zoneAttempt = Boolean(spec.chroma) || !elite || isCaptureRaid(zone, elite, spec);
+  const request = { mode: 'zone', target: spec.zoneId, foeId: spec.foeId, elite, chroma: spec.chroma,
+    ...(spec.mcap ? { mcap: true } : {}), zoneAttempt, team, env };
   await eng.runOnce(request, seeds[0], false);
   const results = seeds.map(seed => {
     applyTeamToState(ids, metas, builds, spec.region, zone.id);
-    return runFastSingleBattle(zone, spec.foeId, elite, ids.length, spec.chroma, seed);
+    return runFastSingleBattle(zone, spec, elite, ids.length, seed);
   });
   return { request, results };
 }

@@ -3,12 +3,13 @@ import { readFileSync } from 'node:fs';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { availableParallelism, freemem } from 'node:os';
 import { createEngine } from '../../sim/core/engine.mjs';
-import { getCausalLegendPool } from '../../sim/core/pools.mjs';
+import { getCausalLegendPool, isChallengeMember } from '../../sim/core/pools.mjs';
 import { evalTeamCostV2, GUARANTEED_MEGA_IDS } from './elite-cost-model.mjs';
 import { matchesQuota } from '../shared/challenge-quotas.mjs';
 import { finalizeEntry, prepareLegendCandidates, replayZoneTrials } from './prune-worker.mjs';
 
-export const targets = { 73821: { minRate: 80, build: '293b5bb7e4', version: '0.6.245', catchRate: 0.01 } };
+export const targets = Object.fromEntries([71501,73801,73821,77191,71502,73841,73811,73831].map(id =>
+  [id, { minRate: 80, build: 'c3fc96bd86', version: '0.6.247', catchRate: 0.01 }]));
 export const dataPath = new URL('../docs/.vitepress/data/mega-raid-challenges.json', import.meta.url);
 export const readData = () => JSON.parse(readFileSync(dataPath, 'utf8'));
 export const signature = x => JSON.stringify(x.ids.map((id,i) => {
@@ -35,7 +36,7 @@ export function summarizeHoldouts({cfg,g}, results, ...batches) {
     assert(Number.isInteger(start) && start>=100000000 && start+n<=2**32);
     assert(n>=10000 && wins===row._wins && row.winRate===100*wins/n);
     assert.deepEqual(ci95,wilson(wins,n));
-    if (Math.abs(100*(initialWins??wins)/(initialWins==null?n:10000)-cfg.minRate)<=2) assert(n>=40000);
+    assert(n===10000 || (n===40000 && Number.isInteger(initialWins) && Math.abs(initialWins/100-cfg.minRate)<=2));
     assert(windows.every(([lo,hi])=>start>=hi || start+n<=lo),'Overlapping verification seeds');
     windows.push([start,start+n]);
     // A duplicate cannot replace a preselected measurement with a luckier rerun.
@@ -63,7 +64,7 @@ export function summarizeHoldouts({cfg,g}, results, ...batches) {
 export function beforeRaidReward(g,foeId,ids) {
   const base = g.FORMS.baseOf(foeId);
   const reachable = getCausalLegendPool(g,[...ids],{zoneId:foeId,foeId,elite:1,chroma:0});
-  return new Set(reachable.filter(id=>g.FORMS.baseOf(id)!==base));
+  return new Set(reachable.filter(id=>isChallengeMember(g,id) && g.FORMS.baseOf(id)!==base));
 }
 export async function context(foeId) {
   const cfg = targets[foeId];
@@ -74,9 +75,9 @@ export async function context(foeId) {
   const zone = g.LegendZones.get(foeId), idx = g.MegaRaid.BOSSES.indexOf(foeId);
   assert.equal(engine.manifest.build, cfg.build);
   assert.equal(g.CONFIG.VERSION, cfg.version);
-  assert(zone.mega && idx >= 0 && g.LegendZones.eliteReward(1,foeId) === 'capture');
+  assert(zone.mega && idx >= 0 && g.LegendZones.eliteReward(1,foeId) === 'gem');
   assert.equal(g.CONFIG.ELITE.CHROMA.CATCH, cfg.catchRate);
-  const spec = {foeId,zoneId:foeId,elite:1,chroma:0,kind:'zone',weather:zone.weather,region:zone.region,
+  const spec = {foeId,zoneId:foeId,elite:1,mcap:true,chroma:0,kind:'zone',weather:zone.weather,region:zone.region,
     time:Date.UTC(2026,11,1,12)+idx*7*86400000};
   const ctx = prepareLegendCandidates({spec,elite:1,existingTop10:[]});
   const available = beforeRaidReward(g,foeId,ctx.spec.legalPool);

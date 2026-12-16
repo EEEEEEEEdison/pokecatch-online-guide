@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { zoneStepOutcome } from '../../sim/core/engine.mjs';
-import { seeds, wilson, targets, context, readData, summarizeHoldouts } from './raid-repeat.mjs';
+import { seeds, wilson, targets, context, readData, measure, summarizeHoldouts } from './raid-repeat.mjs';
 import { replayZoneTrials } from './prune-worker.mjs';
 import { validateMegaRaids } from './validate-mega-raid-challenges.mjs';
+
+// Keep the two known throw outcomes reproducible across recommendation updates.
+const ids = [640,598,709,71811,652,71103];
+const monBuilds = ids.map((_, i) => i ? { r: 1, t: 17, s: 1, sd: 5 } : { r: 1, t: 17, s: 0 });
 
 test('failed catch after a boss win ends one attempt',()=>{
   const events=[{type:'capture',success:false},{type:'victory'}];
@@ -17,10 +21,14 @@ test('borderline estimates do not certify the target',()=>{
   assert.equal(1/(.8*targets[73821].catchRate),125);
 });
 test('one raid attempt measures the battle, even when no capture is awarded',async()=>{
-  const {engine,spec}=await context(73821);
-  const row=readData().bosses.find(x=>x.foeId===73821).elites[1].top10.at(-1);
+  const ctx=await context(73821);
+  const {engine,spec}=ctx;
   const sample=seeds(234561,12);
-  const {request,results}=await replayZoneTrials(spec,1,row.ids,row.monBuilds,sample);
+  const {request,results}=await replayZoneTrials(spec,1,ids,monBuilds,sample);
+  const entry=await measure(ctx,{ids,monBuilds},234561,sample.length);
+  assert.equal(entry.evidence.wins,results.filter(r=>r.cleared).length);
+  assert.equal(request.mcap,true);
+  assert.equal(request.zoneAttempt,true);
   for(const [i,seed] of sample.entries()){
     const result=await engine.runOnce(request,seed,false);
     assert.equal(result.meter.won,results[i].cleared);
@@ -31,17 +39,18 @@ test('one raid attempt measures the battle, even when no capture is awarded',asy
   }
 });
 
-test('Elite I: both capture outcomes count as one win and one roll', async()=>{
+test('normal raid: a miss and a catch each count as one win and one roll', async()=>{
   const {spec,engine}=await context(73821);
-  const ids=[640,598,709,71811,652,71103];
-  const squad=readData().bosses.find(b=>b.foeId===73821).elites[1].squads
-    .find(s=>ids.every(id=>s.ids.includes(id)));
-  const variant=squad.variants.find(v=>v.costScore===175038 && (v.orderIds??squad.ids).every((id,i)=>id===ids[i]));
   const sample=[4247448532,2606916997];
-  const {request,results}=await replayZoneTrials(spec,1,ids,variant.monBuilds,sample);
+  const {request,results}=await replayZoneTrials(spec,1,ids,monBuilds,sample);
   for(const [i,seed] of sample.entries()){
-    const ref=await engine.runOnce(request,seed,true);
-    assert.equal(ref.trace.some(line=>line.includes('eliteWin')),i===1);
+    const {zoneAttempt,...direct}=request;
+    const ref=await engine.runOnce(direct,seed,false);
+    const {mc,got}=engine.g.Game.S.elite[73821];
+    assert.equal(mc.tries,1);
+    assert.equal(Boolean(mc.caught),i===1);
+    assert.equal(got,undefined);
+    assert.equal(engine.g.LegendZones.eliteBest(73821),0);
     assert.equal(ref.cleared,true);
     assert.equal(ref.meter.won,true);
     assert.equal(ref.battlesWon,1);
@@ -61,41 +70,68 @@ test('independent batches keep the first measurement, disallow reused seeds and 
   assert.equal(report.eligible.length,2);
   assert.deepEqual(report.categories.map(x=>[x.minimum,x.peak]),[[300,85],[300,85]]);
   assert.throws(()=>merge([a],[a]),/Overlapping/);
-  assert.throws(()=>merge([row(8050,100000000,50)]));
+  assert.equal(merge([row(8050,100000000,50)]).eligible.length,0);
 });
 
-test('Elite I replay matches single-attempt engine outcomes and turn counts',async()=>{
+test('formal Elite I has no throw and awards a gem on the first win',async()=>{
   const {spec,engine}=await context(73821);
-  const row=readData().bosses.find(x=>x.foeId===73821).elites[1].top10[0];
-  const seq=seeds(500000000,16);
-  const {request,results}=await replayZoneTrials(spec,1,row.ids,row.monBuilds,seq);
-  assert.equal(request.zoneAttempt,true);
+  const {mcap,...formal}=spec;
+  const seq=seeds(500000000,4);
+  const {request,results}=await replayZoneTrials(formal,1,ids,monBuilds,seq);
+  assert.equal(request.zoneAttempt,false);
+  assert(!Object.hasOwn(request,'mcap'));
+  assert(results.some(r=>r.cleared));
   for(const [i,seed] of seq.entries()){
-    const ref=await engine.runOnce(request,seed,true);
+    const ref=await engine.runOnce(request,seed,false);
     assert.equal(ref.cleared,results[i].cleared);
     assert.equal(ref.totalTurns,results[i].totalTurns);
-    assert.equal(ref.captureAttempts,Number(ref.cleared));
+    assert.equal(ref.captureAttempts,0);
+    assert.equal(ref.battlesWon,Number(ref.cleared));
+    if(ref.cleared) assert.equal(engine.g.Game.S.elite[73821].got[1],'gem');
   }
 });
 
-test('only Primal Kyogre I has the new target and the reward cannot enter',async()=>{
+test('capture targets cover all eight bosses and exclude the reward family',async()=>{
   const {g,legal}=await context(73821);
-  const data=readData();
-  const boss=data.bosses.find(x=>x.foeId===73821);
-  assert.deepEqual(data.bosses.flatMap(b=>Object.entries(b.elites).filter(([,x])=>x.repeat).map(([k])=>[b.foeId,k])),[[73821,'1']]);
-  assert.equal(boss.elites[1].repeat.minRate,80);
+  assert.deepEqual(Object.keys(targets).map(Number),[...g.MegaRaid.BOSSES].sort((a,b)=>a-b));
+  for(const target of Object.values(targets)) {
+    assert.deepEqual(target,{minRate:80,build:'c3fc96bd86',version:'0.6.247',catchRate:.01});
+  }
   assert(!legal([73821,709,652,70031,275,71103]));
   assert(!legal([382,709,652,70031,275,71103]));
-  assert.equal(validateMegaRaids(data,g).buckets,40);
-  const repeat=boss.elites[1].repeat;
-  delete boss.elites[1].repeat;
-  assert.throws(()=>validateMegaRaids(data,g),/Missing repeat/);
+  assert(!legal([49317,709,652,70031,275,71103]));
+});
+
+test('a capture flag cannot turn other tiers, chroma or ordinary zones into raid trials',async()=>{
+  const {spec}=await context(73821);
+  for(const [input,elite] of [[spec,2],[{...spec,foeId:382,zoneId:382},1]]){
+    await assert.rejects(replayZoneTrials(input,elite,ids,monBuilds,[1]),/Invalid Mega raid capture trial/);
+  }
+  for(const chroma of [1,2]){
+    await assert.rejects(replayZoneTrials({...spec,chroma},5,ids,monBuilds,[1]),
+      {message:'Replay raid chroma via openRoute'});
+  }
+});
+
+test('published repeat evidence belongs only to the capture buckets',async()=>{
+  const {g}=await context(73821);
+  const data=readData();
+  const stats=validateMegaRaids(data,g);
+  assert.equal(stats.buckets,40);
+  assert.equal(stats.captureBuckets,8);
+  const boss=data.bosses.find(x=>x.foeId===73821);
+  const {repeat}=boss.capture;
   boss.elites[1].repeat=repeat;
+  assert.throws(()=>validateMegaRaids(data,g),/unexpected repeat/);
+  delete boss.elites[1].repeat;
+  delete boss.capture.repeat;
+  assert.throws(()=>validateMegaRaids(data,g),/Missing repeat/);
+  boss.capture.repeat=repeat;
   const union=repeat.union;
   delete repeat.union;
   assert.throws(()=>validateMegaRaids(data,g),/Missing repeat raid union/);
   repeat.union=union;
-  const first=boss.elites[1].squads[0].variants[0];
+  const first=boss.capture.squads[0].variants[0];
   first.evidence.wins=0;
   assert.throws(()=>validateMegaRaids(data,g));
 });

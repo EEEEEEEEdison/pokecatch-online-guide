@@ -1,3 +1,4 @@
+import * as eliteHelpers from '../shared/elite-release.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -57,7 +58,31 @@ function sample() {
   ] };
 }
 
-function view(ctx, normal = sample(), elite = sample(), chroma = sample(), raid = { foeId: 900 }) {
+const { bosses: raids } = JSON.parse(readFileSync(new URL('../docs/.vitepress/data/mega-raid-challenges.json', import.meta.url)));
+
+// Keep the capture and first-clear lineups distinct even before the new results are published.
+function raidFixture() {
+  const first = squad(7, variant(1, 12, 20, 7));
+  const regular = { ...variant(1, 40, 90, 6), sources: ['regular'],
+    evidence: { n: 10000, wins: 9000, ci95: [89.4, 90.57] } };
+  const special = { ...variant(2, 60, 95, 5, 1), sources: ['preferred', 'special'],
+    evidence: { n: 10000, wins: 9500, ci95: [94.56, 95.41] } };
+  const team = squad(8, regular, special);
+  special.orderIds = team.ids.toReversed();
+  return {
+    ...raids.find(b => b.foeId === 73821),
+    eliteReward: { kind: 'gem', type: 'water', zh: '水系至尊宝石', en: 'Supreme Water Gem' },
+    elites: { 1: { elite: 1, squads: [first], top10: [{ ...first, ...first.variants[0] }] }, 2: sample() },
+    capture: {
+      elite: 1, squads: [team], top10: [{ ...team, ...regular }], minCostScore: regular.costScore,
+      repeat: { minRate: 80, version: '0.6.247', build: 'c3fc96bd86', catchRate: 0.01, misses: [],
+        union: { regular: { teams: 1 }, preferred: { teams: 1 }, shared: 1, dual: { teams: 1 },
+          specialOnly: 0, combined: { teams: 1, variants: team.variants.length } } }
+    }
+  };
+}
+
+function view(ctx, normal = sample(), elite = sample(), chroma = sample(), megaRaids = [{ foeId: 900 }], snapshot = null) {
   const isEn = vue.ref(false);
   const t = (zh, en) => isEn.value ? en : zh;
   const tf = (zh, en, vars) => t(zh, en).replace(/\{(\w+)\}/g, (_, k) => vars[k]);
@@ -70,13 +95,18 @@ function view(ctx, normal = sample(), elite = sample(), chroma = sample(), raid 
     vitepress: { useRouter: () => ({}) },
     '../../../../shared/challenge-quotas.mjs': quotas,
     '../../../../shared/challenge-recommendations.mjs': recommendations,
-    '../../data/legend-challenges.json': { bosses },
-    '../../data/legend-capture-challenges.json': { bosses: { 720: chroma }, catchRate: 0.1 },
+    '../../data/legend-challenges.json': { bosses: snapshot?.bosses ?? bosses },
+    '../../../../shared/elite-release.mjs': eliteHelpers,
+    '../../data/capture-union-v1.json?raw': JSON.stringify(snapshot?.captureUnion ?? { normal: {}, shiny: {} }),
+    '../../data/legend-elite-v1.json?raw': JSON.stringify(snapshot?.release ?? { version: '1.0.0', gameVersion: '0.6.232' }),
+    '../../data/legend-capture-challenges.json': snapshot?.chroma ?? {
+      bosses: { 720: chroma, ...Object.fromEntries(megaRaids.map(raid => [raid.foeId, chroma])) }, catchRate: 0.1
+    },
     '../../data/league-challenges.json': { leagues: [] },
-    '../../data/mega-raid-challenges.json': { bosses: [raid] },
+    '../../data/mega-raid-challenges.json': { bosses: megaRaids },
     '../../data/chapter-mega-raids.json': { bosses: [{ foeId: 901 }] },
     '../../data/meta.json': { types: {} }, '../../data/pokedex-full.json': { list: [] },
-    '../utils/pageContext': { challengeRegion: vue.ref('all') },
+    '../utils/pageContext': { challengeRegion: vue.ref('all'), DEX_REGIONS: ['all', 'kanto'] },
     '../utils/i18n': { useLocale: () => ({ isEn, t, tf, regionName: identity, pokeName: String }) },
     '../utils/domainI18n': { useDomainI18n: () => ({ trCostText: identity, trMove: identity, trTerm: identity }) },
     '../utils/legendChallengeMeta': { R5_MILESTONE_MEGA_IDS: new Set(), GEM_PRICES: [100, 170, 340, 1000, 5000], GEM_FUSE: 3, GEM_FUSE_TOP: 2 },
@@ -87,14 +117,14 @@ function view(ctx, normal = sample(), elite = sample(), chroma = sample(), raid 
     }
   };
   let clipboard;
+  const location = new URL('https://example.org/guide/legendary-challenges');
   function load(factory) {
     const module = { exports: {} };
     factory(module, name => {
       assert.ok(Object.hasOwn(modules, name), `Unexpected import: ${name}`);
       return modules[name];
     }, { clipboard: { writeText: text => { clipboard = text; } } }, () => {}, {
-      location: new URL('https://example.org/guide/legendary-challenges'),
-      history: { state: null, replaceState() {} }
+      location, history: { state: null, replaceState(_state, _title, url) { location.href = url; } }
     });
     return module.exports;
   }
@@ -105,7 +135,7 @@ function view(ctx, normal = sample(), elite = sample(), chroma = sample(), raid 
   const html = () => renderer.renderToString(vue.createSSRApp({ setup: () => state, ssrRender }));
   const vm = vue.proxyRefs(state);
   vm.selectDifficulty('0');
-  return { vm, html, copied: () => clipboard };
+  return { vm, html, location, copied: () => clipboard };
 }
 
 function order(vm) {
@@ -123,8 +153,7 @@ test('repeat raid translates actual rank, gem, shiny Dex and taste requirements'
     throw new Error('Unexpected translation dependency: ' + name);
   });
   const { trCostText } = module.exports.useDomainI18n();
-  const data = JSON.parse(readFileSync(new URL('../docs/.vitepress/data/mega-raid-challenges.json', import.meta.url)));
-  const squads = data.bosses.find(b => b.foeId === 73821).elites[1].squads;
+  const squads = raids.flatMap(raid => raid.capture?.squads ?? []);
   for (const v of squads.flatMap(s => s.variants)) {
     for (const text of [v.costSummary, ...v.monBuilds.map(m => m.lbl)]) {
       assert.doesNotMatch(trCostText(text), /\p{Script=Han}/u, text);
@@ -137,30 +166,130 @@ test('repeat raid translates actual rank, gem, shiny Dex and taste requirements'
   assert.equal(trCostText(summary), summary);
 });
 
-test('repeat raid evidence follows the live build in both languages, never Elite II or Shiny', async ctx => {
-  const data = JSON.parse(readFileSync(new URL('../docs/.vitepress/data/mega-raid-challenges.json', import.meta.url)));
-  const raid = data.bosses.find(b => b.foeId === 73821);
-  const {vm, html} = view(ctx, sample(), sample(), sample(), raid);
-  vm.mode = 'mega-raid';
-  vm.selectedMegaRaidId = 73821;
-  vm.megaRaidDiff = '1';
+test('every Tuesday raid defaults to capture and preserves explicit Elite and Shiny links', async ctx => {
+  const chroma = sample();
+  const { vm, location, html } = view(ctx, sample(), sample(), chroma, raids);
+  assert.ok(raids.length);
+  assert.ok(!vm.diffOptions.some(d => d.key === 'capture'));
+  vm.selectMode('mega-raid');
+  await vue.nextTick();
+  assert.equal(vm.selectedDiff, 'capture');
+  assert.equal(location.searchParams.get('diff'), 'capture');
+  for (const raid of raids) {
+    location.search = `?mode=mega-raid&boss=${raid.foeId}&diff=1`;
+    vm.selectChallengeFromUrl();
+    await vue.nextTick();
+    assert.equal(vm.selectedDiff, '1');
+    assert.equal(vm.currentBucket, raid.elites[1]?.repeat ? null : raid.elites[1] ?? null);
+    location.search = `?boss=${raid.foeId}`;
+    vm.selectChallengeFromUrl();
+    await vue.nextTick();
+    assert.equal(vm.selectedDiff, 'capture');
+    assert.equal(location.searchParams.get('mode'), 'mega-raid');
+    assert.equal(location.searchParams.get('boss'), String(raid.foeId));
+    assert.equal(location.searchParams.get('diff'), 'capture');
+    assert.deepEqual(vm.diffOptions.map(d => d.key), ['capture', '1', '2', '3', '4', '5', 'chroma']);
+    for (const { key, bucket } of vm.diffOptions) {
+      vm.selectDifficulty(key);
+      await vue.nextTick();
+      assert.equal(location.searchParams.get('diff'), key);
+      assert.equal(vm.currentBucket, bucket ?? null);
+      if (key === 'capture') {
+        assert.equal(vm.currentBucket, raid.capture?.repeat ? raid.capture : null);
+        if (raid.capture?.squads?.length) {
+          const { union, misses } = raid.capture.repeat;
+          const rendered = await html();
+          assert.ok(rendered.includes(`阵容来源：共 ${union.combined.teams} 队、${union.combined.variants} 套配置`));
+          for (const miss of misses) assert.ok(rendered.includes(miss.label));
+          assert.equal(vm.featuredBuild.costScore, raid.capture.minCostScore);
+          assert.equal(vm.resolvedSquads.length, raid.capture.squads.length);
+          assert.equal(vm.resolvedSquads.flatMap(row => row.eligibleVariants).length,
+            raid.capture.squads.flatMap(s => s.variants).length);
+        }
+      } else {
+        assert.equal(vm.repeatRaid, undefined);
+        assert.equal(vm.repeatSource({ sources: ['preferred'] }), '');
+        if (key !== '1') assert.equal(vm.currentBucket, key === 'chroma' ? chroma : raid.elites[key]);
+        else if (raid.eliteReward) {
+          assert.ok((await html()).includes(`精英 I 首通奖励：${raid.eliteReward.zh}`));
+          vm.isEn = true;
+          assert.ok((await html()).includes(`Elite I first-clear reward: ${raid.eliteReward.en}`));
+          vm.isEn = false;
+        }
+      }
+    }
+    location.searchParams.set('diff', 'capture');
+    vm.selectChallengeFromUrl();
+    assert.equal(vm.selectedDiff, 'capture');
+  }
+});
+
+test('capture never borrows Elite teams or reports untested builds as failed', async ctx => {
+  const { capture, ...pending } = raidFixture();
+  const old = { ...pending, foeId: 902, elites: { 1: capture } };
+  const empty = { ...pending, foeId: 903, capture: { ...capture, top10: [], squads: [], testedBuilds: 8 } };
+  const { vm, html } = view(ctx, sample(), sample(), sample(), [pending, old, empty]);
+  vm.selectMode('mega-raid');
+  await vue.nextTick();
+  assert.equal(vm.currentBucket, null);
+  assert.equal(vm.featuredBuild, undefined);
+  assert.equal(vm.compactBucketCost(vm.diffOptions[0].bucket), '—');
+  const zh = await html();
+  assert.match(zh, /普通捕获配队尚未公布/);
+  assert.match(zh, /捕获率为 1%/);
+  assert.doesNotMatch(zh, /没有达到|首通成本|95% 置信区间|data-order=/);
+  vm.selectedMegaRaidId = old.foeId;
+  vm.selectDifficulty('1');
+  await vue.nextTick();
+  assert.equal(vm.currentBucket, null);
+  assert.doesNotMatch(await html(), /95% 置信区间|data-order=/);
+  vm.selectedMegaRaidId = empty.foeId;
+  vm.selectDifficulty('capture');
+  await vue.nextTick();
+  assert.match(await html(), /没有达到通关率要求/);
+});
+
+test('Elite I keeps the measured order with its training and rejects a changed member', async ctx => {
+  const raid = structuredClone(raidFixture());
+  const squad = raid.elites[1].squads[0];
+  const base = squad.variants[0];
+  const v = { ...base, variantIdx: 2, orderIds: [...squad.ids].reverse(), monBuilds: [...base.monBuilds].reverse() };
+  squad.variants = [base, v, { ...v, variantIdx: 3, orderIds: [999999, ...v.orderIds.slice(1)] }];
+  raid.elites[1].squads = [squad];
+  const { vm, html } = view(ctx, sample(), sample(), sample(), [raid]);
+  vm.selectMode('mega-raid');
+  vm.selectDifficulty('1');
+  await vue.nextTick();
+  vm.selectVariant(squad.compKey, v.variantIdx);
+  await vue.nextTick();
+  const row = vm.resolvedSquads.find(r => r.squad.compKey === squad.compKey);
+  assert.equal(row.eligibleVariants.length, 2);
+  assert.deepEqual([...row.squad.ids], v.orderIds);
+  assert.deepEqual(row.activeVariant.monBuilds, v.monBuilds);
+});
+
+test('capture evidence follows each build, and Elite I shows its own first-clear reward', async ctx => {
+  const raid = raidFixture();
+  const { vm, html } = view(ctx, sample(), sample(), sample(), [raid]);
+  vm.selectMode('mega-raid');
   await vue.nextTick();
   assert.equal(vm.repeatRaid.minRate, 80);
-  assert.equal(vm.resolvedSquads.length,raid.elites[1].squads.length);
-  assert.equal(vm.resolvedSquads.flatMap(r=>r.eligibleVariants).length,raid.elites[1].squads.flatMap(s=>s.variants).length);
   const zh = await html();
-  assert.match(zh, /80%通关率 · 重复挑战/);
-  assert.match(zh, /95% 置信区间/);
-  assert.match(zh, /1% 概率捕获/);
-  const union=raid.elites[1].repeat.union;
+  assert.match(zh, /重复挑战：通关率 ≥80%/);
+  assert.match(zh, /95% 置信区间下限/);
+  assert.match(zh, /95% 置信区间 89.40%–90.57%/);
+  assert.match(zh, /普通捕获支持离线补算/);
+  assert.match(zh, /每胜投 1 球，捕获率为 1%/);
+  assert.match(zh, /超过 R1 的星级加成只计 10%，没有阶级光环/);
+  assert.doesNotMatch(zh, /击败精英 I 后|重打 I 阶|精英 I 首通奖励|lc-recommendation/);
+  const union = raid.capture.repeat.union;
   assert(zh.includes('阵容来源：共 '+union.combined.teams+' 队、'+union.combined.variants+' 套配置'));
   assert(zh.includes('常规算法 '+union.regular.teams+' 队，核心偏好算法 '+union.preferred.teams+' 队'));
   assert(zh.includes('两边重叠 '+union.shared+' 队，去重后 '+union.dual.teams+' 队'));
-  assert.equal(vm.featuredBuild.costScore, raid.elites[1].minCostScore);
+  assert.equal(vm.featuredBuild.costScore, raid.capture.minCostScore);
   assert.equal(vm.qualifiedBuild({winRate: 99}), false);
   assert.equal(vm.qualifiedBuild({winRate: 80, evidence:{n:10000,wins:8000,ci95:[79.2,80.8]}}), false);
-  for (const miss of raid.elites[1].repeat.misses) assert(zh.includes(miss.label));
-  for (const squad of raid.elites[1].squads) {
+  for (const squad of raid.capture.squads) {
     for (const v of squad.variants) {
       vm.selectVariant(squad.compKey, v.variantIdx);
       await vue.nextTick();
@@ -176,17 +305,40 @@ test('repeat raid evidence follows the live build in both languages, never Elite
   }
   vm.isEn = true;
   const en = await html();
-  assert.match(en, /80% clear rate · Repeat battles/);
+  assert.match(en, /Repeat battles: ≥80% clear rate/);
+  assert.match(en, /Normal Capture supports offline progress/);
+  assert.match(en, /one throw per win, with a 1% catch chance/);
+  assert.match(en, /above R1 count at 10%. There is no rank aura/);
   assert(en.includes('Team sources: '+union.combined.teams+' teams, '+union.combined.variants+' builds'));
   assert(en.includes('Core preference: '+union.preferred.teams+' teams.'));
   assert.equal(vm.repeatSource({sources:['regular','preferred','special']}), 'Standard search / Core preference / Targeted search');
   assert.match(en, /95% CI/);
-  for (const diff of ['2','3','4','5','chroma']) {
-    vm.megaRaidDiff = diff;
-    await vue.nextTick();
-    assert.equal(vm.repeatRaid, undefined);
-    assert.equal(vm.repeatSource({sources:['preferred']}), '');
-  }
+  assert.match(en, /Core preference \/ Targeted search/);
+  vm.onlyZeroShiny = true;
+  await vue.nextTick();
+  assert.equal(vm.bestWinRate, 90);
+  assert.equal(vm.repeatSource(vm.resolvedSquads[0].activeVariant), 'Standard search');
+  vm.toggleMemberConstraint(8, 'missing');
+  await vue.nextTick();
+  assert.equal(vm.resolvedSquads.length, 0);
+  vm.selectDifficulty('1');
+  await vue.nextTick();
+  assert.equal(vm.activeFilterCount, 0);
+  assert.equal(vm.featuredBuild.winRate, 20);
+  const first = await html();
+  assert.ok(first.includes(`Elite I first-clear reward: ${raid.eliteReward.en}`));
+  assert.match(first, /Lowest verified first-clear cost/);
+  assert.doesNotMatch(first, /1% catch chance|Team sources:|95% CI|Repeat battles|is-offline-ok/);
+  vm.isEn = false;
+  const firstZh = await html();
+  assert.ok(firstZh.includes(`精英 I 首通奖励：${raid.eliteReward.zh}`));
+  assert.match(firstZh, /精英 I–V 不支持离线补算/);
+  assert.doesNotMatch(firstZh, /捕获率为 1%|阵容来源|95% 置信区间/);
+  vm.selectDifficulty('chroma');
+  await vue.nextTick();
+  const shiny = await html();
+  assert.match(shiny, /异色捕获循环支持离线补算/);
+  assert.doesNotMatch(shiny, /精英 I 首通奖励|普通捕获：每胜|阵容来源/);
 });
 
 test('uses one qualifying variant for ranking and display; bilingual SSR follows selection', async ctx => {
@@ -491,3 +643,206 @@ if (process.env.CHALLENGE_VIEW_PILOT) {
     }
   });
 }
+
+test('Elite v1 keeps the measured order and training, skips one-win or substituted lineups, and displays sources', async ctx => {
+  const elite = sample();
+  elite.release = '1.0.0';
+  const sq = elite.squads[0];
+  const base = { ...sq.variants[0], winRate: 2, sources:['regular'] };
+  const alt = { ...base, variantIdx: 2, orderIds:[...sq.ids].reverse(), sources:['regular','preferred'],
+    winRate: 18, monBuilds:base.monBuilds.map((b,i) => ({ ...b, r: i, lbl: 'R'+i })) };
+  sq.variants = [base, alt, { ...base, variantIdx:3, winRate:1 },
+    { ...alt, variantIdx:4, orderIds:[999999,...alt.orderIds.slice(1)] }];
+  elite.squads=[sq];
+  const { vm, html } = view(ctx, sample(), elite);
+  vm.selectDifficulty('1');
+  await vue.nextTick();
+  vm.selectVariant(sq.compKey, 2);
+  const row = vm.resolvedSquads.find(r => r.squad.compKey === sq.compKey);
+  assert.equal(row.eligibleVariants.length, 2);
+  assert.deepEqual([...row.squad.ids], alt.orderIds);
+  assert.deepEqual(row.activeVariant.monBuilds, alt.monBuilds);
+  const text = await html();
+  assert.match(text, /v1\.0\.0/);
+  assert.match(text, /0\.6\.232/);
+  assert.match(text, /常规算法 \/ 核心偏好算法/);
+  vm.selectDifficulty('0');
+  assert.doesNotMatch(await html(), /0\.6\.232/);
+});
+
+test('Deoxys links expose each form under its own boss for all five tiers and the matching shiny lineup', async ctx => {
+  const { readFileSync } = await import('node:fs');
+  const data = name => JSON.parse(readFileSync(new URL('../docs/.vitepress/data/' + name + '.json', import.meta.url), 'utf8'));
+  const ids = [386,38601,38602,38603];
+  const bosses = data('legend-challenges').bosses.filter(b => ids.includes(b.foeId));
+  const release = data('legend-elite-v1');
+  const chroma = data('legend-capture-challenges');
+  const { vm, html, location } = view(ctx, sample(), sample(), sample(), undefined, {bosses, release, chroma});
+  for (const id of ids) {
+    location.search = '?mode=boss&boss=' + id + '&diff=1';
+    vm.selectChallengeFromUrl();
+    await vue.nextTick();
+    assert.equal(vm.currentBoss.foeId, id);
+    assert.equal(vm.selectedDiff, '1');
+    assert.equal(vm.currentBoss.hasElite, true);
+    assert.equal(vm.currentBoss.noEliteReason, null);
+    const content = await html();
+    assert.doesNotMatch(content, /代欧奇希斯轮换形态|精英配队列在代欧奇希斯普通形态/);
+    assert.match(content, /四种形态共用代欧奇希斯（#386）的精英入口和通关进度/);
+    assert.match(content, /每周自动轮换/);
+    for (const tier of ['1','2','3','4','5']) {
+      vm.selectDifficulty(tier);
+      await vue.nextTick();
+      const expected = release.buckets[id+'-'+tier].squads;
+      assert.equal(vm.currentBucket.forms, undefined);
+      assert.deepEqual(vm.bucketSquads.map(s => s.compKey), expected.map(s => s.compKey));
+    }
+    vm.selectDifficulty('chroma');
+    assert.equal(vm.currentBucket, chroma.bosses[386].forms[id]);
+    vm.selectDifficulty('0');
+    assert.equal(vm.currentBucket, bosses.find(b => b.foeId === id).normal);
+    vm.selectDifficulty('5');
+    const other = ids[(ids.indexOf(id) + 1) % ids.length];
+    vm.selectBoss(other);
+    await vue.nextTick();
+    assert.equal(location.searchParams.get('boss'), String(other));
+    assert.equal(location.searchParams.get('diff'), '5');
+  }
+});
+
+test('dual capture replaces legacy data, keeps both sources and measured order, and does not fall back for a miss', async ctx => {
+  const normal = sample(), shiny = sample();
+  for (const bucket of [normal, shiny]) {
+    const squad = bucket.squads[0];
+    const base = { ...squad.variants[0], winRate:80, sources:['regular'] };
+    const alt = { ...base, variantIdx:2, orderIds:[...squad.ids].reverse(), winRate:91, sources:['regular','preferred'],
+      monBuilds:base.monBuilds.map((b,i) => ({ ...b, r:i, lbl:'R'+i })) };
+    squad.variants=[base,alt,{ ...base,variantIdx:3,winRate:79 },{...alt,variantIdx:4,orderIds:[999999,...alt.orderIds.slice(1)]}];
+    Object.assign(bucket,{squads:[squad],captureUnion:true,gameVersion:'0.6.247',trials:100});
+  }
+  const empty={ ...shiny,squads:[],top10:[],bestTestedWinRate:78 };
+  const captureUnion={normal:{720:normal},shiny:{720:shiny,150:empty},catchRate:0.1};
+  const {vm,html}=view(ctx,sample(),sample(),sample(),undefined,{captureUnion});
+  for(const key of ['0','chroma']) {
+    vm.selectDifficulty(key);
+    await vue.nextTick();
+    const sq=(key==='0'?normal:shiny).squads[0];
+    vm.selectVariant(sq.compKey,2);
+    const row=vm.resolvedSquads[0];
+    assert.equal(vm.resolvedSquads.length,1);
+    assert.equal(row.eligibleVariants.length,2);
+    assert.equal(vm.repeatSource({sources:['history']}),'旧阵容复测');
+    assert.deepEqual([...row.squad.ids],sq.variants[1].orderIds);
+    assert.deepEqual(row.activeVariant.monBuilds,sq.variants[1].monBuilds);
+    assert.match(await html(),/常规算法 \/ 核心偏好算法/);
+  }
+  vm.selectBoss(150);
+  await vue.nextTick();
+  assert.equal(vm.resolvedSquads.length,0);
+  assert.match(await html(),/最高实测击败率 78%/);
+});
+
+test('capture UI merges equal permutations with both sources, not different builds or battle results', async ctx => {
+  const shiny = sample(), sq = shiny.squads[0];
+  const first = { ...sq.variants[0], winRate:96, sources:['regular'],
+    monBuilds:sq.variants[0].monBuilds.map((m,i)=>({...m,r:i})) };
+  const other = { ...first, variantIdx:2, orderIds:[...sq.ids].reverse(),
+    monBuilds:[...first.monBuilds].reverse(), sources:['preferred'] };
+  const different = { ...other, variantIdx:3, monBuilds:first.monBuilds };
+  const slower = { ...other, variantIdx:4, avgTurns:first.avgTurns+1 };
+  sq.variants = [first,other,different,slower];
+  Object.assign(shiny,{squads:[sq],captureUnion:true,trials:100,gameVersion:'0.6.247'});
+  const captureUnion={normal:{},shiny:{720:shiny}};
+  const {vm}=view(ctx,sample(),sample(),sample(),undefined,{captureUnion});
+  vm.selectDifficulty('chroma');
+  await vue.nextTick();
+  const rows=vm.bucketSquads[0].variants;
+  assert.deepEqual(rows.map(v=>v.variantIdx),[1,3,4]);
+  assert.deepEqual(rows[0].sources,['regular','preferred']);
+  assert.deepEqual(first.sources,['regular']);
+  assert.equal(sq.variants.length,4);
+  vm.selectVariant(sq.compKey,3);
+  assert.deepEqual(vm.resolvedSquads[0].activeVariant.monBuilds,different.monBuilds);
+});
+
+test('real Hoopa pilot displays every qualifying capture roster and its verified training variants', async ctx => {
+  const { existsSync } = await import('node:fs');
+  const preview = new URL('../../capture-union-0247/pilot-preview.json', import.meta.url);
+  if (!existsSync(preview)) return ctx.skip('Requires completed local capture pilot');
+  const captureUnion = JSON.parse(readFileSync(preview,'utf8'));
+  const { vm, html } = view(ctx,sample(),sample(),sample(),undefined,{captureUnion});
+  for (const [key,mode] of [['0','normal'],['chroma','shiny']]) {
+    vm.selectDifficulty(key);
+    await vue.nextTick();
+    const bucket = captureUnion[mode][720];
+    const expected = bucket.squads.map(s => s.compKey).sort();
+    assert.deepEqual(vm.resolvedSquads.map(r=>r.squad.compKey).sort(),expected);
+    const rows = vm.resolvedSquads.flatMap(r=>r.eligibleVariants);
+    assert.ok(rows.every(v => v.winRate >= 80 && v.sources.length > 0));
+    assert.equal(rows.length,bucket.union.displayVariants);
+    const text=await html();
+    assert.match(text,/0\.6\.247/);
+    assert.match(text,/核心偏好算法/);
+    if (bucket.union.history?.builds) {
+      const historical = vm.resolvedSquads.find(s=>s.eligibleVariants.some(v=>v.sources.includes('history')));
+      assert.ok(historical,mode+' must keep qualified history');
+      const variant=historical.eligibleVariants.find(v=>v.sources.includes('history'));
+      vm.selectVariant(historical.squad.compKey,variant.variantIdx);
+      await vue.nextTick();
+      assert.match(await html(),/旧阵容复测/);
+    }
+    const both=vm.resolvedSquads.find(r=>r.eligibleVariants.some(v=>v.sources.includes('regular')&&v.sources.includes('preferred')));
+    if (both) {
+      vm.selectVariant(both.squad.compKey,both.eligibleVariants.find(v=>v.sources.includes('regular')&&v.sources.includes('preferred')).variantIdx);
+      await vue.nextTick();
+      assert.match(await html(),/常规算法 \/ 核心偏好算法/);
+    }
+  }
+});
+
+test('a versioned capture release never backfills a missing shiny raid with old teams', async ctx => {
+  const [first, second] = [73811, 73801].map(id => raids.find(r => r.foeId === id));
+  const fresh = {...sample(), captureUnion:true, combatOnly:'raid', gameVersion:'0.6.247'};
+  const captureUnion = {build:'c3fc96bd86', normal:{}, shiny:{[first.foeId]:fresh}, catchRate:0.1};
+  const {vm,location,html} = view(ctx, sample(), sample(), sample(), [first, second], {captureUnion});
+  for (const [raid,expected] of [[first,fresh],[second,null]]) {
+    location.search = '?mode=mega-raid&boss='+raid.foeId+'&diff=chroma';
+    vm.selectChallengeFromUrl();
+    await vue.nextTick();
+    assert.equal(vm.selectedDiff,'chroma');
+    assert.deepEqual(vm.currentBucket,expected);
+    if (expected) {
+      assert.match(await html(),/按异色团体战开场条件模拟/);
+      vm.isEn = true;
+      assert.match(await html(),/Win rates cover combat only/);
+    } else assert.doesNotMatch(await html(),/Win rates cover combat only/);
+  }
+});
+
+test('full release maps all 138 encounter links to the measured squads and visible configurations', async ctx => {
+  const data = key => JSON.parse(readFileSync(new URL('../docs/.vitepress/data/'+key+'.json',import.meta.url),'utf8'));
+  const captureUnion = data('capture-union-v1');
+  assert.equal(captureUnion.build, 'c3fc96bd86');
+  const {vm,location} = view(ctx,sample(),sample(),sample(),raids,{
+    bosses:data('legend-challenges').bosses,release:data('legend-elite-v1'),captureUnion
+  });
+  const raidIds = new Set(raids.map(b => b.foeId));
+  for (const [mode, count] of [['normal',67], ['shiny',71]]) {
+    const entries = Object.entries(captureUnion[mode]);
+    assert.equal(entries.length,count);
+    for (const [id,b] of entries) {
+      const type = raidIds.has(+id) ? 'mega-raid' : 'boss';
+      const diff = mode === 'shiny' ? 'chroma' : '0';
+      location.search = '?mode='+type+'&boss='+id+'&diff='+diff;
+      vm.selectChallengeFromUrl();
+      await vue.nextTick();
+      assert.equal(vm.selectedDiff,diff,b.union.key);
+      assert.deepEqual(vm.currentBucket,b,b.union.key+' must not use legacy fallback');
+      assert.deepEqual(vm.resolvedSquads.map(r => r.squad.compKey).sort(),b.squads.map(s => s.compKey).sort(),b.union.key);
+      const builds = vm.resolvedSquads.flatMap(r=>r.eligibleVariants);
+      assert.equal(builds.length,b.union.displayVariants,b.union.key);
+      assert.ok(builds.every(row=>row.winRate>=80 && row.sources.length>0),b.union.key);
+      if (type==='mega-raid') assert.equal(b.combatOnly,'raid');
+    }
+  }
+});

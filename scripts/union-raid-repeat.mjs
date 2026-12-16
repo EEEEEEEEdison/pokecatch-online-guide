@@ -1,4 +1,4 @@
-// node site/scripts/union-raid-repeat.mjs kyogre-0245-research [73821]
+// Optional follow-up search: use a fresh directory with same-build holdouts.
 // Resume the same two search archives and deterministic verification batches.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -90,7 +90,8 @@ async function main(dir,foeId){
     fs.linkSync(tmp,file(name));fs.unlinkSync(tmp);
     return data;
   }
-  const current=readData().bosses.find(x=>x.foeId===foeId).elites[1];
+  const current=readData().bosses.find(x=>x.foeId===foeId).capture;
+  assert(current?.repeat?.build===cfg.build,'Generate both raid stages with solve-raid-stages.mjs first');
   const previous=exists('union-before')?read('union-before'):save('union-before',current);
   assert.equal(previous.repeat.build,cfg.build);
   assert.equal(previous.repeat.minRate,cfg.minRate);
@@ -154,16 +155,7 @@ async function main(dir,foeId){
     if(!exists(name)){
       const first=exists(name+'-first')?read(name+'-first'):save(name+'-first',{input,rows:await measureStage(group,10000,0)});
       assert.equal(first.input,input);
-      const near=group.filter((j,k)=>Math.abs(first.rows[k].winRate-cfg.minRate)<=2);
-      const extra=await measureStage(near,30000,10000);
-      const rows=first.rows.map((v,k)=>{
-        const index=near.indexOf(group[k]);
-        if(index===-1)return v;
-        const result=combine(v,[v,extra[index]],group[k].start);
-        result.evidence.initialWins=v.evidence.wins;
-        return result;
-      });
-      save(name,{input,rows});
+      save(name,{input,rows:first.rows});
     }
     const batch=read(name);assert.equal(batch.input,input);assert.equal(batch.rows.length,group.length);
     for(const [k,row] of batch.rows.entries()){

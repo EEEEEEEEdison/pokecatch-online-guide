@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {pathToFileURL} from 'node:url';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { isMainThread, parentPort } from 'node:worker_threads';
@@ -17,7 +18,7 @@ const order = (a,b) => a.costScore-b.costScore || b.winRate-a.winRate;
 const strength = (a,b) => b.winRate-a.winRate || order(a,b);
 const unique = rows => [...new Map(rows.map(row=>[signature(row),row])).values()];
 
-async function search({foeId, lane, mask, old, index}) {
+export async function search({foeId, lane, mask, old, index}) {
   const state=await context(foeId), {ctx,cfg,legal,g}=state;
   const axis=AXIS_DEFS.find(a=>a.code===mask);
   const permit = id => {
@@ -128,7 +129,7 @@ if(!isMainThread){
     try{parentPort.postMessage({result:await search(t)});}
     catch(e){parentPort.postMessage({error:e.stack});}
   });
-}else{
+}else if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const dir=process.argv[2];
   const {foeId,build,measurements}=JSON.parse(fs.readFileSync(path.join(dir,'baseline.json')));
   assert.equal(build,targets[foeId].build);
