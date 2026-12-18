@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { withBase } from 'vitepress';
-import { parisDay } from '../utils/honeyTree';
-import { legendaryRaidSchedule } from '../utils/legendaryRaidSchedule';
 import { isChapterRaidOpen } from '../utils/chapterRaidSchedule';
 import megaGuide from '../../data/mega-guide.json';
 import metaData from '../../data/meta.json';
@@ -108,9 +106,6 @@ const blocRuns = daily?.baseRuns ?? 1;
 const blocMaxRuns = blocRuns + (daily?.extraAfter.length ?? 1);
 const blocSize = daily?.partySize ?? 10;
 let clock: number | undefined;
-const prediction = computed(() => now.value == null ? null : legendaryRaidSchedule(
-  megaGuide.legendRaids, megaGuide.mechanics.firstRaidDate, parisDay(new Date(now.value))
-));
 const openKeys = computed(() => {
   if (now.value == null) return new Set<string>();
   const slot = Math.floor(now.value / 3_600_000);
@@ -758,7 +753,7 @@ function fmtDiff(v: number): string {
               <div>{{ t('通关卡洛斯联盟并持有对应基础种后，可在该首领出场的周二挑战。', 'Clear the Kalos League and own the base species to challenge the boss on its scheduled Tuesday.') }}</div>
               <div>{{ captureSummary }}</div>
             </div>
-            <button type="button" class="jump" @click="goTo('raids', 'sec-legend-raids')">{{ t('查周二轮换', 'Check rotation') }} →</button>
+            <button type="button" class="jump" @click="goTo('raids', 'sec-legend-raids')">{{ t('查周二首领', 'Tuesday bosses') }} →</button>
           </div>
         </template>
         <div class="jump-row">
@@ -1251,19 +1246,16 @@ function fmtDiff(v: number): string {
           <table class="pc-table">
             <thead>
               <tr>
-                <th>{{ t('位次', '#') }}</th>
                 <th>{{ t('首领', 'Boss') }}</th>
                 <th>{{ t('场地与天气', 'Zone & Weather') }}</th>
                 <th>{{ t('满怒招式', 'Rage Move') }}</th>
                 <th>{{ t('至尊宝石 (II·IV→V)', 'Supreme Gems (II·IV→V)') }}</th>
                 <th>{{ t('I / V / ✦ 阶 HP', 'I / V / ✦ HP') }}</th>
-                <th>{{ t('预测日期*', 'Predicted date*') }}</th>
                 <th>{{ t('配队', 'Teams') }}</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="{ boss: b, date } in prediction?.weeks ?? []" :key="b.foeId" :id="`legend-${b.foeId}`">
-                <td class="pc-num"><strong>#{{ b.rotationOrder }}</strong></td>
+              <tr v-for="b in megaGuide.legendRaids" :key="b.foeId" :id="`legend-${b.foeId}`">
                 <td>
                   <PokemonSlot
                     :id="b.foeId"
@@ -1286,7 +1278,6 @@ function fmtDiff(v: number): string {
                 <td class="pc-num">
                   {{ fmtNum(b.hps[1]) }} / {{ fmtNum(b.hps[5]) }} / <strong>{{ fmtNum(b.hps.chroma) }}</strong>
                 </td>
-                <td class="pc-num mega-nowrap">{{ date }}</td>
                 <td class="mega-nowrap">
                   <a
                     class="mega-link"
@@ -1301,16 +1292,12 @@ function fmtDiff(v: number): string {
         </div>
 
         <p class="pc-meta" style="margin: 8px 0 0;">
-          {{ t('*客户端预测，以游戏当周公告为准。', '*Client prediction. Check this week’s in-game announcement for confirmation.') }}
+          {{ t('此表列出可挑战的首领，顺序不代表排期。请以游戏活动页为准。', 'This is a boss catalogue, not a schedule. Check the in-game event page for the current boss.') }}
         </p>
 
         <details class="pc-details">
-          <summary>{{ t('八周轮换与异色捕获战', 'Eight-week rotation and shiny capture') }}</summary>
+          <summary>{{ t('异色捕获战', 'Shiny capture') }}</summary>
           <ul class="mega-list" style="margin-top: 6px;">
-            <li>
-              <strong>{{ t('说明：', 'Note: ') }}</strong>
-              {{ t('客户端以巴黎时间 2026-12-01 为轮换起点，每八周循环一次。首次开放日 2026-12-15 对应第三位，预测首领为原始盖欧卡。', 'The client’s eight-week rotation starts on 2026-12-01 in Paris. The first playable Tuesday, 2026-12-15, falls in slot three, with Primal Kyogre as the predicted boss.') }}
-            </li>
             <li>
               {{ t('首通精英 V 后开放独立的异色捕获战。投球成功才获得异色形态。', 'Clearing Elite V unlocks a separate shiny capture battle. You must catch the shiny form there.') }}
             </li>
