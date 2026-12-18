@@ -97,6 +97,7 @@ export default defineConfig({
               { text: '挂机资源', link: '/guide/farming' },
               { text: '甜甜蜜树', link: '/reference/honey-tree' },
               { text: '超级进化', link: '/reference/mega' },
+              { text: '首领光环', link: '/reference/boss-aura' },
               { text: '游戏城', link: '/reference/casino' },
               { text: '解密方法', link: '/reference/secrets' }
             ]
@@ -169,6 +170,7 @@ export default defineConfig({
               { text: 'AFK Farming', link: '/en/guide/farming' },
               { text: 'Honey Tree', link: '/en/reference/honey-tree' },
               { text: 'Mega Evolution', link: '/en/reference/mega' },
+              { text: 'Boss Aura', link: '/en/reference/boss-aura' },
               { text: 'Game Corner', link: '/en/reference/casino' },
               { text: 'Secrets & Puzzles', link: '/en/reference/secrets' }
             ]

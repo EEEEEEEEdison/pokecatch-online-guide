@@ -760,6 +760,7 @@ function fmtDiff(v: number): string {
           <button class="jump" type="button" @click="goTo('gems', 'sec-form-diffs')">{{ t('比较形态', 'Compare forms') }}</button>
           <button class="jump" type="button" @click="goTo('gems', 'sec-rank-table')">{{ t('查升阶消耗', 'Rank costs') }}</button>
           <a class="jump" :href="withBase(localePath('/guide/legendary-challenges?mode=mega-raid'))">{{ t('查看传说团体战配队', 'Legendary raid teams') }}</a>
+          <a class="jump" :href="withBase(localePath('/reference/boss-aura#scope'))">{{ t('查看首领光环适用范围', 'When Boss Aura applies') }}</a>
         </div>
       </section>
 
@@ -1235,6 +1236,10 @@ function fmtDiff(v: number): string {
 
         <p>{{ captureSummary }}</p>
         <p class="pc-meta">{{ t('投球失败只记战斗胜利，没有捕获保底。成功捕获才获得普通形态并解锁精英 II，不发超级石。II 至 V 阶仅首通发奖。', 'A failed throw counts only as a battle win. There is no guaranteed catch. Catching the normal form unlocks Elite II. No Mega Stone is awarded. Tiers II to V give first-clear rewards only.') }}</p>
+        <p>
+          {{ t('周二传说超级团体战的普通捕获和精英挑战都不启用首领光环。', 'Boss Aura is off for both normal captures and Elite battles in Tuesday Legendary Mega Raids.') }}
+          <a :href="withBase(localePath('/reference/boss-aura#elite'))">{{ t('查看超阶衰减规则', 'How excess ranks scale') }}</a>
+        </p>
         <div class="mega-tier-strip">
           <div v-for="tr in LEGEND_TIERS" :key="tr.tier" class="mega-tier-pill">
             <span class="pc-badge" :class="`pc-badge-${tr.tone}`">{{ tr.tier }}</span>
@@ -1318,8 +1323,9 @@ function fmtDiff(v: number): string {
             <span>{{ t('7.5% 是逐小时哈希阈值，并非每场战斗概率；当前小时向前连续命中为奇数次才开窗（实际开窗率约 6.98%）。v0.6.21 起支持离线推进；窗口或天气结束后团体战停止，剩余离线时间自动回到原章节继续。', '7.5% is an hourly hash threshold (not per-battle); the raid opens only when consecutive hits are odd (~6.98% uptime). Since v0.6.21, chapter Mega Raids progress while offline; when the window/weather ends, the raid stops and any remaining away time resumes on your origin chapter.') }}</span>
           </div>
           <div class="mega-alert ok">
-            <strong>{{ t('注意（带异色压低 Boss 数值）：', 'Tip (Bring Shinies to Lower Boss Scaling): ') }}</strong>
-            <span>{{ t('章节首领受队伍光环 rankAura 缩放（HP×A、伤害×A²）。普通满级 R5 队员贡献 2.011，会抬高首领血攻；异色队员贡献恒为 1，上异色主力可将首领压在 1 倍基准。', 'Chapter Mega bosses scale with party rankAura (HP×A, damage×A²). Normal R5 allies contribute 2.011 and inflate boss stats, while Shiny allies contribute 1—bring Shinies to keep boss stats at baseline.') }}</span>
+            <strong>{{ t('首领光环：', 'Boss Aura: ') }}</strong>
+            <span>{{ t('章节超级团体战中，普通队员的光环贡献值越高，首领的血量和伤害系数就越高。异色队员的光环贡献值始终为 1。', 'In Chapter Mega Raids, higher contributions from non-Shiny teammates raise boss HP and the damage multiplier. Each Shiny teammate always contributes 1.') }}</span>
+            <a :href="withBase(localePath('/reference/boss-aura#calculator'))">{{ t('计算队伍的首领光环倍率', 'Calculate your team’s Boss Aura') }}</a>
           </div>
         </div>
 
