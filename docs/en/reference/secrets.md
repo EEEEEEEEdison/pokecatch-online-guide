@@ -1,6 +1,6 @@
 ---
 aside: false
-description: Find tablet solutions, quest encounters and Shiny forms. Check Vivillon patterns, World Trainer trades, Mega Stone pity and Legendary Mega Raid catch requirements.
+description: Find tablet solutions, quest encounters, Unown Pokédex rules and winter Shiny Eggs. Check World Trainer wishes, Vivillon patterns, Shiny offers, Mega Stone pity and Legendary Mega Raid catch requirements.
 ---
 
 # Secrets & Puzzles

@@ -4,9 +4,16 @@ import { test } from 'node:test';
 import { Script } from 'node:vm';
 import { createEngine } from '../../sim/core/engine.mjs';
 import { buildCasinoMilestones } from './casino-milestones.mjs';
+import { verifyReferenceBuild } from './reference-build.mjs';
 
 const appSrc = readFileSync(new URL('../../cache/app.js', import.meta.url), 'utf8');
-const { g } = await createEngine({ autoUpdate: false });
+const { version, build } = verifyReferenceBuild(appSrc);
+const { g, manifest } = await createEngine({ autoUpdate: false });
+assert.equal(manifest.build, build);
+const is247 = build === 'c3fc96bd86';
+const is26 = build === '289ea66b06';
+assert.equal(g.BUILD, build);
+assert.equal(g.CONFIG.VERSION, version);
 const rate = 123.45678;
 const tiers = buildCasinoMilestones(g, appSrc, rate);
 
@@ -20,15 +27,25 @@ test('five per-tier costs, bilingual rewards and region gates', () => {
   ].map(([at, id, nameZh, nameEn, unlockRegion, unlockKind, unlock, unlockEn]) => ({
     at, id, nameZh, nameEn, unlock, unlockEn, unlockRegion, unlockKind, estGold: Math.round(at * rate)
   })));
-  assert.match(appSrc, /fa=\(\)=>Z\.regionDone\("kanto"\)/);
-  assert.match(appSrc, /!fa\(\)\)return!1;y\(\);const P=D\[vo\]/);
-  assert.match(appSrc, /makeMon\(P,Math\.max\(\.\.\.Pa\.prizes\.map\(At=>At\.level\)\),\{shiny:!0\}\)/);
+  const gate = is26 ? 'ca' : is247 ? 'pa' : 'fa';
+  const price = is26 ? 'mr();const $=L[Js]' : is247 ? 'y();const P=G[mo]' : 'y();const P=D[vo]';
+  const shop = is26 ? 'Ca' : is247 ? 'Sa' : 'Pa';
+  const entry = is26 ? 'qt' : 'At';
+  assert.ok(appSrc.includes(`${gate}=()=>${game}.regionDone("kanto")`));
+  assert.ok(appSrc.includes(`!${gate}())return!1;${price}`));
+  assert.ok(appSrc.includes(`${game}.makeMon(${arg},Math.max(...${shop}.prizes.map(${entry}=>${entry}.level)),{shiny:!0})`));
 });
 
 test('rejects a different build, missing translations and invalid estimates', () => {
-  assert.throws(() => buildCasinoMilestones(g, appSrc.replace('2e5,id:707', '2e5,id:708'), rate), /293b5bb7e4/);
-  const { CONFIG, STORY, I18N, I18N_DATA, POKEDEX } = g;
-  const data = { CONFIG, STORY, I18N, I18N_DATA, POKEDEX };
+  const changed = appSrc.replace('2e5,id:707', '2e5,id:708');
+  assert.throws(() => buildCasinoMilestones(g, changed, rate), /Unknown reference build: SHA-256/);
+  const other = { CONFIG: { VERSION: is247 ? '0.6.245' : '0.6.247' } };
+  assert.throws(() => buildCasinoMilestones(other, appSrc, rate), /Reference version mismatch/);
+  assert.throws(() => buildCasinoMilestones({ CONFIG: {} }, appSrc, rate), /missing engine version/);
+  assert.throws(() => buildCasinoMilestones({ CONFIG: g.CONFIG }, appSrc, rate), /missing engine build/);
+  assert.throws(() => buildCasinoMilestones({ CONFIG: g.CONFIG, BUILD: 'other' }, appSrc, rate), /Reference build mismatch/);
+  const { CONFIG, BUILD, STORY, I18N, I18N_DATA, POKEDEX } = g;
+  const data = { CONFIG, BUILD, STORY, I18N, I18N_DATA, POKEDEX };
   const untranslated = { 'zh-Hans': I18N_DATA['zh-Hans'], en: { pokemon: {} } };
   assert.throws(() => buildCasinoMilestones({ ...data, I18N_DATA: untranslated }, appSrc, rate), /reward: #137/);
   assert.throws(() => buildCasinoMilestones({ ...data, I18N: { 'zh-Hans': I18N['zh-Hans'], en: {} } }, appSrc, rate), /region: kanto/);
@@ -43,24 +60,36 @@ function fragment(from, to) {
   return appSrc.slice(start, end);
 }
 
+// 仅从已验证的三份主包中截取结算逻辑，保留各构建的局部变量名。
+const arg = is26 ? '$' : 'P';
+const remainingFn = is26 ? 'Ba' : 'nt';
+const { game, store, table, gateEnd, open, next, stats, balls, rewards } = is26
+  ? { game: 'Z', store: 'Ue', table: 'pe', gateEnd: 'Se', open: 'ga', next: 'Ma', stats: 'Fe', balls: 'Js', rewards: 'Qa' }
+  : is247
+  ? { game: 'W', store: 'Ve', table: 'X', gateEnd: 'me', open: 'Ma', next: 'Ta', stats: 'Ne', balls: 'mo', rewards: 'Ya' }
+  : { game: 'Z', store: 'Ue', table: 'le', gateEnd: 'de', open: 'Sa', next: 'qa', stats: 'ze', balls: 'vo', rewards: 'Va' };
+const payout = is26
+  ? fragment('const st=Ue(),Qa=[],ot=c(st)', 'Qa.forEach((qt,Jt)=>is(')
+  : is247
+  ? fragment('const Za=Ve(),Ya=[],tt=Fe(Za)', 'Ya.forEach((At,Zt)=>ts(')
+  : fragment('const Ka=Ue(),Va=[],at=oa(Ka)', 'Va.forEach((At,Zt)=>ns(');
 const settlement = new Script(`
-  const Ue = () => save, V = () => save.n;
-  const ${fragment('le=[{at:25e3,id:137}', ',de=()=>!!Z.regionDone')};
-  ${fragment('const Sa=P=>P.kFrom', ';function qa(')};
-  function spend(P) {
-    const ze = V();
-    ${fragment('Ue().zFrom==null', 'ze.balls+=vo')}ze.paid+=P;
-    ${fragment('const Ka=Ue(),Va=[],at=oa(Ka)', 'Va.forEach((At,Zt)=>ns(')}Va.map(r => r.id);
+  const ${store} = () => save, V = () => save.n;
+  const ${fragment(`${table}=[{at:25e3,id:137}`, `,${gateEnd}=()=>!!${game}.regionDone`)};
+  ${fragment(`const ${open}=${arg}=>${arg}.kFrom`, `;function ${next}(`)};
+  function spend(${arg}) {
+    ${fragment(`const ${stats}=V();${store}().zFrom==null`, `${stats}.balls+=${balls}`)}${stats}.paid+=${arg};
+    ${payout}${rewards}.map(r => r.id);
   }
-  const count = Sa(save);
-  const remaining = nt(save, count);
+  const count = ${open}(save);
+  const remaining = ${remainingFn}(save, count);
   const rewards = coins ? spend(coins) : [];
   ({ count, remaining, rewards })
 `);
 
 function check(save, unlocked, coins = 0) {
   const result = settlement.runInNewContext({
-    save, coins, a: { STORY: g.STORY }, Z: { S: { adv: { unlocked } } }
+    save, coins, a: { STORY: g.STORY }, [game]: { S: { adv: { unlocked } } }
   }, { timeout: 1000 });
   return structuredClone(result);
 }

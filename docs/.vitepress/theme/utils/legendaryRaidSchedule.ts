@@ -14,11 +14,11 @@ function parisMidnight(day: number) {
   return high;
 }
 
-export function legendaryRaidSchedule<T extends { previewDate: string }>(
+export function legendaryRaidSchedule<T extends { foeId: number; previewDate?: string }>(
   raids: readonly T[], firstRaidDate: string, today: number
 ) {
-  // build-mega-guide already applies the client's 2026-12-01 anchor to previewDate.
-  // The first playable Tuesday (2026-12-15) is not slot zero. Keep BOSSES order.
+  // Only archived previews have an anchor. A boss list alone is not a schedule.
+  if (!firstRaidDate) return null;
   const initialSlot = raids.findIndex(raid => raid.previewDate === firstRaidDate);
   if (initialSlot < 0) return null;
 

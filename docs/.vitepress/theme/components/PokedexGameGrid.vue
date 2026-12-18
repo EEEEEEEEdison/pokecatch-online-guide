@@ -9,7 +9,7 @@ import {
 import { useLocale } from '../utils/i18n';
 import { pokedexRegion } from '../utils/pageContext';
 import { openQuickDex, quickDexId } from '../utils/quickDex';
-import { pokemonSpriteUrl } from '../utils/sprite';
+import PokedexSprite from './PokedexSprite.vue';
 
 const props = defineProps<{
   filtersActive: boolean;
@@ -23,7 +23,8 @@ const { t, tf, isEn } = useLocale();
 const caught = toRef(props, 'caught');
 const byId = new Map(pokedex.list.map((entry) => [entry.id, entry]));
 const baseById: Partial<Record<number, number>> = layout.baseById;
-const unownForms = new Set(layout.regions.flatMap((region) => region.unlockedIds).filter((id) => baseById[id] === 201));
+// Older snapshots did not credit any Unown except A. Never change the exact slots.
+const unownSpeciesIds = new Set((pokedex as { dexRules?: { unownSpeciesIds: number[] } }).dexRules?.unownSpeciesIds ?? [201]);
 
 const COLUMNS = 11;
 const soften = ref(false);
@@ -60,9 +61,10 @@ const collectedBases = computed(() => {
   for (const id of caught.value) {
     const base = baseById[id];
     const entry = byId.get(id)!;
+    if (!entry) continue;
     if (entry.num === id) bases.add(id);
     // Game.dexState() folds non-Mega FORMS.LIST entries into their base species.
-    else if (base !== undefined && !entry.megaTag && !unownForms.has(id)) bases.add(base);
+    else if (base !== undefined && !entry.megaTag && (base !== 201 || unownSpeciesIds.has(id))) bases.add(base);
   }
   return bases;
 });
@@ -192,10 +194,6 @@ function monName(id: number) {
   return isEn.value ? entry.nameEn : entry.nameZh;
 }
 
-function sprite(id: number) {
-  return pokemonSpriteUrl(id, byId.get(id)!.num);
-}
-
 function dexNumber(id: number) {
   return formatDexNum(byId.get(id)!);
 }
@@ -232,7 +230,7 @@ function dexNumber(id: number) {
           :aria-label="tf('定位 {name}，{region}，{pos}', 'Locate {name}, {region}, {pos}', { name: monName(slot.id), region: slot.group.name, pos: coordinate(slot.index) })"
           @click="jumpToMatch(slot.id)"
         >
-          <img :src="sprite(slot.id)" width="42" height="42" alt="" />
+          <PokedexSprite :mon-id="slot.id" width="42" height="42" alt="" />
           <span>
             <strong>{{ monName(slot.id) }}</strong>
             <span>{{ slot.group.name }} · No.{{ dexNumber(slot.id) }}</span>
@@ -352,7 +350,7 @@ function dexNumber(id: number) {
               :aria-haspopup="fastMark ? undefined : 'dialog'"
               @click="selectTile(id, $event)"
             >
-              <img :src="sprite(id)" alt="" width="42" height="42" loading="lazy" decoding="async" />
+              <PokedexSprite :mon-id="id" alt="" width="42" height="42" loading="lazy" decoding="async" />
               <span class="game-dex-no">No.{{ dexNumber(id) }}</span>
               <span class="game-dex-name">{{ monName(id) }}</span>
             </button>

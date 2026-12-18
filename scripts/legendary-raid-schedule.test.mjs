@@ -4,17 +4,45 @@ import { test } from 'node:test';
 import { parisDay } from '../docs/.vitepress/theme/utils/honeyTree.ts';
 import { legendaryRaidSchedule, raidCountdown } from '../docs/.vitepress/theme/utils/legendaryRaidSchedule.ts';
 
-const { legendRaids: bosses, mechanics: { firstRaidDate } } = JSON.parse(
+const { legendRaids: bosses, mechanics: { firstRaidDate, official }, build } = JSON.parse(
   readFileSync(new URL('../docs/.vitepress/data/mega-guide.json', import.meta.url), 'utf8')
 );
 const firstCycle = [
   ['2026-12-15', 73821], ['2026-12-22', 77191], ['2026-12-29', 71502], ['2027-01-05', 73841],
   ['2027-01-12', 73811], ['2027-01-19', 73831], ['2027-01-26', 71501], ['2027-02-02', 73801]
 ];
-const at = instant => legendaryRaidSchedule(bosses, firstRaidDate, parisDay(new Date(instant)));
+// The old preview is a compatibility fixture, never a prediction for a live raid.
+const archivedDates = [
+  '2027-01-26', '2027-02-02', '2026-12-15', '2026-12-22',
+  '2026-12-29', '2027-01-05', '2027-01-12', '2027-01-19'
+];
+const archived = bosses.map(({ foeId }, i) => ({ foeId, previewDate: archivedDates[i] }));
+const at = instant => legendaryRaidSchedule(archived, '2026-12-15', parisDay(new Date(instant)));
 const pairs = schedule => schedule.weeks.map(({ date, boss }) => [date, boss.foeId]);
 
-test('the client anchor is not a playable Tuesday; the initial window matches the preview across New Year', () => {
+test('generated guides have no forecast; archived guides must match the original preview', () => {
+  if (!official) {
+    assert.ok(['293b5bb7e4', 'c3fc96bd86'].includes(build));
+    assert.equal(firstRaidDate, '2026-12-15');
+    assert.deepEqual(bosses.map(b => b.previewDate), archivedDates);
+    assert.deepEqual(pairs(legendaryRaidSchedule(bosses, firstRaidDate, parisDay(new Date('2026-12-15T12:00Z')))), firstCycle);
+    return;
+  }
+  assert.equal(firstRaidDate, '');
+  assert.ok(bosses.every(b => !('previewDate' in b) && !('rotationOrder' in b)));
+  for (const instant of ['2026-12-14T22:59:59Z', '2026-12-14T23:00Z', '2026-12-15T23:00Z', '2027-02-09T12:00Z']) {
+    assert.equal(legendaryRaidSchedule(bosses, firstRaidDate, parisDay(new Date(instant))), null);
+  }
+});
+
+test('missing dates cannot become a schedule through an empty or undefined match', () => {
+  const day = parisDay(new Date('2026-12-15T12:00Z'));
+  assert.equal(legendaryRaidSchedule([{ foeId: 73821, previewDate: '' }], '', day), null);
+  assert.equal(legendaryRaidSchedule([{ foeId: 73821 }], undefined, day), null);
+  assert.equal(legendaryRaidSchedule([{ foeId: 73821 }], '2026-12-15', day), null);
+});
+
+test('archived client anchor is not a playable Tuesday; the initial window matches the preview across New Year', () => {
   assert.deepEqual(bosses.map(b => b.foeId), [71501, 73801, 73821, 77191, 71502, 73841, 73811, 73831]);
   for (const instant of ['2026-11-20T12:00Z', '2026-12-01T12:00Z', '2026-12-08T12:00Z', '2026-12-14T22:59:59.999Z']) {
     const next = at(instant);

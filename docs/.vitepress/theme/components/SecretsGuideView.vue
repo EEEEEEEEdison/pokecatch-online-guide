@@ -5,8 +5,8 @@ import pokemonIndex from '../../data/pokemon-index.json';
 import megaGuide from '../../data/mega-guide.json';
 import {
   deoxysForms, deoxysSteps, genesectDrives, genesectSteps, patternRegions, patternWeights,
-  questTrades, questTradeSteps, raidOnly, specialNotes, tradeHistory, tradeHistorySteps, tradeSteps,
-  wantedPatterns, worldTrade, worldTradePatterns, zoneChangeDays
+  questTrades, questTradeSteps, raidOnly, specialNotes, tradeHistory, tradeHistorySteps, tradeInfoFor,
+  patternWishStep, wantedPatterns, worldTradePatterns, zoneChangeDays
 } from '../../../../scripts/reference-special.mjs';
 import PokemonSlot from './PokemonSlot.vue';
 import { secretCategory, type SecretCategoryKey } from '../utils/pageContext';
@@ -65,6 +65,34 @@ const BRAILLE_MAP: { ch: string; br: string }[] = [
 ];
 
 type Pair = { zh: string; en: string };
+const { worldTrade, tradeSteps } = tradeInfoFor(megaGuide.gameVersion, megaGuide.build);
+const is026 = worldTrade.sourceVersion === '0.6.26';
+// Pre-upgrade indexes only contain form names, not localized Plate names.
+const legacyPlates: Record<string, Pair> = {
+  fire: { zh: '火球石板', en: 'Flame Plate' }, water: { zh: '水滴石板', en: 'Splash Plate' },
+  grass: { zh: '碧绿石板', en: 'Meadow Plate' }, electric: { zh: '雷电石板', en: 'Zap Plate' },
+  ice: { zh: '冰柱石板', en: 'Icicle Plate' }, fighting: { zh: '拳头石板', en: 'Fist Plate' },
+  poison: { zh: '剧毒石板', en: 'Toxic Plate' }, ground: { zh: '大地石板', en: 'Earth Plate' },
+  flying: { zh: '蓝天石板', en: 'Sky Plate' }, psychic: { zh: '神奇石板', en: 'Mind Plate' },
+  bug: { zh: '玉虫石板', en: 'Insect Plate' }, rock: { zh: '岩石石板', en: 'Stone Plate' },
+  ghost: { zh: '妖怪石板', en: 'Spooky Plate' }, dragon: { zh: '龙之石板', en: 'Draco Plate' },
+  dark: { zh: '恶颜石板', en: 'Dread Plate' }, steel: { zh: '钢铁石板', en: 'Iron Plate' }
+};
+const plateForms = Object.values(pokemonIndex)
+  .filter(p => p.num === 493 && p.id !== 493)
+  .map(p => ({ ...p, plate: (p as { plate?: Pair }).plate ?? legacyPlates[p.types[0]] }));
+const fairyArceus = plateForms.find(p => p.types.includes('fairy'));
+
+function plateRows(lang: keyof Pair) {
+  const groups: string[] = [];
+  for (let i = 0; i < plateForms.length; i += 4) {
+    const labels = plateForms.slice(i, i + 4).map(p => lang === 'zh'
+      ? `${p.plate.zh}（${p.formZh}）` : `${p.plate.en} (${p.formEn})`);
+    groups.push(lang === 'zh' ? labels.join('、') + '。' : labels.join(', ') + '.');
+  }
+  return groups;
+}
+
 function localizedSteps(steps: Pair[]) {
   return { method: steps.map(s => s.zh), methodEn: steps.map(s => s.en) };
 }
@@ -96,7 +124,9 @@ function megaSteps(): Pair[] {
   const spots = sources.filter(source => source.channel === 'spot');
   const spot = spots[0];
   const heracross = sources.find(source => source.channel === 'wild' && source.stoneKey === 'heracronite')!;
-  const capture = megaGuide.mechanics.normalCapture;
+  const capture = megaGuide.mechanics.normalCapture as { ballsPerWin: number; rate: number } & (
+    { tier: number; retryTier: number } | { stage: 7; battleTier: number; unlocksTier: number }
+  );
   const tiers = ['', 'I', 'II', 'III', 'IV', 'V'];
   const percent = (rate: number) => Number((rate * 100).toFixed(2));
   const colors = [
@@ -104,6 +134,14 @@ function megaSteps(): Pair[] {
     { zh: '异色石', en: 'Shiny', curve: pity!.shiny }
   ];
   const checks = spot.pity;
+  const current = megaGuide.gameVersion === '0.6.26' && megaGuide.build === '289ea66b06';
+  type Pity = { base: number; firstBoost: number; step: number; guarantee: number };
+  const { wildPity, geodePity, official } = megaGuide.mechanics as {
+    wildPity?: Record<string, Pity & { expectedDefeats: number }> | null;
+    geodePity?: (Pity & { expectedOpens: number }) | null;
+    official?: { perBoss: number; build: string; version: string };
+  };
+  const wild = current ? Object.values(wildPity ?? {}).sort((a, b) => b.base - a.base) : [];
   return [
     { zh: `章节团体战：通关卡洛斯联盟后，旧地区的 ${chapters.length} 场天气团体战每小时判定是否开放。受天气影响的附加地点不一定有首领。天气结束后，剩余离线时间回到原章节。`,
       en: `Chapter raids: after the Kalos League, ${chapters.length} weather raids in earlier regions check availability hourly. Extra locations with the same weather may not host the boss. Remaining offline time returns to the original chapter when the weather ends.` },
@@ -125,11 +163,32 @@ function megaSteps(): Pair[] {
       en: 'A miss increments only that stone’s counter. It resets when the pickup appears. Collecting it grants no extra check. Pending pickups and owning both colors block checks for that stone only.' },
     { zh: '旧档保留该石已有的定点计数和待拾取颜色。缺少计数时，已获得任一颜色就从零开始；两色都没有才沿用该石的旧判定次数，缺失按零计，不用总战斗数。',
       en: 'Older saves keep existing pickup counters and pending colors. If the counter is missing, owning either color starts it at zero. With neither color, use that stone’s old check count or zero if absent, never total battles.' },
-    { zh: `野生掉石：每次符合条件的击败独立判定，没有保底。通关卡洛斯联盟后，只有白天（含早晨）在城都 Ch.16 的 33 号道路或 Ch.21 的 42 号道路击败野生赫拉克罗斯，才有 ${percent(heracross.rate!)}% 概率掉石。朋友狩猎在虫系或格斗系轮换日的夜晚能遇到赫拉克罗斯，但不掉石。`,
-      en: `Wild drops: each eligible defeat rolls independently, without pity. After the Kalos League, defeating wild Heracross by day (including morning) has a ${percent(heracross.rate!)}% drop chance only on Johto Route 33 (Ch.16) or Route 42 (Ch.21). Night encounters in Friend Safari on Bug or Fighting days cannot drop the stone.` },
-    { zh: `传说超级团体战：通关卡洛斯联盟并持有对应基础种后，等该首领在巴黎时间周二轮到。${megaGuide.legendRaids.length} 周轮换为客户端预测。`,
-      en: `Legendary Mega Raids: clear the Kalos League and own the matching base species. Wait for its Tuesday slot (Paris time). The ${megaGuide.legendRaids.length}-week rotation is a client prediction.` },
-    ...(capture ? [{ zh: `每次击败精英 ${tiers[capture.tier]} 后可投 ${capture.ballsPerWin} 球，普通形态捕获率为 ${percent(capture.rate)}%。失败只记胜利，必须重新击败精英 ${tiers[capture.retryTier]} 才能再投，没有保底。捕获成功才获得普通形态并解锁精英 II，不发超级石。`,
+    ...(current ? [
+      { zh: '野生掉石：只计符合条件的击败。未出石累计一次，出石清零。喷火龙 X、Y 共用计数，保底不指定石种或颜色。',
+        en: 'Wild drops: each eligible defeat without a stone adds one miss. A drop resets the count. Charizard X and Y share one counter. The guarantee does not specify a stone or color.' },
+      ...wild.map(p => ({
+        zh: `基础掉率 ${percent(p.base)}%，第 ${p.firstBoost} 次起每次加 ${percent(p.step)} 个百分点。平均击败 ${p.expectedDefeats.toFixed(2)} 只，最迟第 ${p.guarantee} 只出石。`,
+        en: `Base chance: ${percent(p.base)}%. Add ${percent(p.step)} percentage points per defeat from defeat ${p.firstBoost}. Average: ${p.expectedDefeats.toFixed(2)} defeats. Guaranteed by defeat ${p.guarantee}.`
+      }))
+    ] : [{ zh: '野生掉石：每次符合条件的击败独立判定，没有保底。', en: 'Wild drops: each eligible defeat rolls independently, without pity.' }]),
+    { zh: `通关卡洛斯联盟后，只有白天（含清晨）在城都 Ch.16 的 33 号道路或 Ch.21 的 42 号道路击败野生赫拉克罗斯，才有机会掉石，基础掉率为 ${percent(heracross.rate!)}%。朋友狩猎在虫系或格斗系轮换日的夜晚能遇到赫拉克罗斯，但不掉石。`,
+      en: `After the Kalos League, wild Heracross can drop its stone at a base rate of ${percent(heracross.rate!)}% only by day (including morning) on Johto Route 33 (Ch.16) or Route 42 (Ch.21). Night encounters in Friend Safari on Bug or Fighting days cannot drop the stone.` },
+    ...(current && geodePity ? [{
+      zh: `通关卡洛斯联盟后，至尊晶洞出石基础概率为 ${percent(geodePity.base)}%，第 ${geodePity.firstBoost} 个起每个加 ${percent(geodePity.step)} 个百分点。平均开 ${geodePity.expectedOpens.toFixed(2)} 个，最迟第 ${geodePity.guarantee} 个出石。三石共用计数，出石清零。`,
+      en: `After the Kalos League, Supreme Geodes start at ${percent(geodePity.base)}%. Add ${percent(geodePity.step)} percentage points per opening from geode ${geodePity.firstBoost}. Average: ${geodePity.expectedOpens.toFixed(2)} openings. Guaranteed by geode ${geodePity.guarantee}. Any of the three stones resets the shared counter.`
+    }] : []),
+    { zh: '传说超级团体战：通关卡洛斯联盟并持有对应基础种后，可在巴黎时间周二挑战。当周首领以游戏内活动页为准。',
+      en: 'Legendary Mega Raids: clear the Kalos League and own the matching base species to battle on Tuesday (Paris time). Check the in-game event page for this week’s boss.' },
+    ...(official?.build === megaGuide.build && official.version === megaGuide.gameVersion ? [{
+      zh: `每位首领有 ${official.perBoss} 只官方推荐宝可梦，来自精英通关队伍，名单不代表求解排名。`,
+      en: `Each boss has ${official.perBoss} official suggestions from successful Elite teams. The list is not a solver ranking.`
+    }] : []),
+    ...(capture && 'stage' in capture ? [
+    { zh: `先挑战独立的普通形态捕获战，战斗参数与精英 ${tiers[capture.battleTier]} 相同。胜利后可投 ${capture.ballsPerWin} 球，捕获率为 ${percent(capture.rate)}%。失败须重打捕获战，没有保底。捕获成功才解锁精英 ${tiers[capture.unlocksTier]}，不发超级石。`,
+      en: `Start with a separate capture battle using Elite ${tiers[capture.battleTier]} battle stats. Each win gives ${capture.ballsPerWin} throw with a ${percent(capture.rate)}% chance to catch the normal form. Retry the capture battle after a miss. There is no guaranteed catch. Only a successful catch unlocks Elite ${tiers[capture.unlocksTier]}. No Mega Stone is awarded.` },
+      { zh: '精英 I、II、IV 各给 1 枚主属性至尊宝石，III 给头像框。V 给副属性至尊宝石并解锁独立的异色捕获战。旧档已领精英 I 捕获奖励的首领保留原进度。',
+        en: 'Elite I, II and IV each award a primary-type Supreme Gem. III awards a profile frame. V awards a secondary-type Supreme Gem and unlocks a separate Shiny capture battle. Older saves keep progress for bosses with a claimed Elite I catch reward.' }
+  ] : capture ? [{ zh: `每次击败精英 ${tiers[capture.tier]} 后可投 ${capture.ballsPerWin} 球，普通形态捕获率为 ${percent(capture.rate)}%。失败只记胜利，必须重新击败精英 ${tiers[capture.retryTier]} 才能再投，没有保底。捕获成功才获得普通形态并解锁精英 II，不发超级石。`,
       en: `Each Elite ${tiers[capture.tier]} win gives ${capture.ballsPerWin} throw with a ${percent(capture.rate)}% chance to catch the regular form. A failed throw records only the win. Defeat Elite ${tiers[capture.retryTier]} again to retry. There is no guaranteed catch. Only a successful catch grants the form and unlocks Elite II. No Mega Stone is awarded.` }] : []),
     { zh: '精英 II、IV 各给 1 枚主属性至尊宝石，III 给相框。V 给副属性至尊宝石并解锁独立的异色捕获战，仍需另行捕获。',
       en: 'Elite II and IV each award a primary-type Supreme Gem. III awards a frame. V awards a secondary-type Supreme Gem and unlocks a separate Shiny capture battle. You still need to catch the Shiny form.' }
@@ -556,14 +615,16 @@ const SECRETS: SecretItem[] = [
     prereq: '解锁任意一座遗迹路线',
     prereqEn: 'Unlock either Ruins zone',
     method: [
-      '28 种字母与符号并非全天随机，而是按时段与天气分组解锁：',
+      is026 ? '城都图鉴：登记任一形态即可计入未知图腾，无需先捕获 A。' : '城都图鉴按 A 形态（#201）判定，其他形态不能代替 A。',
+      '各形态的出现条件如下：',
       '• 全天基础（15 种）：A ~ O（其中 K ~ O 仅在白天出现，夜间会被 P ~ T 替代）。',
       '• 夜晚专属（5 种）：P ~ T。',
       '• 下雨 / 雷暴天气（4 种）：U ~ X。',
       '• 雷暴天气专属（4 种）：Y、Z、!、?（随意遗迹白天明确屏蔽 ! 与 ?）。'
     ],
     methodEn: [
-      'All 28 forms follow strict Time-of-Day and Weather pools:',
+      is026 ? 'Any registered form counts for Unown in the Johto Pokédex. You do not need A first.' : 'Only Unown A (#201) counts for this species in the Johto Pokédex.',
+      'Time and weather determine which forms can appear:',
       '• Base Pool (15): A–O (K–O spawn during Day only; replaced by P–T at Night).',
       '• Night Exclusive (5): P–T.',
       '• Rain / Storm Weather (4): U–X.',
@@ -703,34 +764,29 @@ const SECRETS: SecretItem[] = [
   {
     id: 'col-arceus',
     category: 'collection',
-    title: '阿尔宙斯（#493）与 16 块石板形态',
-    titleEn: 'Arceus (#493) & 16 Plate Forms',
-    region: '神奥',
-    regionEn: 'Sinnoh',
-    location: '世界 Boss（创世神殿）+ 地下通道',
-    locationEn: 'World Boss (Hall of Origin) + Underground',
-    prereq: '抵达神奥地区解锁世界 Boss',
-    prereqEn: 'Reach Sinnoh to unlock World Boss',
+    title: `阿尔宙斯（#493）与 ${plateForms.length} 种石板形态`,
+    titleEn: `Arceus (#493) and ${plateForms.length} Plate Forms`,
+    region: '神奥', regionEn: 'Sinnoh',
+    location: '世界首领（创世神殿）与地下通道',
+    locationEn: 'World Boss (Hall of Origin) and Underground',
+    prereq: '通关神奥联盟，解锁世界首领。',
+    prereqEn: 'Clear the Sinnoh League to unlock the World Boss.',
     method: [
-      '阿尔宙斯作为限时「世界 Boss」于每周五 18:00（巴黎时间）开启：前 3 天由全服玩家共同击破 4 条血条护盾，破盾后开启 24 小时捕获窗口。',
-      '世界首领捕获战获得的是本体。16 种石板可从地下通道挖掘墙壁或击败守卫获得。',
-      '在本体资料卡选择「给予石板」会消耗石板，永久变为对应属性形态，不能卸下。每种形态限拥有 1 只。',
-      '火球石板（火）、水滴石板（水）、碧绿石板（草）、雷电石板（电）。',
-      '冰柱石板（冰）、拳头石板（格斗）、剧毒石板（毒）、大地石板（地面）。',
-      '蓝天石板（飞行）、神奇石板（超能力）、玉虫石板（虫）、岩石石板（岩石）。',
-      '妖怪石板（幽灵）、龙之石板（龙）、恶颜石板（恶）、钢铁石板（钢）。'
+      '每周五 18:00（巴黎时间）开启世界首领挑战。全服玩家有 3 天时间击破 4 条护盾。破盾后的 24 小时内可尝试捕获阿尔宙斯本体，不能直接捕获石板形态。',
+      '世界首领解锁后，若阿尔宙斯已出现或图鉴已有记录，可在地下通道第 25 层及以上挖墙或击败守卫获得石板。',
+      '在本体详情中选择“给予石板”。石板会被消耗，阿尔宙斯永久变为对应属性，不能卸下石板复原。每种形态限持有 1 只。',
+      ...(fairyArceus ? [`使用${fairyArceus.plate.zh}可获得${fairyArceus.nameZh}（#${fairyArceus.id}）。制裁光砾随之变为妖精属性。`] : []),
+      ...plateRows('zh')
     ],
     methodEn: [
-      'Arceus appears as a timed World Boss starting Fridays 18:00 Paris time: 3 days server-wide 4-bar shield break, followed by a 24h catch window.',
-      'Catch base Arceus in the World Boss encounter. Find the 16 Plates by mining walls or defeating guardians in the Underground.',
-      'Give a Plate on the base form’s summary card. This consumes the Plate and permanently changes the type. You cannot unequip it. Limit one per form.',
-      'Flame Plate (Fire), Splash Plate (Water), Meadow Plate (Grass), Zap Plate (Electric).',
-      'Icicle Plate (Ice), Fist Plate (Fighting), Toxic Plate (Poison), Earth Plate (Ground).',
-      'Sky Plate (Flying), Mind Plate (Psychic), Insect Plate (Bug), Stone Plate (Rock).',
-      'Spooky Plate (Ghost), Draco Plate (Dragon), Dread Plate (Dark), Iron Plate (Steel).'
+      'The World Boss challenge starts on Fridays at 18:00 Paris time. Players have three days to break all four shield bars. The 24-hour capture window that follows is for base Arceus only.',
+      'Once the World Boss is unlocked and Arceus has appeared or is registered in the Pokédex, mine walls or defeat guardians on Underground floor 25 or higher to find Plates.',
+      'Select Give Plate on the base form’s summary. This consumes the Plate and permanently changes the form. You cannot remove the Plate to revert the change. Limit one per form.',
+      ...(fairyArceus ? [`Use a ${fairyArceus.plate.en} to obtain ${fairyArceus.nameEn} (#${fairyArceus.id}). Judgment becomes a Fairy-type move.`] : []),
+      ...plateRows('en')
     ],
-    note: '集齐全部 17 种形态可解锁隐藏成就边框（见到阿尔宙斯前该边框条目隐藏）。',
-    noteEn: 'Collecting all 17 forms unlocks a hidden achievement border.',
+    note: `集齐本体和全部石板形态（共 ${plateForms.length + 1} 种）可解锁成就头像框。见到或登记阿尔宙斯后才会显示该成就。`,
+    noteEn: `Collect all ${plateForms.length + 1} forms, including base Arceus, to unlock the profile frame. The achievement is hidden until you see or register Arceus.`,
     link: '/guide/world-boss', linkLabel: '查看世界首领', linkLabelEn: 'View World Boss',
     pokemonIds: [493]
   },
@@ -869,6 +925,7 @@ const SECRETS: SecretItem[] = [
       `从 v0.6.22 起，首次触发花纹判定时按设备时区绑定分区。距上次绑定满 ${zoneChangeDays} 天且设备时区所属分区改变，下次判定才会更新。仅更改同一分区内的时区不会更新。`,
       '本地野生和粉蝶蛹 Lv.12 进化按以下花纹权重分配。这些比例只表示抽到各花纹的概率，不是遇见率或交换报价比例。',
       ...patternRows('zh'),
+      ...(worldTrade.formWishes ? [patternWishStep.zh] : []),
       `世界训练家可提供全球 ${worldTradePatterns.length} 种常规花纹，包括本体（#666）和其他分区的花纹，不限于本地野生池。`,
       `“想要的物种”按花纹筛选时保留 ${wantedPatterns.length} 种常规花纹。实际可选项还取决于物种、地区和任务资格。幻彩花纹（#${raidOnly[0]}）和球球花纹（#${raidOnly[1]}）仅限普通团体战轮换，不在这两个候选池内，登记后也不能点选。`,
       'Ch.102 朋友狩猎每天轮换一种属性。直接遇到彩粉蝶需虫系或飞行系日的白天。虫系日夜晚雷暴还可能遇到野生进化型。粉蝶蛹 Lv.12 进化不受轮换影响。',
@@ -879,6 +936,7 @@ const SECRETS: SecretItem[] = [
       `Since v0.6.22, the first pattern roll binds your region to your device time zone. A later roll updates it only after ${zoneChangeDays} days and only if the zone now maps to another region. Moving within a region does not reset it.`,
       'Local wild Vivillon and Lv.12 Spewpa evolutions use these pattern weights. They are not encounter rates or World Trade offer rates.',
       ...patternRows('en'),
+      ...(worldTrade.formWishes ? [patternWishStep.en] : []),
       `World Trainers can offer all ${worldTradePatterns.length} regular patterns worldwide, including the base form (#666) and patterns outside your local wild pool.`,
       `The Wanted Species pattern filter keeps ${wantedPatterns.length} regular patterns. Actual choices still depend on species, region and quest eligibility. Fancy (#${raidOnly[0]}) and Poké Ball (#${raidOnly[1]}) rotate in normal raids only. Neither pool includes them, even after registration.`,
       'Ch.102 Friend Safari rotates one type daily. Direct encounters require daytime on Bug or Flying days. Wild evolutions can also appear on Bug nights during a Storm. Lv.12 Spewpa evolution ignores the rotation.',
@@ -1026,21 +1084,23 @@ const SECRETS: SecretItem[] = [
     regionEn: 'All Regions',
     location: '团体战页面顶部横幅',
     locationEn: 'Banner at the top of Raids',
-    prereq: '12 月 6 日~31 日期间登录账号',
-    prereqEn: 'Sign in between Dec 6 and Dec 31',
+    prereq: '活动期间有有效的每日活动数据，或登录在线账号',
+    prereqEn: 'Have current daily event data or sign in during the event',
     statusTag: { label: '限时活动 · v0.5.22', labelEn: 'Seasonal Event · v0.5.22', tone: 'ok' },
     method: [
-      '12 月 6 日至 25 日每天巴黎时间 00:00 解锁 1 份礼物，点击团体战顶部横幅即可领取；错过的日期可在 12 月 31 日前随时补领。',
+      '12 月 6 日起，每天巴黎时间 00:00 更新。到团体战页面顶部领取礼物。',
       '奖励包含神奇糖果、经验糖果、游戏币、金币、能量方块，以及部分日期的「冬日异色蛋」。',
-      '冬日异色蛋点击后立即孵化，从已抵达地区的冰/雪/圣诞主题宝可梦中抽取（优先尚未拥有异色的家族），可正常交易；12 月 25 日保留神秘惊喜。'
+      '冬日异色蛋领取后立即孵化。使用每日活动数据时，优先抽取本次活动未送过的宝可梦，再优先选择尚未持有异色的家族。挂单中的异色也算持有。',
+      ...(is026 ? ['联通卡洛斯后，冬日异色蛋还可能抽到冰雪龙（#698）和冰宝（#712）家族。仅抵达卡洛斯还不够，实际候选以当天活动数据为准。'] : [])
     ],
     methodEn: [
-      'From Dec 6 to Dec 25, a new gift unlocks daily at midnight (Paris time) on the Raids banner; missed days can still be claimed until Dec 31.',
+      'Gifts refresh at midnight in Paris starting Dec 6. Claim them from the banner at the top of Raids.',
       'Rewards include Rare Candies, Exp. Candies, Coins, Pokédollars, Pokéblocks, and on select days a shiny winter Egg.',
-      'Shiny winter Eggs hatch immediately into a seasonal winter Pokémon (Ice, snow, Christmas) from a reached region (preferring a family without a Shiny yet) and are tradeable; Dec 25 holds a surprise.'
+      'Winter Shiny Eggs hatch immediately. With daily event data, the draw favors Pokémon not yet awarded during the event, then families whose Shiny you do not own. Shinies listed for trade count as owned.',
+      ...(is026 ? ['Once Kalos is linked, the Amaura (#698) and Bergmite (#712) families can also appear in winter Shiny Eggs. Reaching Kalos alone is not enough. The daily event data determines the actual pool.'] : [])
     ],
-    note: '领取礼物需要登录在线账号；原 v0.5.21 预埋的降临节日历与 #90125 圣诞皮卡丘已于 v0.5.212 撤回，以本活动正式上线。',
-    noteEn: 'Signing in is required to open gifts; the unreleased v0.5.21 Advent Calendar / #90125 entry was removed in v0.5.212 in favor of this event.',
+    note: '日历列到 12 月 25 日。当前客户端最多开放到 24 日，未领的礼物可在巴黎时间 12 月 31 日结束前补领。',
+    noteEn: 'The calendar lists Dec 25, but this client caps claims at Dec 24. Claim missed gifts by the end of Dec 31, Paris time.',
     pokemonIds: []
   }
 ];
@@ -1066,7 +1126,7 @@ const visibleGroups = computed(() => {
           item.location,
           item.locationEn,
           ...item.pokemonIds.map(id => `#${id}`),
-          ...(item.id === 'col-arceus' ? Array.from({ length: 16 }, (_, i) => `#${49301 + i}`) : []),
+          ...(item.id === 'col-arceus' ? plateForms.flatMap(p => [`#${p.id}`, p.nameZh, p.nameEn]) : []),
           item.cipherType || '',
           item.cipherTypeEn || '',
           item.cipherText || '',
@@ -1101,7 +1161,7 @@ function dexTarget(item: SecretItem) {
   if (id && (item.pokemonIds.includes(id) ||
     (item.id === 'col-kalos-vivillon-goodra' && [...worldTradePatterns, ...raidOnly].includes(id)) ||
     (item.id === 'col-kalos-mega-encounters' && megaGuide.forms.some(form => form.id === id)) ||
-    (item.id === 'col-arceus' && id >= 49301 && id <= 49316) ||
+    (item.id === 'col-arceus' && plateForms.some(p => p.id === id)) ||
     (item.id === 'quest-trade' && questTrades.some(q => q.id === id)))) return id;
   return item.pokemonIds[0];
 }

@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { Script } from 'node:vm';
 import { createEngine } from '../../sim/core/engine.mjs';
+import { verifyReferenceBuild } from './reference-build.mjs';
 import { extractNormalCapture, extractSpotPity } from './mega-rules.mjs';
 
 const view = readFileSync(new URL('../docs/.vitepress/theme/components/SecretsGuideView.vue', import.meta.url), 'utf8');
@@ -20,27 +21,87 @@ import { renderToString } from 'vue/server-renderer';
 import { transformSync } from 'esbuild';
 import * as special from './reference-special.mjs';
 
-const { worldTrade, tradeHistory, specialNotes, questTrades, patternRegions, worldForms, worldTradePatterns, wantedPatterns, raidOnly } = special;
-const bytes = readFileSync(new URL('../../cache/app.js', import.meta.url));
-const sha256 = createHash('sha256').update(bytes).digest('hex');
-assert.equal(sha256, worldTrade.sha256, '目标包指纹已变更，停止引擎核查');
+const { tradeInfoFor, tradeHistory, specialNotes, questTrades, patternRegions, worldForms, worldTradePatterns, wantedPatterns, raidOnly } = special;
+const src = readFileSync(new URL('../../cache/app.js', import.meta.url), 'utf8');
+const { version, build, sha256 } = verifyReferenceBuild(src);
+const source = { sourceVersion: version, build, sha256 };
+special.checkTradeSource(source);
+const { worldTrade } = tradeInfoFor(version, build);
+const is026 = version === '0.6.26';
+const perColor = version === '0.6.247' || is026;
 const { g, manifest } = await createEngine({ autoUpdate: false });
 const allIds = [...special.deoxysForms, ...special.genesectDrives, ...questTrades].map(row => row.id).concat([649, 490, 716, 717, 718]);
 
+function assertTradeSteps(steps, version, en) {
+  assert.deepEqual(steps.match(/0\.6\.\d+/g), [version]);
+  assert.doesNotMatch(steps, /0\.64%|undefined|NaN/);
+  const shared = en
+    ? ['3 offers', 'same species', '18 regular patterns', 'Fancy and Poké Ball', 'successful roll may still yield no valid offer',
+      'Regular offers can also include', 'Of eligible Shiny offers, 2%', 'Paris']
+    : ['3 条报价', version === '0.6.26' ? '同一形态每种颜色可加一次' : '同一物种的普通和异色可各加一次', '18 种常规花纹', '幻彩和球球花纹', '通过后也可能无法生成有效报价',
+      '普通报价也可能包含', '符合条件的异色报价中有 2%', '巴黎'];
+  for (const marker of ['3.2%', '25%', '0.2', '10%', ...shared]) assert.ok(steps.includes(marker), marker);
+  const modern = en
+    ? ['5 regular wishes and 5 Shiny wishes', version === '0.6.26' ? 'each form once per color' : 'same species once in each color', 'Old wishes',
+      'immediately reserves', 'Other tiers are unaffected', 'does not use a second slot', 'original Pokémon is returned']
+    : ['普通 5 个、异色 5 个', '一种颜色已满', '旧愿望',
+      '立即占用同一稀有度档', '不影响其他档', '不会重复扣减额度', '原宝可梦会退回'];
+  for (const marker of modern) assert.equal(steps.includes(marker), version !== '0.6.245', marker);
+  const latest = en
+    ? ['by form and color', 'base #666', 'each side generates its own offers', 'conditional rolls', 'trade success rates']
+    : ['按形态和颜色', '本体 #666', '两侧各自生成报价', '条件概率', '最终出现率或成交率'];
+  for (const marker of ['67%', '33%', ...latest]) assert.equal(steps.includes(marker), version === '0.6.26', marker);
+  assert.equal(steps.includes(en ? 'not a specific Vivillon pattern' : '不能指定彩粉蝶的花纹'), version !== '0.6.26');
+  assert.equal(steps.includes(en ? '5 wishes in total' : '合计最多 5 个'), version === '0.6.245');
+}
+
+test('交换说明按版本选择，旧导出保留 245，三版的中英文和构建信息不混用', () => {
+  const legacy = tradeInfoFor('0.6.245');
+  assert.equal(legacy.worldTrade, special.worldTrade);
+  assert.equal(legacy.tradeSteps, special.tradeSteps);
+  assert.throws(() => tradeInfoFor('0.6.246'), /版本/);
+  for (const [v, expectedBuild, scope, reserve] of [
+    ['0.6.245', '293b5bb7e4', 'total', false], ['0.6.247', 'c3fc96bd86', 'perColor', true],
+    ['0.6.26', '289ea66b06', 'perColor', true]
+  ]) {
+    const { worldTrade: rules, tradeSteps } = tradeInfoFor(v, expectedBuild);
+    assert.throws(() => tradeInfoFor(v, 'other'), /构建/);
+    assert.equal(!!rules.formWishes, v === '0.6.26');
+    assert.equal(!!rules.separateBoards, v === '0.6.26');
+    assert.deepEqual([rules.sourceVersion, rules.build, rules.wishLimitScope, rules.reserveShinyOnPost],
+      [v, expectedBuild, scope, reserve]);
+    assert.deepEqual([rules.offers, rules.wishes, rules.wishRate, rules.shiny, rules.mystery], [3, 5, 0.032, 0.2, 0.02]);
+    for (const lang of ['zh', 'en']) {
+      assert.ok(tradeSteps.every(step => step[lang]));
+      assertTradeSteps(tradeSteps.map(step => step[lang]).join('\n'), v, lang === 'en');
+    }
+  }
+});
+
 test('交换规则只接受目标构建，逐项核对 WORLD_TRADE 和历史版本', () => {
-  assert.equal(g.CONFIG.VERSION, '0.6.245');
-  assert.equal(manifest.build, '293b5bb7e4');
-  special.checkTradeSource({ sourceVersion: g.CONFIG.VERSION, build: manifest.build, sha256 });
+  assert.equal(g.CONFIG.VERSION, version);
+  for (const [key, value] of Object.entries(source)) assert.equal(worldTrade[key], value, key);
+  assert.equal(manifest.build, build);
+  assert.throws(() => special.validateTradeEngine({ CONFIG: { VERSION: '0.6.246' } }), /版本/);
   special.validateTradeEngine(g);
   const c = g.CONFIG.WORLD_TRADE;
-  const keys = ['PER_SPECIES', 'PER_MAX', 'LIFE', 'LIFE_MAX', 'HELD', 'BOARD_SHINY', 'MYSTERY_SHARE', 'OFFERS', 'WISH_MAX', 'WISH_RATE'];
-  assert.deepEqual(keys.map(k => c[k]), [2, 8, 30, 90, 0.1, 0.2, 0.02, 3, 5, 0.032]);
-  for (const key of keys) {
+  assert.deepEqual(structuredClone(c), {
+    ON: true, BASE: 8, K: 2.5, MIN: 1, MAX: 60, JITTER: 0.2, PER_SPECIES: 2, PER_MAX: 8,
+    HELD: 0.1, LIFE: 30, LIFE_MAX: 90, BOARD_SHINY: 0.2, SHINY_ONLINE: true, OFFERS: 3,
+    WISH_MAX: 5, WISH_RATE: 0.032, ANY_SHARE: 0.3, MYSTERY_SHARE: 0.02, FORM_SWAP: 0.5,
+    ...(is026 ? { SHINY_ACCEPT: [0.03, 0.01], SHINY_LACK: 0.67, SHINY_NET: 0.33 } : {})
+  });
+  for (const key of Object.keys(c)) {
     const CONFIG = { VERSION: g.CONFIG.VERSION, WORLD_TRADE: { ...c, [key]: -1 } };
     assert.throws(() => special.validateTradeEngine({ CONFIG }), new RegExp(`WORLD_TRADE\\.${key}`));
   }
   assert.deepEqual(tradeHistory.map(r => r.sourceVersion), ['0.6.241', '0.6.24']);
-  for (const stale of [null, ...tradeHistory, { ...worldTrade, sha256: 'bad' }, { ...worldTrade, build: 'other' }]) {
+  for (const SHINY_ACCEPT of [[], [0.03], [0.01, 0.03], [0.03, 0.01, 0], ['0.03', 0.01]]) {
+    const CONFIG = { VERSION: version, WORLD_TRADE: { ...c, SHINY_ACCEPT } };
+    assert.throws(() => special.validateTradeEngine({ CONFIG }), /WORLD_TRADE\.SHINY_ACCEPT/);
+  }
+  const otherVersion = perColor ? '0.6.245' : '0.6.247';
+  for (const stale of [null, ...tradeHistory, { ...source, sha256: 'bad' }, { ...source, build: 'other' }, { ...source, sourceVersion: otherVersion }]) {
     assert.throws(() => special.checkTradeSource(stale), /重新核验/);
   }
   const state = g.Game.reset();
@@ -50,6 +111,108 @@ test('交换规则只接受目标构建，逐项核对 WORLD_TRADE 和历史版�
     state.adv.badges.push(`Maître ${league}`);
     assert.deepEqual([...g.WorldTrade.caps()], [i + 3, 2, 1]);
   }
+});
+
+// 只执行已核验主包中的愿望和占额函数，不运行界面或联网交易。
+function tradeFragment(from, to) {
+  const start = src.indexOf(from);
+  const end = src.indexOf(to, start);
+  assert.ok(start >= 0 && end > start, `缺少交换逻辑：${from}`);
+  return src.slice(start, end);
+}
+
+test('愿望上限：245 两色合计 5 个，247 和 26 普通和异色各 5 个', () => {
+  const game = { S: g.Game.reset(), save() {} };
+  const toggle = new Script(is026
+    ? `const ${tradeFragment('Ue=()=>Array.isArray(R.S.tradeWish)', 'const $e=(n="")')}; p(id, shiny)`
+    : perColor
+    ? `const ${tradeFragment('de=()=>Array.isArray(j.S.tradeWish)', 'const pe=(c="")')}; z(id, shiny)`
+    : `const ${tradeFragment('V=()=>Array.isArray(N.S.tradeWish)', 'const F=(c="")')}; _(id, shiny)`);
+  const wish = (id, shiny) => toggle.runInNewContext({
+    id, shiny, [is026 ? 'R' : perColor ? 'j' : 'N']: game, Ia: g.CONFIG, ya: g.CONFIG, a: { Sfx: {} }, e() {}, He() {}, Xe() {}
+  }, { timeout: 1000 });
+  if (is026) {
+    for (const id of [666, 66603, 66615]) assert.equal(wish(id, false), true);
+    assert.equal(wish(66603, true), true);
+    assert.equal(wish(66603, false), true);
+    assert.deepEqual(Array.from(game.S.tradeWish, w => [w.id, w.shiny]), [[666, false], [66615, false], [66603, true]]);
+    delete game.S.tradeWish;
+  }
+  assert.equal(wish(1, false), true);
+  assert.equal(wish(1, true), true);
+  assert.deepEqual(Array.from(game.S.tradeWish, w => [w.id, w.shiny]), [[1, false], [1, true]]);
+  assert.equal(wish(1, false), true);
+  assert.deepEqual(Array.from(game.S.tradeWish, w => [w.id, w.shiny]), [[1, true]]);
+  assert.equal(wish(1, true), true);
+  for (let id = 1; id <= 5; id++) assert.equal(wish(id, false), true);
+  assert.equal(wish(6, false), false);
+  for (let id = 1; id <= 5; id++) assert.equal(wish(id, true), perColor);
+  assert.equal(wish(6, true), false);
+  assert.equal(game.S.tradeWish.length, perColor ? 10 : 5);
+  assert.equal(wish(1, false), true);
+  assert.equal(game.S.tradeWish.some(w => w.id === 1 && w.shiny), perColor);
+  assert.equal(wish(6, true), !perColor);
+  assert.equal(wish(6, false), perColor);
+});
+
+test('异色发布占额：247 和 26 只预占同档额度，成交只计一次，旧超额单退回原个体', async () => {
+  if (!perColor) {
+    assert.ok(src.includes('aa?.shiny&&i()&&i().shinyLeft(aa.id)<=0'));
+    assert.ok(src.includes('c.world&&c.give_shiny&&i().shinyLeft(Ra(c))<=0'));
+    return;
+  }
+  const state = g.Game.reset();
+  const available = new Script(is026
+    ? `const ${tradeFragment('i=()=>Array.isArray(R.S.worldOuts)', ',ce=n=>{R.S.tradeOut')}; ca(id)`
+    : `const ${tradeFragment('Re=()=>Array.isArray(j.S.worldOuts)', ',V=c=>{j.S.tradeOut')}; T(id)`);
+  const left = id => available.runInNewContext({ id, j: { S: state }, r: () => g.WorldTrade, R: { S: state }, De: () => g.WorldTrade }, { timeout: 1000 });
+  assert.deepEqual([1, 4, 12].map(left), [1, 1, 2]);
+  state.worldOuts = [{ mon: { id: 1, shiny: true } }, { mon: { id: 12, shiny: false } }];
+  assert.deepEqual([1, 4, 12].map(left), [0, 0, 2]);
+  assert.equal(g.WorldTrade.shinyLeft(4), 1);
+  state.worldOuts = [{ mon: { id: 12, shiny: true } }];
+  assert.deepEqual([1, 4, 12].map(left), [1, 1, 1]);
+  assert.ok(src.includes(is026 ? 'W?.shiny&&De()&&ca(W.id)<=0' : 'sa?.shiny&&r()&&T(sa.id)<=0'));
+  assert.ok(src.includes(is026 ? 'n.world&&n.give_shiny&&ca(Oa(n))<=0' : 'c.world&&c.give_shiny&&T(dt(c))<=0'));
+
+  // Run the verified settlement and return paths with in-memory inventory and no UI.
+  const settle = new Script(is026 ? `
+    const ${tradeFragment('i=()=>Array.isArray(R.S.worldOuts)', ',Ue=()=>Array.isArray(R.S.tradeWish)')};
+    ${tradeFragment('function Mn(n){ce(n);const o=R.putInMon', 'function xa(n)')}
+    ${tradeFragment('async function Cs(n){const o=Date.now(),v=n.want===_a?', 'let Tt=null;')}
+    Cs(offer)` : `
+    const ${tradeFragment('Re=()=>Array.isArray(j.S.worldOuts)', ',de=()=>Array.isArray(j.S.tradeWish)')};
+    ${tradeFragment('function jt(c){V(c);const se=j.putInMon', 'function Jt(c)')}
+    ${tradeFragment('async function lo(c){const se=Date.now(),na=c.want===ct?', 'let Rt=null;')}
+    lo(offer)`);
+  const counted = [], received = [], outcomes = [];
+  const trades = { ...g.WorldTrade, countShiny(id) { counted.push(id); g.WorldTrade.countShiny(id); } };
+  const game = {
+    S: state, DEX: { 4: { id: 4 } }, save() {},
+    makeMon: (id, level, options) => ({ id, level, ...options }),
+    putInMon(mon) { received.push(mon); }
+  };
+  const run = offer => settle.runInNewContext({
+    offer, j: game, r: () => trades, ct: null, a: {}, so: event => outcomes.push(event), Me() {}, Jt() {}, fn() {},
+    R: game, De: () => trades, _a: null, io: event => outcomes.push(event), m() {}, xa() {}, gt() {}
+  }, { timeout: 1000 });
+  const first = { id: 'a', mon: { id: 1, uid: 11, shiny: true, level: 5 }, want: 4, ready: 1, npc: { name: 'A' } };
+  state.worldOuts = [first];
+  assert.equal(left(4), 0);
+  await run(first);
+  assert.equal(state.worldOuts, undefined);
+  assert.deepEqual(counted, [1]);
+  assert.equal(received[0].id, 4);
+  assert.deepEqual([1, 4, 12].map(left), [0, 0, 2]);
+  const old = { ...first, id: 'b', mon: { ...first.mon, uid: 12 } };
+  state.worldOuts = [old];
+  await run(old);
+  assert.equal(state.worldOuts, undefined);
+  assert.deepEqual(outcomes, ['world-done', 'world-cap']);
+  assert.deepEqual(counted, [1]);
+  assert.equal(received.length, 2);
+  assert.equal(received[1], old.mon);
+  assert.deepEqual([1, 4, 12].map(left), [0, 0, 2]);
 });
 
 test('固定分钟核对普通和异色愿望的尝试门槛、候选过滤和构造失败', () => {
@@ -73,6 +236,76 @@ test('固定分钟核对普通和异色愿望的尝试门槛、候选过滤和�
   const regular = board(29934768, [], ['kanto', 'johto'], id => [1, 4, 7].includes(id));
   assert.ok(regular.some(row => row.give_id === 4 && !row.id.includes('-w')));
   assert.ok(board(29934768, [{ id: 4 }], ['kanto', 'johto']).some(row => row.give_id === 4 && !row.id.includes('-w')));
+});
+
+if (is026) test('同一分钟两侧报价独立，联通后合并候选，愿望保留具体形态但本体随机', () => {
+  g.Game.reset();
+  const wish = [66603, 666, 47903, ...raidOnly].map(id => ({ id, shiny: false }));
+  const board = (view, minute) => g.WorldTrade.board({
+    view, now: minute * 60000 + 59999, regs: ['sinnoh', 'kalos'], mine: [], mineShiny: [], wish,
+    ok: id => view === 'all' || g.Game.regionOfDex(id) === (view === 'to' ? 'kalos' : 'sinnoh')
+  });
+  const to = board('to', 29960014);
+  assert.equal(to.find(row => row.id === 'world-to-29960014-w66603')?.give_id, 66603);
+  assert.equal(board('to', 29959996).find(row => row.id === 'world-to-29959996-w666')?.give_id, 66615);
+  const from = board('from', 29960016);
+  assert.equal(from.find(row => row.id === 'world-from-29960016-w47903')?.give_id, 47903);
+  assert.ok(from.every(row => row.id.startsWith('world-from-') && row.reg === 'sinnoh'));
+  assert.ok(board('to', 29960016).every(row => row.id.startsWith('world-to-') && row.reg === 'kalos'));
+  const linked = board('all', 29960016);
+  assert.equal(linked.find(row => row.id === 'world-29960016-w47903')?.give_id, 47903);
+  assert.ok(linked.some(row => row.reg === 'kalos'));
+  assert.ok([...to, ...from, ...linked].every(row => !raidOnly.includes(row.give_id) && !raidOnly.includes(row.want_id)));
+  const picker = new Script(`const ${tradeFragment('Ps=n=>a.FORMS?.baseOf?.(n)===666', ';function $n(n,o)')}; ids.filter(Ps)`);
+  assert.deepEqual([...picker.runInNewContext({ a: g, ids: [...worldForms, ...raidOnly] }, { timeout: 1000 })], raidOnly);
+  assert.match(src, /!Ps\(z.id\)&&\(!n\|\|R.normalCaught\(z.id\)&&R.shinyTradeOk\(z.id\)\)/);
+  assert.match(src, /board\(\{regs:ie\(\),view:We\(\),ok:.*?&&aa\(s\),mine:/);
+});
+
+if (is026) test('按同档异色登记率计算请求门槛，分别验证两条缺失异色分支及排除条件', () => {
+  // Run the signed client's tier snapshot and offer constructor. Only the named random streams are controlled.
+  const script = new Script(`
+    let H = null, G = mineShiny; const X = 30000;
+    const ${tradeFragment('Ue=(w,ie)=>{const U=new Float64Array(w.length)', ';function V(w,ie,U)')};
+    ${tradeFragment('function Re(w){if(H?.st===w', 'function me(w,ie,U){const{batches:oe}')}
+    const pool = [1,4,7,152], byTier = [[],[],pool], tierSet = byTier.map(ids=>new Set(ids));
+    const st = {pool,byTier,tierSet,online:Y,forms:new Map(),wantCum:byTier.map(ids=>Ue(ids,Y))};
+    const out = []; let firstDraw = true;
+    J(1, st, [], () => firstDraw ? (firstDraw = false, initialWant) : 0.1, out)(1, 1, wish);
+    ({ rate: Re(st).shinyAcc[2], give:out[0]?.give_id, want:out[0]?.want_id, streams })`);
+  const roll = ({ got = [1, 4], accept = 0, lack = 0, any = 1, mystery = 1, wish, mineShiny = [4], initialWant = 0.4, replacement = 0 } = {}) => {
+    const streams = [];
+    const game = { tierIndex: () => 2, shinyTradeOk: () => true, shinyGot: id => got.includes(id), regionOfDex: () => 'kanto' };
+    return script.runInNewContext({
+      a: {}, l: () => game, t: () => g.CONFIG.WORLD_TRADE, In: { now: () => 0 }, K: id => id, Y: () => 1,
+      ce: () => ({}), M: key => key.split(':')[0], streams, wish, mineShiny, initialWant,
+      ya: key => {
+        streams.push(key);
+        const first = { sacc: accept, lack, any, myst: mystery }[key];
+        let initial = true;
+        return () => { if (!initial) return key === 'lack' ? replacement : 0; initial = false; return first; };
+      }
+    }, { timeout: 1000 });
+  };
+  for (const [got, rate] of [[[], 0.03], [[1, 4], 0.02], [[1, 4, 7, 152], 0.01]]) {
+    assert.ok(Math.abs(roll({ got }).rate - rate) < 1e-12);
+  }
+  assert.equal(roll({ initialWant: 0.1 }).give, undefined);
+  const threshold = roll().rate;
+  assert.equal(roll({ accept: threshold - 1e-8, lack: 0.33 }).want, 4);
+  assert.equal(roll({ accept: threshold, lack: 0.67 }).want, 7);
+  assert.equal(roll({ mineShiny: [], lack: 0.67 }).want, 7);
+  assert.equal(roll({ lack: 0.3299 }).give, 7);
+  assert.equal(roll({ lack: 0.33 }).give, 1);
+  assert.equal(roll({ accept: 1, lack: 0.67 }).give, 1);
+  assert.equal(roll({ accept: 1, lack: 0.6699, replacement: 0.9 }).give, 152);
+  assert.equal(roll({ accept: 1, lack: 0.6699 }).give, 1); // Six retries still hit the requested species.
+  assert.equal(roll({ any: 0 }).want, 0);
+  assert.notEqual(roll({ any: 0, accept: 1 }).want, 0);
+  assert.equal(roll({ mystery: 0 }).give, 0);
+  assert.ok(!roll({ mystery: 0 }).streams.includes('lack'));
+  assert.ok(!roll({ wish: { id: 1, shiny: true } }).streams.includes('lack'));
+  assert.ok(!roll({ got: [1, 4, 7, 152] }).streams.includes('lack'));
 });
 
 test('神秘异色排除非异色、愿望、任意异色和同种换形态', () => {
@@ -142,6 +375,51 @@ test('彩粉蝶本地分区、第 29/30 天、同区不续期、团战和世界�
   state.vivz.at = now - 31 * 86400000;
   assert.equal(g.FORMS.vivillonZone(true), current);
   assert.equal(state.vivz.at, now - 31 * 86400000);
+});
+
+test('未知图腾：旧档单一形态的城都图鉴判定与 28 种收集分开', () => {
+  const state = g.Game.reset();
+  const ids = [201, ...Array.from({ length: 27 }, (_, i) => 20101 + i)];
+  state.dex = {};
+  assert.equal(!!g.Game.dexAny(201), false);
+  for (const id of ids) {
+    state.dex = { [id]: { n: 1 } };
+    assert.equal(!!g.Game.dexAny(201), id === 201 || is026, String(id));
+    assert.equal(!!state.dex[201], id === 201);
+  }
+  assert.match(src, /unown:\{region:"johto",hint:"Capture les 28 formes de Zarbi\.",prog:\(\)=>\w+\(a.UNOWN.ids\)/);
+});
+
+test('冬日异色蛋：日历开放上限和卡洛斯家族归属', () => {
+  const { FIRST, LAST, UPTO, TO } = g.CONFIG.NOEL;
+  assert.deepEqual([FIRST, LAST, UPTO, TO], [6, 25, 24, '2027-01-01T00:00:00+01:00']);
+  for (const [base, evo] of [[698, 699], [712, 713]]) {
+    assert.equal(g.Game.regionOfDex(base), 'kalos');
+    assert.equal(g.Game.candyFamily(evo), base);
+  }
+  assert.equal(src.includes('winter eggs can give the ||Amaura and Bergmite|| families'), is026);
+});
+
+if (is026) test('冬日蛋：未联通时排除卡洛斯，按已送出和已持有的家族筛选', async () => {
+  // Use a synthetic day file, never request a gift or access a real save.
+  const eligible = new Script(`const ${tradeFragment('De=()=>a.STORY.REGIONS.filter(ce=>ce.dex', ';function N(ce)')}; [De(),ra()]`);
+  const story = { REGIONS: [{ key: 'kalos', dex: [650, 721] }], regionUnlocked: () => true };
+  const game = { S: {}, groupOf: () => 'to', ownedMons: () => [], tradingMons: () => [{ id: 699, shiny: true }], candyFamily: g.Game.candyFamily };
+  const regions = () => eligible.runInNewContext({ a: { STORY: story, FORMS: g.FORMS }, t: () => game }, { timeout: 1000 });
+  assert.deepEqual([...regions()[0]], []);
+  game.groupOf = () => 'all';
+  const [regs, have] = regions();
+  assert.deepEqual([...regs], ['kalos']);
+  assert.deepEqual([...have], [698]);
+  const draw = new Script(`${tradeFragment('async function me(q,g,h){const m=await Ue()', 'return{on:M,get:Ue,fresh:le')}; me(regs,have,'test')`);
+  const pick = async (regs, got = {}) => {
+    const noel = { boxes: { '2026-12-12': { k: 'mon' } }, ice: { kalos: [698, 712] } };
+    const result = await draw.runInNewContext({ regs, have, l: () => ({ S: { noel: { got } } }), Ue: async () => ({ noel }) }, { timeout: 1000 });
+    return result.data;
+  };
+  assert.equal((await pick([])).error, 'closed');
+  assert.equal((await pick(regs)).box.id, 712);
+  assert.equal((await pick(regs, { 6: { id: 712 } })).box.id, 698);
 });
 
 test('代欧奇希斯普通优先、UTC 周一轮换、分形态捕获记录', () => {
@@ -243,19 +521,35 @@ test('解密摘要与 9 个天气首领、6 颗定点石、8 场传说团体战�
   assert.equal(megaGuide.chapterRaids.filter(raid => raid.dropPolicy === 'fixed').length, 1);
   for (const { dropRate, pity } of chapters) {
     assert.equal(dropRate, 0.03);
-    for (const [curve, after, guarantee, mean] of [[pity.normal, 30, 127, '23.91'], [pity.shiny, 5, 102, '13.15']]) {
-      assert.deepEqual([curve.after, curve.step, curve.guarantee, curve.expectedWins.toFixed(2)], [after, 0.01, guarantee, mean]);
+    const expected = is026
+      ? [[pity.normal, 29, 0.005, 223, '24.87'], [pity.shiny, 9, 0.01, 106, '15.46']]
+      : [[pity.normal, 30, 0.01, 127, '23.91'], [pity.shiny, 5, 0.01, 102, '13.15']];
+    for (const [curve, after, step, guarantee, mean] of expected) {
+      assert.deepEqual([curve.after, curve.step, curve.guarantee, curve.expectedWins.toFixed(2)], [after, step, guarantee, mean]);
+      if (is026) {
+        assert.equal(curve.firstBoost, after + 1);
+        assert.equal(curve.rows[after - 1].rate, dropRate);
+        assert.equal(curve.rows[after].rate, dropRate + step);
+        assert.equal(curve.rows[guarantee - 1].rate, 1);
+      }
     }
   }
   const spots = spotSources(megaGuide);
   assert.equal(spots.length, 6);
   for (const { rate, gap, pity } of spots) {
     assert.ok(pity, '定点来源缺少 pity');
-    assert.deepEqual([rate, gap, pity.after, pity.step, pity.guarantee, pity.expectedChecks.toFixed(2)], [0.01, 15, 30, 0.005, 228, '37.60']);
+    assert.deepEqual([rate, gap, pity.after, pity.step, pity.guarantee, pity.expectedChecks.toFixed(2)],
+      is026 ? [0.01, 15, 34, 0.005, 232, '40.06'] : [0.01, 15, 30, 0.005, 228, '37.60']);
   }
   assert.equal(megaGuide.legendRaids.length, 8);
-  assert.equal(g.CONFIG.MEGA_RAID.REWARDS[1], 'capture');
-  assert.deepEqual(megaGuide.mechanics.normalCapture, { tier: 1, ballsPerWin: 1, rate: g.CONFIG.ELITE.CHROMA.CATCH, retryTier: 1 });
+  const separateCapture = version === '0.6.247' || is026;
+  assert.equal(g.CONFIG.MEGA_RAID.REWARDS[1], separateCapture ? 'gem' : 'capture');
+  assert.equal(g.CONFIG.ELITE.CHROMA.CATCH, 0.01);
+  const capture = separateCapture
+    ? { stage: 7, battleTier: 1, ballsPerWin: 1, rate: 0.01, unlocksTier: 1 }
+    : { tier: 1, ballsPerWin: 1, rate: 0.01, retryTier: 1 };
+  assert.deepEqual(megaGuide.mechanics.normalCapture, capture);
+  assert.deepEqual(extractNormalCapture(src, g.CONFIG), capture);
 });
 
 function compileView(en, location, guide = megaGuide) {
@@ -288,11 +582,12 @@ test('模拟图鉴深链：只展开目标卡片，并返回原形态 ID', async
     for (const [id, key, marker] of [
       [38602, 'col-deoxys', '00:00 UTC'], [64901, 'col-genesect', '64901'],
       [66613, 'col-kalos-vivillon-goodra', '66613'], [49316, 'col-arceus', en ? 'Iron Plate' : '钢铁石板'],
+      ...(version !== '0.6.245' ? [[49317, 'col-arceus', en ? 'Pixie Plate' : '妖精石板']] : []),
       [718, 'col-kalos-zygarde-cells', '5%'], [490, 'col-manaphy', '70%'],
       [612, 'col-axew', '10%'], [637, 'col-larvesta', '637'], [47903, 'col-rotom', '47903'],
       [378, 'riddle-regice', '120'], [703, 'col-kalos-horde-carbink', '2.5%'],
-      [74481, 'col-kalos-mega-encounters', '23.91'],
-      ...megaGuide.legendRaids.map(raid => [raid.foeId, 'col-kalos-mega-encounters', '13.15'])
+      [74481, 'col-kalos-mega-encounters', is026 ? '24.87' : '23.91'],
+      ...megaGuide.legendRaids.map(raid => [raid.foeId, 'col-kalos-mega-encounters', is026 ? '15.46' : '13.15'])
     ]) {
       location.href = `https://example.invalid/reference/secrets?id=${id}#${key}`;
       const html = await renderToString(createSSRApp(component));
@@ -306,14 +601,21 @@ test('模拟图鉴深链：只展开目标卡片，并返回原形态 ID', async
     const html = await renderToString(createSSRApp(component));
     for (const record of [worldTrade, ...tradeHistory]) assert.ok(html.includes(record.sha256));
     const steps = html.split('class="sc-steps"')[1].split('</ol>')[0];
-    for (const marker of ['3.2%', '25%', '0.2', '10%', '2%', '0.6.245', en ? 'Paris' : '巴黎']) assert.ok(steps.includes(marker), marker);
-    assert.doesNotMatch(steps, /0\.6\.241|0\.6\.24(?!5)|0\.64%/);
-    assert.match(steps, en ? /successful roll may still yield no valid offer/ : /通过后也可能无法生成有效报价/);
-    assert.match(steps, en ? /Regular offers can also include/ : /普通报价也可能包含/);
+    assertTradeSteps(steps, version, en);
     location.href = 'https://example.invalid/reference/secrets?id=66604#col-kalos-vivillon-goodra';
     const patterns = await renderToString(createSSRApp(component));
     for (const marker of ['#66604', '#66613', en ? '18 regular patterns' : '18 种常规花纹', en ? 'Wanted Species' : '想要的物种', en ? 'even after registration' : '登记后也不能点选']) {
       assert.ok(patterns.includes(marker), marker);
+    }
+    assert.equal(patterns.includes('#66603') && patterns.includes(en ? 'at random' : '随机选一种'), is026);
+    location.href = 'https://example.invalid/reference/secrets#col-unown';
+    const unown = await renderToString(createSSRApp(component));
+    assert.ok(unown.includes(is026 ? (en ? 'Any registered form' : '登记任一形态') : (en ? 'Only Unown A' : '按 A 形态')));
+    assert.ok(unown.includes(en ? 'all 28 forms' : '集齐全部 28 种形态'));
+    location.href = 'https://example.invalid/reference/secrets#east-christmas-gifts';
+    const gifts = await renderToString(createSSRApp(component));
+    for (const marker of en ? ['Once Kalos is linked', 'Amaura (#698)', 'Bergmite (#712)'] : ['联通卡洛斯后', '冰雪龙（#698）', '冰宝（#712）']) {
+      assert.equal(gifts.includes(marker), is026, marker);
     }
     location.href = 'https://example.invalid/reference/secrets?id=718#col-kalos-zygarde-cells';
     const cells = await renderToString(createSSRApp(component));
@@ -325,7 +627,6 @@ test('中英文区分章节胜场、定点判定、野生击败、传说胜利�
   const location = { href: 'https://example.invalid/reference/secrets#col-kalos-mega-encounters' };
   // Keep the render fixture independent of the on-disk contract checked above.
   const guide = structuredClone(megaGuide);
-  const src = bytes.toString('utf8');
   guide.mechanics.normalCapture = extractNormalCapture(src, g.CONFIG);
   const { after, step, guarantee, expectedChecks } = extractSpotPity(src, g.Mega);
   for (const spot of spotSources(guide)) spot.pity = { after, step, guarantee, expectedChecks };
@@ -333,8 +634,30 @@ test('中英文区分章节胜场、定点判定、野生击败、传说胜利�
     const html = await renderToString(createSSRApp(compileView(en, location, guide)));
     const steps = html.split('class="sc-steps"')[1].split('</ol>')[0];
     const markers = en
-      ? ['23.91 wins', 'win 127', '13.15 wins', 'win 102', '15 battles', '0.5 percentage points', '37.60 eligible checks', 'check 228', 'when the pickup appears', 'each eligible defeat', 'client prediction', '1 throw with a 1% chance', 'Defeat Elite I again', 'unlocks Elite II', 'separate Shiny capture battle']
-      : ['23.91 胜', '第 127 胜', '13.15 胜', '第 102 胜', '15 场战斗', '0.5 个百分点', '37.60 次有效判定', '第 228 次', '出现时立即清零', '符合条件的击败', '客户端预测', '可投 1 球', '捕获率为 1%', '重新击败精英 I', '解锁精英 II', '独立的异色捕获战'];
+      ? [...(is026 ? ['24.87 wins', 'win 223', '15.46 wins', 'win 106', '40.06 eligible checks', 'check 232']
+        : ['23.91 wins', 'win 127', '13.15 wins', 'win 102', '37.60 eligible checks', 'check 228']),
+        '15 battles', '0.5 percentage points', 'when the pickup appears', 'each eligible defeat', 'in-game event page', '1 throw with a 1% chance', 'separate Shiny capture battle']
+      : [...(is026 ? ['24.87 胜', '第 223 胜', '15.46 胜', '第 106 胜', '40.06 次有效判定', '第 232 次']
+        : ['23.91 胜', '第 127 胜', '13.15 胜', '第 102 胜', '37.60 次有效判定', '第 228 次']),
+        '15 场战斗', '0.5 个百分点', '出现时立即清零', '符合条件的击败', '游戏内活动页', '可投 1 球', '捕获率为 1%', '独立的异色捕获战'];
+    assert.doesNotMatch(steps, /周轮换|客户端预测|week rotation|client prediction|2026-12-15/i);
+    if (is026) {
+      markers.push(...(en ? ['28.73 defeats', 'defeat 243', '49.74 defeats', 'defeat 271', '68.81 defeats', 'defeat 297', '8.06 openings', 'geode 45', '12 official suggestions']
+        : ['28.73 只', '第 243 只', '49.74 只', '第 271 只', '68.81 只', '第 297 只', '8.06 个', '第 45 个', '12 只官方推荐']));
+      assert.doesNotMatch(steps, /独立判定，没有保底|rolls independently, without pity/);
+    } else {
+      markers.push(en ? 'rolls independently, without pity' : '独立判定，没有保底');
+      assert.doesNotMatch(steps, /28\.73|68\.81|8\.06|12 只官方推荐|12 official suggestions/);
+    }
+    if (version === '0.6.247' || is026) {
+      markers.push(...(en
+        ? ['separate capture battle using Elite I battle stats', 'Retry the capture battle', 'unlocks Elite I.', 'Elite I, II and IV']
+        : ['独立的普通形态捕获战', '战斗参数与精英 I 相同', '失败须重打捕获战', '捕获成功才解锁精英 I，', '精英 I、II、IV']));
+      assert.doesNotMatch(steps, /重新击败精英 I|解锁精英 II|Defeat Elite I again|unlocks Elite II/);
+    } else {
+      markers.push(...(en ? ['Defeat Elite I again', 'unlocks Elite II'] : ['重新击败精英 I', '解锁精英 II']));
+      assert.doesNotMatch(steps, /独立的普通形态捕获战|separate capture battle using/);
+    }
     for (const marker of markers) assert.ok(steps.includes(marker), marker);
     assert.doesNotMatch(steps, /22\.90|7\.65|第 (79|15) 胜|win (79|15)\b|I 阶直接获得|clear Elite I for the normal form|undefined|NaN/);
   }
