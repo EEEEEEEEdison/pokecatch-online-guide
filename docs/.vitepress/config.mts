@@ -70,8 +70,6 @@ export default defineConfig({
             text: '阵容配队',
             items: [
               { text: '地区开荒', link: '/guide/progression-teams' },
-              // 暂隐藏待校准栏目：挂机资源
-              // { text: '挂机资源', link: '/guide/farming' },
               { text: '从零神兽', link: '/guide/legendary-route' },
               { text: '精英挑战', link: '/guide/legendary-challenges' },
               { text: '宝可方块首领', link: '/guide/bloc-boss' },
@@ -96,6 +94,7 @@ export default defineConfig({
             text: '数据资料',
             items: [
               { text: '图鉴大全', link: '/reference/pokedex' },
+              { text: '挂机资源', link: '/guide/farming' },
               { text: '甜甜蜜树', link: '/reference/honey-tree' },
               { text: '超级进化', link: '/reference/mega' },
               { text: '游戏城', link: '/reference/casino' },
@@ -143,8 +142,6 @@ export default defineConfig({
             text: 'Team Guides',
             items: [
               { text: 'Progression', link: '/en/guide/progression-teams' },
-              // Temporarily hidden pending calibration: AFK Farming
-              // { text: 'AFK Farming', link: '/en/guide/farming' },
               { text: 'Zero-to-All Route', link: '/en/guide/legendary-route' },
               { text: 'Elite Challenges', link: '/en/guide/legendary-challenges' },
               { text: 'Pokéblock Boss', link: '/en/guide/bloc-boss' },
@@ -169,6 +166,7 @@ export default defineConfig({
             text: 'Reference',
             items: [
               { text: 'Pokédex', link: '/en/reference/pokedex' },
+              { text: 'AFK Farming', link: '/en/guide/farming' },
               { text: 'Honey Tree', link: '/en/reference/honey-tree' },
               { text: 'Mega Evolution', link: '/en/reference/mega' },
               { text: 'Game Corner', link: '/en/reference/casino' },
