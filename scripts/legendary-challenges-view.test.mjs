@@ -31,6 +31,14 @@ function compile(source) {
 const setupModule = compile(script.content);
 const renderModule = compile(ssr.code);
 
+const tipsFile = new URL('./OfficialMegaRaidTips.vue', file);
+const tipsSfc = parse(readFileSync(tipsFile, 'utf8'), { filename: 'OfficialMegaRaidTips.vue' });
+assert.deepEqual(tipsSfc.errors, []);
+const tipsModule = compile(compileScript(tipsSfc.descriptor, {
+  id: 'data-v-raid-tips-test', inlineTemplate: true, templateOptions: { ssr: true }
+}).content);
+const official = JSON.parse(readFileSync(new URL('../../data/official-mega-raid-tips.json', file), 'utf8'));
+
 test('compiles client template, SSR, script and scoped styles', () => {
   const client = compileTemplate(options);
   assert.deepEqual(client.errors, []);
@@ -106,6 +114,7 @@ function view(ctx, normal = sample(), elite = sample(), chroma = sample(), megaR
       bosses: { 720: chroma, ...Object.fromEntries(megaRaids.map(raid => [raid.foeId, chroma])) }, catchRate: 0.1
     },
     '../../data/league-challenges.json': { leagues: [] },
+    '../../data/official-mega-raid-tips.json': official,
     '../../data/mega-raid-challenges.json': { bosses: megaRaids },
     '../../data/chapter-mega-raids.json': { bosses: [{ foeId: 901 }] },
     '../../data/meta.json': { types: {} }, '../../data/pokedex-full.json': { list: [] },
@@ -131,6 +140,7 @@ function view(ctx, normal = sample(), elite = sample(), chroma = sample(), megaR
     });
     return module.exports;
   }
+  modules['./OfficialMegaRaidTips.vue'] = load(tipsModule).default;
   const scope = vue.effectScope();
   ctx.after(() => scope.stop());
   const state = scope.run(() => load(setupModule).default.setup({}, { expose() {} }));
@@ -191,6 +201,15 @@ test('every Tuesday raid defaults to capture and preserves explicit Elite and Sh
     assert.equal(location.searchParams.get('mode'), 'mega-raid');
     assert.equal(location.searchParams.get('boss'), String(raid.foeId));
     assert.equal(location.searchParams.get('diff'), 'capture');
+    const content = await html();
+    const start = content.indexOf('>官方推荐宝可梦</summary>');
+    const end = content.indexOf('</details>', start);
+    assert.ok(start >= 0 && end > start, 'Missing official picks section');
+    assert.ok(content.indexOf('>本站实测阵容</strong>', end) > end, 'Tested teams must follow the picks');
+    const picks = Array.from(content.slice(start, end).matchAll(/<img\b[^>]*\bsrc="(\d+)"/g), m => Number(m[1]));
+    assert.equal(picks.length, 12, 'Official picks for boss ' + raid.foeId);
+    assert.deepEqual(picks, official.tips[raid.foeId]);
+    assert.ok(!content.includes('周二轮换 #'));
     assert.deepEqual(vm.diffOptions.map(d => d.key), ['capture', '1', '2', '3', '4', '5', 'chroma']);
     for (const { key, bucket } of vm.diffOptions) {
       vm.selectDifficulty(key);

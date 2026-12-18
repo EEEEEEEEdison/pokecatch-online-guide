@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import OfficialMegaRaidTips from './OfficialMegaRaidTips.vue';
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vitepress';
 import { QUOTA_LIMIT, matchesQuota, selectQuotaSquads, quotaKeyFor } from '../../../../shared/challenge-quotas.mjs';
@@ -1310,7 +1311,6 @@ const UNIVERSAL_GROUPS = computed(() => [
               :aria-current="currentMegaRaid?.foeId === raid.foeId ? 'true' : undefined"
               @click="selectedMegaRaidId = raid.foeId"
             >
-              <span class="mega-raid-order">#{{ raid.rotationOrder }}</span>
               <img :src="spriteUrl(raid.foeId)" alt="" width="40" height="40" class="lc-boss-sprite" loading="lazy" />
               <span>{{ t(raid.nameZh, raid.nameEn) }}</span>
               <span class="mega-raid-cost">{{ compactBucketCost(getMegaBucket(raid, megaRaidDiff) ?? undefined) }}</span>
@@ -1409,7 +1409,7 @@ const UNIVERSAL_GROUPS = computed(() => [
               <strong class="bh-name">{{ challengeName }}</strong>
               <div v-if="currentMegaRaid" class="mega-raid-tags">
                 <span class="pc-badge pc-badge-purple">
-                  {{ tf('周二轮换 #{order} / {total}', 'Tuesday Rotation #{order} / {total}', { order: currentMegaRaid.rotationOrder, total: megaRaids.length }) }}
+                  {{ t('周二传说超级团体战', 'Tuesday Legendary Mega Raid') }}
                 </span>
                 <button type="button" class="pc-btn pc-btn-sm" @click="openQuickDex(currentMegaRaid.baseId)">
                   {{ tf('需持有 {name}', 'Requires {name}', { name: t(currentMegaRaid.baseNameZh, currentMegaRaid.baseNameEn) }) }} ↗
@@ -1487,6 +1487,11 @@ const UNIVERSAL_GROUPS = computed(() => [
             </p>
           </details>
 
+          <details v-if="currentMegaRaid" :key="currentMegaRaid.foeId" class="lc-rules">
+            <summary>{{ t('官方推荐宝可梦', 'Official Pokémon picks') }}</summary>
+            <OfficialMegaRaidTips :boss-id="currentMegaRaid.foeId" />
+          </details>
+          <strong v-if="currentMegaRaid" class="pc-meta">{{ t('本站实测阵容', 'Our tested teams') }}</strong>
           <div class="diff-tabs" :class="{ 'league-diffs': !isBoss }" role="group" :aria-label="t('切换挑战难度', 'Select Difficulty')">
             <button
               v-for="d in diffOptions"
@@ -2021,7 +2026,6 @@ const UNIVERSAL_GROUPS = computed(() => [
   grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
 }
 
-.mega-raid-order,
 .mega-raid-cost {
   font-size: var(--pc-fs-xs);
   font-variant-numeric: tabular-nums;
