@@ -24,7 +24,7 @@ async function showElite(form: Form, role: Member['role']) {
   await nextTick();
   eliteDialog.value?.showModal();
 }
-function challengeLink(bossId: number, tier: number) {
+function challengeLink(bossId: number, tier: number | 'chroma') {
   return withBase(localePath('/guide/legendary-challenges?boss=' + bossId + '&diff=' + tier));
 }
 const query = ref('');
@@ -197,7 +197,7 @@ const total = computed(() => sections.value.reduce((count, section) => count + s
           <button type="button" autofocus @click="eliteDialog?.close()">{{ t('关闭', 'Close') }}</button>
         </div>
         <p v-if="selected.role === 'gate'">{{ t('获取路线只要求持有或带队。以下精英阵容可选。', 'Only ownership or party presence is required for this route. These teams are optional.') }}</p>
-        <p>{{ t('列出这个形态在推荐阵容中出战的首领和阶级。同一首领只计一次。', 'Each boss counts once. Tiers link to challenges with a recommended team using this form.') }}</p>
+        <p>{{ t('统计这个形态参与的精英 I–V 阶和异色抓捕。同一首领只计一次。', 'Includes Elite I–V and Shiny captures for this form. Each boss counts once.') }}</p>
         <div class="elite-list">
           <div v-for="row in selected.form.elite" :key="row.bossId" class="elite-row">
             <span class="opponent"><img :src="pokemonSpriteUrl(row.bossId)" width="36" height="36" alt="" />{{ pokeName(row.bossId) }}</span>
@@ -205,6 +205,9 @@ const total = computed(() => sections.value.reduce((count, section) => count + s
               <a v-for="tier in row.tiers" :key="tier" :href="challengeLink(row.bossId, tier)"
                 :aria-label="tf('查看{boss}精英 {tier} 阵容', 'View {boss} Elite {tier} teams', { boss: pokeName(row.bossId), tier: numerals[tier] })"
                 @click="eliteDialog?.close()">{{ numerals[tier] }}</a>
+              <a v-if="row.shiny" class="shiny-link" :href="challengeLink(row.bossId, 'chroma')"
+                :aria-label="tf('查看{boss}异色抓捕阵容', 'View Shiny {boss} capture teams', { boss: pokeName(row.bossId) })"
+                @click="eliteDialog?.close()">{{ t('异色抓捕', 'Shiny capture') }}</a>
             </span>
           </div>
         </div>
@@ -364,7 +367,8 @@ section + section { margin-top: 26px; }
 .elite-list { overflow-y: auto; overscroll-behavior: contain; padding-inline: 12px; }
 .elite-row { border-top: 1px solid var(--pc-border); padding: 6px 0; flex-wrap: wrap; }
 .opponent { font-weight: 650; }
-.tiers { margin-left: auto; gap: 4px; }
+.tiers { margin-left: auto; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.tiers .shiny-link { width: auto; padding-inline: 8px; white-space: nowrap; }
 .tiers a { width: 35px; min-height: 36px; }
 @media (max-width: 720px) {
   .battle-tag { min-height: 36px; margin-inline: 4px; }
