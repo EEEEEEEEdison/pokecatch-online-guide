@@ -10,7 +10,7 @@ const { rankStat, levelCap, exponent, maxRank, over } = rules;
 const scopeGroups = computed(() => [true, false].map(active => ({
   active,
   rows: modes.filter(mode => hasAura(mode) === active)
-    .map(mode => ({ mode, ...modeCopy(mode, isEn.value) })),
+    .map(mode => ({ mode, name: modeCopy(mode, isEn.value).name })),
 })));
 
 const sample = { hp: 100000, damage: 1000 };
@@ -96,24 +96,20 @@ const questions = computed(() => [
     <BossAuraCalculator :en="isEn" />
 
     <h2 id="scope">{{ t('哪些战斗会触发首领光环？', 'Which battles use Boss Aura?') }}</h2>
-    <p>{{ t('不启用首领光环时，光环倍率固定为 1。等级和阶级可能另有限制。未核实阶级规则的玩法不列出实际生效阶级和属性倍率。', 'Without Boss Aura, the multiplier stays at 1. Other level or rank limits may still apply. Effective ranks and stat multipliers are shown only where the rank rules are known.') }}</p>
+    <p>{{ t('不启用首领光环时，光环倍率固定为 1。等级和阶级可能另有限制。', 'Without Boss Aura, the multiplier stays at 1. Other level or rank limits may still apply.') }}</p>
     <div class="pc-table-wrap ba-scope">
       <table class="pc-table" aria-labelledby="scope">
         <thead><tr>
           <th scope="col">{{ t('首领光环', 'Aura') }}</th>
           <th scope="col">{{ t('玩法', 'Battle') }}</th>
-          <th scope="col">{{ t('规则', 'Rules') }}</th>
-          <th scope="col">{{ t('培养建议', 'Training tip') }}</th>
         </tr></thead>
         <tbody v-for="section in scopeGroups" :key="String(section.active)">
           <tr v-for="(row, index) in section.rows" :key="row.mode">
             <th v-if="index === 0" scope="rowgroup" :rowspan="section.rows.length"
                 class="ba-status" :class="{ 'ba-on': section.active }">
-              <span class="ba-label">{{ t('首领光环：', 'Aura: ') }}</span>{{ auraLabel(section.active) }}
+              {{ auraLabel(section.active) }}
             </th>
-            <th scope="row">{{ row.name }}</th>
-            <td><span class="ba-label">{{ t('规则：', 'Rules: ') }}</span>{{ row.rule }}</td>
-            <td><span class="ba-label">{{ t('建议：', 'Tip: ') }}</span>{{ row.tip }}</td>
+            <td>{{ row.name }}</td>
           </tr>
         </tbody>
       </table>
@@ -263,8 +259,7 @@ const questions = computed(() => [
 .ba .pc-table :is(th, td) { white-space: normal; padding: 9px 10px; border: 0; border-bottom: 1px solid var(--pc-border); }
 .ba .pc-table tbody th { background: transparent; color: var(--vp-c-text-1); font-size: inherit; }
 .ba .pc-table tbody tr:last-child > * { border-bottom: 0; }
-.ba-scope thead th:first-child { width: 14%; text-align: center; }
-.ba-scope thead th:nth-child(2) { width: 24%; }
+.ba-scope thead th:first-child { width: clamp(5.5rem, 14%, 8rem); text-align: center; }
 .ba-scope .pc-table tbody .ba-status {
   text-align: center;
   font-weight: 700;
@@ -285,30 +280,6 @@ const questions = computed(() => [
 .ba-mixed th:first-child { width: 42%; }
 .ba-elite th:first-child { width: 30%; }
 .ba-elite th:last-child { width: 18%; }
-@container aura (max-width: 680px) {
-  .ba-scope.pc-table-wrap { border: 0; background: none; box-shadow: none; }
-  .ba-scope .pc-table, .ba-scope tbody { display: block !important; }
-  .ba-scope thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .ba-scope tbody + tbody { border-top: 0; margin-top: 16px; }
-  .ba-scope tbody tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 5px;
-    padding: 10px 12px;
-    border: 1px solid var(--pc-border);
-    border-radius: var(--pc-r-md);
-    background: var(--pc-surface);
-  }
-  .ba-scope tbody tr + tr { margin-top: 8px; }
-  .ba-scope .pc-table tbody :is(th, td) { display: block; width: auto; border: 0; padding: 0; }
-  .ba-scope .pc-table tbody .ba-status {
-    margin: -10px -12px 5px;
-    padding: 7px 12px;
-    border-radius: var(--pc-r-md) var(--pc-r-md) 0 0;
-    text-align: left;
-  }
-  .ba-scope .ba-label { display: inline; font-weight: 500; }
-}
 @container aura (max-width: 560px) {
   .ba-examples, .ba-math > div, .ba-advice > div { grid-template-columns: 1fr; }
   .ba-examples > div:first-child { padding-right: 0; }
