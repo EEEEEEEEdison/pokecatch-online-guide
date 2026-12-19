@@ -2,12 +2,10 @@
 import { readFileSync } from 'node:fs';
 import { createWildDirectory } from './pokedex-habitats.mjs';
 import { extractCoinPusher } from './casino-pusher.mjs';
-import { verifyReferenceBuild } from './reference-build.mjs';
+import { referenceFeatures, verifyReferenceBuild } from './reference-build.mjs';
 
 import { curve, extractDropPity, chapterOffset } from './mega-pity.mjs';
 export { megaPityCost } from './mega-pity.mjs';
-
-const currentBuild = '289ea66b06';
 
 export { extractCoinPusher };
 
@@ -24,10 +22,10 @@ export function stoneColor(policy, normal, shiny, roll) {
 }
 
 export function readMegaApp() {
-  const { build, version } = JSON.parse(readFileSync(new URL('../../cache/manifest.json', import.meta.url), 'utf8'));
-  if (!build) throw new Error('Missing Mega reference build in cache manifest');
+  const manifest = JSON.parse(readFileSync(new URL('../../cache/manifest.json', import.meta.url), 'utf8'));
+  if (!manifest.build) throw new Error('Missing Mega reference build in cache manifest');
   const src = readFileSync(new URL('../../cache/app.js', import.meta.url), 'utf8');
-  verifyReferenceBuild(src, { version, build });
+  verifyReferenceBuild(src, manifest);
   return src;
 }
 
@@ -102,19 +100,26 @@ function extractSeparateCapture(src, config) {
 }
 
 export function extractNormalCapture(src, config) {
-  const result = parseNormalCapture(src, config);
-  verifyReferenceBuild(src, { version: config.VERSION });
-  return result;
+  if (!config.VERSION) throw new Error('Mega Elite capture: missing engine version');
+  return parseNormalCapture(src, config);
 }
 
-function parseNormalCapture(src, config) {
-  const separate = ['0.6.247', '0.6.26'].includes(config.VERSION);
+function parseNormalCapture(src, config, reference) {
   const rewards = config.MEGA_RAID.REWARDS;
+  const separate = rewards[1] === 'gem';
   const expected = [separate ? 'gem' : 'capture', 'gem', 'frame', 'gem', 'gem'];
   if (Object.keys(rewards).length !== expected.length || expected.some((r,i) => rewards[i+1] !== r) ||
       config.ELITE.TIERS.join(',') !== '1,2,3,4,5') throw new Error('Mega Elite capture: unexpected rewards');
-  if (separate) return extractSeparateCapture(src, config);
-  if (config.VERSION !== '0.6.245') throw new Error('Mega Elite capture: unsupported build');
+  const capture = separate ? extractSeparateCapture(src, config) : extractTierCapture(src, config);
+  // Validate the branch itself as well as the authenticated build that supplies it.
+  reference ??= verifyReferenceBuild(src, { version: config.VERSION });
+  if (referenceFeatures(reference).separateNormalCapture !== separate) {
+    throw new Error('Mega Elite capture: build and reward progression disagree');
+  }
+  return capture;
+}
+
+function extractTierCapture(src, config) {
   const tiers = Object.entries(config.MEGA_RAID.REWARDS).filter(([, reward]) => reward === 'capture');
   const tier = Number(tiers[0]?.[0]);
   const rate = config.ELITE.CHROMA.CATCH;
@@ -188,10 +193,12 @@ function eligibleLocations(g, types) {
 
 export function buildMegaRules(g, { appSrc, types } = {}) {
   appSrc ??= readMegaApp();
-  const { version, build } = verifyReferenceBuild(appSrc);
-  const current = build === currentBuild;
-  if (g.CONFIG.VERSION !== version) throw new Error('Unexpected Mega engine version');
-  const normalCapture = parseNormalCapture(appSrc, g.CONFIG);
+  const reference = verifyReferenceBuild(appSrc);
+  if (g.CONFIG.VERSION !== reference.version) throw new Error('Unexpected Mega engine version');
+  if (g.BUILD !== reference.build) throw new Error('Unexpected Mega engine build');
+  const normalCapture = parseNormalCapture(appSrc, g.CONFIG, reference);
+  // The spot, chapter, wild and geode formulas must agree with the engine API.
+  const current = typeof g.Mega.spotChance === 'function';
   const offset = chapterOffset(appSrc, g.CONFIG.MEGA_CHAPTER, current);
   const { wildPity, geodePity } = extractDropPity(appSrc, g, current);
   const spotPity = parseSpotPity(appSrc, g.Mega, current);

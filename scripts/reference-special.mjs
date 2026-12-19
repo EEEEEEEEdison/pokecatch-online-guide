@@ -1,4 +1,7 @@
 // Browser-safe reference data shared by the guide and the Pokédex generator.
+import { playerOfferRules, shinyPlayerSteps } from './reference-trade.mjs';
+export { shinySystemRate, shinyAskPool, shinyPlayerEstimate } from './reference-trade.mjs';
+
 const text = (zh, en) => ({ zh, en });
 const pct = value => `${Number((value * 100).toFixed(2))}%`;
 
@@ -43,9 +46,18 @@ const trade026 = {
   formWishes: true, separateBoards: true
 };
 
+const trade026b = {
+  ...trade026, build: 'b1a1792659',
+  sha256: 'a81aa0cb634356f4add01c70aa1139d6d1aab2d91e9c1815d44a2a0dcea20dca'
+};
+const trade027 = {
+  ...trade026b, ...playerOfferRules, sourceVersion: '0.6.27', build: '725f2cd2bb',
+  sha256: '2c1dc664ea5a03eb7875d83550df07f863f7fe07e615b18d72360868198d68d8'
+};
+
 export function checkTradeSource(source) {
-  const expected = tradeByVersion.get(source?.sourceVersion)?.worldTrade;
-  if (!expected || source.build !== expected.build || source.sha256 !== expected.sha256) {
+  const expected = tradeByBuild.get(source?.build)?.worldTrade;
+  if (!expected || source.sourceVersion !== expected.sourceVersion || source.sha256 !== expected.sha256) {
     throw new Error('世界训练家交换：来源指纹不符，请重新核验版本、构建和 SHA-256。');
   }
 }
@@ -73,7 +85,7 @@ const oldWishRate = 0.25;
 function shinyOfferSteps(rules) {
   const [empty, full] = rules.shinyAccept;
   return [
-    text(`生成异色报价时，先看当前交换板同档候选物种的异色登记比例。若有可索要的已持有异色，或已选中“任意异色”，保留这类请求的概率随登记比例从 ${pct(empty)} 线性降至 ${pct(full)}，登记一半时为 ${pct((empty + full) / 2)}。`,
+    text(`系统生成异色报价时，先看当前交换板同档候选物种的异色登记比例。若有可索要的已持有异色，或已选中“任意异色”，保留这类请求的概率随登记比例从 ${pct(empty)} 线性降至 ${pct(full)}，登记一半时为 ${pct((empty + full) / 2)}。`,
       `For a Shiny offer, the board checks your Shiny registrations among eligible species in that tier. If a tradable Shiny you own can be requested or the offer rolled “any Shiny”, the chance to use that request falls linearly from ${pct(empty)} to ${pct(full)} as coverage rises, reaching ${pct((empty + full) / 2)} halfway.`),
     text('其余情况会取消“任意异色”，优先索要你缺少的同档异色。同种换形态时先找你缺少的其他形态。候选不足时，可能保留原请求或不生成报价。',
       'Otherwise, the board cancels “any Shiny” and favors a missing Shiny in the same tier. Form swaps check other missing forms first. With too few candidates, the original request may stand or the offer may be dropped.'),
@@ -82,7 +94,7 @@ function shinyOfferSteps(rules) {
   ];
 }
 
-function buildTradeSteps(rules) {
+function buildTradeSteps(rules, systemOfferSteps, playerOfferSteps) {
   const { offers, wishes, wishRate, shiny, bonusLeagues, dailyCaps: [first, second, third] } = rules;
   const steps = [
     text(`最多同时发布 ${offers} 条报价。系统按供需评分生成报价，显示条数不固定。保留时间随机，优先索要的概率不是成交率。`,
@@ -116,7 +128,7 @@ function buildTradeSteps(rules) {
     text('普通报价也可能包含目标物种。愿望门槛不能用来推算目标物种的出现率或成交率。',
       'Regular offers can also include the requested species. The wish threshold does not predict the chance of seeing it or completing a trade.'),
     tradeComparison(rules),
-    ...(rules.shinyAccept ? shinyOfferSteps(rules) : []),
+    ...systemOfferSteps,
     text('只有已判为异色的报价才可能是神秘异色。愿望报价、索要任意异色、同种换形态均不参与。不能按全部可见报价计算神秘异色比例。',
       'Only offers already rolled Shiny qualify for a Mystery roll. Wishes, requests for any Shiny and same-species form swaps are excluded. The rate does not apply to all visible offers.'),
     text(`异色交换按巴黎日期重置。三个稀有度档位每天分别限 ${first}、${second}、${third} 次。城都、神奥、卡洛斯联盟每通关一个，第一档增加 1 次，最多 ${first + bonusLeagues.length} 次。`,
@@ -125,7 +137,10 @@ function buildTradeSteps(rules) {
   if (rules.reserveShinyOnPost) {
     steps.push(
       text('每条有效异色挂单立即占用同一稀有度档的 1 次当日额度，不影响其他档。该档只剩 1 次时，挂单后可用次数为 0，不能再挂单或接单交换该档异色宝可梦。',
-        'Each active Shiny offer immediately reserves one daily trade in its rarity tier. Other tiers are unaffected. If only one trade remains, posting leaves zero available to post or accept another Shiny offer in that tier.'),
+        'Each active Shiny offer immediately reserves one daily trade in its rarity tier. Other tiers are unaffected. If only one trade remains, posting leaves zero available to post or accept another Shiny offer in that tier.')
+    );
+    if (rules.shinyAsk) steps.push(...playerOfferSteps);
+    else steps.push(
       text('成交时才计入完成次数，不会重复扣减额度。旧挂单到期时，若该档当日额度已用完，交换不会成交，原宝可梦会退回。',
         'Only completed trades count toward the daily limit. Completion does not use a second slot. If the tier’s daily limit has been reached when an old offer comes due, the trade is canceled and your original Pokémon is returned.')
     );
@@ -184,26 +199,33 @@ export const patternWishStep = text(
   `Wishes and Wanted Species allow ${wantedPatterns.length} regular patterns, excluding Fancy and Poké Ball. Wish for a specific alternate form such as #66603 to target its pattern. A wish offer for base #666 rolls one of the ${wantedPatterns.length} regular patterns at random.`
 );
 
-const tradeByVersion = new Map([worldTrade, trade247, trade026].map(rules => [
-  rules.sourceVersion, { worldTrade: rules, tradeSteps: buildTradeSteps(rules) }
-]));
+const tradeByBuild = new Map([worldTrade, trade247, trade026, trade026b, trade027].map(rules => {
+  const systemOfferSteps = rules.shinyAccept ? shinyOfferSteps(rules) : [];
+  const playerOfferSteps = rules.shinyAsk ? shinyPlayerSteps(rules) : [];
+  const tradeSteps = buildTradeSteps(rules, systemOfferSteps, playerOfferSteps);
+  return [rules.build, { worldTrade: rules, tradeSteps, systemOfferSteps, playerOfferSteps }];
+}));
 
 export function tradeInfoFor(version, build) {
-  const info = tradeByVersion.get(version);
+  // Version-only callers keep the first verified snapshot (026a for 0.6.26).
+  const info = [...tradeByBuild.values()].find(entry => entry.worldTrade.sourceVersion === version);
   if (!info) throw new Error(`世界训练家交换：请核对游戏版本 ${version}。`);
-  if (build !== undefined && build !== info.worldTrade.build) {
+  if (build === undefined) return info;
+  const exact = tradeByBuild.get(build);
+  if (exact?.worldTrade.sourceVersion !== version) {
     throw new Error(`世界训练家交换：版本 ${version} 与构建 ${build} 不匹配。`);
   }
-  return info;
+  return exact;
 }
 
 // Keep the original named exports paired with the published 0.6.245 snapshot.
 export const tradeSteps = tradeInfoFor(worldTrade.sourceVersion).tradeSteps;
 
-export function validateTradeEngine(g) {
-  const { worldTrade } = tradeInfoFor(g.CONFIG?.VERSION);
+export function validateTradeEngine(g, build) {
+  const { worldTrade } = tradeInfoFor(g.CONFIG?.VERSION, build);
+  const wait = worldTrade.playerWait ?? playerOfferRules.playerWait;
   const expected = {
-    ON: true, BASE: 8, K: 2.5, MIN: 1, MAX: 60, JITTER: 0.2,
+    ON: true, BASE: wait.base, K: wait.exponent, MIN: wait.min, MAX: wait.max, JITTER: wait.jitter,
     PER_SPECIES: worldTrade.offerWeights.perSpecies, PER_MAX: worldTrade.offerWeights.max,
     LIFE: worldTrade.lifetime.minutes, LIFE_MAX: worldTrade.lifetime.max,
     HELD: worldTrade.heldPreference, BOARD_SHINY: worldTrade.shiny, MYSTERY_SHARE: worldTrade.mystery,
@@ -214,6 +236,17 @@ export function validateTradeEngine(g) {
     expected.SHINY_ACCEPT = worldTrade.shinyAccept;
     expected.SHINY_LACK = worldTrade.shinyLack;
     expected.SHINY_NET = worldTrade.shinyNet;
+  }
+  if (worldTrade.shinyAsk) {
+    const fee = worldTrade.playerFee;
+    Object.assign(expected, {
+      SHINY_ASK: worldTrade.shinyAsk, SHINY_SLOW: worldTrade.shinySlow, SHINY_MIN: worldTrade.shinyMin
+    });
+    const online = g.CONFIG.ONLINE_TRADE;
+    if (online?.SHINY_FEE !== fee.shiny || !Array.isArray(online.FEE) ||
+        online.FEE.length !== fee.byTier.length || fee.byTier.some((n, i) => n !== online.FEE[i])) {
+      throw new Error('ONLINE_TRADE.FEE / SHINY_FEE：请核对交换手续费。');
+    }
   }
   for (const [key, value] of Object.entries(expected)) {
     const actual = g.CONFIG.WORLD_TRADE?.[key];

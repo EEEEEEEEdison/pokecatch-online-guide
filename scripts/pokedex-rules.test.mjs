@@ -10,7 +10,7 @@ import { encounterPlace, matchesEncounter } from './encounter-location.mjs';
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const { g, manifest } = await createEngine({ autoUpdate: false });
 const reference = verifyReferenceBuild(read('../../cache/app.js'), { version: g.CONFIG.VERSION, build: manifest.build });
-const target = reference.build === '289ea66b06';
+const target = ['289ea66b06', 'b1a1792659', '725f2cd2bb'].includes(reference.build);
 const { Game } = g;
 Game.load();
 const dex = JSON.parse(read('../docs/.vitepress/data/pokedex-full.json'));
@@ -39,7 +39,10 @@ test('34 种形态：按形态 ID、等级、招式 ID 和来源 ID 核对两套
 
 test('拒绝错误的构建、过期的升级等级和招式 ID', () => {
   const raw = JSON.parse(read('../../data/raw/pokedex.json'));
-  assert.throws(() => buildDexRules(g, { ...reference, build: 'invalid' }, raw), /Unsupported/);
+  for (const change of [{ build: 'invalid' }, { sha256: 'invalid' }, { version: 'invalid' }]) {
+    assert.throws(() => buildDexRules(g, { ...reference, ...change }, raw), /Unknown reference build/);
+  }
+  assert.throws(() => buildDexRules({ CONFIG: { VERSION: 'invalid' } }, reference, raw), /Unsupported/);
   const move = raw.find(p => p.id === 67104).learn[0];
   move[0]++;
   assert.throws(() => buildDexRules(g, reference, raw), /#67104/);
@@ -48,10 +51,24 @@ test('拒绝错误的构建、过期的升级等级和招式 ID', () => {
   assert.throws(() => buildDexRules(g, reference, raw), /#67104/);
 });
 
+test('地区图鉴使用客户端的图鉴色，卡洛斯首页保留蓝色', () => {
+  const grid = JSON.parse(read('../docs/.vitepress/data/pokedex-grid.json'));
+  const kalos = grid.regions.find(r => r.key === 'kalos');
+  assert.deepEqual([kalos.nameZh, kalos.nameEn], ['卡洛斯', 'Kalos']);
+  for (const region of grid.regions) {
+    const source = g.STORY.REGIONS.find(r => r.key === region.key);
+    assert.equal(region.color, source.color, region.key);
+  }
+  const source = g.STORY.REGIONS.find(r => r.key === 'kalos');
+  assert.equal(source.home ?? source.color, '#3b6fe0');
+  assert.equal(kalos.color, reference.build === '725f2cd2bb' ? '#d8709a' : '#3b6fe0');
+});
+
 test('未知图腾：旧档中已捕获、仅见过和已失去的形态分别判定', async () => {
   const ids = [...g.UNOWN.ids];
   assert.equal(ids.length, 28);
-  assert.deepEqual(dex.dexRules?.unownSpeciesIds, target ? ids : undefined);
+  assert.deepEqual(dex.dexRules, target
+    ? { version: reference.version, build: reference.build, unownSpeciesIds: ids } : undefined);
   assert.equal(new Set(ids.map(id => byId.get(id).id)).size, 28);
   const other = ids.slice(1);
   // An entry without a currently owned Pokémon is lost, not caught. Use a

@@ -14,10 +14,10 @@ async function reference() {
   const appSrc = readMegaApp();
   const { createEngine } = await import(engine.href);
   const { g, manifest } = await createEngine({ autoUpdate: false });
-  const { build } = verifyReferenceBuild(appSrc, { version: g.CONFIG.VERSION, build: manifest.build });
-  assert.ok(['293b5bb7e4', 'c3fc96bd86', '289ea66b06'].includes(build));
+  const { version } = verifyReferenceBuild(appSrc, manifest);
+  assert.equal(version, g.CONFIG.VERSION);
   const save = g.Game.load();
-  return { Game: g.Game, STORY: g.STORY, save, updated: build === 'c3fc96bd86' || build === '289ea66b06' };
+  return { Game: g.Game, STORY: g.STORY, save, updated: version !== '0.6.245' };
 }
 
 function dayCare({ Game, STORY }, depositId, shiny) {

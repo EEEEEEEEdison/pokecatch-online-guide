@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createEngine } from '../../sim/core/engine.mjs';
+import { chapterOffset, extractDropPity } from './mega-pity.mjs';
 import { buildMegaGuide } from './build-mega-guide.mjs';
-import { verifyReferenceBuild } from './reference-build.mjs';
+import { referenceFeatures, verifyReferenceBuild } from './reference-build.mjs';
 import { buildMegaRules, readMegaApp, extractCoinPusher, extractSpotPity, extractNormalCapture,
   advanceCoinPusher, chapterDry, stoneColor, megaPityCost } from './mega-rules.mjs';
 
@@ -11,8 +12,8 @@ const app = readMegaApp();
 const { g } = await createEngine({ autoUpdate: false });
 g.Game.load();
 const rules = buildMegaRules(g, { appSrc: app });
-const target = g.CONFIG.VERSION === '0.6.26';
-const separate = target || g.CONFIG.VERSION === '0.6.247';
+const target = typeof g.Mega.dropChance === 'function';
+const separate = referenceFeatures(verifyReferenceBuild(app)).separateNormalCapture;
 const sources = key => rules.sourcesByKey[key];
 const plain = obj => JSON.parse(JSON.stringify(obj));
 
@@ -20,7 +21,12 @@ test('主包必须命中完整 SHA-256，版本号和构建号分别核对', () 
   const old = { version: '0.6.245', build: '293b5bb7e4', sha256: 'c9ec8e40412167bd6f3612986f3a731c07fc3675cab1ab9c7845dbc0a9d51258' };
   const latest = { version: '0.6.247', build: 'c3fc96bd86', sha256: 'f62bce8f3018c1f487ab814b31eec93289ce42dfe7df10678ab6a69c46b8dcaf' };
   const v26 = { version: '0.6.26', build: '289ea66b06', sha256: 'c2ff35abc47c852f00fb3233e79e9e4648ee45a4e54d2f880c50e55350f5a1b8' };
-  const [current, other] = target ? [v26, latest] : separate ? [latest, old] : [old, latest];
+  const v26b = { version: '0.6.26', build: 'b1a1792659', sha256: 'a81aa0cb634356f4add01c70aa1139d6d1aab2d91e9c1815d44a2a0dcea20dca' };
+  const v27 = { version: '0.6.27', build: '725f2cd2bb', sha256: '2c1dc664ea5a03eb7875d83550df07f863f7fe07e615b18d72360868198d68d8' };
+  const current = [old, latest, v26, v26b, v27].find(ref => ref.build === g.BUILD);
+  const other = current === latest ? old : latest;
+  assert.equal(target, [v26, v26b, v27].includes(current));
+  assert.equal(separate, current !== old);
   const { version, build } = current;
   assert.deepEqual(verifyReferenceBuild(app), current);
   for (const conditions of [{ version }, { build }, { version, build }]) {
@@ -32,6 +38,8 @@ test('主包必须命中完整 SHA-256，版本号和构建号分别核对', () 
   assert.throws(() => verifyReferenceBuild(app + ' ', { version, build }), /SHA-256/);
   assert.throws(() => buildMegaRules(g, { appSrc: app + ' ' }), /SHA-256/);
   assert.throws(() => buildMegaRules({ CONFIG: { VERSION: other.version } }, { appSrc: app }), /engine version/);
+  const stale = current === v26 ? v26b : v26;
+  assert.throws(() => buildMegaRules({ CONFIG: g.CONFIG, BUILD: stale.build }, { appSrc: app }), /engine build/);
 });
 
 test('胡地石：普通天降优先，只有有效投币达到阈值才入盘', () => {
@@ -55,6 +63,9 @@ test('定点递增和普通形态投球分支缺失、重复或改变时停止�
   assert.throws(() => extractSpotPity(app + app, g.Mega), /spot pity/);
   assert.throws(() => extractNormalCapture(app + app, g.CONFIG), /Elite capture/);
   assert.throws(() => extractNormalCapture(app.replaceAll('.stats.throws++', '.stats.throws+=2'), g.CONFIG), /Elite capture/);
+  const elite = g.CONFIG.ELITE;
+  const changedRate = { ...elite, CHROMA: { ...elite.CHROMA, CATCH: .02 } };
+  assert.throws(() => extractNormalCapture(app, { ...g.CONFIG, ELITE: changedRate }), /Elite capture/);
   const rewards = { ...g.CONFIG.MEGA_RAID.REWARDS, 1: separate ? 'capture' : 'gem' };
   assert.throws(() => extractNormalCapture(app, { ...g.CONFIG, MEGA_RAID: { REWARDS: rewards } }), /Elite capture/);
   for (const tier of [2,3,4,5]) {
@@ -67,6 +78,22 @@ test('定点递增和普通形态投球分支缺失、重复或改变时停止�
     for (const token of ['{mcap:!0}', '.zone?.mcap){const', '?.mc?.caught||', '.25);let']) {
       assert.throws(() => extractNormalCapture(app.replaceAll(token, 'changed'), g.CONFIG), /Elite capture/, token);
     }
+  }
+});
+
+test('章节保底起点、野生与晶洞计数公式变化时拒绝生成', () => {
+  const config = g.CONFIG.MEGA_CHAPTER;
+  const changed = app.replace(/(\.SHINY_STEP:[\w$]+\.STEP;return Math\.min\(1,[\w$]+\+Math\.max\(0,[\w$]+-[\w$]+)(?:\+1)?\)/,
+    (_, prefix) => prefix + (target ? ')' : '+1)'));
+  assert.notEqual(changed, app);
+  assert.throws(() => chapterOffset(changed, config, target), /chapter pity/);
+  if (target) {
+    const wild = app.replace(/(\.rate\+Math\.max\(0,[\w$]+\([\w$]+\)\+2-)[\w$]+(?=\([\w$]+\)\)\*[\w$]+\.STEP)/, '$1wrongThreshold');
+    assert.notEqual(wild, app);
+    assert.throws(() => extractDropPity(wild, g, true), /wild pity/);
+    const geode = app.replace(/\+2-(?=[\w$]+\.PITY\.FROM\)\*[\w$]+\.PITY\.STEP\)\)return [\w$]+\.stoneDry)/, '+1-');
+    assert.notEqual(geode, app);
+    assert.throws(() => extractDropPity(geode, g, true), /geode pity/);
   }
 });
 
@@ -317,7 +344,7 @@ test('仅内存生成：42 石、84 色槽、50 形态、7 组同图、8 位传�
   assert.equal(data.forms.length, 50);
   for (const f of data.forms) {
     assert.equal(f.shinyRegion, g.Game.shinyRegion(f.baseId));
-    assert.equal(g.Game.candyFamily(f.id) === g.Game.candyFamily(f.baseId), target || g.CONFIG.VERSION === '0.6.247');
+    assert.equal(g.Game.candyFamily(f.id) === g.Game.candyFamily(f.baseId), separate);
     assert.equal(f.rankGemTier, f.rarity === 'supreme' ? 4 : f.rarity === 'rare' ? 2 : 1);
     if (f.kind === 'legend') {
       assert.equal(f.rarityIndex, 5);

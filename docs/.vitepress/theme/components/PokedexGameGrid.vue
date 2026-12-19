@@ -290,6 +290,7 @@ function dexNumber(id: number) {
       v-for="group in groups"
       :key="group.key"
       class="game-dex-region"
+      :data-region="group.key"
       :style="{ '--region-color': group.color }"
       :aria-labelledby="`dex-grid-heading-${group.key}`"
     >
@@ -533,12 +534,17 @@ function dexNumber(id: number) {
   background: var(--pc-border);
 }
 
+/* Preserve the client tint on the header. The thin fill needs more contrast against the track. */
+.game-dex-region[data-region="kalos"] .game-dex-progress {
+  --progress-color: color-mix(in srgb, var(--region-color) 80%, var(--vp-c-text-1));
+}
+
 .game-dex-progress::-webkit-progress-value {
-  background: var(--region-color);
+  background: var(--progress-color, var(--region-color));
 }
 
 .game-dex-progress::-moz-progress-bar {
-  background: var(--region-color);
+  background: var(--progress-color, var(--region-color));
 }
 
 .game-dex-scroll {

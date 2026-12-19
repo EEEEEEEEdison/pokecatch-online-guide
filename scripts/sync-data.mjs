@@ -3,12 +3,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildMegaGuide } from './build-mega-guide.mjs';
 import { buildHoneyTree } from './build-honey-tree.mjs';
-import { createEngine } from '../../sim/core/engine.mjs';
+import { createEngine, getCacheManifest } from '../../sim/core/engine.mjs';
 import { buildHabitatQuests, createWildDirectory, staticEncounterWindows } from './pokedex-habitats.mjs';
 import { buildFriendSafari } from './build-friend-safari.mjs';
 import { enrichPokedex, plateName } from './pokedex-acquisition.mjs';
 import { buildCasinoMilestones } from './casino-milestones.mjs';
-import { tradeInfoFor, validateTradeEngine } from './reference-special.mjs';
+import { checkTradeSource, tradeInfoFor, validateTradeEngine } from './reference-special.mjs';
 import { buildDexRules, dexLearnset, validateBasculin } from './pokedex-rules.mjs';
 import { verifyReferenceBuild } from './reference-build.mjs';
 
@@ -61,6 +61,11 @@ function writeJson(filename, data) {
 
 console.log('同步攻略数据到 VitePress...');
 
+// Verify the entire bundle and its manifest before loading it or writing any data.
+const referenceApp = fs.readFileSync(path.join(SITE_ROOT, '..', 'cache', 'app.js'), 'utf8');
+const manifest = getCacheManifest();
+if (!manifest?.build || !manifest.appUrl) throw new Error('Incomplete reference manifest');
+const dexReference = verifyReferenceBuild(referenceApp, manifest);
 const eng = await createEngine({ autoUpdate: false });
 const g = eng.g;
 g.Game.load();
@@ -140,12 +145,13 @@ const TYPE_EN_MAP = {
 };
 
 const meta = readJson('meta.json');
-if (meta.build !== eng.manifest.build || meta.gameVersion !== g.CONFIG.VERSION) {
-  throw new Error(`Extracted data ${meta.gameVersion}/${meta.build} does not match cached engine ${g.CONFIG.VERSION}/${eng.manifest.build}`);
+if (meta.build !== dexReference.build || meta.gameVersion !== dexReference.version ||
+    eng.manifest.build !== dexReference.build || g.CONFIG.VERSION !== dexReference.version ||
+    meta.sources?.appUrl !== manifest.appUrl) {
+  throw new Error(`Extracted data ${meta.gameVersion}/${meta.build} does not match cached engine ${g.CONFIG.VERSION}/${eng.manifest.build} or its appUrl`);
 }
-const referenceApp = fs.readFileSync(path.join(SITE_ROOT, '..', 'cache', 'app.js'), 'utf8');
-const dexReference = verifyReferenceBuild(referenceApp, { version: g.CONFIG.VERSION, build: eng.manifest.build });
-validateTradeEngine(g);
+checkTradeSource({ ...dexReference, sourceVersion: dexReference.version });
+validateTradeEngine(g, dexReference.build);
 const { worldTrade } = tradeInfoFor(dexReference.version, dexReference.build);
 const typesRaw = readJson('raw/types.json');
 const typeMap = {};

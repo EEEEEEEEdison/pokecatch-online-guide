@@ -4,16 +4,29 @@ import { readFileSync } from 'node:fs';
 
 // Check the files shipped to VitePress, without regenerating or enriching them first.
 const read = name => JSON.parse(readFileSync(new URL(`../docs/.vitepress/data/${name}.json`, import.meta.url), 'utf8'));
-const { total, list } = read('pokedex-full');
+const { total, list, dexRules } = read('pokedex-full');
 const dex = new Map(list.map(p => [p.id, p]));
 const mega = read('mega-guide');
 const build = `${mega.gameVersion}/${mega.build}`;
-const current = build === '0.6.26/289ea66b06';
-const hasPixiePlate = current || build === '0.6.247/c3fc96bd86';
+// These tests also run against published files without a local engine or cache.
+const snapshots = new Map([
+  ['0.6.245/293b5bb7e4', { total: 908, skyEvery: 100, extendedPity: false }],
+  ['0.6.247/c3fc96bd86', { total: 909, skyEvery: 100, extendedPity: false }],
+  ['0.6.26/289ea66b06', { total: 909, skyEvery: 50, extendedPity: true }],
+  ['0.6.26/b1a1792659', { total: 909, skyEvery: 50, extendedPity: true }],
+  ['0.6.27/725f2cd2bb', { total: 909, skyEvery: 50, extendedPity: true }]
+]);
+const snapshot = snapshots.get(build);
+assert.ok(snapshot, `Unsupported reference: ${build}`);
+const hasPixiePlate = snapshot.total === 909;
 
 test('Published Pokédex and both grid layouts match the reference build', () => {
-  const expected = { '0.6.245/293b5bb7e4': 908, '0.6.247/c3fc96bd86': 909, '0.6.26/289ea66b06': 909 }[build];
-  assert.ok(expected, `Unsupported reference: ${build}`);
+  const expected = snapshot.total;
+  if (snapshot.extendedPity) {
+    assert.deepEqual([dexRules.version, dexRules.build], [mega.gameVersion, mega.build]);
+    const { official } = mega.mechanics;
+    assert.deepEqual([official.version, official.build], [mega.gameVersion, mega.build]);
+  }
   assert.equal(total, expected, build);
   assert.equal(list.length, total);
   assert.equal(dex.size, total);
@@ -139,7 +152,7 @@ test('Published evolution and raid tables use the same sources as the Pokédex i
 
 test('Published stone descriptions distinguish base rates from the last possible attempt', () => {
   const mechanics = mega.mechanics;
-  if (!current) {
+  if (!snapshot.extendedPity) {
     assert.ok(!mechanics.wildPity && !mechanics.geodePity);
     return;
   }
@@ -189,6 +202,8 @@ test('Published Mega guide separates colors, Safari encounters and the Coin Push
   const exception = mega.chapterRaids.filter(r => !r.pity);
   assert.deepEqual(exception.map(r => r.key), ['lucarionite']);
   assert.equal(mega.mechanics.coinPusher.eligibleThreshold, 3300);
+  assert.equal(mega.mechanics.coinPusher.skyEvery, snapshot.skyEvery);
+  assert.deepEqual(read('casino').coinPusher, mega.mechanics.coinPusher);
   const stone = mega.stones.find(s => s.key === 'alakazite');
   const info = dex.get(stone.megaId).megaInfo;
   for (const source of [stone.normalSourcesEn, stone.normalSourcesZh, info.sourcesZh, info.sourcesEn]) {

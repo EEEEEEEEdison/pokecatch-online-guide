@@ -46,11 +46,13 @@ export function megaPityCost(pity, failures = 0, attempts = 1) {
 // These parsers run only after buildMegaRules verifies the exact bundle digest.
 export function chapterOffset(src, config, current) {
   const { GEM, SHINY, PITY: p } = config;
-  const matches = [...src.matchAll(/\.SHINY_STEP:[\w$]+\.STEP;return Math\.min\(1,[\w$]+\+Math\.max\(0,[\w$]+-[\w$]+(\+1)?\)\*[\w$]+\)/g)];
-  if (matches.length !== 1 || !!matches[0][1] !== current || GEM !== .03 || SHINY !== .1 ||
+  // Follow the same color, dry counter, threshold and step through the final roll.
+  const matches = [...src.matchAll(/const ([\w$]+)=\(([\w$]+)\?([\w$]+)\(([\w$]+)\)\.s:\3\(\4\)\.n\)\+1,([\w$]+)=\2\?([\w$]+)\.SHINY_FROM:\6\.FROM,([\w$]+)=\2\?\6\.SHINY_STEP:\6\.STEP;return Math\.min\(1,[\w$]+\+Math\.max\(0,\1-\5(\+1)?\)\*\7\)/g)];
+  const inclusive = !!matches[0]?.[8];
+  if (matches.length !== 1 || inclusive !== current || GEM !== .03 || SHINY !== .1 ||
       p.FROM !== 30 || p.STEP !== (current ? .005 : .01) || p.SHINY_FROM !== (current ? 10 : 5) ||
       p.SHINY_STEP !== .01) throw new Error('Mega chapter pity changed');
-  return matches[0][1] ? 1 : 0;
+  return Number(inclusive);
 }
 
 export function extractDropPity(src, g, current) {
@@ -61,15 +63,15 @@ export function extractDropPity(src, g, current) {
   }
   // Wild thresholds live in a closure, not CONFIG. Compare the next-roll expression
   // with the local rate table; do not infer thresholds from encounter frequency.
-  const defs = [...src.matchAll(/([\w$]+)=\{STEP:([.\d]+),FROM:\{\.01:(\d+),\.015:(\d+),\.03:(\d+)\}\},[\w$]+=[\w$]+=>\1\.FROM\[/g)];
+  const defs = [...src.matchAll(/([\w$]+)=\{STEP:([.\d]+),FROM:\{\.01:(\d+),\.015:(\d+),\.03:(\d+)\}\},([\w$]+)=([\w$]+)=>\1\.FROM\[\7\.rate\]/g)];
   if (defs.length !== 1 || typeof g.Mega.dropChance !== 'function' || typeof g.Mega.spotChance !== 'function') {
     throw new Error('Missing or ambiguous Mega wild pity');
   }
-  const [[, variable, step, low, mid, high]] = defs;
+  const [[, variable, step, low, mid, high, threshold]] = defs;
   const local = src.slice(defs[0].index, defs[0].index + 1500);
+  const chance = local.match(/Math\.min\(1,([\w$]+)\.rate\+Math\.max\(0,[\w$]+\(\1\)\+2-([\w$]+)\(\1\)\)\*([\w$]+)\.STEP\)/);
   if (+step !== .005 || +low !== 100 || +mid !== 75 || +high !== 50 ||
-      !local.includes(`${variable}.FROM[`) || !local.includes(`))*${variable}.STEP)`) ||
-      !/Math\.min\(1,([\w$]+)\.rate\+Math\.max\(0,[\w$]+\(\1\)\+2-[\w$]+\(\1\)\)/.test(local) ||
+      chance?.[2] !== threshold || chance[3] !== variable ||
       !local.includes('.fixedRoll("gem:"+') || !/\.nd\[[\w$]+\]=[\w$]+\+1,null;[\w$]+\.nd\[[\w$]+\]=0/.test(local)) {
     throw new Error('Mega wild pity changed');
   }

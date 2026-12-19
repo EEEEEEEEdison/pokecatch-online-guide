@@ -3,16 +3,16 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Script } from 'node:vm';
 import { createEngine } from '../../sim/core/engine.mjs';
-import { verifyReferenceBuild } from './reference-build.mjs';
+import { referenceFeatures, verifyReferenceBuild } from './reference-build.mjs';
 import { extractCoinPusher } from './casino-pusher.mjs';
 
 const src = readFileSync(new URL('../../cache/app.js', import.meta.url), 'utf8');
-const { build } = verifyReferenceBuild(src);
+const reference = verifyReferenceBuild(src);
 const { g, manifest } = await createEngine({ autoUpdate: false });
-assert.equal(manifest.build, build);
+assert.equal(manifest.build, reference.build);
 const p = extractCoinPusher(src, g);
 const engine = g.CoinPusher;
-const current = build === '289ea66b06';
+const current = referenceFeatures(reference).pusherSkyEvery === 50;
 
 test('verified layout, Kalos League gate and separate display and payout events', () => {
   assert.deepEqual(extractCoinPusher(src), p);

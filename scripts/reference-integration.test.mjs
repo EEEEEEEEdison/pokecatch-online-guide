@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createEngine } from '../../sim/core/engine.mjs';
-import { verifyReferenceBuild } from './reference-build.mjs';
+import { referenceFeatures, verifyReferenceBuild } from './reference-build.mjs';
 
 const data = name => JSON.parse(readFileSync(new URL(`../docs/.vitepress/data/${name}.json`, import.meta.url), 'utf8'));
 const { total, list, habitatQuests, dexRules } = data('pokedex-full');
@@ -13,11 +13,12 @@ const honey = data('honey-tree');
 const casino = data('casino');
 const engine = await createEngine({ autoUpdate: false });
 const { g } = engine;
-const { build, version } = verifyReferenceBuild(readFileSync(new URL('../../cache/app.js', import.meta.url)), {
-  version: g.CONFIG.VERSION, build: engine.manifest.build
-});
-const current = build === '289ea66b06';
-const hasPixiePlate = current || build === 'c3fc96bd86';
+const reference = verifyReferenceBuild(readFileSync(new URL('../../cache/app.js', import.meta.url)), engine.manifest);
+const { build, version } = reference;
+const { separateNormalCapture, pusherSkyEvery, shinySystemOffers } = referenceFeatures(reference);
+assert.equal(version, g.CONFIG.VERSION);
+const modern = version === '0.6.26' || version === '0.6.27';
+const hasPixiePlate = version !== '0.6.245';
 g.Game.load();
 
 test('stone sources agree with both the dex and Mega.DROPS, independently of base encounters', () => {
@@ -78,10 +79,10 @@ test('chapter pity and the Coin Pusher survive serialization in all consumers', 
   assert.equal(fixed.dropRate, 1);
   assert.ok(!fixed.pity);
   for (const r of raids) {
-    assert.deepEqual([r.pity.normal.guarantee, r.pity.shiny.guarantee], current ? [223, 106] : [127, 102]);
-    if (current) assert.deepEqual([r.pity.normal.firstBoost, r.pity.shiny.firstBoost], [30, 10]);
+    assert.deepEqual([r.pity.normal.guarantee, r.pity.shiny.guarantee], modern ? [223, 106] : [127, 102]);
+    if (modern) assert.deepEqual([r.pity.normal.firstBoost, r.pity.shiny.firstBoost], [30, 10]);
   }
-  assert.equal(casino.coinPusher.skyEvery, current ? 50 : 100);
+  assert.equal(casino.coinPusher.skyEvery, pusherSkyEvery);
   assert.equal(casino.coinPusher.eligibleThreshold, 3300);
   assert.deepEqual(casino.coinPusher, mega.mechanics.coinPusher);
   assert.deepEqual(casino.coinPusher, mega.stones.find(s => s.key === 'alakazite').sources.find(s => s.channel === 'casino').coinPusher);
@@ -89,7 +90,7 @@ test('chapter pity and the Coin Pusher survive serialization in all consumers', 
 });
 
 test('Legendary Mega raids use the build-specific capture stage and rewards', () => {
-  const separate = current || build === 'c3fc96bd86';
+  const separate = separateNormalCapture;
   const rule = mega.mechanics.normalCapture;
   assert.deepEqual(rule, separate
     ? { stage: 7, battleTier: 1, ballsPerWin: 1, rate: 0.01, unlocksTier: 1 }
@@ -120,8 +121,8 @@ test('Legendary Mega raids use the build-specific capture stage and rewards', ()
 test('official suggestions retain engine order and form IDs without forecasting live bosses', () => {
   const { official } = mega.mechanics;
   // The previously published legacy snapshots predate the official suggestions field.
-  if (!current && !official && mega.legendRaids.every(r => !('officialTips' in r))) return;
-  assert.deepEqual([official.version, official.build, official.perBoss], [version, build, current ? 12 : 7]);
+  if (!modern && !official && mega.legendRaids.every(r => !('officialTips' in r))) return;
+  assert.deepEqual([official.version, official.build, official.perBoss], [version, build, modern ? 12 : 7]);
   assert.ok(!mega.mechanics.firstRaidDate);
   for (const { foeId, officialTips, previewDate, rotationOrder } of mega.legendRaids) {
     assert.equal(previewDate, undefined);
@@ -140,15 +141,15 @@ test('spot, wild and Supreme Geode counters keep their build-specific units and 
     assert.equal(s.rollUnit, 'discoveryCheck');
     assert.equal(s.gap, 15);
     assert.deepEqual([s.rate, s.pity.after, s.pity.step, s.pity.guarantee],
-      current ? [0.01, 34, 0.005, 232] : [0.01, 30, 0.005, 228]);
-    assert.equal(s.pity.expectedChecks.toFixed(2), current ? '40.06' : '37.60');
-    if (current) assert.deepEqual([s.counterKey, s.resetOn, s.pity.firstBoost], [s.stoneKey, 'spawn', 35]);
+      modern ? [0.01, 34, 0.005, 232] : [0.01, 30, 0.005, 228]);
+    assert.equal(s.pity.expectedChecks.toFixed(2), modern ? '40.06' : '37.60');
+    if (modern) assert.deepEqual([s.counterKey, s.resetOn, s.pity.firstBoost], [s.stoneKey, 'spawn', 35]);
   }
   const wild = sources.filter(s => s.channel === 'wild');
   const geodes = sources.filter(s => s.channel === 'geode');
   assert.equal(wild.length, 16);
   assert.equal(geodes.length, 3);
-  if (!current) {
+  if (!modern) {
     for (const s of [...wild, ...geodes]) assert.ok(!s.pity);
     return;
   }
@@ -186,7 +187,7 @@ test('Pachinko tier rewards remain separate from Game Corner purchases in both l
 
 test('published learnsets preserve the engine level, move and original species for each affected form', () => {
   const entries = list.filter(p => p.learnset);
-  if (!current) {
+  if (!modern) {
     assert.equal(dexRules, undefined);
     assert.equal(entries.length, 0);
     return;
@@ -208,7 +209,7 @@ test('Vivillon offers and wanted patterns exclude both raid-only patterns', () =
     assert.match(dex.get(id).formNote, /满足交换条件.*想要的物种/);
     assert.match(dex.get(id).formNoteEn, /Once eligible.*Wanted species/);
     const { formNote, formNoteEn } = dex.get(id);
-    if (!current) {
+    if (!shinySystemOffers) {
       assert.doesNotMatch(formNote + formNoteEn, /愿望单|wish list|wish for base/i);
     } else if (id === 666) {
       assert.match(formNote, /#666 .*18 种常规花纹.*随机/);

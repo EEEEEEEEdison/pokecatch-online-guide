@@ -1,14 +1,16 @@
 ﻿<script setup lang="ts">
 import { computed } from 'vue';
 import { useLocale } from '../utils/i18n';
-import { evaluate, fixed, modes, preset, presets, rules } from '../utils/bossAura';
+import { evaluate, fixed, hasAura, modes, preset, presets, rules } from '../utils/bossAura';
 import { modeCopy, presetName } from '../utils/bossAuraText';
 import BossAuraCalculator from './BossAuraCalculator.vue';
 
 const { isEn, t, tf } = useLocale();
 const { rankStat, levelCap, exponent, maxRank, over } = rules;
-const scopeRows = computed(() => modes.map(mode => ({
-  mode, active: evaluate([], mode).active, ...modeCopy(mode, isEn.value),
+const scopeGroups = computed(() => [true, false].map(active => ({
+  active,
+  rows: modes.filter(mode => hasAura(mode) === active)
+    .map(mode => ({ mode, ...modeCopy(mode, isEn.value) })),
 })));
 
 const sample = { hp: 100000, damage: 1000 };
@@ -98,15 +100,18 @@ const questions = computed(() => [
     <div class="pc-table-wrap ba-scope">
       <table class="pc-table" aria-labelledby="scope">
         <thead><tr>
-          <th scope="col">{{ t('玩法', 'Battle') }}</th>
           <th scope="col">{{ t('首领光环', 'Aura') }}</th>
+          <th scope="col">{{ t('玩法', 'Battle') }}</th>
           <th scope="col">{{ t('规则', 'Rules') }}</th>
           <th scope="col">{{ t('培养建议', 'Training tip') }}</th>
         </tr></thead>
-        <tbody>
-          <tr v-for="row in scopeRows" :key="row.mode">
+        <tbody v-for="section in scopeGroups" :key="String(section.active)">
+          <tr v-for="(row, index) in section.rows" :key="row.mode">
+            <th v-if="index === 0" scope="rowgroup" :rowspan="section.rows.length"
+                class="ba-status" :class="{ 'ba-on': section.active }">
+              <span class="ba-label">{{ t('首领光环：', 'Aura: ') }}</span>{{ auraLabel(section.active) }}
+            </th>
             <th scope="row">{{ row.name }}</th>
-            <td class="ba-status" :class="{ 'ba-on': row.active }"><span class="ba-label">{{ t('首领光环：', 'Aura: ') }}</span>{{ auraLabel(row.active) }}</td>
             <td><span class="ba-label">{{ t('规则：', 'Rules: ') }}</span>{{ row.rule }}</td>
             <td><span class="ba-label">{{ t('建议：', 'Tip: ') }}</span>{{ row.tip }}</td>
           </tr>
@@ -203,7 +208,7 @@ const questions = computed(() => [
         </tbody>
       </table>
     </div>
-    <p>{{ t('原始盖欧卡在独立普通捕获和精英Ⅰ的基础血量倍率为 4.5，基础伤害系数为 0.71。这两项是首领自身配置，降低队员阶级不会改变这两个数值。', 'In both Normal Capture and Elite I, Primal Kyogre has a base HP multiplier of 4.5 and a base damage coefficient of 0.71. Lowering team ranks does not change either boss setting.') }}</p>
+    <p>{{ tf('原始盖欧卡在独立普通捕获和精英Ⅰ的基础血量倍率为 4.5，基础伤害系数为 0.71。降低队员阶级不会改变这两个数值。独立普通捕获每次判定的成功率为 {chance}。', 'In both Normal Capture and Elite I, Primal Kyogre has a base HP multiplier of 4.5 and a base damage coefficient of 0.71. Lowering team ranks does not change either value. Each Normal Capture attempt has a {chance} chance of success.', { chance: fixed(rules.normalCaptureChance * 100, 0) + '%' }) }}</p>
     <details class="ba-detail">
       <summary>{{ t('查看实际生效阶级和属性倍率公式', 'Show effective rank and stat formulas') }}</summary>
       <p>{{ tf('超过目标阶级时，实际生效阶级 = 目标阶级 + (自身阶级 − 目标阶级) × {over}。', 'Above the target tier, effective rank = target tier + (rank − target tier) × {over}.', { over }) }}</p>
@@ -248,7 +253,7 @@ const questions = computed(() => [
 .ba-examples > div { min-width: 0; padding-block: 10px; }
 .ba-examples > div + div { padding-left: 14px; border-left: 1px solid var(--keyline, var(--pc-border)); }
 .ba-examples > div:first-child { padding-right: 14px; }
-.ba-examples strong, .ba-on, .ba-advice dt { color: var(--accent, var(--vp-c-brand-1)); }
+.ba-examples strong, .ba-advice dt { color: var(--accent, var(--vp-c-brand-1)); }
 .ba-math > div, .ba-advice > div { display: grid; grid-template-columns: 26% 1fr; gap: 3px 16px; padding: 9px 0; }
 .ba-math > div + div, .ba-advice > div + div, .ba-detail { border-top: 1px solid var(--pc-border); }
 .ba-detail summary { padding: 10px 0; font-weight: 650; cursor: pointer; line-height: 1.6; }
@@ -258,11 +263,22 @@ const questions = computed(() => [
 .ba .pc-table :is(th, td) { white-space: normal; padding: 9px 10px; border: 0; border-bottom: 1px solid var(--pc-border); }
 .ba .pc-table tbody th { background: transparent; color: var(--vp-c-text-1); font-size: inherit; }
 .ba .pc-table tbody tr:last-child > * { border-bottom: 0; }
-.ba-scope th:first-child { width: 24%; }
-.ba-scope th:nth-child(2) { width: 14%; }
-.ba-scope .ba-status { font-weight: 700; }
+.ba-scope thead th:first-child { width: 14%; text-align: center; }
+.ba-scope thead th:nth-child(2) { width: 24%; }
+.ba-scope .pc-table tbody .ba-status {
+  text-align: center;
+  font-weight: 700;
+  color: var(--pc-muted);
+  background: var(--vp-c-bg-soft);
+  border-bottom: 0;
+}
+.ba-scope .pc-table tbody .ba-on {
+  color: var(--accent, var(--vp-c-brand-1));
+  background: var(--tint, var(--vp-c-bg-soft));
+}
+.ba-scope tbody + tbody { border-top: 2px solid var(--pc-border); }
 .ba-label { display: none; }
-.ba-numbers .pc-table tr > :not(:first-child), .ba-scope .pc-table tr > :nth-child(2) { text-align: center; }
+.ba-numbers .pc-table tr > :not(:first-child) { text-align: center; }
 .ba-numbers .pc-table td { white-space: nowrap; }
 .ba-gain { display: inline-block; }
 .ba-ranks th:first-child { width: 11%; }
@@ -273,10 +289,11 @@ const questions = computed(() => [
   .ba-scope.pc-table-wrap { border: 0; background: none; box-shadow: none; }
   .ba-scope .pc-table, .ba-scope tbody { display: block !important; }
   .ba-scope thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ba-scope tbody + tbody { border-top: 0; margin-top: 16px; }
   .ba-scope tbody tr {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 5px 10px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
     padding: 10px 12px;
     border: 1px solid var(--pc-border);
     border-radius: var(--pc-r-md);
@@ -284,7 +301,12 @@ const questions = computed(() => [
   }
   .ba-scope tbody tr + tr { margin-top: 8px; }
   .ba-scope .pc-table tbody :is(th, td) { display: block; width: auto; border: 0; padding: 0; }
-  .ba-scope .pc-table tbody td:not(.ba-status) { grid-column: 1 / -1; }
+  .ba-scope .pc-table tbody .ba-status {
+    margin: -10px -12px 5px;
+    padding: 7px 12px;
+    border-radius: var(--pc-r-md) var(--pc-r-md) 0 0;
+    text-align: left;
+  }
   .ba-scope .ba-label { display: inline; font-weight: 500; }
 }
 @container aura (max-width: 560px) {

@@ -10,6 +10,10 @@ import { deoxysWeek, specialNotes, worldForms, raidOnly } from './reference-spec
 
 const read = name => readFileSync(new URL(`../docs/.vitepress/${name}`, import.meta.url), 'utf8');
 const { g, manifest } = await createEngine({ autoUpdate: false });
+const reference = verifyReferenceBuild(readFileSync(new URL('../../cache/app.js', import.meta.url)), {
+  ...manifest, version: g.CONFIG.VERSION
+});
+const hasFairyPlate = reference.build !== '293b5bb7e4';
 const original = JSON.parse(read('data/pokedex-full.json')).list;
 const grid = JSON.parse(read('data/pokedex-grid.json'));
 const list = enrichPokedex(structuredClone(original), { g });
@@ -99,7 +103,7 @@ test('化石、侦测镜和六个谜题不覆盖其他直接来源', () => {
 
 test('石板形态与配置双向对应，捕获本体与消耗石板分开说明', () => {
   const plates = Object.entries(g.CONFIG.UNDERGROUND.LOOT.PLATES);
-  assert.equal(plates.length, g.CONFIG.VERSION === '0.6.245' ? 16 : 17);
+  assert.equal(plates.length, hasFairyPlate ? 17 : 16);
   assert.deepEqual(new Set(g.FORMS.formsOf(493)), new Set([493, ...plates.map(([type]) => g.FORMS.plateForm(type))]));
   assert.match(legend(493).cond, /通关神奥联盟.*世界首领.*击破护盾.*捕获期.*本体/);
   assert.match(legend(493).condEn, /Sinnoh League.*World Boss.*breaks the shield.*base Arceus.*capture phase/);
@@ -147,15 +151,11 @@ test('世界首领未开放或阿尔宙斯尚未登场且无记录时不掉石�
 
 test('妖精石板、阿尔宙斯形态和制裁光砾对应同一属性', () => {
   const plate = g.CONFIG.UNDERGROUND.LOOT.PLATES.fairy;
-  if (g.CONFIG.VERSION === '0.6.245') {
+  if (!hasFairyPlate) {
     assert.equal(plate, undefined);
     assert.ok(!dex.has(49317));
     return;
   }
-  const ref = verifyReferenceBuild(readFileSync(new URL('../../cache/app.js', import.meta.url)), {
-    version: g.CONFIG.VERSION, build: manifest.build
-  });
-  assert.equal(ref.version, ref.build === '289ea66b06' ? '0.6.26' : '0.6.247');
   assert.equal(plate, 'Plaque Pixie');
   assert.equal(g.FORMS.plateForm('fairy'), 49317);
   assert.equal(g.FORMS.plateOf(49317), 'fairy');

@@ -103,7 +103,7 @@ test('Spot pity uses the next eligible check and resets on spawn, not pickup', o
   t.mock.method(g.Game, 'fixedRoll', (_, index, lane) => lane ? .9 : roll);
   for (const spot of g.Mega.SPOTS) {
     const key = spot.gem;
-    for (const [check, rate] of g.CONFIG.VERSION === '0.6.26' ?
+    for (const [check, rate] of typeof g.Mega.spotChance === 'function' ?
       [[30,.01], [34,.01], [35,.015], [36,.02], [230,.99], [231,.995], [232,1]] :
       [[30,.01], [31,.015], [32,.02], [226,.99], [227,.995], [228,1]]) {
       for (const hit of rate === 1 ? [true] : [false, true]) withProgress(g, true, save => {
@@ -133,7 +133,7 @@ test('Old spot checks migrate once, accounting for both colors and stones in use
   const g = await loadGame();
   const spot = g.Mega.SPOTS[0], key = spot.gem;
   t.mock.method(g.Game, 'fixedRoll', () => .012);
-  const threshold = g.CONFIG.VERSION === '0.6.26' ? 34 : 30;
+  const threshold = typeof g.Mega.spotChance === 'function' ? 34 : 30;
   for (const [old, dry, owned, hit, next] of [
     [threshold - 1, null, null, false, threshold],
     [threshold, null, null, true, 0], [threshold, 0, null, false, 1], [threshold, 7, 'g', false, 8],
@@ -264,7 +264,9 @@ test('Legendary raids: defeat, failed throw, successful retry and Elite progress
   const { createEngine, prepareZoneTrial } = await import(engine.href);
   const { g, setSeed } = await createEngine({ autoUpdate: false });
   const { Game, Adventure, LegendZones, MegaRaid } = g;
-  const separate = ['0.6.247', '0.6.26'].includes(g.CONFIG.VERSION);
+  const separate = typeof MegaRaid.capDone === 'function';
+  assert.equal(g.CONFIG.ELITE.CHROMA.CATCH, .01);
+  assert.equal(g.CONFIG.MEGA_RAID.REWARDS[1], separate ? 'gem' : 'capture');
   Game.load();
   assert.equal(g.MegaRaid.BOSSES.length, 8);
   assert.equal(new Set(MegaRaid.BOSSES).size, 8);
@@ -300,8 +302,9 @@ test('Legendary raids: defeat, failed throw, successful retry and Elite progress
           assert.equal(battle.enemies[0].elite, battle.elite);
           if (battle.elite === 1) {
             const stats = raidStats(battle);
-            captureStats ??= stats;
-            assert.deepEqual(stats, captureStats);
+            assert.ok(Object.values(stats).every(Number.isFinite));
+            if (save.adv.zone.mcap) captureStats ??= stats;
+            assert.deepEqual(stats, captureStats, 'stage 7 and Elite I must use identical battle parameters');
           }
         }
         if (win) battle.enemies[0].hp = 0;
@@ -371,7 +374,7 @@ test('Legendary raids: defeat, failed throw, successful retry and Elite progress
 
 test('Chapter drops reset just the matching counter and leave other bosses alone', offline, async t => {
   const g = await loadGame();
-  const shinyDry = g.CONFIG.VERSION === '0.6.26' ? 9 : 5;
+  const shinyDry = typeof g.Mega.spotChance === 'function' ? 9 : 5;
   let roll = .04;
   t.mock.method(g.Game, 'fixedRoll', () => roll);
   const [a, b] = g.MegaChapters.RAIDS.filter(r => r.when);
@@ -419,7 +422,7 @@ test('Weather raid wins only change the missing color; using a stone still count
 
 test('Wild X/Y share a tag; a successful roll picks an incomplete stone and fills its missing color', offline, async t => {
   const g = await loadGame();
-  const current = g.CONFIG.VERSION === '0.6.26';
+  const current = typeof g.Mega.spotChance === 'function';
   const tag = 'charizardite', x = `${tag}-x`, y = `${tag}-y`;
   const defeat = (id = 4, phase = 'night') => g.Mega.drop(id, 'Route 3', 'kanto', new Set([phase]));
   let roll = .012;
@@ -461,7 +464,7 @@ test('Wild X/Y share a tag; a successful roll picks an incomplete stone and fill
 
 test('Supreme geodes share one counter across three stones and ignore lower tiers', offline, async t => {
   const g = await loadGame();
-  const current = g.CONFIG.VERSION === '0.6.26';
+  const current = typeof g.Mega.spotChance === 'function';
   const [a,b,c] = g.CONFIG.UNDERGROUND.MEGA_STONES.KEYS;
   const open = (tier = 4) => g.Underground.openGeode(tier, true).stone;
   let rate = .11;

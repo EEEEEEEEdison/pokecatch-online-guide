@@ -1,27 +1,27 @@
-import { verifyReferenceBuild } from './reference-build.mjs';
+import { referenceFeatures, verifyReferenceBuild } from './reference-build.mjs';
 
 // 天降周期和槽宽必须属于同一份主包，不能按版本号大小推断。
-const layouts = new Map([
-  ['293b5bb7e4', [100, [30, 66, 80, 66, 30]]],
-  ['c3fc96bd86', [100, [30, 66, 80, 66, 30]]],
-  ['289ea66b06', [50, [24, 80, 64, 80, 24]]]
+const widthsByPeriod = new Map([
+  [100, [30, 66, 80, 66, 30]],
+  [50, [24, 80, 64, 80, 24]]
 ]);
 
 // 保留 Mega 模块的单参数入口；生成时传入 g，交叉核对引擎实际使用的配置。
 export function extractCoinPusher(src, g) {
   if (g && (!g.CONFIG?.VERSION || !g.BUILD)) throw new Error('Missing Coin Pusher engine version or build');
-  const { build } = verifyReferenceBuild(src, { version: g?.CONFIG?.VERSION, build: g?.BUILD });
-  const layout = layouts.get(build);
+  const reference = verifyReferenceBuild(src, { version: g?.CONFIG?.VERSION, build: g?.BUILD });
+  const { pusherSkyEvery } = referenceFeatures(reference);
+  const widths = widthsByPeriod.get(pusherSkyEvery);
   const defs = [...src.matchAll(/COIN:(\d+),HOLE:\[[^\]]+\],BINS:\[([^\]]+)\],POSTS:[^;]{1,600}?SKY:\{every:(\d+),slots:\[[^;]{1,120}?megaSlot:(\d+)/g)];
   const branches = [...src.matchAll(/([\w$]+)\.mc=\(\1\.mc\|\|0\)\+1,\1\.mc>=([\w$]+)&&\(\1\.mc=0,[^;]{1,100}kind:"mega",slot:[\w$]+\.DEF\.SKY\.megaSlot/g)];
-  if (!layout || defs.length !== 1 || branches.length !== 1) throw new Error('Unknown or ambiguous Coin Pusher rules');
+  if (!widths || defs.length !== 1 || branches.length !== 1) throw new Error('Unknown or ambiguous Coin Pusher rules');
   const [, costText, binText, everyText, slotText] = defs[0];
   const [cost, skyEvery, slot] = [costText, everyText, slotText].map(Number);
   const bins = JSON.parse(`[${binText.replace(/\b(k|w):/g, '"$1":')}]`);
   const binWidths = bins.map(b => b.w);
-  if (cost !== 10 || slot !== 2 || skyEvery !== layout[0] || binWidths.join() !== layout[1].join() ||
+  if (cost !== 10 || slot !== 2 || skyEvery !== pusherSkyEvery || binWidths.join() !== widths.join() ||
       bins.map(b => b.k).join() !== 'lost,coin,lost,coin,lost') {
-    throw new Error(`Unexpected Coin Pusher layout for ${build}`);
+    throw new Error(`Unexpected Coin Pusher layout for ${reference.build}`);
   }
   const def = g?.CoinPusher?.DEF;
   if (g && (def?.COIN !== cost || def.SKY?.every !== skyEvery || def.SKY.megaSlot !== slot ||

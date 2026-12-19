@@ -168,6 +168,15 @@ function extractChapterIntroCutscenes(appSrc) {
   return set;
 }
 
+// Probe a boss outside its current raid. Before the fix its frame stayed hidden
+// even with an Elite III clear, unless it had already been claimed that day.
+function canClaimRaidFrameLater({ Game, MegaRaid, LegendZones, EliteFrames }) {
+  const id = MegaRaid.BOSSES.find(boss => !LegendZones.eliteShown(LegendZones.get(boss)));
+  const lock = EliteFrames.locks[`el-${id}-3`];
+  if (!lock || lock.elite !== id || lock.tier !== 3) throw new Error('Mega guide: missing Elite III frame');
+  return Game.sandbox({ ...Game.S, elite: { [id]: { t: 3 } } }, () => !lock.hidden());
+}
+
 export async function buildMegaGuide({ write = true, pokemon, types } = {}) {
   const appSrc = readMegaApp();
   const eng = await createEngine({ autoUpdate: false });
@@ -734,6 +743,7 @@ export async function buildMegaGuide({ write = true, pokemon, types } = {}) {
   });
 
   // --- 4. Collection rewards ---
+  const claimFrameLater = canClaimRaidFrameLater(g);
   const collection = {
     frames: [
       {
@@ -760,8 +770,12 @@ export async function buildMegaGuide({ write = true, pokemon, types } = {}) {
         nameEn: 'Tuesday Legendary Mega Raid Frames (8)',
         kindZh: '动态特效相框',
         kindEn: 'Animated Frame',
-        condZh: '每只传说超级团体战首领首通精英 III 阶解锁对应动态相框',
-        condEn: 'Clear Elite III for each of the 8 Legendary Mega Raid bosses to unlock its animated frame'
+        condZh: claimFrameLater
+          ? '首次通关某位首领的精英 III 即可获得对应动态相框，无需在团体战当天打开相框页。'
+          : '每只传说超级团体战首领首通精英 III 阶解锁对应动态相框',
+        condEn: claimFrameLater
+          ? 'Clear Elite III for a boss to earn its animated frame. You don’t need to open the Frames page on raid day.'
+          : 'Clear Elite III for each of the 8 Legendary Mega Raid bosses to unlock its animated frame'
       }
     ],
     looks: [
@@ -1194,6 +1208,7 @@ export async function buildMegaGuide({ write = true, pokemon, types } = {}) {
       spotGap: g.Mega.SPOT_GAP,
       spotRate: g.Mega.SPOT_RATE,
       spotPity, wildPity, geodePity, official,
+      sharedCandyFamily: forms.every(({ id, baseId }) => g.Game.candyFamily(id) === g.Game.candyFamily(baseId)),
       migrationZh: `旧档保留已有计数。若首领没有分色记录，普通石沿用该首领的历史总胜场，异色石取总胜场的 ${fmtPct(g.CONFIG.MEGA_CHAPTER.SHINY)}，向下取整。若定点石没有未出现次数，两色都没拿到才沿用该石的历史判定次数，缺记录按 0 次算。已有任一色（含使用中）则从 0 开始。待拾取的石头保留原色。`,
       migrationEn: `Old saves keep existing counters. If a boss has no color counters, normal starts at all past wins against that boss and shiny at ${fmtPct(g.CONFIG.MEGA_CHAPTER.SHINY)} of those wins, rounded down. A missing spot counter starts at the stone's past check count (or zero if absent) only if neither color is owned. Owning either color, including one in use, starts it at zero. Pending pickups keep their color.`,
       normalCapture,

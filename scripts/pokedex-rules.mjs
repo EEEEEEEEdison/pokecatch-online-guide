@@ -1,12 +1,14 @@
+import { referenceFeatures } from './reference-build.mjs';
+
 // Call with the result of verifyReferenceBuild, never a version from the page.
 const families = [421, 521, 666, 668, 669, 670, 671];
 
 export function buildDexRules(g, reference, raw) {
   const { version, build } = reference;
-  const target = version === '0.6.26' && build === '289ea66b06';
-  const legacy = (version === '0.6.247' && build === 'c3fc96bd86') ||
-    (version === '0.6.245' && build === '293b5bb7e4');
-  if (version !== g.CONFIG.VERSION || (!target && !legacy)) {
+  // Validate the version, build and digest together, including both 0.6.26 clients.
+  referenceFeatures(reference);
+  const target = version === '0.6.26' || version === '0.6.27';
+  if (version !== g.CONFIG.VERSION || (!target && version !== '0.6.247' && version !== '0.6.245')) {
     throw new Error(`Unsupported Pokédex engine ${version}/${build}`);
   }
   const byId = new Map(raw.map(p => [p.id, p]));

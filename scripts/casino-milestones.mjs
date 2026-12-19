@@ -18,9 +18,9 @@ export function buildCasinoMilestones(g, appSrc, goldPerCoin) {
   const leagueGate = appSrc.slice(appSrc.lastIndexOf('.regionDone(', start), start);
   const league = leagueGate.match(/^\.regionDone\("(\w+)"\)/)?.[1];
   const reach = appSrc.slice(appSrc.indexOf('.STORY.firstChapterOf(', gate), appSrc.indexOf('.regionDone(', gate));
-  // 0.6.26 的压缩标识符可以包含 $。只匹配指向同一个章节判断函数的调用。
-  const chapterFn = appSrc.slice(gate, appSrc.indexOf('.STORY.firstChapterOf(', gate))
-    .match(/,([\w$]+)=[\w$]+=>\{const [\w$]+=[\w$]+$/)?.[1];
+  // 同一存档的三个标记按 5、4、3 档判断。压缩标识符可以包含 $。
+  const gates = appSrc.slice(start + literal.length, appSrc.indexOf('.STORY.firstChapterOf(', gate));
+  const chapterFn = gates.match(/^,[\w$]+=([\w$]+)=>\1\.kFrom!=null\?5:\1\.mFrom!=null\?4:\1\.zFrom!=null\?3:2,([\w$]+)=[\w$]+=>\{const [\w$]+=[\w$]+$/)?.[2];
   const regions = Array.from(reach.matchAll(/=\(\)=>([\w$]+)\("(\w+)"\)/g))
     .filter(([, fn]) => fn === chapterFn).map(([, , region]) => region);
   if (tiers.length !== 5 || league !== 'kanto' || regions.join(',') !== 'sinnoh,unova,kalos') {

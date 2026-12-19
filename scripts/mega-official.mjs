@@ -3,7 +3,9 @@ import { verifyReferenceBuild } from './reference-build.mjs';
 const tipsPerBuild = new Map([
   ['293b5bb7e4', 7],
   ['c3fc96bd86', 7],
-  ['289ea66b06', 12]
+  ['289ea66b06', 12],
+  ['b1a1792659', 12],
+  ['725f2cd2bb', 12]
 ]);
 const label = 'Pokémon conseillés';
 const description = 'Ceux qui reviennent le plus dans les équipes qui battent ce légendaire en Élite.';
@@ -52,6 +54,7 @@ export function extractMegaOfficial(g, { appSrc, manifest } = {}) {
   check(manifest?.build, 'missing engine manifest build');
   const { version, build } = verifyReferenceBuild(appSrc, manifest);
   check(g?.CONFIG?.VERSION === version, 'engine version mismatch');
+  check(g.BUILD === build, 'engine build mismatch');
   const perBoss = tipsPerBuild.get(build);
   check(perBoss, `unsupported build ${build}`);
   const zones = readZones(appSrc.toString('utf8'));

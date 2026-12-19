@@ -17,10 +17,13 @@ const offline = { skip: !root && (!existsSync(engine) || !existsSync(bundle)) };
 // Snapshots of JSON.stringify(idsByBoss) from independent offline engine runs.
 // Numeric object keys canonicalize the bosses, but list positions are significant.
 const legacyHash = '8bb9947ccb4609725eff53ed8dd110abcf4128a2bdbe723d5be2e2d344114b55';
+const expandedHash = '1004ae079dcc3c6a22f56eb664b39a5d6340db12aaee4b958e53d9f430fc7820';
 const expected = {
   '293b5bb7e4': ['0.6.245', 7, legacyHash],
   c3fc96bd86: ['0.6.247', 7, legacyHash],
-  '289ea66b06': ['0.6.26', 12, '1004ae079dcc3c6a22f56eb664b39a5d6340db12aaee4b958e53d9f430fc7820']
+  '289ea66b06': ['0.6.26', 12, expandedHash],
+  b1a1792659: ['0.6.26', 12, expandedHash],
+  '725f2cd2bb': ['0.6.27', 12, expandedHash]
 };
 
 let fixture;
@@ -76,6 +79,7 @@ test('all eight ordered lists match the engine and the build snapshot', offline,
 test('reject stale engine, manifest and modified bundle', offline, async () => {
   const { g, options } = await load();
   assert.throws(() => extractMegaOfficial({ CONFIG: { VERSION: '0.0' } }, options), /engine version mismatch/);
+  assert.throws(() => extractMegaOfficial({ CONFIG: g.CONFIG, BUILD: 'stale' }, options), /engine build mismatch/);
   assert.throws(() => extractMegaOfficial(g, { ...options, manifest: { build: 'stale' } }), /build mismatch/);
   assert.throws(() => extractMegaOfficial(g, { ...options, appSrc: options.appSrc + ' ' }), /Unknown reference build/);
 });
@@ -84,7 +88,7 @@ test('reject duplicate bosses, changed zones and filtered or reordered engine ti
   const { g, options } = await load();
   const bosses = [...g.MegaRaid.BOSSES];
   const [first, second] = bosses;
-  const view = { CONFIG: g.CONFIG, Game: g.Game, LegendZones: g.LegendZones, MegaRaid: g.MegaRaid,
+  const view = { BUILD: g.BUILD, CONFIG: g.CONFIG, Game: g.Game, LegendZones: g.LegendZones, MegaRaid: g.MegaRaid,
     FORMS: g.FORMS, I18N: g.I18N, I18N_DATA: g.I18N_DATA };
   const raid = changes => extractMegaOfficial({ ...view, MegaRaid: { ...g.MegaRaid, ...changes } }, options);
   assert.throws(() => raid({ BOSSES: [second, ...bosses.slice(1)] }), /duplicate bosses/);

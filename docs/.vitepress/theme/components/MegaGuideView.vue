@@ -226,8 +226,11 @@ function cumulativePct(value: number, attempt: number, guarantee: number) {
   return attempt < guarantee && value > 0.9999 ? '>99.99%' : pct(value);
 }
 
-const isBuild26 = megaGuide.gameVersion === '0.6.26' && megaGuide.build === '289ea66b06';
-const isBuild247 = megaGuide.gameVersion === '0.6.247' && megaGuide.build === 'c3fc96bd86';
+type NormalCapture = { ballsPerWin: number; rate: number } & (
+  { tier: number; retryTier: number } | { stage: 7; battleTier: number; unlocksTier: number }
+);
+const normalCapture = megaGuide.mechanics.normalCapture as NormalCapture;
+const separateCapture = normalCapture && 'stage' in normalCapture && normalCapture.stage === 7;
 type DropCurve = {
   base: number; firstBoost: number; after: number; step: number; guarantee: number;
   expectedDefeats?: number; expectedOpens?: number;
@@ -236,13 +239,15 @@ type DropCurve = {
 type Tip = { id: number; nameZh: string; nameEn: string };
 const mechanics = megaGuide.mechanics as typeof megaGuide.mechanics & {
   wildPity?: Record<string, DropCurve> | null; geodePity?: DropCurve | null;
+  sharedCandyFamily?: boolean;
   official?: { perBoss: number; version: string; build: string };
 };
 const official = mechanics.official?.version === megaGuide.gameVersion && mechanics.official.build === megaGuide.build
   ? mechanics.official : null;
 const bosses: (typeof megaGuide.legendRaids[number] & { officialTips?: Tip[] })[] = megaGuide.legendRaids;
-const wildCurves = isBuild26 ? Object.values(mechanics.wildPity ?? {}).sort((a, b) => b.base - a.base) : [];
-const geodeCurve = isBuild26 ? mechanics.geodePity : null;
+const sharedCandyFamily = mechanics.sharedCandyFamily ?? separateCapture;
+const wildCurves = Object.values(mechanics.wildPity ?? {}).sort((a, b) => b.base - a.base);
+const geodeCurve = mechanics.geodePity ?? null;
 const drops = [...wildCurves, ...(geodeCurve ? [geodeCurve] : [])];
 function dropLabel(curve: DropCurve) {
   return curve === geodeCurve ? t('至尊晶洞 · 开启', 'Supreme Geode · openings')
@@ -437,10 +442,10 @@ const MODE_RULES: ModeRule[] = [
     tone: 'warn',
     optZh: '—',
     optEn: '—',
-    noteZh: isBuild247 || isBuild26
+    noteZh: sharedCandyFamily
       ? '每 5 分钟产糖，异色产量为普通的 10 倍。超级形态按本体归入家族。只有与寄存宝可梦同侧、同家族且未满级的成员平分糖果份额，各自按每颗糖果的经验值换算。'
       : '全部 50 只不可产蛋；每 5 分钟产糖并练级，糖果家族与基础种分离。',
-    noteEn: isBuild247 || isBuild26
+    noteEn: sharedCandyFamily
       ? 'Deposits produce candy every 5 minutes, 10× as much for Shinies. Megas share their base form’s family. Only family members below their level cap on the same side as the deposited Pokémon split the candy equally. XP per candy varies by Pokémon.'
       : 'None of the 50 forms lay eggs; generates candy & XP every 5 min (separate candy family from base).'
   },
@@ -605,11 +610,6 @@ const filteredChapterRaids = computed(() => {
   return chapterRules.filter((r) => r.weather === chapterWeatherFilter.value);
 });
 
-type NormalCapture = { ballsPerWin: number; rate: number } & (
-  { tier: number; retryTier: number } | { stage: 7; battleTier: number; unlocksTier: number }
-);
-const normalCapture = megaGuide.mechanics.normalCapture as NormalCapture;
-const separateCapture = normalCapture && 'stage' in normalCapture && normalCapture.stage === 7;
 const tierNames = ['I', 'II', 'III', 'IV', 'V'];
 const captureSummary = computed(() => {
   if (!normalCapture) return t('击败精英 I 后投球捕获普通形态。未捕获须重新击败精英 I。', 'Beat Elite I for a chance to catch the normal form. If the catch fails, beat Elite I again.');
@@ -817,6 +817,7 @@ function fmtDiff(v: number): string {
           <button class="jump" type="button" @click="goTo('gems', 'sec-rank-table')">{{ t('查升阶消耗', 'Rank costs') }}</button>
           <a class="jump" :href="withBase(localePath('/guide/legendary-challenges?mode=mega-raid'))">{{ t('查看传说团体战配队', 'Legendary raid teams') }}</a>
           <a class="jump" :href="withBase(localePath('/reference/boss-aura#scope'))">{{ t('查看首领光环适用范围', 'When Boss Aura applies') }}</a>
+          <a v-if="megaGuide.gameVersion === '0.6.27'" class="jump" :href="withBase(localePath('/reference/secrets#day-care-prices'))">{{ t('培育屋栏位价格', 'Day Care slot prices') }}</a>
         </div>
       </section>
 
@@ -973,7 +974,7 @@ function fmtDiff(v: number): string {
               {{ separateCapture
             ? t('章节天气团体战按首领和颜色分别计数，定点拾取按石种计数。周二传说团体战先捕获普通形态，再挑战精英 I。', 'Weather raids count wins by boss and color. Team spots count checks per stone. In Tuesday raids, catch the normal form before challenging Elite I.')
             : t('章节天气团体战按首领和颜色分别累计胜场，定点拾取按石种累计有效判定。周二团体战须捕获普通形态才能进入精英 II。', 'Weather raids track wins by boss and color. Team spots track eligible checks per stone. Catch the normal form in a Tuesday raid to unlock Elite II.') }}
-              <span v-if="isBuild26">{{ t('野生掉落和至尊晶洞也有保底。', 'Wild drops and Supreme Geodes now have guarantees too.') }}</span>
+              <span v-if="wildCurves.length && geodeCurve">{{ t('野生掉落和至尊晶洞也有保底。', 'Wild drops and Supreme Geodes now have guarantees too.') }}</span>
             </li>
             <li>
               <span class="pc-badge pc-badge-neutral">v0.6.21</span>
@@ -1223,7 +1224,7 @@ function fmtDiff(v: number): string {
         <ul class="mega-list" style="margin-top: 10px;">
           <li>
             <strong>{{ t('树果生效边界：', 'Berry scope: ') }}</strong>
-            <template v-if="isBuild26">{{ t('表中按每 100 轮的有效击败数，除以含保底的平均出石所需击败数，估算长期平均产量。', 'For each 100 loops, divide the expected eligible defeats by the average defeats per drop, including pity. This estimates long-run yields.') }}</template>
+            <template v-if="wildCurves.length">{{ t('表中按每 100 轮的有效击败数，除以含保底的平均出石所需击败数，估算长期平均产量。', 'For each 100 loops, divide the expected eligible defeats by the average defeats per drop, including pity. This estimates long-run yields.') }}</template>
             <template v-else>{{ t('表中按基础掉率估算每 100 轮的平均产量。', 'Yields per 100 loops use the base drop rates.') }}</template>
             {{ t('假设候选石都还缺至少一种颜色。喷火龙 X 和 Y 平分一次判定。树果只改变遇敌权重，不提高掉石率或异色石概率。群战只在最后一次击败时判定。', 'These estimates assume every candidate still lacks at least one color. X and Y split one shared roll. Berries change encounters, not stone rates or color odds. Hordes roll only on the final defeat.') }}
           </li>
@@ -1657,7 +1658,7 @@ function fmtDiff(v: number): string {
           <p class="pc-meta" style="margin: 8px 0 0;">
             {{ t('至尊宝石来自地下 150 层起的至尊晶洞和周二传说超级团体战，不能用传说宝石合成。普通和罕见宝石仍能按 3 合 1 升到下一档，最高合成稀有宝石。', 'Supreme Gems come from Supreme Geodes starting at floor 150 and Tuesday Legendary Mega Raids. Legendary Gems cannot fuse into Supreme Gems. Common and Uncommon Gems still fuse three to one, up to Rare.') }}
           </p>
-          <details v-if="isBuild247 || isBuild26" class="pc-details">
+          <details v-if="separateCapture" class="pc-details">
             <summary>{{ t('原始盖欧卡：旧存档的宝石数量为什么会变？', 'Primal Kyogre: Why did the gem count change in older saves?') }}</summary>
             <ul class="mega-list">
               <li>{{ t('误发追回：旧版最多发放 15 枚水属性至尊宝石，按资格应得 0 或 1 枚。读档时只追回多发部分，不超过当前持有量，并将追回数计回消耗记录。', 'Excess gems: Older saves could get up to 15 Water Supreme Gems instead of 0 or 1. Loading a save reclaims only the excess, up to the current balance, and adds that amount back to the gems spent.') }}</li>
