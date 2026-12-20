@@ -74,7 +74,7 @@ const chapterRaids=g.MegaChapters.RAIDS.map(r=>({
 })).sort((a,b)=>a.chapter-b.chapter);
 // Sample actual generated nodes with all preceding badges. Only the encounter
 // sequence and opponent numbers leave the offline engine.
-const chapters=[];
+const chapters=[],chapterRoutes={};
 for(const [i,ch] of story.CHAPTERS.entries()){
   const id=i+1,name=zh[ch.name]||ch.name, routes=[];
   const env={time:'2026-12-20T12:00:00+08:00',weather:'clear',daytime:'day',allowXp:false,maxSteps:1};
@@ -109,7 +109,10 @@ for(const [i,ch] of story.CHAPTERS.entries()){
     gym.team=last[3].map(([id,level])=>[id,level]);
   }
   const region=g.STORY.regionOf(i)?.key;
-  chapters.push({id,name,region,english:en.terms[name]||'Chapter '+id,routes});
+  // The picker only displays the final opponents. Full routes belong to the worker.
+  const team=routes[0].at(-1)[3].map(([id,level])=>[id,level]);
+  chapters.push({id,name,region,english:en.terms[name]||'Chapter '+id,team});
+  chapterRoutes[id]=routes;
 }
 const {TOWER:t,CANDY_RUN:ca,UNDERGROUND:u,BLOC_BOSS:b,WORLDBOSS:w,RAID:r}=c;
 const types=g.Tower.TYPES;
@@ -142,7 +145,7 @@ const modes={shinyTargets,chapterRaids,regions,extraZones,events,leagues,chapter
 };
 write('win-targets', { version:c.VERSION, build:meta.build, zones, gyms, ...modes });
 write('win-rules', {
-  ...identity,stats,moves,immunity,levelGap:c.LEVEL_GAP,enemyDamage:c.ENEMY_DAMAGE,shinyFoe:c.SHINY_STAT_BONUS,
+  ...identity,stats,moves,immunity,chapterRoutes,levelGap:c.LEVEL_GAP,enemyDamage:c.ENEMY_DAMAGE,shinyFoe:c.SHINY_STAT_BONUS,
   gymScale:c.GYM_HP_MULT,gymExp:c.GYM_TEAM_EXP,double:c.DOUBLE_CHANCE,triple:c.TRIPLE,hitOdds:c.MULTI_HIT_ODDS,
   statusFx:c.STATUS_FX,bossStatus:c.BOSS_STATUS,resist:c.STATUS_RESIST,eliteResist:c.ELITE.RESIST,
   thaw:c.THAW_CHANCE,fullPara:c.FULL_PARA_CHANCE,confusion:c.CONFUSION_SELF_HIT,

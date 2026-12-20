@@ -66,8 +66,7 @@ const label=computed(()=>modeName.value+' · '+bossName(match.value)
   +(isFloor.value?' · '+fromFloor.value+'–'+toFloor.value+t(' 层',' F'):''));
 const opponents=computed(()=>{
   const row=match.value;
-  if(mode.value==='gym')return row.team;
-  if(mode.value==='chapter')return row.routes[0].at(-1)[3];
+  if(mode.value==='gym'||mode.value==='chapter')return row.team;
   if(mode.value==='league')return row.chapters.map(ch=>[targets.gyms.find(g=>g.id===ch).team.at(-1)[0],100]);
   if(mode.value==='duel'||isFloor.value)return [];
   if(mode.value==='bloc')return [[row.id,targets.bloc.steps[targetStep.value][0]]];

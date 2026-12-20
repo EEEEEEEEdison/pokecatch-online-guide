@@ -36,10 +36,13 @@ test('All routes end with the scaled gym where applicable, including Misty and t
   assert.equal(targets.gyms.length,97);
   assert.equal(targets.chapters.length,102);
   for(const chapter of targets.chapters){
-    assert.equal(chapter.routes.length,12);
+    const routes=db.chapterRoutes[chapter.id];
+    assert.equal(routes.length,12);
+    assert.equal('routes' in chapter,false);
     const gym=targets.gyms.find(g=>g.id===chapter.id);
-    for(const route of chapter.routes){
+    for(const route of routes){
       assert.ok(route.length>0);
+      assert.deepEqual(route.at(-1)[3].map(([id,lv])=>[id,lv]),chapter.team);
       if(!gym)continue;
       const [kind,,,foes]=route.at(-1);
       assert.equal(kind,'gym');

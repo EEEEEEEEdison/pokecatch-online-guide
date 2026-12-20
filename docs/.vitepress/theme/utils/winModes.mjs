@@ -80,8 +80,9 @@ export function battlePlan(q,variant=0){
       team:g.team.map(([id,level],i)=>({id,level:tier?100:level,rank:tier,hp:tier?undefined:ref.hp[g.id][i]}))
     });
   }else if(mode==='chapter'){
-    plan.variants=row.routes.length;
-    for(const [kind,heal,power,opponents] of row.routes[variant]){
+    const routes=rules.chapterRoutes[target];
+    plan.variants=routes.length;
+    for(const [kind,heal,power,opponents] of routes[variant]){
       plan.groups.push({kind,heal,power,region:row.region,slots:kind==='gym'&&data.gyms.find(g=>g.id===target)?.double?2:undefined,team:opponents.map(([id,level,hp,shiny])=>({id,level,hp,shiny:!!shiny}))});
     }
   }else if(climbing.includes(mode)){
