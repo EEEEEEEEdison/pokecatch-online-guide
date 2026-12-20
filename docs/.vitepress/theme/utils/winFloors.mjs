@@ -1,6 +1,13 @@
 import data from '../../data/win-targets.json' with {type:'json'};
 import dex from '../../data/pokemon-index.json' with {type:'json'};
 
+export function floorDates(now){
+  return {
+    tower:now.toISOString().slice(0,10),
+    candy:new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris'}).format(now)
+  };
+}
+
 export function randomStream(seed) {
   let s = (seed||1) >>> 0;
   return () => {

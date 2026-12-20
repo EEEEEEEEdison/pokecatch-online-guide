@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
-import { towerFloor } from '../utils/winFloors.mjs';
+import { floorDates, towerFloor } from '../utils/winFloors.mjs';
 import targets from '../../data/win-targets.json';
 import reference from '../../data/win-reference.json';
 import index from '../../data/pokemon-index.json';
@@ -20,8 +20,12 @@ const member=defaultMember,all=Object.values(index),team=ref([248,94,212,47,442,
 const enemies=ref([member(150)]),enemyQuery=ref('');
 const modeName=computed(()=>groups.value.flatMap(g=>g[1]).find(x=>x[0]===mode.value)[1]);
 const isFloor=computed(()=>climbing.includes(mode.value));
-const date=ref(''),masterBall=ref(false),firstClear=ref(false);
-onMounted(()=>{ date.value=new Date().toISOString().slice(0,10); });
+const dates=ref({tower:'',candy:''}),masterBall=ref(false),firstClear=ref(false);
+const date=computed({
+  get:()=>dates.value[mode.value],
+  set:value=>{dates.value[mode.value]=value;}
+});
+onMounted(()=>{ dates.value=floorDates(new Date()); });
 const dated=computed(()=>mode.value==='tower'||mode.value==='candy');
 const timed=computed(()=>mode.value==='bloc'||mode.value==='worldboss');
 const startTypes=computed(()=>mode.value==='tower'&&date.value&&Number.isInteger(fromFloor.value)&&fromFloor.value>0
@@ -83,8 +87,8 @@ const hint=computed(()=>({
   bloc:t('模拟工作日口味的完整战斗，最多 150 秒。选择阶段只改变达标条件。','Simulates the full weekday battle for up to 150 seconds. The chosen stage only sets your goal.'),
   worldboss:t('按队伍攻击力计算 20–80 秒的个人输出。护盾战中异色固定加成 10%，不受图鉴、口味影响。','Personal damage over 20–80 seconds based on party power. The shield uses a fixed 10% shiny bonus and ignores dex and taste.'),
   worldCatch:t('按起始之间的阿尔宙斯计算光环和反击，胜后捕捉率 1%。','Uses the Hall of Origin encounter, including aura and counters. Catch chance on a win is 1%.'),
-  tower:t('按所选日期所在周生成每层对手。标题显示起始层的双属性主题。','Opponents follow the selected week. The title shows both types for your starting floor.'),
-  candy:t('按所选日期和属性生成对手。每五层领取奖励并回复全队。','Foes follow the selected date and type. Every fifth floor gives rewards and heals the party.'),
+  tower:t('按所选日期所在的 UTC 周生成每层对手。标题显示起始层的双属性主题。','Opponents follow the selected UTC week. The title shows both types for your starting floor.'),
+  candy:t('按巴黎日期和所选属性生成对手。每五层领取奖励并回复全队。','Foes follow the Paris date and selected type. Every fifth floor gives rewards and heals the party.'),
   underground:t('按六个地区均已通关估算，每场单独抽取对手和营地，守卫战前全队回复。','Each trial draws opponents and camps with all six regions cleared. The party heals before guards.'),
   duel:t('按单打训练赛计算，自动选择出战队员。传说对手可正常击败。','Single battle with automatic team selection. Legendary opponents can be knocked out.'),
 })[battleMode.value] || (isFloor.value?t('按主题抽取对手，逐层保留血量。一次最多模拟连续 50 层。','Sample enemies by theme. HP carries over for up to 50 floors.'):''));
@@ -295,7 +299,7 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
           <label>{{ t('随机种子','Random seed') }}<input v-model.number="seed" class="seed" type="number" min="0" max="2147483647" /></label>
         </div>
         <p v-if="mode!=='worldboss'">{{ t('每只异色宝可梦单独填写游戏显示的加成，范围 0% 至 20%，每档 2%。取消勾选后不计加成。','Enter each shiny Pokémon’s displayed bonus, from 0% to 20% in 2% steps. Unchecking Shiny disables it.') }}</p>
-        <p>{{ t('固定队伍、日期与种子可重现同一批结果。模拟使用自动换人，不含树果增益。抽样路线、特殊形态和异常状态仍可能与实际战斗有差异。','Reuse the team, date and seed to repeat a batch. Auto-switching is enabled, with no berry buffs. Sampled routes, special forms and status effects may differ in game.') }}</p>
+        <p>{{ t('固定队伍、日期与种子可重现同一批结果。95% 置信区间只反映抽样波动。模拟使用自动换人，不含树果增益。抽样路线、特殊形态和异常状态仍可能与实际战斗有差异。','Reuse the team, date and seed to repeat a batch. The 95% interval only reflects sampling variation. Auto-switching is enabled, with no berry buffs. Sampled routes, special forms and status effects may differ in game.') }}</p>
       </details>
       <div class="launch">
         <label>{{ t('模拟场次','Trials') }}<select v-model="runs"><option v-for="n in [100,1000,10000]" :key="n" :value="n">{{ n.toLocaleString('en-US') }}</option></select></label>
@@ -306,7 +310,7 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
     </fieldset>
     <div v-if="busy" class="launch"><progress :value="progress.done" :max="runs" />{{ progress.done }} / {{ runs }} · {{ progress.wins }} {{ t('胜','wins') }}<button @click="stop(); message=t('模拟已停止。','Simulation stopped.')">{{ t('停止模拟','Stop') }}</button></div>
     <div role="status" class="notice">{{ configError || message }}</div>
-    <section v-if="result" aria-live="polite" class="report">
+    <section v-if="result" aria-live="polite" class="report" :class="{shield:mode==='worldboss'}">
       <div class="topline"><strong>{{ t('模拟结果','Results') }} · {{ label }}</strong><button v-if="result.n" @click="remember">{{ t('设为对照','Set baseline') }}</button></div>
       <p v-if="battleMode==='chroma' && firstClear">{{ t('首次胜利只解锁投球，本次不会捕获。','A first win only unlocks capture. No catch is rolled.') }}</p>
       <template v-if="result.n">
@@ -338,7 +342,7 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
         </div>
         <div class="breakdown header"><b>{{ t('队员','Member') }}</b><b>{{ t('场均伤害','Avg. damage') }}</b><b>{{ t('伤害占比','Share') }}</b><b v-if="mode!=='worldboss'">{{ t('存活率','Survival') }}</b></div>
         <div v-for="(m,i) in request.team" :key="m.id" class="breakdown">
-          <span>{{ pokeName(m.id) }}</span><b>{{ count(result.damage[i]/result.n) }}</b><div class="bar"><i :style="{width:width(result.damage[i]/share)}"/><span>{{ pct(result.damage[i]/share) }}</span></div><b>{{ pct(result.alive[i]/result.n) }}</b>
+          <span>{{ pokeName(m.id) }}</span><b>{{ count(result.damage[i]/result.n) }}</b><div class="bar"><i :style="{width:width(result.damage[i]/share)}"/><span>{{ pct(result.damage[i]/share) }}</span></div><b v-if="mode!=='worldboss'">{{ pct(result.alive[i]/result.n) }}</b>
         </div>
         <div v-if="failures.length && mode!=='worldboss'" class="stops"><b>{{ isFloor?t('未通过的楼层','Failed floors'):mode==='bloc'?t('未通过的阶段','Missed stages'):t('战败时的对手','Losses by opponent') }}</b><span v-for="[key,n] in failures" :key="key">{{ key.startsWith('#') ? key : pokeName(Number(key)) }} · {{ n }} {{ t('场','losses') }}</span></div>
       </template>
@@ -479,6 +483,7 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
 .sim .capture>small {grid-column:1/-1}
 .sim .capture strong {color:var(--accent)}
 .sim .breakdown {grid-template-columns:1.2fr .9fr 2fr .7fr}
+.sim .shield .breakdown {grid-template-columns:1.2fr .9fr 2fr}
 @container (max-width:910px) {
   .workspace.rail {grid-template-columns:minmax(0,1fr);gap:12px}
   .sim .chooser {position:static;padding:0;border:0}

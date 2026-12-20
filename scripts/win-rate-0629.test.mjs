@@ -3,7 +3,7 @@ import {existsSync,readFileSync} from 'node:fs';
 import test from 'node:test';
 import {verifyReferenceBuild} from './reference-build.mjs';
 import {fight} from '../docs/.vitepress/theme/utils/winCombat.mjs';
-import {candyFloor,randomStream,towerFloor} from '../docs/.vitepress/theme/utils/winFloors.mjs';
+import {candyFloor,floorDates,randomStream,towerFloor} from '../docs/.vitepress/theme/utils/winFloors.mjs';
 import {defaultMember} from '../docs/.vitepress/theme/utils/winModes.mjs';
 import {prepare,simulate} from '../docs/.vitepress/theme/utils/winRate.mjs';
 import db from '../docs/.vitepress/data/win-rules.json' with {type:'json'};
@@ -71,6 +71,11 @@ test('Normal, roaming, Mega, first-clear and unlocked shiny captures have distin
   const hp=team=>prepare(config('zone',150,{team})).foes[0].max;
   assert.ok(hp(party(2))>hp(party()));
   assert.equal(hp(party(2,18)),hp(party()));
+});
+
+test('The tower keeps Sunday in UTC when the factory has already reached Monday in Paris',()=>{
+  assert.deepEqual(floorDates(new Date('2026-12-20T23:30:00Z')),{tower:'2026-12-20',candy:'2026-12-21'});
+  assert.deepEqual(floorDates(new Date('2026-07-12T22:30:00Z')),{tower:'2026-07-12',candy:'2026-07-13'});
 });
 
 test('Tower follows the UTC week and candy uses daily teams, reward floors and camps',()=>{
