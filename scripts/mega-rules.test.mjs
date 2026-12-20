@@ -381,35 +381,113 @@ test('双语攻略按当前构建展示保底、捕获和官方推荐，不推�
   const file = new URL('../docs/.vitepress/theme/components/MegaGuideView.vue', import.meta.url);
   const require = createRequire(file);
   const guide = plain(await buildMegaGuide({ write: false }));
-  const { descriptor } = parse(readFileSync(file, 'utf8'), { filename: file.pathname });
-  const script = compileScript(descriptor, { id: 'mega', inlineTemplate: true });
-  const code = transformSync(script.content, { loader: 'ts', format: 'cjs' }).code;
-  async function render(tab, en) {
+  const components = ['MegaAttemptCost', 'MegaFormResult', 'MegaGuideView', 'CasinoGuideView', 'SupremeGeodeGuide'].map(name => {
+    const source = new URL('./' + name + '.vue', file);
+    const { descriptor, errors } = parse(readFileSync(source, 'utf8'), { filename: source.pathname });
+    assert.deepEqual(errors, []);
+    const script = compileScript(descriptor, { id: name, inlineTemplate: true });
+    return [name, transformSync(script.content, {
+      loader: 'ts', format: 'cjs', define: { 'import.meta.env.BASE_URL': JSON.stringify('/site/') }
+    }).code];
+  });
+  const { farmRoutes } = await import('./mega-lookup.mjs');
+  async function render(tab, en, detail = '', component = 'MegaGuideView') {
     const t = (zh, english) => en ? english : zh;
     const stubs = {
       vitepress: { withBase: url => '/site' + url },
       '../../data/mega-guide.json': guide,
-      '../utils/pageContext': { megaTab: ref(tab) },
+      '../utils/quickDex': { openQuickDex() {} },
+      '../utils/pageContext': { megaTab: ref(tab), megaDetail: ref(detail), casinoTab: ref('pachi') },
       '../utils/chapterRaidSchedule': { isChapterRaidOpen: () => false },
       '../utils/typeColor': { getTypeTextColor: () => 'black' },
-      '../utils/sprite': { pokemonSpriteUrl: id => '/' + id },
+      '../utils/sprite': { pokemonSpriteUrl: id => '/' + id, shinySpriteUrl: id => '/shiny/' + id },
       '../utils/i18n': { useLocale: () => ({ t, isEn: ref(en), localePath: path => en ? '/en' + path : path,
         typeName: key => key, tf: (zh, english, data) => t(zh, english).replace(/\{(\w+)\}/g, (_, k) => data[k]) }) },
       './PokemonSlot.vue': { props: ['id', 'name'], render() { return h('span', { 'data-mon': this.id }, this.name); } }
     };
-    const mod = { exports: {} };
-    new Function('require', 'module', code)(id => stubs[id] ?? require(id), mod);
-    return renderToString(createSSRApp(mod.exports.default));
+    for (const [name, code] of components) {
+      const mod = { exports: {} };
+      new Function('require', 'module', code)(id => stubs[id] ?? require(id), mod);
+      stubs['./' + name + '.vue'] = mod.exports.default;
+    }
+    if (tab === 'lookup' && !detail) {
+      for (const form of guide.forms) {
+        const stone = guide.stones.find(s => s.megaId === form.id);
+        const raid = guide.legendRaids.find(r => r.foeId === form.id);
+        for (const shiny of [false, true]) {
+          const html = await renderToString(createSSRApp(stubs['./MegaFormResult.vue'], {
+            form, stone, raid, shiny, openNow: false, accent: 'blue',
+            routes: stone ? farmRoutes(stone, { category: 'all', phase: 'all', weather: 'all', shiny }) : []
+          }));
+          const name = t(form.nameZh, form.nameEn);
+          assert.ok(html.includes(name), name);
+          assert.ok(html.includes('src="' + (shiny ? '/shiny/' : '/') + form.id + '"'), name);
+          assert.doesNotMatch(html, /undefined|NaN/);
+          assert.match(html, /aria-haspopup="dialog"/);
+          assert.doesNotMatch(html, /<details|<select|[0-9]%|概率|保底|[Pp]ity|[Cc]hance/);
+          if (stone) {
+            if (stone.categories.includes('story')) assert.equal(html.includes(t(stone.normalSourcesZh[0], stone.normalSourcesEn[0])), !shiny);
+            assert.ok(html.includes(t(stone.stoneZh, stone.stoneEn)), name);
+            for (const location of stone.wildLocations) assert.ok(html.includes(t(location.zh, location.en)), name);
+          } else {
+            assert.ok(html.includes(t(raid.zoneZh, raid.zoneEn)) && html.includes(t('无需超级石', 'No stone needed')), name);
+          }
+        }
+      }
+    }
+    return renderToString(createSSRApp(stubs['./' + component + '.vue']));
   }
   for (const en of [false, true]) {
     const raids = await render('raids', en);
-    const stones = await render('stones', en);
     const rulesPage = await render('rules', en);
-    assert.doesNotMatch(raids + stones, /八周|8 周轮换|预测日期|eight-week|predicted date|2026-12-15|undefined/i);
-    assert.doesNotMatch(raids + stones, /NaN/);
-    assert.ok(rulesPage.includes(en ? (separate ? 'Megas share' : 'separate candy family') : (separate ? '按本体归入家族' : '糖果家族与基础种分离')));
+    const lookup = await render('lookup', en);
+    assert.equal(lookup.match(/id="mega-pick-/g).length, 50);
+    for (const form of guide.forms) assert.ok(lookup.includes('id="mega-pick-' + form.id + '"'));
+    assert.doesNotMatch(lookup, /<details|[0-9]%|概率|保底|[Pp]ity|[Cc]hance|sec-form-diffs|sec-stone-cost/);
+    assert.equal(lookup.match(/aria-haspopup="dialog"/g).length, 50);
+    for (const id of ['sec-lookup', 'sec-stone-finder', 'sec-stone-list']) assert.ok(lookup.includes('id="' + id + '"'));
+    assert.ok(lookup.includes('id="sec-stone-hints"'));
+    assert.ok(lookup.includes('/guide/underground#sec-geode-shop'));
+    assert.ok(lookup.includes('/reference/casino#sec-coin-pusher'));
+    const casino = await render('rules', en, '', 'CasinoGuideView');
+    const underground = await render('rules', en, '', 'SupremeGeodeGuide');
+    assert.ok(casino.includes('id="sec-coin-pusher"'));
+    assert.ok(casino.includes((target ? 33670 : 33330).toLocaleString('en-US')));
+    assert.ok(underground.includes('id="sec-geode-shop"'));
+    for (const { band } of guide.mechanics.geode4Bands) assert.ok(underground.includes(band));
+    assert.equal(lookup.match(/data-stone="/g).length, 42);
+    for (const stone of guide.stones) {
+      assert.ok(lookup.includes('data-stone="' + stone.key + '"'));
+      if (stone.pickup) {
+        assert.ok(lookup.includes(en ? stone.pickup.placeEn : stone.pickup.placeZh));
+        assert.ok(!lookup.includes((en ? stone.normalSourcesEn : stone.normalSourcesZh)[0]));
+      }
+    }
+    assert.equal(rulesPage.match(/<section /g).length, 4);
+    for (const id of ['sec-unlock', 'sec-lifecycle', 'sec-modes', 'sec-rank-table', 'sec-gem-sources']) {
+      assert.ok(rulesPage.includes('id="' + id + '"'));
+    }
+    assert.ok(rulesPage.includes(en ? 'Release is permanent' : '放生不可撤销'));
+    assert.equal(rulesPage.match(/<table /g).length, 1);
+    const pages = {};
+    for (const id of ['sec-stone-cost', 'sec-form-diffs', 'sec-frames', 'sec-changelog', 'sec-mode-list',
+      'sec-multi-farm', 'sec-chapter-raids']) {
+      const tab = ['sec-multi-farm', 'sec-chapter-raids'].includes(id) ? 'lookup' : 'rules';
+      const html = await render(tab, en, id);
+      assert.ok(html.includes('id="' + id + '"'), id);
+      assert.ok(!(rulesPage + lookup + raids).includes('id="' + id + '"'), id);
+      assert.doesNotMatch(html, /id="sec-unlock"|id="sec-stone-list"/);
+      pages[id] = html;
+    }
+    for (const id of ['sec-looks', 'sec-cutscenes', 'sec-dex']) {
+      assert.ok(pages['sec-frames'].includes('id="' + id + '"'));
+    }
+    const costs = pages['sec-stone-cost'];
+    const all = raids + lookup + rulesPage + Object.values(pages).join('');
+    assert.doesNotMatch(all, /八周|8 周轮换|预测日期|eight-week|predicted date|2026-12-15|undefined/i);
+    assert.doesNotMatch(all, /NaN/);
+    assert.ok(pages['sec-mode-list'].includes(en ? (separate ? 'Megas share' : 'separate candy family') : (separate ? '按本体归入家族' : '糖果家族与基础种分离')));
     assert.ok(raids.includes(en ? 'in-game event page' : '游戏内活动页'));
-    assert.ok(raids.includes((target ? 33670 : 33330).toLocaleString()));
     assert.ok(raids.includes(en ? (separate ? 'separate capture battle' : 'beat Elite I again') : (separate ? '独立捕获战' : '重新击败精英 I')));
     const lists = raids.split('class="mega-official-list"').slice(1);
     assert.equal(lists.length, 8);
@@ -419,17 +497,18 @@ test('双语攻略按当前构建展示保底、捕获和官方推荐，不推�
       assert.deepEqual(Array.from(list.matchAll(/data-mon="(\d+)"/g), m => +m[1]), plain(g.MegaRaid.tips(boss.foeId)));
       for (const mon of boss.officialTips) assert.ok(list.includes(en ? mon.nameEn : mon.nameZh));
     }
-    assert.ok(stones.includes(target ? '40.06' : '37.60'));
-    assert.ok(stones.includes(target ? '24.87' : '23.91'));
-    assert.equal(stones.split('class="pc-table-wrap mega-curve"').length - 1, target ? 5 : 1);
-    for (const mean of ['28.73', '49.74', '68.81', '8.06']) assert.equal(stones.includes(mean), target, mean);
-    assert.equal(stones.includes(en ? 'rolls independently, with no pity' : '野生击败独立判定，没有保底'), !target);
+    assert.ok(costs.includes(target ? '40.06' : '37.60'));
+    assert.ok(costs.includes(target ? '24.87' : '23.91'));
+    // The two chapter raid curves now live with the wild, geode and pickup tables.
+    assert.equal(costs.split('class="pc-table-wrap mega-curve"').length - 1, target ? 7 : 3);
+    for (const mean of ['28.73', '49.74', '68.81', '8.06']) assert.equal(costs.includes(mean), target, mean);
+    assert.equal(costs.includes(en ? 'rolls independently, with no pity' : '野生击败独立判定，没有保底'), !target);
   }
 });
 
 test('两页组件离线编译，旧团战和推币文案不再出现', async () => {
   const { parse, compileScript, compileTemplate } = await import('vue/compiler-sfc');
-  for (const filename of ['MegaGuideView.vue', 'CasinoGuideView.vue']) {
+  for (const filename of ['MegaGuideView.vue', 'CasinoGuideView.vue', 'SupremeGeodeGuide.vue']) {
     const source = readFileSync(new URL(`../docs/.vitepress/theme/components/${filename}`, import.meta.url), 'utf8');
     const { descriptor, errors } = parse(source, { filename });
     assert.deepEqual(errors, []);
