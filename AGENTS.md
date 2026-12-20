@@ -14,4 +14,5 @@
 - 只暂存本任务文件，提交前检查 `git diff --cached --stat` 和 `git diff --cached --check`。提交及 PR 标题采用 `type(scope): summary`，例如 `fix(underground): preserve the selected reserve order`。
 - 公开仓库不纳入原版游戏、个人配置、完整实验原始数据、临时预览和依赖。`npm run sync` 依赖父级数据且会改写文件，普通页面修改和发布构建都用 `npm run build`。先确认 `node_modules` 不是其他会话的目录联接再安装依赖。
 - 变更对应的测试在本地执行，内容同步核对中英文。可独立运行 `node --test scripts/reference-published.test.mjs scripts/daily-raid-calendar.test.mjs scripts/home-market.test.mjs`。需要引擎的验证使用开发仓库的隔离输入，禁止把缓存带入站点提交。
-- 完整工作区交接前从项目根目录执行 `node tools/git/task.mjs check feat/home-market`，换成实际分支。交付分支、基准与提交、测试、预览、数据版本、依赖和待核项。一般通过 PR 合并到 `main`，优先 Squash Merge。合并会触发 Pages 部署，按用户已有发布授权执行。合并前重新核对每日团战自动提交，保留新数据。共享分支不强推，线上问题用回退提交。
+- 完整工作区交接前从项目根目录执行 `node tools/git/task.mjs check feat/home-market`，换成实际分支。交付分支、基准与提交、测试、预览、数据版本、依赖和待核项。通过 PR 合并到 `main`，保持分支与主线同步，等待 `Guide PR checks` 通过后 Squash Merge。合并会触发 Pages 部署，按用户已有发布授权执行。共享分支不强推，线上问题用回退提交。
+- `data/daily-raids` 仅保存 `daily-raids.json`，不向主线合并。使用 `Update Daily Shiny Raids` 归档或更正名单。PR 和 Pages 从该分支校验并载入最新记录，`main` 中的离线样本不随每日更新变化。发布后核对站点的 `data/daily-raids.json`。操作步骤见 [README](README.md)。
