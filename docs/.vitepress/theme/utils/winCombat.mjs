@@ -17,12 +17,16 @@ export function unit(m,tier,boost,scale=1,enemy=false){
     stats[key]=Math.floor(raw*multiplier*nature);
   }
   const max=m.hp??Math.floor(stats.hp*Math.min(db.maxHpScale,1+db.levelScale*level/100)*boost*scale);
-  return {id,level,types,stats,max,enemy,moves:learn.filter(([lv])=>lv<=level)
+  // Ditto keeps its own HP, speed and defenses. Only the attacking form changes per target.
+  const transform=id===132?other=>unit({...m,id:other},tier,boost,scale,enemy):undefined;
+  return {id,level,types,stats,max,enemy,transform,moves:learn.filter(([lv])=>lv<=level)
     .map(([,key])=>moves[key]).filter(m=>m&&!m.blacklisted)};
 }
 
 const factor=(type,types)=>types.reduce((f,t)=>f*(db.chart[type]?.[t]??1),1);
 function choices(a,b,weather,night){
+  const original=a;
+  if(a.transform&&b.id!==a.id)a=a.transform(b.id);
   const damage=[],effects=[];
   const base=(2*a.level/5+2)/50;
   for(const move of [...a.moves,fallback]){
@@ -30,7 +34,7 @@ function choices(a,b,weather,night){
     const eff=move.typeless?1:factor(move.type,b.types);
     if(!eff)continue;
     if(!move.power){
-      if(move.effect&&!immunity[move.effect]?.has(b.id))effects.push(move);
+      if(a===original&&move.effect&&!immunity[move.effect]?.has(b.id))effects.push(move);
       continue;
     }
     const stab=!move.typeless&&a.types.includes(move.type);
@@ -44,7 +48,7 @@ function choices(a,b,weather,night){
   const turns=Math.max(1,b.max/Math.max(0.001,Math.floor((main.slope*main.move.power+2)*main.mult*0.925)*main.move.accuracy));
   return {damage,effects,main,turns};
 }
-export function prepareGroups(model){
+export function prepareGroups(model,matchups){
   const {groups,allies,tier,zone,boss,condition:q}=model;
   const weather=model.weatherDamage??db.weather[model.weather]??{};
   const foes=[],pairs=[];
@@ -54,6 +58,14 @@ export function prepareGroups(model){
     group.power=(gym?db.gymDamage:db.enemyDamage[group.kind])*power;
     group.offset=foes.length;
     group.monsters=group.team.map(m=>{
+      const key=matchups&&[m.id,m.level,m.rank,m.statMult].join('/');
+      const cached=matchups?.get(key);
+      if(cached){
+        const mon={...cached,index:foes.length};
+        pairs.push(mon.options);
+        foes.push(mon);
+        return mon;
+      }
       const scale=boss?(1+db.perAlly*(db.size-1))*m.hpPower:multiplier;
       const mon=unit(m,0,zone?1:db.hpBoost,scale,true);
       mon.index=foes.length;
@@ -68,6 +80,7 @@ export function prepareGroups(model){
           (zone&&!model.counter&&stab.length?stab[(stab.length-1)>>1]:other[0]??incoming.main);
         return {out,incoming,counter,burst:pool.find(x=>x.move.key===model.burst),value:Math.log2(incoming.turns/out.turns)};
       });
+      matchups?.set(key,mon);
       pairs.push(mon.options);
       foes.push(mon);
       return mon;
@@ -92,7 +105,8 @@ function statusChance(v,effect){
 }
 function inflict(v,effect,source,rand){
   if(effect==='confusion'){v.confusion=2+Math.floor(rand()*4);return;}
-  v.status=effect;v.age=0;v.source=source;
+  v.status=effect;v.age=0;
+  if(effect==='poison'||effect==='burn')v.source=source;
   if(effect==='sleep')v.sleep=1+Math.floor(rand()*3);
   if(fading(effect)){
     const fade=db.bossStatus.FADE[effect];
@@ -116,7 +130,10 @@ function cannotAct(a,rand){
   }
   if(a.confusion>0&&--a.confusion>0&&rand()<db.confusion){
     const {level,stats}=a.mon;
-    a.hp-=Math.max(1,Math.floor((2*level/5+2)*40*stats.atk/stats.def/50+2));
+    const loss=Math.max(1,Math.floor((2*level/5+2)*40*stats.atk/stats.def/50+2));
+    a.hp-=loss;
+    // The native meter assigns status damage to the last poison/burn source.
+    if(a.mon.enemy&&a.source)a.source.damage+=loss;
     return true;
   }
   return false;
@@ -126,7 +143,7 @@ function residual(a){
   if(status==='paralysis'&&a.age>=(a.cap||db.statusFx.PARA_TURNS))a.status='';
   if(status!=='burn'&&status!=='poison')return;
   const div=mon.boss?db.hurt[mon.elite]??db.bossHurt:8;
-  const loss=Math.min(a.hp,Math.max(1,Math.floor(mon.max/div)));
+  const loss=Math.max(1,Math.floor(mon.max/div));
   a.hp-=loss;
   a.source.damage+=loss;
   if(++a.age>=(mon.boss?db.dotTurns:db.statusFx.DOT_TURNS))a.status='';
@@ -184,7 +201,8 @@ function hit(a,v,opts,scale,rand,forced){
     const raw=Math.max(1,Math.floor((base*power+2)*mult*crit*(0.85+0.15*rand())));
     if(amount<v.hp)amount+=Math.max(1,Math.round(raw*scale));
   }
-  a.damage+=Math.min(v.hp,amount);
+  // The in-game damage meter credits the full last hit, including overkill.
+  a.damage+=amount;
   v.hp-=amount;
   if(!forced&&v.hp>0){
     if(v.status==='freeze'&&move.type==='fire')unlock(v);
@@ -277,7 +295,7 @@ function battle(group,model,side,rand){
           dealt=hit(a,v,v.mon.options[a.index].out,1,rand);
         }
       }
-      if(alive(a))residual(a);
+      if(alive(a)&&front.some(alive)&&field.some(alive))residual(a);
       if(dealt||a.status==='burn'||a.status==='poison')calm=0;
       if(model.boss&&!a.mon.enemy&&dealt&&alive(front[0])){
         const victims=field.filter(alive);
@@ -309,7 +327,15 @@ export function fight(model,rand){
     if(model.mode==='league'||model.mode==='candy'){
       for(let i=0;i<group.team.length;i++)rand();
     }
-    const result=battle(group,model,side,rand);
+    // Underground shuffles the team before each encounter. This breaks ties in auto-switch scores.
+    const lineup=model.mode==='underground'?[...side]:side;
+    if(lineup!==side){
+      for(let i=lineup.length-1;i>0;i--){
+        const j=Math.floor(rand()*(i+1));
+        [lineup[i],lineup[j]]=[lineup[j],lineup[i]];
+      }
+    }
+    const result=battle(group,model,lineup,rand);
     turns+=result.turns;
     if(result.loss){
       stop=result.loss.mon.index;

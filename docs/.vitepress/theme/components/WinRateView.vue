@@ -85,7 +85,7 @@ const hint=computed(()=>({
   worldCatch:t('按起始之间的阿尔宙斯计算光环和反击，胜后捕捉率 1%。','Uses the Hall of Origin encounter, including aura and counters. Catch chance on a win is 1%.'),
   tower:t('按所选日期所在周生成每层对手。标题显示起始层的双属性主题。','Opponents follow the selected week. The title shows both types for your starting floor.'),
   candy:t('按所选日期和属性生成对手。每五层领取奖励并回复全队。','Foes follow the selected date and type. Every fifth floor gives rewards and heals the party.'),
-  underground:t('按洞窟主题抽取对手和营地，守卫战前全队回复。每批抽取 100 条路线。','Samples 100 routes with themed opponents and camps. Full heal before guards.'),
+  underground:t('按六个地区均已通关估算，每场单独抽取对手和营地，守卫战前全队回复。','Each trial draws opponents and camps with all six regions cleared. The party heals before guards.'),
   duel:t('按单打训练赛计算，自动选择出战队员。传说对手可正常击败。','Single battle with automatic team selection. Legendary opponents can be knocked out.'),
 })[battleMode.value] || (isFloor.value?t('按主题抽取对手，逐层保留血量。一次最多模拟连续 50 层。','Sample enemies by theme. HP carries over for up to 50 floors.'):''));
 const validRef=computed(()=>sameBuild && ['zone','gym'].includes(battleMode.value));
@@ -99,7 +99,13 @@ const setting=computed(()=>({...battle.value,target:target.value,night:night.val
   ...(mode.value==='chapterRaid'?{shinyFoe:shinyFoe.value}:{}),
   ...(mode.value==='duel'?{enemies:enemies.value}:{})}));
 const situation=computed(()=>JSON.stringify(setting.value));
-const request=computed(()=>({...setting.value,team:team.value.slice(0,maxTeam.value)}));
+const request=computed(()=>{
+  const members=team.value.slice(0,maxTeam.value);
+  const party=mode.value==='worldboss'
+    ?members.map(({id,level,rank,shiny})=>({...defaultMember(id,level),rank,shiny,shinyBonus:10}))
+    :members;
+  return {...setting.value,team:party};
+});
 const referenceMatch=computed(()=>validRef.value && reference.samples.find(s=>s.mode===battleMode.value && s.target===target.value && s.tier===battle.value.tier && s.night===night.value && s.seed===seed.value && s.runs===runs.value && s.team.length===team.value.length && s.team.every((m,i)=>{
   const x=team.value[i];return x.id===m.id && x.level===m.level && x.rank===m.rank && x.shiny===m.shiny && !x.taste && (!x.shiny || x.shinyBonus===(m.shinyBonus??0));
 })));
@@ -249,7 +255,7 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
             </div>
             <div v-if="opponents.length" class="opponents"><div v-for="([id,lv],i) in opponents" :key="i" class="foe"><PokedexSprite :mon-id="id" alt=""/><div><b>{{ pokeName(id) }}</b><small>Lv.{{ lv }} · {{ (isEn ? index[id].types : index[id].typesZh).join(' / ') }}</small></div></div></div>
             <div v-if="mode==='duel'">
-              <div class="enemy-row" v-for="(m,i) in enemies" :key="i"><PokedexSprite :mon-id="m.id" alt=""/><b>{{ pokeName(m.id) }}</b><label>Lv.<input v-model.number="m.level" type="number" min="1" max="100"/></label><select v-model="m.rank" :aria-label="t('对手进阶','Enemy rank')"><option v-for="r in 6" :key="r" :value="r-1">R{{ r-1 }}</option></select><label><input type="checkbox" v-model="m.shiny"/>{{ t('异色','Shiny') }}</label><label v-if="m.shiny && mode!=='worldboss'">{{ t('异色加成','Shiny bonus') }} +<input type="number" min="0" :max="targets.dexMax" :step="targets.dexMax/targets.dexSteps" v-model.number="m.shinyBonus" :aria-label="pokeName(m.id)+t('对手异色加成',' opponent shiny bonus')"/>%</label><button @click="enemies.splice(i,1)">{{ t('移除','Remove') }}</button></div>
+              <div class="enemy-row" v-for="(m,i) in enemies" :key="i"><PokedexSprite :mon-id="m.id" alt=""/><b>{{ pokeName(m.id) }}</b><label>Lv.<input v-model.number="m.level" type="number" min="1" max="100"/></label><select v-model="m.rank" :aria-label="t('对手进阶','Enemy rank')"><option v-for="r in 6" :key="r" :value="r-1">R{{ r-1 }}</option></select><label><input type="checkbox" v-model="m.shiny"/>{{ t('异色','Shiny') }}</label><label v-if="m.shiny">{{ t('异色加成','Shiny bonus') }} +<input type="number" min="0" :max="targets.dexMax" :step="targets.dexMax/targets.dexSteps" v-model.number="m.shinyBonus" :aria-label="pokeName(m.id)+t('对手异色加成',' opponent shiny bonus')"/>%</label><button @click="enemies.splice(i,1)">{{ t('移除','Remove') }}</button></div>
               <div v-if="enemies.length<6" class="search"><input type="search" v-model="enemyQuery" :placeholder="t('输入对手名称或编号','Enter opponent name or ID')"/><div class="matches"><button v-for="p in enemyMatches" :key="p.id" @click="enemies.push(member(p.id));enemyQuery=''">{{ pokeName(p.id) }}</button></div></div>
             </div>
             <small v-if="hint" class="hint">{{ hint }}</small>
@@ -264,11 +270,11 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
         <label>Lv.<input v-model.number="m.level" type="number" min="1" max="100" inputmode="numeric" :aria-label="pokeName(m.id)+t('等级',' level')" /></label>
         <select v-model="m.rank" :aria-label="pokeName(m.id)+t('进阶',' rank')"><option v-for="r in 6" :key="r" :value="r-1">R{{ r-1 }}</option></select>
         <label><input v-model="m.shiny" type="checkbox" />{{ t('异色','Shiny') }}</label>
-              <select v-model="m.taste" :aria-label="pokeName(m.id)+t('口味',' taste')" @change="changeTaste(m)"><option value="">{{ t('无口味','No taste') }}</option><option v-for="[k,v] in stats" :key="k" :value="k">{{ v }} ↑</option></select>
+              <select v-if="mode!=='worldboss'" v-model="m.taste" :aria-label="pokeName(m.id)+t('口味',' taste')" @change="changeTaste(m)"><option value="">{{ t('无口味','No taste') }}</option><option v-for="[k,v] in stats" :key="k" :value="k">{{ v }} ↑</option></select>
         <div class="actions"><button :disabled="i===0" :aria-label="t('上移','Move up ')+pokeName(m.id)" @click="move(i,-1)">↑</button><button :disabled="i===team.length-1" :aria-label="t('下移','Move down ')+pokeName(m.id)" @click="move(i,1)">↓</button><button :aria-label="t('移除','Remove ')+pokeName(m.id)" @click="remove(i)">×</button></div>
       </div>
-            <div v-if="m.shiny || m.taste" class="bonuses">
-              <label v-if="m.shiny && mode!=='worldboss'">{{ t('异色加成','Shiny bonus') }} +<input type="number" min="0" :max="targets.dexMax" :step="targets.dexMax/targets.dexSteps" v-model.number="m.shinyBonus" :aria-label="pokeName(m.id)+t('异色加成',' shiny bonus')"/>%</label>
+            <div v-if="mode!=='worldboss' && (m.shiny || m.taste)" class="bonuses">
+              <label v-if="m.shiny">{{ t('异色加成','Shiny bonus') }} +<input type="number" min="0" :max="targets.dexMax" :step="targets.dexMax/targets.dexSteps" v-model.number="m.shinyBonus" :aria-label="pokeName(m.id)+t('异色加成',' shiny bonus')"/>%</label>
               <template v-if="m.taste">
                 <label>{{ statName(m.taste) }} +<input type="number" min="0" max="20" step="0.1" v-model.number="m.tastePct" :aria-label="pokeName(m.id)+t('口味加成',' taste boost')"/>%</label>
                 <label><select v-model="m.penalty" :aria-label="pokeName(m.id)+t('降低属性',' reduced stat')"><option v-for="[k,v] in stats.filter(x=>x[0]!==m.taste)" :key="k" :value="k">{{ v }} ↓</option></select> −<input type="number" min="0" max="20" step="0.1" v-model.number="m.penaltyPct" :aria-label="pokeName(m.id)+t('口味减成',' taste penalty')"/>%</label>

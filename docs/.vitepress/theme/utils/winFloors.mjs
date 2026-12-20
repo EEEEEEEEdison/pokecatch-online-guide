@@ -1,6 +1,16 @@
 import data from '../../data/win-targets.json' with {type:'json'};
 import dex from '../../data/pokemon-index.json' with {type:'json'};
 
+export function randomStream(seed) {
+  let s = (seed||1) >>> 0;
+  return () => {
+    let v = s = (s + 0x6d2b79f5) >>> 0;
+    v = Math.imul(v ^ v >>> 15, v | 1);
+    v ^= v + Math.imul(v ^ v >>> 7, v | 61);
+    return ((v ^ v >>> 14) >>> 0) / 4294967296;
+  };
+}
+
 // The tower and factory draw a schedule once for a given week/day. Battle rolls
 // are independent. These two RNGs also support replaying a dated lineup.
 export function parkMiller(seed){
@@ -54,7 +64,10 @@ export function candyFloor(floor,date,type){
   const statMult=1+cfg.over*Math.max(0,floor-cfg.rankFrom-4*cfg.every);
   return Array.from({length:cfg.size},()=>({id:pool[Math.floor(rand()*pool.length)],level,rank,statMult}));
 }
-export function floorPlan(q,row,rand){
+export function floorPlan(q,row,variant){
+  const rand=randomStream(q.seed+variant);
+  // Two initial state IDs and one ID per party member precede the route rolls.
+  for(let i=0;i<2+q.team.length;i++)rand();
   const out=[];
   let heal=false;
   const date=q.date??'2026-12-20';
@@ -74,15 +87,15 @@ export function floorPlan(q,row,rand){
       const statMult=1+Math.max(0,floor-r.FROM-5*r.EVERY)*r.AFTER;
       const encounter=(pool,guard=false)=>{
         const id=pool[Math.floor(rand()*pool.length)];
-        const high=guard?Math.min(5,Math.floor(rank)+1):Math.floor(rank)+Number(rand()<rank%1);
+        const high=guard?Math.min(5,Math.floor(rank)+1):Math.floor(rank)+Number(floor>=r.FROM&&rank<5&&rand()<rank%1);
         add([{id,level,rank:floor<r.FROM?0:high,statMult:statMult*(guard?c.guardMult:1)}],guard);
       };
       encounter(row.wild);
       const extra=c.extra.MAX*Math.max(0,Math.min(1,(floor-c.extra.FROM)/(c.extra.TO-c.extra.FROM)));
-      const count=Math.floor(extra)+Number(rand()<extra%1);
+      const count=Math.floor(extra)+Number(extra%1>0&&rand()<extra%1);
       for(let j=0;j<count;j++)encounter(row.wild);
+      heal=rand()<c.camp;
       if(floor%c.guard===0){heal=true;encounter(row.guard,true);}
-      else heal=rand()<c.camp;
     }
     out.at(-1).end=true;
   }

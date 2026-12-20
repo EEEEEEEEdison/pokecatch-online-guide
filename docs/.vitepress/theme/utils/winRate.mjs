@@ -1,4 +1,5 @@
 import {unit,prepareGroups,fight} from './winCombat.mjs';
+import {randomStream} from './winFloors.mjs';
 import {timedBattle} from './winTimed.mjs';
 import db from '../../data/win-rules.json' with {type:'json'};
 import targets from '../../data/win-targets.json' with {type:'json'};
@@ -10,17 +11,7 @@ export function interval(wins, n) {
   return [wins===0 ? 0 : Math.max(0, (p+k/2-d)/(1+k)), wins===n ? 1 : Math.min(1, (p+k/2+d)/(1+k))];
 }
 
-function randomStream(seed) {
-  let s = (seed||1) >>> 0;
-  return () => {
-    let v = s = (s + 0x6d2b79f5) >>> 0;
-    v = Math.imul(v ^ v >>> 15, v | 1);
-    v ^= v + Math.imul(v ^ v >>> 7, v | 61);
-    return ((v ^ v >>> 14) >>> 0) / 4294967296;
-  };
-}
-
-export function prepare(input,variant=0){
+export function prepare(input,variant=0,matchups){
   const {team,night}=input;
   if(!sameBuild||db.build!==targets.build||db.version!==targets.version)throw Error('Win rate data version mismatch');
   if(typeof night!=='boolean'||!Array.isArray(team)||!team.length||team.length>modeLimit(input.mode)||
@@ -28,22 +19,25 @@ export function prepare(input,variant=0){
   const model=battlePlan(input,variant);
   model.allies=team.map(m=>unit(m,model.tier,model.zone?1:db.hpBoost));
   if(model.timed)model.runTimed=timedBattle(model);
-  return Object.assign(model,prepareGroups(model));
+  return Object.assign(model,prepareGroups(model,matchups));
 }
 
 export function simulate(input,progress=()=>{}){
   const {runs,seed,team}=input;
   if(![100,1000,10000].includes(runs)||!Number.isInteger(seed)||seed<0||seed>2147483647)throw new RangeError('Invalid sample');
-  const model=prepare(input);
+  // Underground routes change on every trial. Only matchup calculations are shared.
+  const matchups=input.mode==='underground'?new Map():undefined;
+  const model=prepare(input,0,matchups);
   const stats={failures:{},stage:0,cleared:0,total:0,min:Infinity,max:0,turns:0,timeouts:0,wins:0,
     damage:team.map(()=>0),alive:team.map(()=>0),stops:model.foes.map(()=>0)};
   // Group trials by route. Keep only one extra route in memory on long climbs.
   const variants=model.variants||1;
   let done=0;
   for(let i=0;i<variants;i++){
-    const current=i?prepare(input,i):model;
+    const current=i?prepare(input,i,matchups):model;
     for(let j=i;j<runs;j+=variants){
-      const rand=randomStream(seed+j);
+      // Keep combat independent of the underground route generated from seed+j.
+      const rand=randomStream(input.mode==='underground'?(seed+j)^0x80000000:seed+j);
       const result=current.timed?current.runTimed(seed+j,rand):fight(current,rand);
       if(result.win)stats.wins++;
       else{

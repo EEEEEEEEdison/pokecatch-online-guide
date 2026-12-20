@@ -88,10 +88,8 @@ export function battlePlan(q,variant=0){
     const {fromFloor,toFloor}=q;
     check(int(fromFloor,1,1000)&&int(toFloor,fromFloor,Math.min(1000,fromFloor+49)));
     if(q.date!=null)check(/^\d{4}-\d\d-\d\d$/.test(q.date)&&Number.isFinite(Date.parse(q.date)));
-    let state=(q.seed+Math.imul(variant+1,2654435761))>>>0;
-    const rand=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
-    if(mode==='underground')plan.variants=Math.min(100,q.runs);
-    plan.groups=floorPlan(q,row,rand);
+    if(mode==='underground')plan.variants=q.runs;
+    plan.groups=floorPlan(q,row,variant);
   }else if(mode==='bloc'){
     check(int(q.targetStep,1,data.bloc.steps.length-1)&&Object.hasOwn(tastePenalty,q.flavor));
     plan.timed=true;

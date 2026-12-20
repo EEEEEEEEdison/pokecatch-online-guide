@@ -41,7 +41,13 @@ const samples=[
   ['worldboss',493,party([248,94,212],1,100,20),{targetDmg:67500,boost:1.5}],
   ['worldCatch',493,party(usual,2,100,0)],
   ['raid',6,party([445,94],3)],
-  ['duel',149,party([248,94]),{enemies:party([149,212])}]
+  ['duel',149,party([248,94]),{enemies:party([149,212])}],
+  ['elite',150,party(usual,4,100,20),{tier:2,night:true}],
+  ['elite',381,party(usual,5,100,20),{tier:4}],
+  ['chroma',381,party(usual,5,100,20),{firstClear:true}],
+  ['roam',243,party([445,464,260]),{masterBall:true}],
+  ['gym',40,party([248,94,212,47,442,130],0,57)],
+  ['zone',150,party(usual),{night:true}]
 ];
 function trials(seed) {
   return samples.map(([mode,target,team,extra],i)=>({
@@ -50,14 +56,14 @@ function trials(seed) {
 }
 function request(q,g){
   const {mode,target,team,tier,date}=q;
-  const env={time,daytime:q.night?'night':'day',weather:'clear',allowXp:false,allowCapture:false,
+  const env={time:q.night?day+'T22:00:00+08:00':time,daytime:q.night?'night':'day',weather:'clear',allowXp:false,allowCapture:false,
     bossOnly:mode!=='chapter',shinyDex:(team.find(m=>m.shiny)?.shinyBonus??0)/2,maxSteps:6000};
   const base={mode,target,team,env};
   switch(mode){
     case 'gym': return {...base,mode:'chapter'};
     case 'zone': case 'worldCatch': case 'mega': case 'elite': case 'chroma':
       return {...base,mode:'zone',elite:mode==='mega'?1:mode==='chroma'?5:tier,
-        mcap:mode==='mega',chroma:mode==='chroma'?2:0,zoneAttempt:true};
+        mcap:mode==='mega',chroma:mode==='chroma'?(q.firstClear?1:2):0,zoneAttempt:true};
     case 'chapterRaid': {
       const raid=g.MegaChapters.RAIDS.find(x=>x.mega===target);
       setChapterRaidTrialProfile(g);
@@ -103,7 +109,7 @@ async function run(test,engine,count){
     // after every KO. Custom battles have no story quest or capture phase.
     if(req.mode==='duel' && a.state.battle && req.enemies.some(m=>g.Game.isLegend(m.id)))
       a.state.battle.event=true;
-    if(req.mode==='roam'&&!events.starts)g.Game.S.items['master-ball']=0;
+    if(req.mode==='roam'&&!events.starts)g.Game.S.items['master-ball']=test.masterBall?1:0;
     if(!events.starts && req.elite>1 && g.LegendZones.get(req.target)?.mega){
       // Mega II–V require an earlier normal capture as well as tier progress.
       g.Game.S.elite[req.target].mc={caught:true};
@@ -160,7 +166,7 @@ if(!isMainThread){
     const queue=trials(Number(seed)).map((q,i)=>[i,q]).filter(([i])=>!chosen||chosen.includes(i));
     if(!queue.length)throw Error('No matching cases');
     if(Number(count)>100)for(const [,q] of queue)q.runs=1000;
-    writeFileSync(resolve(out,'input.json'),JSON.stringify({...ref,node:process.version,driver:hash('../../sim/core/engine.mjs'),time,count:Number(count),seed:Number(seed),duelLegendRule:"event KO, no story protection",samples:queue},null,2),{flag:'wx'});
+    writeFileSync(resolve(out,'input.json'),JSON.stringify({...ref,node:process.version,audit:hash('./audit-win-rate.mjs'),driver:hash('../../sim/core/engine.mjs'),time,count:Number(count),seed:Number(seed),duelLegendRule:"event KO, no story protection",samples:queue},null,2),{flag:'wx'});
     await Promise.all(Array.from({length:5},()=>new Promise((ok,fail)=>{
       const worker=new Worker(new URL(import.meta.url),{workerData:{count:Number(count)}});
       let id;
