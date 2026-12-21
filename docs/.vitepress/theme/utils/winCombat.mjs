@@ -188,7 +188,7 @@ function finisher(opts,a,v,scale){
   }
   return selected;
 }
-function hit(a,v,opts,scale,rand,forced){
+function hit(a,v,opts,scale,rand,forced,review){
   let attack=forced??finisher(opts,a,v,scale);
   if(!attack){
     attack=best(opts,a,v);
@@ -199,7 +199,10 @@ function hit(a,v,opts,scale,rand,forced){
     }
   }
   const {move,slope,mult,physical}=attack;
-  if(!a.miss&&rand()>move.accuracy){a.miss=true;return 0;}
+  if(!a.miss&&rand()>move.accuracy){
+    if(review&&!a.mon.enemy)review.misses++;
+    a.miss=true;return 0;
+  }
   a.miss=false;
   const hits=move.hits;
   let count=Array.isArray(hits)?hits.length:hits||1;
@@ -213,7 +216,10 @@ function hit(a,v,opts,scale,rand,forced){
     const power=Array.isArray(hits)?hits[i]:hits?move.perHit:move.power;
     const crit=rand()<db.crit?db.critMult:1;
     const raw=Math.max(1,Math.floor((base*power+2)*mult*crit*(0.85+0.15*rand())));
-    if(amount<v.hp)amount+=Math.max(1,Math.round(raw*scale));
+    if(amount<v.hp){
+      if(review&&crit>1)review[a.mon.enemy?'foeCrits':'allyCrits']++;
+      amount+=Math.max(1,Math.round(raw*scale));
+    }
   }
   // The in-game damage meter credits the full last hit, including overkill.
   a.damage+=amount;
@@ -280,12 +286,13 @@ function retaliate(foe,field,group,model,rand){
     else foe.miss=false;
   }
 }
-function battle(group,model,side,rand,missedActions){
+function battle(group,model,side,rand,review){
   const enemies=group.monsters.map(fresh);
   const max=group.kind==='static'||model.boss?db.size:group.slots??(
     group.kind==='trainer'&&enemies.length>=3&&db.triple.REGIONS.includes(group.region)&&rand()<db.triple.CHANCE?3:
     group.kind==='trainer'&&enemies.length>=2&&rand()<db.double?2:1);
   let front=enemies.slice(0,Math.min(max,3)),field=selectTeam(side,front,max,[]);
+  if(review)Object.assign(review,{slots:max,enemies});
   let turns=0,calm=0;
   const ratio=team=>team.reduce((s,a)=>s+Math.max(0,a.hp),0)/team.reduce((s,a)=>s+a.mon.max,0);
   while(field.length&&front.length){
@@ -299,15 +306,18 @@ function battle(group,model,side,rand,missedActions){
       if(!field.length||!front.length)break;
       if(!alive(a)||!(a.mon.enemy?front:field).includes(a))continue;
       const skipped=skippedBy(a,rand);
-      if(skipped&&missedActions&&!a.mon.enemy)missedActions[skipped]=(missedActions[skipped]??0)+1;
+      if(skipped&&review&&!a.mon.enemy){
+        const {missedActions}=review;
+        missedActions[skipped]=(missedActions[skipped]??0)+1;
+      }
       let dealt=0;
       if(!skipped){
         if(a.mon.enemy){
           const v=pick(field,rand);
-          dealt=hit(a,v,a.mon.options[v.index].incoming,group.power,rand);
+          dealt=hit(a,v,a.mon.options[v.index].incoming,group.power,rand,undefined,review);
         }else{
           const v=target(a,front,rand);
-          dealt=hit(a,v,v.mon.options[a.index].out,1,rand);
+          dealt=hit(a,v,v.mon.options[a.index].out,1,rand,undefined,review);
         }
       }
       // Knockouts still tick status damage while the opposing team has reserves.
@@ -351,10 +361,14 @@ export function fight(model,rand,groups=model.groups,observe){
         [lineup[i],lineup[j]]=[lineup[j],lineup[i]];
       }
     }
-    const entryHp=observe&&side.reduce((sum,a)=>sum+Math.max(0,a.hp),0);
-    const missedActions=observe&&{};
-    const result=battle(group,model,lineup,rand,missedActions);
-    observe?.(group,entryHp,result,missedActions);
+    // Capture only replayed battles. These counters never draw additional rolls.
+    const review=observe&&{
+      entryHp:side.reduce((sum,a)=>sum+Math.max(0,a.hp),0),active:side.filter(alive).length,
+      statuses:[...new Set(side.filter(alive).map(a=>a.status).filter(Boolean))],
+      missedActions:{},allyCrits:0,foeCrits:0,misses:0
+    };
+    const result=battle(group,model,lineup,rand,review);
+    observe?.(group,result,review);
     turns+=result.turns;
     if(result.loss){
       stop=result.loss.mon.index;

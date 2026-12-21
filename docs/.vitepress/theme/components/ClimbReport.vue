@@ -1,14 +1,47 @@
 <script setup>
 import { computed } from 'vue';
 import { useLocale } from '../utils/i18n';
+import ClimbBattle from './ClimbBattle.vue';
+import targets from '../../data/win-targets.json';
 import PokedexSprite from './PokedexSprite.vue';
 
-const props=defineProps({result:Object,fromFloor:Number,pct:Function});
-const {t,pokeName}=useLocale();
+const props=defineProps({mode:String,result:Object,fromFloor:Number,pct:Function});
+const {t,pokeName,typeName}=useLocale();
 const d=computed(()=>props.result.depth);
-const report=computed(()=>props.result.underground);
+const report=computed(()=>props.result.underground??props.result.scheduled);
+const factory=computed(()=>props.mode==='candy');
+const underground=computed(()=>props.mode==='underground');
 const examples=computed(()=>[report.value.lowest,report.value.highest].filter(Boolean));
-const wildLosses=computed(()=>props.result.n-props.result.wins-report.value.guardDefeats);
+const primary=computed(()=>underground.value?report.value.guardDefeats:report.value.special);
+const secondary=computed(()=>props.result.n-props.result.wins-primary.value);
+const labels=computed(()=>{
+  if(underground.value)return [t('败给守卫','Lost to guards'),t('败给野生对手','Lost to wild opponents')];
+  if(factory.value)return [t('差一战领奖','Lost the last battle before a reward'),t('更早战败','Lost earlier in the cycle')];
+  return [t('败给首领','Lost to bosses'),t('败给普通训练家','Lost to regular trainers')];
+});
+const checkpoint=computed(()=>{
+  const n=report.value.milestone;
+  if(underground.value)return t('通过第 '+n+' 层','Cleared floor '+n);
+  if(factory.value)return report.value.rareStep?t('第 '+n+' 层神奇糖果领取率','Claimed Rare Candy on floor '+n):t('第 '+n+' 层领奖率','Claimed floor '+n+' reward');
+  return t('第 '+n+' 层首领通过率','Cleared the boss on floor '+n);
+});
+const rule=computed(()=>{
+  if(underground.value)return t('通关率按中位数向上取到最近的守卫层。','The clear rate uses the first guard floor at or above the median.');
+  if(factory.value&&!report.value.rareStep)return t('已按最后一个奖励层统计。','The checkpoint is the last reward floor in this simulation.');
+  if(factory.value)return t('从中位数往上看最近一次神奇糖果奖励。每 '+targets.candy.reward+' 层领奖并回复全队。',
+    'The checkpoint is the first Rare Candy reward at or above the median. Every '+targets.candy.reward+' floors, the team gets a reward and heals.');
+  return t('从中位数往上看最近的首领层。每 '+targets.tower.bossEvery+' 层挑战一次首领，体力跨层保留。',
+    'The checkpoint is the first boss at or above the median. Bosses appear every '+targets.tower.bossEvery+' floors. HP carries over.');
+});
+function stopLabel(stop){
+  const n=stop.floor;
+  if(factory.value){
+    const left=targets.candy.reward-n%targets.candy.reward;
+    return t('还差 '+left+' 战领奖',left+(left===1?' win':' wins')+' to reward');
+  }
+  const boss=n%targets.tower.bossEvery===0;
+  return (boss?t('首领','Boss'):t('普通','Regular'))+' · '+stop.theme.map(x=>typeName(x)).join(' / ');
+}
 const count=n=>n.toLocaleString('en-US');
 const number=n=>Number(n.toFixed(2));
 const floor=n=>t(number(n)+' 层','Floor '+number(n));
@@ -46,7 +79,7 @@ function lossText(end){
 </script>
 
 <template>
-  <div class="underground">
+  <div class="climb-report">
     <div class="overview">
       <div>
         <small>{{ t('常见通过范围','Typical last floor cleared') }}</small>
@@ -59,12 +92,24 @@ function lossText(end){
         <small>{{ t('中位数','Median') }} {{ floor(d.median) }}</small>
       </div>
       <div>
-        <small>{{ t('通过第 '+report.milestone+' 层','Cleared floor '+report.milestone) }}</small>
+        <small>{{ checkpoint }}</small>
         <strong>{{ pct(report.passed/result.n) }}</strong>
         <small>{{ count(report.passed) }} / {{ runs(result.n) }}</small>
       </div>
     </div>
-    <small class="note">{{ t('平均打到 '+floor(d.reached)+'，战败层不算通过。常见范围取第 10 至 90 百分位，通关率按中位数向上取到最近的守卫层。','Runs reached floor '+number(d.reached)+' on average. The failed floor is excluded from clears. The range spans the 10th to 90th percentiles. The clear rate uses the first guard floor at or above the median.') }}</small>
+    <div v-if="factory" class="yield">
+      <b>{{ t('每次预计获得','Average per run') }}</b>
+      <span>{{ t('神奇糖果','Rare Candy') }} × {{ number(report.rare) }}</span>
+      <span>{{ t('XL 经验糖','XL Exp. Candy') }} × {{ number(report.xl) }}</span>
+      <span>{{ t('特大经验糖','Mega XL Exp. Candy') }} × {{ number(report.big) }}</span>
+    </div>
+    <div v-if="mode==='tower'" class="yield">
+      <b>{{ t('本周首次挑战','First run of the week') }}</b>
+      <span>{{ t('预计获得 ','Expected ') }}{{ number(report.bp) }} BP</span>
+      <span>{{ t('平均击败 '+number(report.bosses)+' 名首领',number(report.bosses)+' bosses beaten on average') }}</span>
+      <small>{{ t('本周重复挑战只为超过周最佳纪录的新楼层发放 BP。','Repeat runs award BP only for new floors beyond your weekly best.') }}</small>
+    </div>
+    <small class="note">{{ t('平均打到 '+floor(d.reached)+'，战败层不算通过。常见范围取第 10 至 90 百分位。','Runs reached floor '+number(d.reached)+' on average. The failed floor is excluded from clears. The range spans the 10th to 90th percentiles. ') }}{{ rule }}</small>
     <p v-if="fromFloor>1" class="note">{{ t('从第 '+fromFloor+' 层出发，首层战败记为通过至第 '+(fromFloor-1)+' 层。','Starting at floor '+fromFloor+' means a first-floor loss counts as clearing through floor '+(fromFloor-1)+'.') }}</p>
 
     <div class="caption">
@@ -78,29 +123,43 @@ function lossText(end){
           <b v-else>{{ !report.highest?t('均通过至','All cleared through'):i?t('最高通过至','Best clear'):t('最低通过至','Lowest clear') }} {{ floor(run.cleared) }}</b>
           <small><template v-if="run.ties>1">{{ t('共 '+runs(run.ties),runs(run.ties)+' tied') }} · </template>{{ t('第 '+count(run.trial)+' 场','Run '+count(run.trial)) }}</small>
         </div>
-        <p v-if="run.crossing">{{ crossingText(run.crossing) }}</p>
-        <p v-if="run.crossing && run.guardWins">{{ guardText(run) }}</p>
-        <div v-if="run.end" class="encounter">
-          <PokedexSprite :mon-id="run.end.id" alt=""/>
-          <div>
-            <b>{{ t('第 '+run.end.floor+' 层败给','Lost on floor '+run.end.floor+' to ') }}{{ run.end.guard?t('守卫','guard '):t('野生','wild ') }}{{ pokeName(run.end.id) }}</b>
-            <p>{{ lossText(run.end) }}</p>
+        <ClimbBattle v-if="!underground" :run="run" :mode="mode" :team-size="result.damage.length" :pct="pct" :limit="d.limit"/>
+        <template v-else>
+          <p v-if="run.crossing">{{ crossingText(run.crossing) }}</p>
+          <p v-if="run.crossing && run.guardWins">{{ guardText(run) }}</p>
+          <div v-if="run.end" class="encounter">
+            <PokedexSprite :mon-id="run.end.id" alt=""/>
+            <div>
+              <b>{{ t('第 '+run.end.floor+' 层败给','Lost on floor '+run.end.floor+' to ') }}{{ run.end.guard?t('守卫','guard '):t('野生','wild ') }}{{ pokeName(run.end.id) }}</b>
+              <p>{{ lossText(run.end) }}</p>
+            </div>
           </div>
-        </div>
-        <p v-else>{{ t('已通过第 '+d.limit+' 层，到达地下通道终点。','Cleared the final floor, '+count(d.limit)+'.') }}</p>
+          <p v-else>{{ t('已通过第 '+d.limit+' 层，到达地下通道终点。','Cleared the final floor, '+count(d.limit)+'.') }}</p>
+        </template>
       </div>
     </div>
 
     <div class="caption"><b>{{ t('挑战结束原因','How runs ended') }}</b><small>{{ runs(result.n) }}</small></div>
     <div class="segments" aria-hidden="true">
-      <i :style="{flex:report.guardDefeats}"></i><i :style="{flex:wildLosses}"></i><i :style="{flex:result.wins}"></i>
+      <i :style="{flex:primary}"></i><i :style="{flex:secondary}"></i><i :style="{flex:result.wins}"></i>
     </div>
     <div class="legend">
-      <span v-if="report.guardDefeats">{{ t('败给守卫','Lost to guards') }} <b>{{ pct(report.guardDefeats/result.n) }}</b> · {{ runs(report.guardDefeats) }}</span>
-      <span v-if="wildLosses" class="wild">{{ t('败给野生对手','Lost to wild opponents') }} <b>{{ pct(wildLosses/result.n) }}</b> · {{ runs(wildLosses) }}</span>
-      <span v-if="result.wins" class="cleared">{{ t('通关','Cleared') }} <b>{{ pct(result.rate) }}</b> · {{ runs(result.wins) }}</span>
+      <span v-if="primary">{{ labels[0] }} <b>{{ pct(primary/result.n) }}</b> · {{ runs(primary) }}</span>
+      <span v-if="secondary" class="wild">{{ labels[1] }} <b>{{ pct(secondary/result.n) }}</b> · {{ runs(secondary) }}</span>
+      <span v-if="result.wins" class="cleared">{{ underground?t('通关','Cleared'):t('达到模拟上限','Reached the cutoff') }} <b>{{ pct(result.rate) }}</b> · {{ runs(result.wins) }}</span>
     </div>
-    <div v-if="report.guards.length" class="guards">
+    <div v-if="!underground && report.stops.length" class="stop-list">
+      <div class="caption"><b>{{ t('最常止步的楼层','Most common stopping floors') }}</b>
+        <small>{{ t('战败率按进入该层的场次计算','Loss rate among runs that entered each floor') }}</small>
+      </div>
+      <div v-for="s in report.stops" :key="s.floor" class="stop-row">
+        <b>{{ floor(s.floor) }}</b>
+        <span>{{ stopLabel(s) }}</span>
+        <span>{{ t('进入 '+count(s.entered)+' 场，战败 '+count(s.n)+' 场',count(s.entered)+' entered · '+count(s.n)+' lost') }}</span>
+        <b>{{ pct(s.n/s.entered) }}</b>
+      </div>
+    </div>
+    <div v-if="underground && report.guards.length" class="guards">
       <small>{{ t('最常败给的守卫','Most frequent guard losses') }}</small>
       <span v-for="g in report.guards.slice(0,3)" :key="g.id">{{ pokeName(g.id) }} · {{ runs(g.n) }}</span>
     </div>
@@ -108,10 +167,14 @@ function lossText(end){
 </template>
 
 <style scoped>
-.underground {--wild:#ce8536;--clear:#34926d;line-height:1.55}
-.underground small,.note {display:block;color:var(--quiet);font-size:13px}
+.climb-report {--wild:#ce8536;--clear:#34926d;line-height:1.55}
+.climb-report small,.note {display:block;color:var(--quiet);font-size:13px}
+.yield {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;margin-top:12px}
+.yield b {color:var(--accent)}
+.stop-row {display:grid;grid-template-columns:100px 1fr 1fr 74px;align-items:center;gap:4px 12px;border-top:1px solid var(--pc-border);padding:7px 0}
+.stop-row b:last-child {text-align:right}
 .note {margin-top:6px}
-.underground p {margin:4px 0 0;line-height:1.55;font-size:14px}
+.climb-report p {margin:4px 0 0;line-height:1.55;font-size:14px}
 .overview,.examples {display:grid;gap:12px}
 .overview {grid-template-columns:1.2fr 1fr 1fr;padding:14px 18px;background:var(--tint);border-radius:6px}
 .overview strong {display:block;color:var(--accent);font-size:23px;line-height:1.4;margin:2px 0}
@@ -133,6 +196,9 @@ function lossText(end){
 .legend,.guards {margin-top:8px}
 @container (max-width:760px){
   .examples {grid-auto-flow:row}
+  .stop-row {grid-template-columns:auto 1fr auto}
+  .stop-row span:nth-child(3) {grid-row:2;grid-column:1/-1;font-size:13px;color:var(--quiet)}
+  .yield b {width:100%}
   .overview {padding:12px}
   .overview strong {font-size:19px}
 }

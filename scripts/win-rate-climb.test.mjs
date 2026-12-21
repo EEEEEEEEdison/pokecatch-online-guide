@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {defaultMember} from '../docs/.vitepress/theme/utils/winModes.mjs';
 import {fight} from '../docs/.vitepress/theme/utils/winCombat.mjs';
-import {randomStream} from '../docs/.vitepress/theme/utils/winFloors.mjs';
+import {factoryRewards,randomStream} from '../docs/.vitepress/theme/utils/winFloors.mjs';
 import {prepare,simulate} from '../docs/.vitepress/theme/utils/winRate.mjs';
 import data from '../docs/.vitepress/data/win-targets.json' with {type:'json'};
 
@@ -11,6 +11,51 @@ const floodedTeam=[[598,4,8],[64601,1,0],[103,5,12]].map(([id,rank,shinyBonus])=
   ...defaultMember(id),rank,shiny:!!shinyBonus,shinyBonus
 }));
 const climb={mode:'underground',target:'flooded',date:'2026-12-21',seed:1260000,runs:100,night:false,team:[solo],fromFloor:1};
+
+test('Factory rewards use actual clears, including reward-only floors and changes in candy size',()=>{
+  const rewards=factoryRewards();
+  const q={...climb,mode:'candy',target:'fire',seed:2026};
+  const r=simulate(q),report=r.scheduled;
+  const last=Object.entries(r.failures).flatMap(([key,n])=>Array(n).fill(Number(key.slice(1))-1));
+  assert.equal(last.length,r.n);
+  assert.ok(last.every(x=>(x+1)%5!==0));
+  assert.equal(report.special,last.filter(x=>x%5===3).length);
+  assert.deepEqual(rewards.filter(([floor])=>[5,10,25,30,40,50].includes(floor)),
+    [[5,0,8,0],[10,5,9,0],[25,0,13,0],[30,5,0,4],[40,0,0,4],[50,5,0,5]]);
+  const mean=f=>last.reduce((sum,x)=>sum+f(x),0)/r.n;
+  assert.equal(report.rare,mean(x=>5*([10,20,30].filter(n=>n<=x).length+Math.max(0,Math.floor((x-30)/20)))));
+  assert.equal(report.xl,mean(x=>[0,8,17,27,38,51][Math.min(5,Math.floor(x/5))]));
+  assert.equal(report.big,mean(x=>rewards.reduce((s,[f,,,n])=>s+(f<=x?n:0),0)));
+  assert.equal(report.passed,last.filter(x=>x>=report.milestone).length);
+  assert.ok(rewards.some(([f,sb])=>f===report.milestone&&sb));
+  assert.equal(report.highest.claims,Math.floor(r.depth.best/5));
+  assert.equal(simulate({...q,toFloor:10}).scheduled,undefined);
+});
+
+test('Tower reports use weekly boss floors, first-clear BP and actual entrants for each loss rate',()=>{
+  const q={...climb,mode:'tower',target:'normal',seed:2026};
+  const r=simulate(q),report=r.scheduled;
+  const last=Object.entries(r.failures).flatMap(([key,n])=>Array(n).fill(Number(key.slice(1))-1));
+  assert.equal(report.milestone%10,0);
+  assert.equal(report.special,last.filter(x=>(x+1)%10===0).length);
+  const points=last.reduce((sum,x)=>sum+x*5+Math.floor(x/10)*20,0);
+  assert.ok(Math.abs(report.bp-points/r.n)<1e-8);
+  const {highest,lowest}=report;
+  assert.equal(highest.crossing.floor,lowest.end.floor);
+  assert.deepEqual(highest.crossing.theme,lowest.end.theme);
+  assert.equal(highest.crossing.remaining,0);
+  assert.ok(lowest.end.remaining>0);
+  assert.equal(highest.bp,highest.cleared*5+highest.bosses*20);
+  for(const stop of report.stops){
+    assert.equal(stop.n,r.failures['#'+stop.floor]);
+    assert.equal(stop.entered,last.filter(f=>f>=stop.floor-1).length);
+    assert.equal(stop.theme.length,2);
+  }
+  const weak=simulate({...q,team:[defaultMember(1,1)]});
+  assert.equal(weak.scheduled.highest,null);
+  assert.equal(weak.scheduled.bp,0);
+  assert.equal(weak.scheduled.stops[0].entered,100);
+});
 
 test('Last cleared floor excludes the failed encounter even when starting above 1',()=>{
   assert.deepEqual(data.underground.starts,[1,25,50,75,100,150]);

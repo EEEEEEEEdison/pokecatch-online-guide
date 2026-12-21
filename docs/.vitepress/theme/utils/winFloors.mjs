@@ -44,7 +44,8 @@ function curve(points,floor){
   const [x,y]=points[end-1],[u,v]=points[end];
   return Math.floor(y+(floor-x)*(v-y)/(u-x));
 }
-export function towerFloor(floor,date){
+const referenceDay='2026-12-20';
+export function towerFloor(floor,date=referenceDay){
   const cfg=data.tower;
   const monday=new Date(date+'T00:00:00Z');
   monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
@@ -72,13 +73,26 @@ export function candyFloor(floor,date,type){
   return Array.from({length:cfg.size},()=>({id:pool[Math.floor(rand()*pool.length)],level,rank,statMult}));
 }
 // The underground has an actual last floor. The other two use a simulator cutoff.
-export const floorLimit=mode=>mode==='underground'?data.underground.cap:1000;
+export const floorLimit=mode=>mode==='underground'?data.underground.cap:data.scheduledLimit;
+
+// Each entry stores the reward floor and amounts of Rare, XL and Mega XL Candy.
+export function factoryRewards(){
+  const {reward,curve,payout}=data.candy;
+  const cap=curve.at(-1)[0],rows=payout.initial.slice();
+  for(let floor=rows.at(-1)[0]+reward;floor<=data.scheduledLimit;floor+=reward){
+    const scale=(1+payout.over)**((floor-cap)/reward);
+    const big=Math.max(1,Math.round(payout.baseXp*scale/payout.bigXp));
+    rows.push([floor,payout.rareAfterCap[floor]??0,0,big]);
+  }
+  return rows;
+}
+
 export function* floorPlan(q,row,variant){
   const rand=randomStream(q.seed+variant);
   // Two initial state IDs and one ID per party member precede the route rolls.
   for(let i=0;i<2+q.team.length;i++)rand();
   let heal=false;
-  const date=q.date??'2026-12-20';
+  const date=q.date??referenceDay;
   const end=q.toFloor??floorLimit(q.mode);
   for(let floor=q.fromFloor;floor<=end;floor++){
     const out=[];
