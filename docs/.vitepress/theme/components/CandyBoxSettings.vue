@@ -3,18 +3,20 @@ import { computed, ref, watch } from 'vue';
 import data from '../../data/candy-guide.json';
 import { useLocale } from '../utils/i18n';
 import { useBoxClock } from '../utils/boxTeam/simulation.mjs';
+import { availability } from '../utils/boxTeam/request.mjs';
 
 const props = defineProps({ box: { type: Object, required: true }, selection: Object });
 const emit = defineEmits(['change', 'selection']);
 const { t, typeName } = useLocale();
 const { date, night } = useBoxClock();
 const theme = ref(props.selection?.theme ?? '');
-const eligible = computed(() => props.box.mons.some(m => m.source === 'box' && !m.away));
+const context = { simulation: true, snapshot: 'new-day', factoryRunning: false };
+const eligible = computed(() => props.box.mons.some(m => !availability(m, 'candy', null, context)));
 watch([theme, date, night, eligible], () => {
   emit('selection', { theme: theme.value });
   emit('change', {
     target: theme.value && eligible.value ? { type: theme.value, date: date.value, fromFloor: 1 } : null,
-    context: { simulation: true, snapshot: 'new-day', factoryRunning: false },
+    context,
     night: night.value
   });
 }, { immediate: true });
@@ -29,7 +31,7 @@ watch([theme, date, night, eligible], () => {
         <option v-for="row in data.types" :key="row.type" :value="row.type">{{ typeName(row.type, row.zh) }}</option>
       </select>
     </label>
-    <p v-if="!eligible" role="status">{{ t('没有可用成员。请在派遣、寄养或地区连接结束后重新导入。','No eligible members. Reimport after expeditions, day care or a region link ends.') }}</p>
+    <p v-if="!eligible" role="status">{{ t('没有可用成员。请在派遣或地区连接结束后重新导入。','No eligible members. Reimport after expeditions or a region link ends.') }}</p>
     <p v-else-if="box.factoryIndices" role="status">{{ t('按本趟结束后从第 1 层重新开局模拟。','Simulating a fresh start on floor 1 after the current run ends.') }}</p>
   </div>
 </template>
