@@ -1,4 +1,6 @@
 import * as eliteHelpers from '../shared/elite-release.mjs';
+import * as guideHelpers from '../docs/.vitepress/theme/utils/eliteBoxView.mjs';
+import * as challengeForms from '../docs/.vitepress/theme/utils/challengeForms.mjs';
 import * as dexHelpers from '../shared/capture-dex-101.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -106,6 +108,9 @@ function view(ctx, normal = sample(), elite = sample(), chroma = sample(), megaR
     '../../../../shared/challenge-recommendations.mjs': recommendations,
     '../../data/legend-challenges.json': { bosses: snapshot?.bosses ?? bosses },
     '../../../../shared/elite-release.mjs': eliteHelpers,
+    '../utils/boxTeam/session': {readSetting:()=>undefined,saveSetting:()=>{}},
+    '../utils/eliteBoxView.mjs': guideHelpers,
+    '../utils/challengeForms.mjs': challengeForms,
     '../../../../shared/capture-dex-101.mjs': dexHelpers,
     '../../data/capture-dex-101.json?raw': JSON.stringify(snapshot?.dexRelease ?? null),
     '../../data/capture-union-v1.json?raw': JSON.stringify(snapshot?.captureUnion ?? { normal: {}, shiny: {} }),

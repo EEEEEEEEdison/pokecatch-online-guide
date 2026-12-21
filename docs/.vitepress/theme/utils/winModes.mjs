@@ -1,4 +1,5 @@
 import {floorLimit,floorPlan} from './winFloors.mjs';
+import {isGenesectDrive} from './challengeForms.mjs';
 import rules from '../../data/win-rules.json' with {type:'json'};
 import data from '../../data/win-targets.json' with {type:'json'};
 import dex from '../../data/pokemon-index.json' with {type:'json'};
@@ -69,7 +70,7 @@ export function battlePlan(q,variant=0){
   check(modes.includes(mode));
   // Drive forms have their own zones but inherit the base Genesect shiny
   // multipliers (chromaOf). Do not add them to the standalone selector.
-  const drive=q.mode==='elite'&&mode==='chroma'&&[64901,64902,64903,64904].includes(target);
+  const drive=q.mode==='elite'&&mode==='chroma'&&isGenesectDrive(target);
   const row=available[drive?'zone':mode].find(x=>x.id===target);
   check(row&&(q.dex==null||q.dex===0));
   let tier=q.tier??0;

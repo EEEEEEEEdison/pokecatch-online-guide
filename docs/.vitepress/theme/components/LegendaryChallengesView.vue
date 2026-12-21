@@ -2,6 +2,8 @@
 import OfficialMegaRaidTips from './OfficialMegaRaidTips.vue';
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { readSetting, saveSetting } from '../utils/boxTeam/session';
+import { guideTarget } from '../utils/eliteBoxView.mjs';
+import { isDeoxys, isGenesectDrive } from '../utils/challengeForms.mjs';
 import { useRouter } from 'vitepress';
 import { QUOTA_LIMIT, matchesQuota, selectQuotaSquads, quotaKeyFor } from '../../../../shared/challenge-quotas.mjs';
 import { compareRecommendation, variantLineup } from '../../../../shared/challenge-recommendations.mjs';
@@ -292,6 +294,7 @@ const typeColors: Record<string, { color: string }> = metaData.types;
 
 const regionFilter = challengeRegion;
 const mode = ref<ChallengeMode>('boss');
+const teamSource = ref<'public' | 'box'>('public');
 const selectedLeagueRegion = ref<ChallengeRegionKey>('kanto');
 const searchQuery = ref('');
 const selectedFoeId = ref<number>(bosses[0]?.foeId ?? 150);
@@ -385,7 +388,10 @@ function selectChallengeFromUrl() {
   regionFilter.value = 'all';
   searchQuery.value = '';
   selectedFoeId.value = target.foeId;
-  if (!target.hasElite) {
+  if (diff === 'chroma' && isGenesectDrive(target.foeId)) {
+    teamSource.value = 'box';
+    bossDiff.value = diff;
+  } else if (!target.hasElite) {
     bossDiff.value = '0';
   } else if (diff) {
     bossDiff.value = diff;
@@ -506,18 +512,18 @@ const baseEliteBoss = computed(() => {
   return bosses.find((entry) => entry.foeId === num && entry.hasElite);
 });
 
+const driveCapture = computed(() => teamSource.value === 'box' && isGenesectDrive(currentBoss.value?.foeId));
 watch(
-  currentBoss,
-  (b) => {
+  [currentBoss,driveCapture],
+  ([b,canCapture]) => {
     if (!b) return;
+    if (canCapture && bossDiff.value === 'chroma') return;
     if (!b.hasElite && bossDiff.value !== '0') {
       bossDiff.value = '0';
     }
   },
   { immediate: true }
 );
-
-const isDeoxys = (id: number) => [386, 38601, 38602, 38603].includes(id);
 
 // The shiny archive still stores the weekly rotation under its shared zone.
 function shinyBucket(id: number): DiffBucket | undefined {
@@ -571,7 +577,7 @@ const diffOptions = computed(() => {
     if (key === '0') return isBoss.value;
     if (key !== 'chroma') return true;
     const id = raid?.foeId ?? (isBoss.value ? currentBoss.value?.foeId : undefined);
-    return id != null && Boolean(shinyBucket(id));
+    return id != null && (Boolean(shinyBucket(id)) || (isBoss.value && driveCapture.value));
   }).map(({ key, zh, en }) => ({
     key, zh, en,
     bucket: key === '0' ? undefined : raid ? getMegaBucket(raid, key) ?? undefined
@@ -609,22 +615,13 @@ const heroBoss = computed(() => currentChapterMegaRaid.value ?? currentMegaRaid.
 const BoxTeamPanel = defineAsyncComponent(() => import('./BoxTeamPanel.vue'));
 const EliteBoxSettings = defineAsyncComponent(() => import('./EliteBoxSettings.vue'));
 const EliteBoxResult = defineAsyncComponent(() => import('./EliteBoxResult.vue'));
-const teamSource = ref<'public' | 'box'>('public');
-const eliteTarget = computed(() => {
-  const tier = Number(selectedDiff.value);
-  if (!Number.isInteger(tier) || tier < 1 || tier > 5) return null;
-  const boss = currentMegaRaid.value ?? (isBoss.value && currentBoss.value?.hasElite ? currentBoss.value : null);
-  if (!boss) return null;
-  // The public archive uses the opponent id. The Box rules for this build
-  // provide only Speed Forme for the shared Deoxys zone.
-  if (isDeoxys(boss.foeId)) return boss.foeId === 38603 ? { id: 386, tier } : null;
-  return { id: boss.foeId, tier };
-});
+const eliteTarget = computed(() => guideTarget(mode.value,
+  currentLeague.value ?? heroBoss.value, selectedDiff.value));
 const entry = ref<{ ready: boolean; night: boolean; context: Record<string, unknown> }>();
 watch([teamSource, eliteTarget], ([source, target]) => {
   if (source !== 'box' || !target) return;
-  const boss = isMegaRaid.value ? selectedMegaRaidId.value : selectedFoeId.value;
-  saveSetting('elite/challenge', {mode:mode.value,boss:String(boss),diff:String(target.tier)});
+  const chosen = currentLeague.value ? {region:currentLeague.value.region} : {boss:String(heroBoss.value!.foeId)};
+  saveSetting('elite/challenge', {mode:mode.value,...chosen,diff:selectedDiff.value});
 });
 watch([teamSource, () => eliteTarget.value?.id], ([, id]) => {
   if (!id) teamSource.value = 'public';
@@ -1530,7 +1527,7 @@ const UNIVERSAL_GROUPS = computed(() => [
               :key="d.key"
               type="button"
               :aria-pressed="selectedDiff === d.key"
-              :disabled="isBoss && d.key !== '0' && !currentBoss?.hasElite"
+              :disabled="isBoss && d.key !== '0' && !currentBoss?.hasElite && !(d.key === 'chroma' && driveCapture)"
               class="diff-tab"
               :class="{ active: selectedDiff === d.key }"
               @click="selectDifficulty(d.key)"
@@ -1546,7 +1543,7 @@ const UNIVERSAL_GROUPS = computed(() => [
             v-if="challengeResolved && eliteTarget"
             v-model:source="teamSource"
             mode="elite"
-            :target="entry?.ready ? eliteTarget : null"
+            :target="entry?.ready ? eliteTarget : null" :preview-target="eliteTarget"
             :context="entry?.context"
             :night="entry?.night"
           >
