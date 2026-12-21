@@ -8,9 +8,11 @@ import TeamAvatarStrip from './TeamAvatarStrip.vue';
 import BoxTeamPanel from './BoxTeamPanel.vue';
 import CandyBoxSettings from './CandyBoxSettings.vue';
 import CandyBoxResult from './CandyBoxResult.vue';
+import { rememberFields } from '../utils/boxTeam/session';
 
 onBeforeUnmount(() => { source.value = 'public'; });
 const boxSelection = shallowRef<{revision:number; theme:string}>();
+rememberFields('candy',{boxSelection});
 const request = shallowRef<{
   target: { type: string; date: string; fromFloor: number } | null;
   context: Record<string, unknown>;

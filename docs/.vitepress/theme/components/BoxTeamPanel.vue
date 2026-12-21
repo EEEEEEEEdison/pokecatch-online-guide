@@ -1,5 +1,6 @@
 <script setup>
-import {computed,ref,useId} from 'vue';
+import {computed,onMounted,ref,useId,watch} from 'vue';
+import {readSetting,saveSetting,rememberFields} from '../utils/boxTeam/session';
 import {withBase} from 'vitepress';
 import {useLocale} from '../utils/i18n';
 import {useBox} from '../utils/useBox';
@@ -22,6 +23,12 @@ const {t,localePath}=useLocale();
 const {box,error,revision}=useBox();
 const boxPath=computed(()=>withBase(localePath('/tools/box')));
 const quality=ref('quick'),group=useId();
+rememberFields(props.mode,{quality});
+const sourceKey=props.mode+'/source';
+onMounted(()=>{
+  if(box.value&&readSetting(sourceKey)==='box')emit('update:source','box');
+});
+watch(()=>props.source,value=>saveSetting(sourceKey,value));
 const levels=[
   ['quick','快速','Quick',100],
   ['standard','标准','Standard',1000],
@@ -31,7 +38,7 @@ const request=computed(()=>props.source==='box'&&box.value?{
   mode:props.mode,target:props.target,context:props.context,night:props.night,
   box:box.value,revision:revision.value,quality:quality.value
 }:null);
-const {report,progress,generate,cancel}=useBoxRecommendations(request);
+const {report,progress,restored,generate,cancel}=useBoxRecommendations(request);
 const hasResult=computed(()=>['complete','partial'].includes(report.value?.status));
 const mainOrder=computed(()=>{
   if(props.mode==='bloc')return report.value.recommended.order;
@@ -156,6 +163,7 @@ const notice=computed(()=>{
           <div v-if="notice" class="message" role="status">{{ notice }}</div>
         </div>
         <div v-if="hasResult" class="output">
+          <div v-if="restored" class="restored" role="status">{{ t('已恢复上次方案 · 条件一致，无需重算','Previous result restored · Same settings, no recalculation needed') }}</div>
           <BoxTieNotice v-if="report.tieImpact" :impact="report.tieImpact" :box="box" />
           <BoxDayCareNotice v-if="mainOrder" :box="box" :order="mainOrder" />
           <slot name="result" :report="report" :box="box" :revision="revision" />
@@ -197,6 +205,7 @@ const notice=computed(()=>{
 .privacy,.setup,.output {border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:14px 16px}
 .privacy {color:var(--vp-c-text-2);display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px}
 .setup {border-top:0;border-radius:0 0 10px 10px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.restored {color:var(--tone);font-size:13px;margin-bottom:8px}
 .setup :deep(select) {border-radius:6px;color:var(--vp-c-text-1);background-color:var(--surface);border-color:var(--pc-border-strong)}
 .setup :deep(select:focus-visible) {outline:2px solid var(--tone);outline-offset:2px}
 .actions {display:grid;grid-template-columns:minmax(0,1fr) minmax(155px,23%);align-items:stretch;gap:14px}

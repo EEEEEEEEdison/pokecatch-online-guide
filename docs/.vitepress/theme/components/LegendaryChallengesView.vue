@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import OfficialMegaRaidTips from './OfficialMegaRaidTips.vue';
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { readSetting, saveSetting } from '../utils/boxTeam/session';
 import { useRouter } from 'vitepress';
 import { QUOTA_LIMIT, matchesQuota, selectQuotaSquads, quotaKeyFor } from '../../../../shared/challenge-quotas.mjs';
 import { compareRecommendation, variantLineup } from '../../../../shared/challenge-recommendations.mjs';
@@ -340,7 +341,10 @@ let restoreRouteHook: (() => void) | undefined;
 const challengeResolved = ref(false);
 
 function selectChallengeFromUrl() {
-  const params = new URLSearchParams(window.location.search);
+  let params = new URLSearchParams(window.location.search);
+  if (readSetting('elite/source') === 'box' && !['mode','boss','region','diff'].some(key => params.has(key))) {
+    params = new URLSearchParams(readSetting('elite/challenge'));
+  }
   const raw = params.get('boss');
   const requestedMode = params.get('mode');
   const region = DEX_REGIONS.find((key) => key === params.get('region'));
@@ -617,6 +621,11 @@ const eliteTarget = computed(() => {
   return { id: boss.foeId, tier };
 });
 const entry = ref<{ ready: boolean; night: boolean; context: Record<string, unknown> }>();
+watch([teamSource, eliteTarget], ([source, target]) => {
+  if (source !== 'box' || !target) return;
+  const boss = isMegaRaid.value ? selectedMegaRaidId.value : selectedFoeId.value;
+  saveSetting('elite/challenge', {mode:mode.value,boss:String(boss),diff:String(target.tier)});
+});
 watch([teamSource, () => eliteTarget.value?.id], ([, id]) => {
   if (!id) teamSource.value = 'public';
   entry.value = undefined;
