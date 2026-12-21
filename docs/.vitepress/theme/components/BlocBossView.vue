@@ -5,8 +5,7 @@ import PokemonSlot from './PokemonSlot.vue';
 import BoxTeamPanel from './BoxTeamPanel.vue';
 import BlocBoxTarget from './BlocBoxTarget.vue';
 import BlocBoxResult from './BlocBoxResult.vue';
-import { blocCalendar, nextBlocDay } from '../utils/blocBoxRewards.mjs';
-import { useBoxClock } from '../utils/boxTeam/simulation.mjs';
+import BlocBossPicker from './BlocBossPicker.vue';
 import { openQuickDex } from '../utils/quickDex';
 import { useLocale } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
@@ -17,24 +16,15 @@ const { trMove, trFlavor, trCat, trTerm } = useDomainI18n();
 
 const data = blocData;
 type PlanTierKey = keyof typeof data.bosses[number]['plans'];
-const selectedBossId = ref<number>(data.bosses[0]?.bossId ?? 143);
+const selectedBossId = ref<number>();
+const flavor = ref('');
 const tierKey = ref<PlanTierKey>('r5');
 const copiedKey = ref('');
 const failedKey = ref('');
 const source = ref<'public' | 'box'>('public');
-const { date } = useBoxClock();
-const chosen = ref<number>();
-const boxBoss = computed({
-  get: () => chosen.value ?? blocCalendar(date.value).id,
-  set: (id: number) => { chosen.value = id; }
-});
-const target = computed(() => nextBlocDay(date.value, boxBoss.value));
+const preview = computed(() => selectedBossId.value ? { id: selectedBossId.value } : null);
+const target = computed(() => preview.value && flavor.value ? { ...preview.value, flavor: flavor.value } : null);
 const context = { simulation: true };
-
-function selectBoss(id: number) {
-  selectedBossId.value = id;
-  chosen.value = id;
-}
 
 const currentBoss = computed(
   () => data.bosses.find((b) => b.bossId === selectedBossId.value) || data.bosses[0]
@@ -96,9 +86,9 @@ async function copyNames(key: string, label: string, ids: number[], names: strin
 
 <template>
   <div class="bb-wrap">
-    <BoxTeamPanel v-model:source="source" mode="bloc" :target="target" :context="context" :night="false">
+    <BoxTeamPanel v-model:source="source" mode="bloc" :target="target" :preview-target="preview" :context="context" :night="false">
       <template #settings>
-        <BlocBoxTarget v-model:boss="boxBoss" :day="target" />
+        <BlocBoxTarget v-model:boss="selectedBossId" v-model:flavor="flavor" />
       </template>
       <template #result="{ report }">
         <BlocBoxResult :report="report" />
@@ -132,29 +122,7 @@ async function copyNames(key: string, label: string, ids: number[], names: strin
           </div>
         </div>
       </div>
-      <details open class="bb-picker">
-        <summary>{{ tf('切换首领（{n} 只轮换）', 'Change boss ({n} in rotation)', { n: data.bosses.length }) }}</summary>
-        <div class="bb-boss-grid">
-          <button
-            v-for="b in data.bosses"
-            :key="b.bossId"
-            type="button"
-            class="bb-boss-btn"
-            :class="{ active: selectedBossId === b.bossId }"
-            :aria-pressed="selectedBossId === b.bossId"
-            @click="selectBoss(b.bossId)"
-          >
-            <img :src="pokemonSpriteUrl(b.bossId)" alt="" width="38" height="38" class="bb-boss-spr" loading="lazy" />
-            <div class="bb-boss-info">
-              <strong class="bb-boss-name">{{ pokeName(b.bossId, b.nameZh) }}</strong>
-              <span class="pc-meta">
-              {{ b.types.map((tp, i) => typeName(tp, b.typesZh[i])).join('/') }}
-                <template v-if="b.hasSpread"> · {{ t('含全队攻击', 'Party-wide attacks') }}</template>
-              </span>
-            </div>
-          </button>
-        </div>
-      </details>
+      <BlocBossPicker v-if="source === 'public'" :selected-boss-id="currentBoss.bossId" @select="selectedBossId = $event" />
 
       <div class="bb-team-bar">
         <div class="pc-seg" role="group" :aria-label="t('切换参考练度', 'Build Tier')">
@@ -270,35 +238,15 @@ async function copyNames(key: string, label: string, ids: number[], names: strin
   flex-wrap: wrap;
   gap: 6px 12px;
 }
-.bb-target, .bb-picker { background: var(--tint); padding: 8px 12px; }
+.bb-target { background: var(--tint); padding: 8px 12px; }
 .bb-target { border-left: 4px solid var(--accent); }
-.bb-picker { border-top: 1px dashed var(--keyline); margin-bottom: 12px; }
-.bb-picker summary { scroll-margin-top: 160px; color: var(--accent); cursor: pointer; font-weight: 700; line-height: 1.75; }
 .bb-identity { flex: 1; min-width: 0; }
 .bb-title strong, .bb-estimates b { font-size: 17px; color: var(--accent); }
 .bb-wrap .spread { color: var(--pc-warn); font-weight: 650; }
 .bb-hero-spr-link { position: relative; flex-shrink: 0; }
 .bb-dex-dot { position: absolute; right: 0; bottom: 0; background: var(--pc-surface); color: var(--accent); padding: 0 3px; }
-.bb-hero-spr, .bb-boss-spr { image-rendering: pixelated; object-fit: contain; flex: none; }
-.bb-boss-grid, .bb-mech-grid {
-  display: grid;
-  gap: 6px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 12px 0 6px;
-}
-.bb-boss-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  text-align: left;
-  background: var(--pc-surface);
-}
-.bb-boss-btn.active, .bb-boss-btn:hover { color: var(--accent); border-color: var(--accent); }
-.bb-boss-btn.active { box-shadow: inset 3px 0 var(--accent); }
-.bb-boss-info { display: grid; line-height: 1.35; min-width: 0; }
+.bb-hero-spr { image-rendering: pixelated; object-fit: contain; flex: none; }
+.bb-mech-grid { display:grid; gap:6px; grid-template-columns:repeat(4,minmax(0,1fr)); margin:12px 0 6px; }
 .bb-team-bar { justify-content: space-between; margin: 8px 0 12px; }
 .bb-wrap .pc-seg-btn, .bb-wrap .pc-btn { white-space: normal; height: auto; padding: 6px 10px; }
 .bb-wrap .pc-btn { color: var(--accent); border-color: var(--keyline); min-height: 38px; }
@@ -342,7 +290,7 @@ async function copyNames(key: string, label: string, ids: number[], names: strin
 .bb-moves { gap: 6px 18px; }
 .bb-wrap .pc-kpi-val { font-size: 17px; white-space: normal; }
 @container boss (max-width: 680px) {
-  .bb-boss-grid, .bb-mech-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bb-mech-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bb-estimates > div { flex-direction: column; align-items: flex-start; padding-inline: 6px; }
   .bb-team-bar .pc-seg { width: 100%; }
   .bb-wrap .pc-seg-btn { flex: 1 1 0; padding-inline: 4px; }
@@ -350,8 +298,6 @@ async function copyNames(key: string, label: string, ids: number[], names: strin
 @container boss (max-width: 520px) {
   .bb-team-10 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bb-wrap .pc-btn { width: 100%; }
-  .bb-boss-spr { width: 30px; height: 30px; }
-  .bb-boss-btn { gap: 4px; padding-inline: 4px; }
   .bb-mech-grid { grid-template-columns: 1fr; }
 }
 </style>

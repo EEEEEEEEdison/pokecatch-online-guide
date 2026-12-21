@@ -12,6 +12,7 @@ const props=defineProps({
   source:{type:String,default:'public'},
   mode:{type:String,required:true},
   target:Object,
+  previewTarget:Object,
   dispatchPlan:String,
   context:{type:Object,default:()=>({})},
   night:{type:Boolean,default:undefined}
@@ -124,7 +125,7 @@ const notice=computed(()=>{
         <a :href="boxPath">{{ t('导入 Box','Import Box') }} →</a>
       </div>
       <template v-if="box">
-        <BoxTeamArena :mode="mode" :target="target" :night="night" :box="box" :dispatch-plan="dispatchPlan"
+        <BoxTeamArena :mode="mode" :target="target ?? previewTarget" :night="night" :box="box" :dispatch-plan="dispatchPlan"
           :report="hasResult ? report : null" />
         <div class="setup">
           <slot name="settings" :box="box" :revision="revision" />

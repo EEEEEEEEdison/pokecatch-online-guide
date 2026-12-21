@@ -23,7 +23,7 @@ export function inventory(revision,input){
 
 const day=value=>typeof value==='string'&&/^\d{4}-\d\d-\d\d$/.test(value)&&
   Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
-function targetIssue(mode,t,ug){
+function targetIssue(mode,t,ug,simulation){
   if(!boxModes.includes(mode)||!t)return 'INVALID_TARGET';
   switch(mode){
     case 'underground': {
@@ -36,7 +36,7 @@ function targetIssue(mode,t,ug){
       return fits?null:'INVALID_TARGET';
     }
     case 'candy':return day(t.date)&&t.fromFloor===1&&data.types.includes(t.type)?null:'INVALID_TARGET';
-    case 'bloc':return day(t.date)&&data.bloc.bosses.includes(t.id)&&
+    case 'bloc':return ((simulation&&t.date===undefined)||day(t.date))&&data.bloc.bosses.includes(t.id)&&
       (t.flavor==='all'||Object.hasOwn(tastePenalty,t.flavor))?null:'INVALID_TARGET';
     case 'elite':return Number.isInteger(t.tier)&&t.tier>=1&&t.tier<=5&&
       available.elite.some(z=>z.id===t.id)?null:'INVALID_TARGET';
@@ -95,13 +95,13 @@ export function requestContext(input,stock=inventory(input.revision,input.box)){
   const destination=stock.linkTo===undefined?context.linkTo:stock.linkTo;
   const linkTo=destination==='unknown'?undefined:destination;
   if(linkTo!=null&&!Object.hasOwn(rules.pools,linkTo))return invalid;
-  if(!missing.length&&targetIssue(mode,target,stock.underground))
+  const simulation=context.simulation===true;
+  if(!missing.length&&targetIssue(mode,target,stock.underground,simulation))
     return {status:'invalid',reason:'INVALID_TARGET'};
   if(unknown(night))missing.push('night');
   else if(typeof night!=='boolean')return invalid;
   // Guide simulations plan for a chosen encounter. Entry checks still apply
   // to actual runs, while both paths share the same roster and party rules.
-  const simulation=context.simulation===true;
   if(!simulation){
     if(context.unlocked===false)return {status:'locked',reason:'LOCKED'};
     if(context.unlocked!==true)missing.push('unlocked');

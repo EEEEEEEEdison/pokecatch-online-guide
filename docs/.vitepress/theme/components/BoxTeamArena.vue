@@ -25,7 +25,7 @@ const title = computed(() => {
   return t('地下通道','Underground');
 });
 const subtitle = computed(() => {
-  if (props.mode === 'bloc') return t('宝可方块首领', 'Pokéblock Boss') + (foe.value ? ' · #' + foe.value : '');
+  if (props.mode === 'bloc' && foe.value) return t('宝可方块首领', 'Pokéblock Boss') + ' · #' + foe.value;
   if (props.mode === 'elite') return t('精英挑战','Elite') + (props.target ? ' · ' + tier[props.target.tier] : '');
   if (!props.report) return t('我的 Box · 成员预览','My Box · Preview');
   if (props.mode === 'candy') return t('推荐队伍','Recommended team');

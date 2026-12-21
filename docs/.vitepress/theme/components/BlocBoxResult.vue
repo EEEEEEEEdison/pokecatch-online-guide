@@ -12,7 +12,7 @@ type Member = {
 type Change = { key: string; restore: string[]; disable: string[] };
 type Yield = { blocks: number; rainbow: number; colors: Record<string, number> };
 type Report = {
-  target: { id: number; date: string; flavor: string };
+  target: { id: number; date?: string; flavor: string };
   scout: { orders: number };
   recommended: {
     team: Member[]; changes: Change[]; baseline: Yield;
@@ -26,7 +26,7 @@ const plan = computed(() => props.report.recommended);
 const stats = computed(() => plan.value.selected);
 const flavorNames = computed<Record<string, string>>(() => ({
   atk: t('辣', 'Spicy'), def: t('酸', 'Sour'), spa: t('涩', 'Dry'),
-  spd: t('苦', 'Bitter'), spe: t('甜', 'Sweet'), all: t('全色', 'Mixed')
+  spd: t('苦', 'Bitter'), spe: t('甜', 'Sweet'), all: t('周末全色', 'Weekend mix')
 }));
 const label = (key: string) => flavorNames.value[key];
 const number = (n: number) => String(Number(n.toFixed(4)));
@@ -69,7 +69,7 @@ const orderText = computed(() => plan.value.team.length === 10
   <section class="bloc-result" aria-labelledby="bloc-result-title">
     <div class="result-heading">
       <strong id="bloc-result-title">{{ t('本次搜索推荐', 'Recommended in this search') }}</strong>
-      <span>{{ pokeName(report.target.id) }} · {{ report.target.date }} · {{ label(report.target.flavor) }}</span>
+      <span>{{ pokeName(report.target.id) }} · {{ label(report.target.flavor) }}</span>
     </div>
 
     <div class="payout">
@@ -86,6 +86,7 @@ const orderText = computed(() => plan.value.team.length === 10
       </div>
     </div>
 
+    <p v-if="report.target.flavor==='all' && !report.target.date" class="method">{{ t('各色数量按五种起始颜色取平均，实际分配随起始颜色变化。','Color estimates average all five starting colors. Actual counts depend on which color comes first.') }}</p>
     <div class="section-heading">
       <b>{{ t('出战顺序', 'Party order') }} · {{ plan.team.length }}/10</b>
       <span>{{ tf('已比较 {n} 支有序队', '{n} lineups compared', { n: report.scout.orders }) }}</span>
