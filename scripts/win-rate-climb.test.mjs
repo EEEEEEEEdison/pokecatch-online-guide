@@ -7,6 +7,9 @@ import {prepare,simulate} from '../docs/.vitepress/theme/utils/winRate.mjs';
 import data from '../docs/.vitepress/data/win-targets.json' with {type:'json'};
 
 const solo={...defaultMember(64602),rank:5};
+const floodedTeam=[[598,4,8],[64601,1,0],[103,5,12]].map(([id,rank,shinyBonus])=>({
+  ...defaultMember(id),rank,shiny:!!shinyBonus,shinyBonus
+}));
 const climb={mode:'underground',target:'flooded',date:'2026-12-21',seed:1260000,runs:100,night:false,team:[solo],fromFloor:1};
 
 test('Last cleared floor excludes the failed encounter even when starting above 1',()=>{
@@ -19,6 +22,13 @@ test('Last cleared floor excludes the failed encounter even when starting above 
   const first=simulate({...climb,team:[defaultMember(1,1)]});
   assert.equal(first.depth.lowest,0);
   assert.equal(first.depth.reached,1);
+  assert.equal(first.underground.highest,null);
+  assert.equal(first.underground.lowest.ties,100);
+  assert.equal(first.underground.lowest.trial,1);
+  assert.equal(first.underground.lowest.end.floor,1);
+  assert.equal(r.underground.milestone,150);
+  assert.equal(r.underground.lowest.end.guard,false);
+  assert.equal(r.underground.passed,0);
 });
 
 test('A full climb draws independent underground routes and matches the equivalent full range',()=>{
@@ -37,15 +47,22 @@ test('A full climb draws independent underground routes and matches the equivale
   assert.deepEqual([r.depth.low,r.depth.median,r.depth.high,r.depth.best],[last[9],(last[49]+last[50])/2,last[89],last[99]]);
   const ranged=simulate({...climb,toFloor:1000});
   assert.equal(ranged.depth,undefined);
+  assert.equal(ranged.underground,undefined);
+  const report=r.underground;
+  assert.equal(report.milestone%data.underground.guard,0);
+  assert.equal(report.passed,last.filter(floor=>floor>=report.milestone).length);
+  assert.equal(report.typical,last.filter(floor=>floor>=r.depth.low&&floor<=r.depth.high).length);
+  assert.equal(report.lowest.ties,r.failures['#'+(r.depth.lowest+1)]);
+  assert.equal(report.highest.crossing.floor,report.lowest.end.floor);
+  assert.equal(report.highest.end.floor,r.depth.best+1);
+  assert.equal(report.guardDefeats,Object.values(r.guardLosses).reduce((a,b)=>a+b,0));
   assert.deepEqual(ranged.failures,r.failures);
   assert.deepEqual(ranged.damage,r.damage);
   assert.notDeepEqual(simulate({...climb,target:'crystal'}).failures,r.failures);
 });
 
 test('Only losses during guard fights count toward the underground guard breakdown',()=>{
-  const team=[[598,4,8],[64601,1,0],[103,5,12]].map(([id,rank,shinyBonus])=>({
-    ...defaultMember(id),rank,shiny:!!shinyBonus,shinyBonus
-  }));
+  const team=floodedTeam;
   const r=simulate({...climb,team,seed:2026});
   const onGuardFloors=Object.entries(r.failures).reduce((n,[floor,count])=>
     n+(Number(floor.slice(1))%data.underground.guard===0?count:0),0);
@@ -54,6 +71,24 @@ test('Only losses during guard fights count toward the underground guard breakdo
   assert.ok(guards.every(([id])=>pool.includes(Number(id))));
   const losses=guards.reduce((n,[,count])=>n+count,0);
   assert.ok(losses>0&&losses<onGuardFloors);
+});
+
+test('Underground replays distinguish lost actions at full HP from entering worn down',()=>{
+  const team=floodedTeam;
+  const a=simulate({...climb,team,seed:2942}).underground;
+  assert.equal(a.lowest.trial,1);
+  assert.equal(a.lowest.cleared,99);
+  const {end}=a.lowest;
+  assert.deepEqual([end.id,end.guard,end.partyHp,end.turns,end.fightsSinceHeal],[460,true,1,23,0]);
+  assert.deepEqual(end.missedActions,{freeze:11});
+  assert.equal(a.highest.crossing.floor,100);
+  assert.ok(a.highest.crossing.guard);
+  const b=simulate({...climb,team,seed:3925}).underground.highest;
+  assert.equal(b.cleared,291);
+  assert.equal(b.end.guard,false);
+  assert.equal(b.guardWins,29);
+  assert.equal(b.end.fightsSinceHeal,3);
+  assert.ok(b.end.partyHp>0&&b.end.partyHp<0.04);
 });
 
 test('Burn can end a run on a knockout when a trainer still has reserves',()=>{
@@ -73,6 +108,7 @@ test('Candy rewards do not add a phantom battle or a floor above the cutoff',()=
   assert.equal(r.depth.reached,1000);
   assert.equal(r.depth.mean,1000);
   assert.equal(r.depth.lowest,1000);
+  assert.equal(r.underground,undefined);
   assert.equal(r.depth.stdDev,0);
 });
 

@@ -133,14 +133,14 @@ function unlock(a){
   a.status='';
   if(a.mon.boss)a.lock=db.bossStatus.LOCK_CD+1;
 }
-function cannotAct(a,rand){
+function skippedBy(a,rand){
   if(a.status==='sleep'||a.status==='freeze'){
     const limited=a.mon.boss&&a.age>=Math.min(db.bossStatus.LOCK_MAX,a.cap);
-    if(!limited&&(a.status==='sleep'?a.age<a.sleep:rand()>=db.thaw)){a.age++;return true;}
+    if(!limited&&(a.status==='sleep'?a.age<a.sleep:rand()>=db.thaw)){a.age++;return a.status;}
     unlock(a);
   }else if(a.status==='paralysis'){
     a.age++;
-    if(rand()<db.fullPara)return true;
+    if(rand()<db.fullPara)return a.status;
   }
   if(a.confusion>0&&--a.confusion>0&&rand()<db.confusion){
     const {level,stats}=a.mon;
@@ -148,7 +148,7 @@ function cannotAct(a,rand){
     a.hp-=loss;
     // The native meter assigns status damage to the last poison/burn source.
     if(a.mon.enemy&&a.source)a.source.damage+=loss;
-    return true;
+    return 'confusion';
   }
   return false;
 }
@@ -280,7 +280,7 @@ function retaliate(foe,field,group,model,rand){
     else foe.miss=false;
   }
 }
-function battle(group,model,side,rand){
+function battle(group,model,side,rand,missedActions){
   const enemies=group.monsters.map(fresh);
   const max=group.kind==='static'||model.boss?db.size:group.slots??(
     group.kind==='trainer'&&enemies.length>=3&&db.triple.REGIONS.includes(group.region)&&rand()<db.triple.CHANCE?3:
@@ -298,7 +298,8 @@ function battle(group,model,side,rand){
     for(const a of queue){
       if(!field.length||!front.length)break;
       if(!alive(a)||!(a.mon.enemy?front:field).includes(a))continue;
-      const skipped=cannotAct(a,rand);
+      const skipped=skippedBy(a,rand);
+      if(skipped&&missedActions&&!a.mon.enemy)missedActions[skipped]=(missedActions[skipped]??0)+1;
       let dealt=0;
       if(!skipped){
         if(a.mon.enemy){
@@ -325,7 +326,7 @@ function battle(group,model,side,rand){
   }
   return {turns,loss:front[0]};
 }
-export function fight(model,rand,groups=model.groups){
+export function fight(model,rand,groups=model.groups,observe){
   const side=model.allies.map(fresh);
   let turns=0,stage=0,cleared=0,failure,stop,guardId;
   // Seeded battle entry also assigns opponent UIDs before the turn queue.
@@ -350,7 +351,10 @@ export function fight(model,rand,groups=model.groups){
         [lineup[i],lineup[j]]=[lineup[j],lineup[i]];
       }
     }
-    const result=battle(group,model,lineup,rand);
+    const entryHp=observe&&side.reduce((sum,a)=>sum+Math.max(0,a.hp),0);
+    const missedActions=observe&&{};
+    const result=battle(group,model,lineup,rand,missedActions);
+    observe?.(group,entryHp,result,missedActions);
     turns+=result.turns;
     if(result.loss){
       stop=result.loss.mon.index;
