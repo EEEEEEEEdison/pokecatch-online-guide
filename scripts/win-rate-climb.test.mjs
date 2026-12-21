@@ -4,6 +4,7 @@ import {defaultMember} from '../docs/.vitepress/theme/utils/winModes.mjs';
 import {fight} from '../docs/.vitepress/theme/utils/winCombat.mjs';
 import {factoryRewards,randomStream} from '../docs/.vitepress/theme/utils/winFloors.mjs';
 import {prepare,simulate} from '../docs/.vitepress/theme/utils/winRate.mjs';
+import {towerBP,climbReport} from '../docs/.vitepress/theme/utils/winClimbReport.mjs';
 import data from '../docs/.vitepress/data/win-targets.json' with {type:'json'};
 
 const solo={...defaultMember(64602),rank:5};
@@ -38,14 +39,14 @@ test('Tower reports use weekly boss floors, first-clear BP and actual entrants f
   const last=Object.entries(r.failures).flatMap(([key,n])=>Array(n).fill(Number(key.slice(1))-1));
   assert.equal(report.milestone%10,0);
   assert.equal(report.special,last.filter(x=>(x+1)%10===0).length);
-  const points=last.reduce((sum,x)=>sum+x*5+Math.floor(x/10)*20,0);
+  const points=last.reduce((sum,x)=>sum+towerBP(x),0);
   assert.ok(Math.abs(report.bp-points/r.n)<1e-8);
   const {highest,lowest}=report;
   assert.equal(highest.crossing.floor,lowest.end.floor);
   assert.deepEqual(highest.crossing.theme,lowest.end.theme);
   assert.equal(highest.crossing.remaining,0);
   assert.ok(lowest.end.remaining>0);
-  assert.equal(highest.bp,highest.cleared*5+highest.bosses*20);
+  assert.equal(highest.bp,towerBP(highest.cleared));
   for(const stop of report.stops){
     assert.equal(stop.n,r.failures['#'+stop.floor]);
     assert.equal(stop.entered,last.filter(f=>f>=stop.floor-1).length);
@@ -59,6 +60,25 @@ test('Tower reports use weekly boss floors, first-clear BP and actual entrants f
   assert.deepEqual(weak.scheduled.stops,[]);
   assert.equal(weak.scheduled.lowest.levelStop,1);
   assert.equal(weak.avgTurns,0);
+});
+
+test('Tower pays each new floor and each ten-floor milestone only once per UTC week',()=>{
+  assert.deepEqual([10,100,110,193,205].map(x=>towerBP(x)),[85,1525,1815,4870,5350]);
+  assert.equal(towerBP(10,{date:'2026-11-08'}),70);
+  assert.equal(towerBP(10,{best:10}),0);
+  assert.equal(towerBP(11,{best:10}),5);
+  assert.equal(towerBP(10,{best:10,paid:9}),15);
+  assert.equal(towerBP(205,{best:193}),480);
+  assert.equal(towerBP(193,{fromFloor:190}),420);
+});
+
+test('Tower exits advance and earn BP without crediting a boss defeat',()=>{
+  const input={...climb,mode:'tower',fromFloor:10};
+  const depth={median:10,best:10,lowest:10,low:10,high:10};
+  const run={stage:1,exits:1,bossExits:1};
+  const report=climbReport(input,depth,[10],{...run,failures:{},guardLosses:{}},[],()=>run);
+  assert.deepEqual([report.bp,report.bosses,report.passed],[40,0,1]);
+  assert.deepEqual([report.lowest.bp,report.lowest.bosses,report.lowest.exits],[40,0,1]);
 });
 
 test('Last cleared floor excludes the failed encounter even when starting above 1',()=>{
