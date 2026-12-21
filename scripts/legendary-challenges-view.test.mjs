@@ -226,8 +226,9 @@ test('every Tuesday raid defaults to capture and preserves explicit Elite and Sh
         if (raid.capture?.squads?.length) {
           const { union, misses } = raid.capture.repeat;
           const rendered = await html();
-          assert.ok(rendered.includes(`阵容来源：共 ${union.combined.teams} 队、${union.combined.variants} 套配置`));
-          for (const miss of misses) assert.ok(rendered.includes(miss.label));
+          assert.doesNotMatch(rendered, /阵容来源：共|未达标的限制组合|置信区间/);
+          assert.deepEqual(vm.repeatRaid.union, union);
+          assert.deepEqual(vm.repeatRaid.misses, misses);
           assert.equal(vm.featuredBuild.costScore, raid.capture.minCostScore);
           assert.equal(vm.resolvedSquads.length, raid.capture.squads.length);
           assert.equal(vm.resolvedSquads.flatMap(row => row.eligibleVariants).length,
@@ -303,16 +304,13 @@ test('capture evidence follows each build, and Elite I shows its own first-clear
   assert.equal(vm.repeatRaid.minRate, 80);
   const zh = await html();
   assert.match(zh, /重复挑战：通关率 ≥80%/);
-  assert.match(zh, /95% 置信区间下限/);
-  assert.match(zh, /95% 置信区间 89.40%–90.57%/);
+  assert.doesNotMatch(zh, /置信区间|阵容来源：|筛选后最高|本轮独立复测最高/);
+  assert.match(zh, /<summary[^>]*>游戏规则<\/summary>/);
   assert.match(zh, /普通捕获支持离线补算/);
   assert.match(zh, /每胜投 1 球，捕获率为 1%/);
   assert.match(zh, /超过 R1 的星级加成只计 10%，没有阶级光环/);
   assert.doesNotMatch(zh, /击败精英 I 后|重打 I 阶|精英 I 首通奖励|lc-recommendation/);
-  const union = raid.capture.repeat.union;
-  assert(zh.includes('阵容来源：共 '+union.combined.teams+' 队、'+union.combined.variants+' 套配置'));
-  assert(zh.includes('常规算法 '+union.regular.teams+' 队，核心偏好算法 '+union.preferred.teams+' 队'));
-  assert(zh.includes('两边重叠 '+union.shared+' 队，去重后 '+union.dual.teams+' 队'));
+  assert.deepEqual(vm.repeatRaid.union, raid.capture.repeat.union);
   assert.equal(vm.featuredBuild.costScore, raid.capture.minCostScore);
   assert.equal(vm.qualifiedBuild({winRate: 99}), false);
   assert.equal(vm.qualifiedBuild({winRate: 80, evidence:{n:10000,wins:8000,ci95:[79.2,80.8]}}), false);
@@ -332,18 +330,18 @@ test('capture evidence follows each build, and Elite I shows its own first-clear
   }
   vm.isEn = true;
   const en = await html();
+  assert.doesNotMatch(en, /Best matching (win|clear) rate|lc-peak/);
   assert.match(en, /Repeat battles: ≥80% clear rate/);
   assert.match(en, /Normal Capture supports offline progress/);
   assert.match(en, /one throw per win, with a 1% catch chance/);
   assert.match(en, /above R1 count at 10%. There is no rank aura/);
-  assert(en.includes('Team sources: '+union.combined.teams+' teams, '+union.combined.variants+' builds'));
-  assert(en.includes('Core preference: '+union.preferred.teams+' teams.'));
+  assert.doesNotMatch(en, /Team sources:|95% CI|confidence interval/);
   assert.equal(vm.repeatSource({sources:['regular','preferred','special']}), 'Standard search / Core preference / Targeted search');
-  assert.match(en, /95% CI/);
+  assert.match(en, /attempts per catch on average/);
   assert.match(en, /Core preference \/ Targeted search/);
   vm.onlyZeroShiny = true;
   await vue.nextTick();
-  assert.equal(vm.bestWinRate, 90);
+  assert.equal(maxEligibleRate(vm), 90);
   assert.equal(vm.repeatSource(vm.resolvedSquads[0].activeVariant), 'Standard search');
   vm.toggleMemberConstraint(8, 'missing');
   await vue.nextTick();
@@ -535,21 +533,25 @@ test('all six groups reserve the fastest team and refill after member exclusions
   assert.equal(vm.featuredBuild.avgTurns, 2);
 });
 
+function maxEligibleRate(vm) {
+  return Math.max(0, ...vm.matchedSquads.flatMap(s => s.variants.map(v => v.winRate)));
+}
+
 test('filtered peak follows all eligible builds, never the manually selected tier', async ctx => {
   const a = squad(1, variant(1, 10, 81, 9), variant(2, 20, 98, 7), variant(3, 30, 100, 6, 1));
   const { vm } = view(ctx, { squads: [a], top10: [] });
   await vue.nextTick();
-  assert.equal(vm.bestWinRate, 100);
+  assert.equal(maxEligibleRate(vm), 100);
   vm.onlyZeroShiny = true;
   await vue.nextTick();
-  assert.equal(vm.bestWinRate, 98);
+  assert.equal(maxEligibleRate(vm), 98);
   assert.equal(vm.featuredBuild.winRate, 81);
   vm.selectVariant(a.compKey, 2);
-  assert.equal(vm.bestWinRate, 98);
+  assert.equal(maxEligibleRate(vm), 98);
   vm.selectVariant(a.compKey, 1);
-  assert.equal(vm.bestWinRate, 98);
+  assert.equal(maxEligibleRate(vm), 98);
   vm.toggleMemberConstraint(1, 'missing');
-  assert.equal(vm.bestWinRate, 0);
+  assert.equal(maxEligibleRate(vm), 0);
   assert.equal(vm.resolvedSquads.length, 0);
 });
 
@@ -613,8 +615,8 @@ if (process.env.CHALLENGE_VIEW_PILOT) {
         totals.groups++;
         const cards = rows.flatMap(r => r.eligibleVariants);
         assert.ok(cards.every(match), label);
-        assert.equal(vm.bestWinRate, Math.max(...all.map(v => v.winRate)), label);
-        assert.equal(Math.max(...cards.map(v => v.winRate)), vm.bestWinRate, label);
+        assert.equal(maxEligibleRate(vm), Math.max(...all.map(v => v.winRate)), label);
+        assert.equal(Math.max(...cards.map(v => v.winRate)), maxEligibleRate(vm), label);
         const min = (vs, t) => Math.min(...vs.filter(v => v.winRate >= t).map(v => v.costScore));
         assert.equal(min(cards, floor), min(all, floor), label);
         for (const t of recommendations.WIN_RATE_TARGETS) {

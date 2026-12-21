@@ -20,6 +20,6 @@ const { t } = useLocale();
   font-size:14px; line-height:1.45; font-weight:750;
 }
 .box-switch-state[data-switch=off] {color:#804200;background:#ffedce}
-:global(.dark) .box-switch-state {color:#bbdfff;background:#183d59}
-:global(.dark) .box-switch-state[data-switch=off] {color:#ffda9f;background:#4e361c}
+.dark .box-switch-state {color:#bbdfff;background:#183d59}
+.dark .box-switch-state[data-switch=off] {color:#ffda9f;background:#4e361c}
 </style>

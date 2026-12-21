@@ -31,6 +31,6 @@ function move(key) {
   color:#9c2537; background:#fff0f0; border-radius:5px; overflow-wrap:anywhere;
 }
 .restore { color:#086049; background:#dbf6ee }
-:global(.dark) .box-move-setting { color:#ffbdc5; background:#4a212d }
-:global(.dark) .restore { color:#92ead2; background:#123e35 }
+.dark .box-move-setting { color:#ffbdc5; background:#4a212d }
+.dark .restore { color:#92ead2; background:#123e35 }
 </style>

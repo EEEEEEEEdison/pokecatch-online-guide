@@ -34,19 +34,6 @@ const router = useRouter();
 const dexNumById = new Map(pokedexFull.list.map(({ id, num }) => [id, num]));
 const gemTierById = new Map(pokedexFull.list.map(({ id, rarity }) => [id, RANK_GEM_TIERS[rarity]]));
 
-const WEATHER_LABEL: Record<string, { zh: string; en: string }> = {
-  clear: { zh: '晴朗', en: 'Clear' },
-  sun: { zh: '大晴天', en: 'Sunny' },
-  rain: { zh: '下雨', en: 'Rain' },
-  storm: { zh: '雷暴', en: 'Storm' },
-  snow: { zh: '下雪', en: 'Snow' },
-  blizzard: { zh: '暴风雪', en: 'Blizzard' },
-  sand: { zh: '沙暴', en: 'Sandstorm' },
-  fog: { zh: '浓雾', en: 'Fog' },
-  breeze: { zh: '微风', en: 'Breeze' },
-  gale: { zh: '强风', en: 'Gale' },
-  ash: { zh: '火山灰', en: 'Volcanic Ash' }
-};
 
 type EliteDiffKey = '1' | '2' | '3' | '4' | '5';
 type DiffKey = '0' | EliteDiffKey | 'chroma';
@@ -674,9 +661,9 @@ function repeatEvidence(build: SquadVariant) {
   const e = build.evidence;
   if (!repeatRaid.value || !e) return '';
   const attempts = e.n / (e.wins * repeatRaid.value.catchRate);
-  return tf('成本分 {cost} · {w}/{n} 胜 · 95% 置信区间 {lo}%–{hi}% · 平均约 {a} 次挑战捕获',
-    'Cost score {cost} · {w}/{n} wins · 95% CI {lo}%–{hi}% · About {a} attempts per catch on average',
-    { cost: build.costScore, w: e.wins, n: e.n, lo: e.ci95[0].toFixed(2), hi: e.ci95[1].toFixed(2), a: attempts.toFixed(1) });
+  return tf('成本分 {cost} · {w}/{n} 胜 · 平均约 {a} 次挑战捕获',
+    'Cost score {cost} · {w}/{n} wins · About {a} attempts per catch on average',
+    { cost: build.costScore, w: e.wins, n: e.n, a: attempts.toFixed(1) });
 }
 const recommendationLabels = computed(() => ({
   cost: t('最低成本', 'Lowest cost'),
@@ -941,14 +928,6 @@ const resolvedSquads = computed<ResolvedSquadRow[]>(() => {
 // 切换展示档位不改变筛选结果中的最低成本。
 const lowestVerified = computed(() => lowestFirstClear(resolvedSquads.value.flatMap(row => row.eligibleVariants)));
 
-// 手动切档不改变符合条件的最高击败率。
-const bestWinRate = computed(() => {
-  let peak = 0;
-  for (const squad of matchedSquads.value) {
-    for (const build of squad.variants) peak = Math.max(peak, build.winRate);
-  }
-  return peak;
-});
 const minCostSummary = computed(() => {
   const cheapest = lowestVerified.value;
   return cheapest ? trCostStr(cheapest.costSummary || cheapest.tierLabel) : '—';
@@ -1155,19 +1134,6 @@ function leagueBattleCount(league: LeagueChallenge): string {
   return tf('{n} 战', '{n} Battles', { n: league.battleCount });
 }
 
-function formatWeather(w?: string | null) {
-  if (w === null) return t('任意天气', 'Any Weather');
-  if (!w) return t('晴朗', 'Clear');
-  const entry = WEATHER_LABEL[w];
-  if (entry) return isEn.value ? entry.en : entry.zh;
-  const m = w.match(/^([a-z]+)(\(.*\))$/i);
-  if (m && WEATHER_LABEL[m[1].toLowerCase()]) {
-    const e = WEATHER_LABEL[m[1].toLowerCase()];
-    const suffix = isEn.value ? m[2].replace('(动态)', ' (Dynamic)') : m[2];
-    return `${isEn.value ? e.en : e.zh}${suffix}`;
-  }
-  return w;
-}
 
 function selectBoss(foeId: number) {
   selectedFoeId.value = foeId;
@@ -1234,68 +1200,6 @@ const UNIVERSAL_GROUPS = computed(() => [
         {{ tf('章节超级团体战（{n}）', 'Chapter Mega Raids ({n})', { n: chapterMegaRaids.length }) }}
       </button>
     </div>
-    <details class="lc-freeze-alert" :class="{ 'is-offline-ok': isChapterMegaRaid || isMegaCapture || isChroma }">
-      <summary>
-        <template v-if="isMegaRaid">
-          {{ isMegaCapture ? t('普通捕获支持离线补算。', 'Normal Capture supports offline progress.')
-            : isChroma ? t('异色捕获循环支持离线补算。', 'The Shiny capture loop supports offline progress.')
-            : t('精英 I–V 不支持离线补算，切到后台会暂停。', 'Elite I–V pause in the background and do not support offline progress.') }}
-        </template>
-        <template v-else-if="isChroma">{{ t('精英 V 通关后，首次异色挑战即可离线。', 'After Elite V, the first Shiny battle can run offline.') }}</template>
-        <template v-else>{{ isChapterMegaRaid
-          ? t('章节团体战可离线补算，天气时段结束后自动返回原章节。', 'Chapter raids allow offline progress until the weather changes.')
-          : isNormalCapture
-            ? t('离线限制：精英 I–V 挑战须保持前台。', 'Elite I–V battles require the game in the foreground.')
-            : t('精英 I–V 挑战切到后台会暂停，超过 15 分钟会退出。', 'Elite I–V battles pause in the background and end after 15 minutes.') }}</template>
-      </summary>
-      <p v-if="isMegaRaid" class="lc-freeze-detail">
-        {{ t('普通捕获和异色捕获循环都能离线补算。精英 I–V 需保持前台，离开不超过 15 分钟可继续，超过 15 分钟则退出挑战。',
-          'Normal Capture and the Shiny capture loop both allow offline progress. Keep Elite I–V in the foreground. Return within 15 minutes to resume, or the challenge ends.') }}
-      </p>
-      <template v-else-if="isChapterMegaRaid">
-        <p class="lc-freeze-title">
-          {{ t(
-            '从 v0.6.21 起，手动进入章节超级团体战后，即使切到后台、锁屏或关闭页面，战斗和掉落也会离线补算。',
-            'Since v0.6.21, battles and drops in a chapter raid continue offline after you enter, even if you switch apps, lock the screen or close the tab.'
-          ) }}
-        </p>
-        <p class="lc-freeze-detail">
-          <strong>{{ t('章节超级团体战：', 'Chapter Mega Raids: ') }}</strong>
-          {{ t(
-            '每轮约 1 小时天气窗口；若离线期间天气时段结束，系统会自动退出团体战，并将剩余离线时长顺延补算到你进入前的普通章节。',
-            'Each spawn lasts ~1 weather hour. If the weather window ends while you are offline, you exit automatically and remaining offline time plays out on your previous chapter.'
-          ) }}
-        </p>
-      </template>
-      <template v-else>
-        <p class="lc-freeze-title">
-          {{ t(
-            '精英 I–V 挑战期间，切到后台、锁屏或关闭页面会暂停战斗。离开不超过 15 分钟可继续，超过 15 分钟则在返回时退出挑战，回到普通章节。',
-            'During Elite I–V battles, switching apps, locking the screen or closing the tab pauses combat. Return within 15 minutes to resume. After that, you return to the regular chapter.'
-          ) }}
-        </p>
-        <p class="lc-freeze-detail">
-          <template v-if="isBoss">
-            <strong>{{ t('神兽挑战：', 'Legendary Bosses: ') }}</strong>
-            {{ t(
-              '精英 I–V 需保持前台。通关精英 V 后，异色捕获从首战起就支持离线补算。',
-              'Keep Elite I–V in the foreground. After Elite V, Shiny raids support offline progress from the first battle.'
-            ) }}
-          </template>
-          <template v-else-if="isLeague">
-            <strong>{{ t('联盟挑战：', 'League Elites: ') }}</strong>
-            {{ t(
-              '6 大地区联盟精英 I–V 阶连战全程受 15 分钟冻结/踢出限制，不可切后台或离线挂机。',
-              'All 6 regional League Elite I–V gauntlets are subject to the 15-min freeze/kick rule and cannot run in the background or offline.'
-            ) }}
-          </template>
-          {{ t(
-            ' 桌面端建议用独立窗口挂在前台不最小化，手机端可开启游戏内“省电待机模式”保持前台黑屏不断线。',
-            ' Keep a non-minimized standalone window visible on desktop, or enable the in-game Power-Saving Standby Mode on mobile.'
-          ) }}
-        </p>
-      </template>
-    </details>
     <div class="lc-layout" :class="{ 'lc-layout-league': isLeague }">
       <!-- 左栏：神兽列表（移动端为横向滑动条） -->
       <aside v-if="isBoss" class="pc-panel lc-side" :aria-label="t('神兽列表', 'Boss List')">
@@ -1342,7 +1246,7 @@ const UNIVERSAL_GROUPS = computed(() => [
             >
               <img :src="spriteUrl(raid.foeId)" alt="" width="40" height="40" class="lc-boss-sprite" loading="lazy" />
               <span>{{ t(raid.nameZh, raid.nameEn) }}</span>
-              <span class="mega-raid-cost">{{ compactBucketCost(getMegaBucket(raid, megaRaidDiff) ?? undefined) }}</span>
+              <span v-if="teamSource === 'public'" class="mega-raid-cost">{{ compactBucketCost(getMegaBucket(raid, megaRaidDiff) ?? undefined) }}</span>
             </button>
           </div>
         </div>
@@ -1362,10 +1266,8 @@ const UNIVERSAL_GROUPS = computed(() => [
               <span class="pc-badge pc-badge-purple">Ch.{{ raid.chapterNum }} · {{ t(raid.regionZh, raid.regionEn) }}</span>
               <img :src="spriteUrl(raid.foeId)" alt="" width="40" height="40" class="lc-boss-sprite" loading="lazy" />
               <span>{{ t(raid.nameZh, raid.nameEn) }}</span>
-              <span class="pc-badge pc-badge-neutral">
-                {{ raid.shinyOnly ? t('必定闪光', 'Always Shiny') : formatWeather(raid.weather) }}
-              </span>
-              <span class="mega-raid-cost">{{ compactBucketCost(raid.encounters[chapterEncounter(raid)]) }}</span>
+              <span v-if="raid.shinyOnly" class="pc-badge pc-badge-neutral">{{ t('必定闪光', 'Always Shiny') }}</span>
+              <span v-if="teamSource === 'public'" class="mega-raid-cost">{{ compactBucketCost(raid.encounters[chapterEncounter(raid)]) }}</span>
             </button>
           </div>
         </div>
@@ -1422,7 +1324,7 @@ const UNIVERSAL_GROUPS = computed(() => [
             </details>
           </template>
 
-          <div v-else-if="heroBoss" class="boss-hero">
+          <div v-else-if="heroBoss && (!isBoss || teamSource === 'public')" class="boss-hero">
             <button
               type="button"
               class="bh-sprite-link"
@@ -1447,9 +1349,6 @@ const UNIVERSAL_GROUPS = computed(() => [
                   {{ tf('地点 {zone}', 'Location · {zone}', { zone: t(currentMegaRaid.zoneZh, currentMegaRaid.zoneEn) }) }}
                 </span>
                 <span class="pc-badge pc-badge-neutral">
-                  {{ tf('天气 {weather}', 'Weather · {weather}', { weather: formatWeather(currentMegaRaid.weather) }) }}
-                </span>
-                <span class="pc-badge pc-badge-neutral">
                   {{ tf('满怒气大招 {move}', 'Max-Rage Move · {move}', { move: trMove(currentMegaRaid.burstZh) }) }}
                 </span>
               </div>
@@ -1458,11 +1357,6 @@ const UNIVERSAL_GROUPS = computed(() => [
                   Ch.{{ currentChapterMegaRaid.chapterNum }}
                   {{ t(currentChapterMegaRaid.regionZh, currentChapterMegaRaid.regionEn) }} ·
                   {{ t(currentChapterMegaRaid.zoneZh, currentChapterMegaRaid.zoneEn) }}
-                </span>
-                <span class="pc-badge pc-badge-neutral">
-                  {{ currentChapterMegaRaid.weather === null
-                    ? formatWeather(null)
-                    : tf('天气 · {weather}', 'Weather · {weather}', { weather: formatWeather(currentChapterMegaRaid.weather) }) }}
                 </span>
                 <span class="pc-badge pc-badge-neutral">
                   {{ tf('掉落 {stone}', 'Drops {stone}', { stone: t(currentChapterMegaRaid.stoneZh, currentChapterMegaRaid.stoneEn) }) }} ·
@@ -1477,14 +1371,6 @@ const UNIVERSAL_GROUPS = computed(() => [
                   {{ tf('训练家 · {name}', 'Trainer · {name}', { name: t(currentChapterMegaRaid.trainerZh, currentChapterMegaRaid.trainerEn ?? currentChapterMegaRaid.trainerZh) }) }}
                 </span>
               </div>
-              <span v-else-if="isBoss && currentBoss" class="pc-meta">
-                {{ regionName(currentBoss.region) }} · {{ formatWeather(currentBoss.weather) }}
-                <template v-if="currentBoss.when"> · {{ currentBoss.when === 'day' ? t('白天', 'Day') : t('夜晚', 'Night') }}</template>
-              </span>
-            </div>
-            <div v-if="currentBucket && matchedSquads.length" class="lc-peak" aria-live="polite">
-              <span>{{ isMegaCapture ? t('筛选后最高通关率', 'Best matching clear rate') : t('筛选后最高胜率', 'Best matching win rate') }}</span>
-              <strong>{{ bestWinRate }}%</strong>
             </div>
           </div>
 
@@ -1533,7 +1419,7 @@ const UNIVERSAL_GROUPS = computed(() => [
               @click="selectDifficulty(d.key)"
             >
               <span>{{ isEn ? d.en : d.zh }}</span>
-              <span v-if="!isBoss && d.key !== '0'" class="tab-detail">
+              <span v-if="teamSource === 'public' && !isBoss && d.key !== '0'" class="tab-detail">
                 {{ compactBucketCost(d.bucket) }}
               </span>
             </button>
@@ -1547,6 +1433,12 @@ const UNIVERSAL_GROUPS = computed(() => [
             :context="entry?.context"
             :night="entry?.night"
           >
+            <template #target-link>
+              <button v-if="isBoss && heroBoss && dexNumById.has(heroBoss.foeId)" class="pc-btn pc-btn-sm"
+                type="button" @click="openQuickDex(heroBoss.foeId)">
+                {{ tf('{name}图鉴','{name} Pokédex',{name:challengeName}) }} ↗
+              </button>
+            </template>
             <template #settings="{ box, revision }">
               <EliteBoxSettings
                 :key="eliteTarget.id + ':' + revision"
@@ -1630,26 +1522,7 @@ const UNIVERSAL_GROUPS = computed(() => [
           </p>
           <section v-if="repeatRaid" class="lc-repeat">
             <strong>{{ tf('重复挑战：通关率 ≥{r}%', 'Repeat battles: ≥{r}% clear rate', { r: repeatRaid.minRate }) }}</strong>
-            <p>{{ tf('v{v} · 通关率只计算战斗胜负，按 95% 置信区间下限筛选。配队按培养成本从低到高排列。平均挑战次数假设每次挑战独立、概率不变，不是保底。', 'v{v} · Clear rate measures battle wins only. Teams qualify by the lower bound of the 95% confidence interval and are sorted by training cost. Averages assume independent attempts at constant odds and do not guarantee a catch.', { v: repeatRaid.version }) }}</p>
-            <details v-if="repeatRaid.union">
-              <summary>{{ tf('阵容来源：共 {n} 队、{v} 套配置', 'Team sources: {n} teams, {v} builds', {
-                n: repeatRaid.union.combined.teams, v: repeatRaid.union.combined.variants
-              }) }}</summary>
-              <p>{{ tf(
-                '常规算法 {a} 队，核心偏好算法 {b} 队。两边重叠 {c} 队，去重后 {d} 队，专项搜索另补 {e} 队。相同成员只算一队，出场顺序或练度不同则分档。',
-                'Standard search: {a} teams. Core preference: {b} teams. The two searches share {c}, leaving {d} distinct teams. Targeted search adds {e} more. Different orders and training levels for the same six members count as separate builds.',
-                { a: repeatRaid.union.regular.teams, b: repeatRaid.union.preferred.teams, c: repeatRaid.union.shared,
-                  d: repeatRaid.union.dual.teams, e: repeatRaid.union.specialOnly }
-              ) }}</p>
-            </details>
-            <details v-if="repeatRaid.misses.length">
-              <summary>{{ tf('未达标的限制组合（{n}）', 'Restrictions below target ({n})', { n: repeatRaid.misses.length }) }}</summary>
-              <p v-for="miss in repeatRaid.misses" :key="miss.label">{{ tf(
-                '{k}：本轮独立复测最高 {r}%（{n} 场，95% 置信区间 {lo}%–{hi}%）。',
-                '{k}: best independent result {r}% ({n} battles, 95% CI {lo}%–{hi}%).',
-                { k: t(miss.label, miss.en), r: miss.rate, n: miss.n, lo: miss.ci95[0].toFixed(2), hi: miss.ci95[1].toFixed(2) }
-              ) }}</p>
-            </details>
+            <p>{{ t('按培养成本排序。平均捕获次数仅供估算。', 'Sorted by training cost. Attempts per catch are estimates.') }}</p>
           </section>
           <div v-if="isMegaCapture && !bucketSquads.length" class="pc-empty lc-main-empty">
             {{ repeatRaid && (currentBucket?.testedBuilds || repeatRaid.misses.length)
@@ -1662,7 +1535,6 @@ const UNIVERSAL_GROUPS = computed(() => [
           <template v-else-if="currentBucket">
             <div v-if="!isBoss && matchedSquads.length" class="league-kpis">
               <span>{{ lowestLabel }} · <strong>{{ minCostSummary }}</strong></span>
-              <span v-if="isLeague">{{ t('筛选后最高胜率', 'Best matching win rate') }} · <strong>{{ bestWinRate }}%</strong></span>
             </div>
             <!-- 更多筛选 -->
             <div class="list-toolbar">
@@ -1954,7 +1826,7 @@ const UNIVERSAL_GROUPS = computed(() => [
         </div>
 
         <!-- 普通难度单队通刷参考 -->
-        <details v-if="isNormalCapture && currentBoss && !activeFilterCount && UNIVERSAL_GROUPS.length" class="pc-details">
+        <details v-if="teamSource === 'public' && isNormalCapture && currentBoss && !activeFilterCount && UNIVERSAL_GROUPS.length" class="pc-details">
           <summary>{{ t('普通难度单队通刷参考', 'Normal Single-Team Sweeps') }}</summary>
           <div class="univ-stack">
             <div v-for="grp in UNIVERSAL_GROUPS" :key="grp.key" class="univ-group">
@@ -1973,6 +1845,69 @@ const UNIVERSAL_GROUPS = computed(() => [
               </div>
             </div>
           </div>
+        </details>
+        <details class="lc-freeze-alert" :class="{ 'is-offline-ok': isChapterMegaRaid || isMegaCapture || isChroma }">
+          <summary>{{ t('游戏规则','Game rules') }}</summary>
+          <p>
+            <template v-if="isMegaRaid">
+              {{ isMegaCapture ? t('普通捕获支持离线补算。', 'Normal Capture supports offline progress.')
+                : isChroma ? t('异色捕获循环支持离线补算。', 'The Shiny capture loop supports offline progress.')
+                : t('精英 I–V 不支持离线补算，切到后台会暂停。', 'Elite I–V pause in the background and do not support offline progress.') }}
+            </template>
+            <template v-else-if="isChroma">{{ t('精英 V 通关后，首次异色挑战即可离线。', 'After Elite V, the first Shiny battle can run offline.') }}</template>
+            <template v-else>{{ isChapterMegaRaid
+              ? t('章节团体战可离线补算，天气时段结束后自动返回原章节。', 'Chapter raids allow offline progress until the weather changes.')
+              : isNormalCapture
+                ? t('离线限制：精英 I–V 挑战须保持前台。', 'Elite I–V battles require the game in the foreground.')
+                : t('精英 I–V 挑战切到后台会暂停，超过 15 分钟会退出。', 'Elite I–V battles pause in the background and end after 15 minutes.') }}</template>
+          </p>
+          <p v-if="isMegaRaid" class="lc-freeze-detail">
+            {{ t('普通捕获和异色捕获循环都能离线补算。精英 I–V 需保持前台，离开不超过 15 分钟可继续，超过 15 分钟则退出挑战。',
+              'Normal Capture and the Shiny capture loop both allow offline progress. Keep Elite I–V in the foreground. Return within 15 minutes to resume, or the challenge ends.') }}
+          </p>
+          <template v-else-if="isChapterMegaRaid">
+            <p class="lc-freeze-title">
+              {{ t(
+                '从 v0.6.21 起，手动进入章节超级团体战后，即使切到后台、锁屏或关闭页面，战斗和掉落也会离线补算。',
+                'Since v0.6.21, battles and drops in a chapter raid continue offline after you enter, even if you switch apps, lock the screen or close the tab.'
+              ) }}
+            </p>
+            <p class="lc-freeze-detail">
+              <strong>{{ t('章节超级团体战：', 'Chapter Mega Raids: ') }}</strong>
+              {{ t(
+                '每轮约 1 小时天气窗口；若离线期间天气时段结束，系统会自动退出团体战，并将剩余离线时长顺延补算到你进入前的普通章节。',
+                'Each spawn lasts ~1 weather hour. If the weather window ends while you are offline, you exit automatically and remaining offline time plays out on your previous chapter.'
+              ) }}
+            </p>
+          </template>
+          <template v-else>
+            <p class="lc-freeze-title">
+              {{ t(
+                '精英 I–V 挑战期间，切到后台、锁屏或关闭页面会暂停战斗。离开不超过 15 分钟可继续，超过 15 分钟则在返回时退出挑战，回到普通章节。',
+                'During Elite I–V battles, switching apps, locking the screen or closing the tab pauses combat. Return within 15 minutes to resume. After that, you return to the regular chapter.'
+              ) }}
+            </p>
+            <p class="lc-freeze-detail">
+              <template v-if="isBoss">
+                <strong>{{ t('神兽挑战：', 'Legendary Bosses: ') }}</strong>
+                {{ t(
+                  '精英 I–V 需保持前台。通关精英 V 后，异色捕获从首战起就支持离线补算。',
+                  'Keep Elite I–V in the foreground. After Elite V, Shiny raids support offline progress from the first battle.'
+                ) }}
+              </template>
+              <template v-else-if="isLeague">
+                <strong>{{ t('联盟挑战：', 'League Elites: ') }}</strong>
+                {{ t(
+                  '6 大地区联盟精英 I–V 阶连战全程受 15 分钟冻结/踢出限制，不可切后台或离线挂机。',
+                  'All 6 regional League Elite I–V gauntlets are subject to the 15-min freeze/kick rule and cannot run in the background or offline.'
+                ) }}
+              </template>
+              {{ t(
+                ' 桌面端建议用独立窗口挂在前台不最小化，手机端可开启游戏内“省电待机模式”保持前台黑屏不断线。',
+                ' Keep a non-minimized standalone window visible on desktop, or enable the in-game Power-Saving Standby Mode on mobile.'
+              ) }}
+            </p>
+          </template>
         </details>
       </section>
     </div>
@@ -2001,12 +1936,7 @@ const UNIVERSAL_GROUPS = computed(() => [
   line-height: 1.5;
   color: var(--vp-c-text-2);
 }
-.lc-freeze-alert {
-  border-inline-start: 3px solid var(--pc-warn);
-  padding-inline: 10px;
-  margin-bottom: 12px;
-}
-.lc-freeze-alert.is-offline-ok { border-color: var(--pc-ok); }
+.lc-freeze-alert { margin: 16px 0 0; border-top: 1px solid var(--pc-border); }
 .lc-freeze-alert summary, .lc-rules summary {
   padding: 6px 0;
   color: var(--vp-c-text-1);
@@ -2179,7 +2109,7 @@ const UNIVERSAL_GROUPS = computed(() => [
 /* 神兽详情头 */
 .boss-hero {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 10px 14px;
   padding: 8px 14px 8px 8px;
@@ -2187,17 +2117,6 @@ const UNIVERSAL_GROUPS = computed(() => [
   border-radius: 6px;
   margin-bottom: 8px;
 }
-
-.lc-peak {
-  display: grid;
-  gap: 2px;
-  padding-inline-start: 14px;
-  border-inline-start: 1px dashed var(--keyline);
-  text-align: end;
-  font-size: var(--pc-fs-xs);
-  line-height: 1.3;
-}
-.lc-peak strong { font-size: var(--pc-fs-xl); color: var(--accent); }
 
 .bh-sprite {
   width: 84px;
@@ -2822,8 +2741,6 @@ const UNIVERSAL_GROUPS = computed(() => [
   .boss-hero { grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; padding: 6px; }
   .bh-sprite-link { width: 86px; height: 74px; }
   .bh-sprite { width: 72px; height: 72px; }
-  .lc-peak { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; border: 0; border-top: 1px dashed var(--keyline); padding: 5px 4px 0; }
-  .lc-peak strong { font-size: var(--pc-fs-lg); }
   .lc-recommendation { width: 100%; }
   .lc-recommendation .pc-seg-btn { min-width: 0; flex: 1; padding-inline: 3px; white-space: normal; }
   .more-filters { padding: 4px; }

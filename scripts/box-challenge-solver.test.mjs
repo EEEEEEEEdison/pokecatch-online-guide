@@ -106,9 +106,7 @@ test('standalone capture plans supply the per-throw probability, not the win rat
   }
 });
 
-// Needs the matching winModes/winRate companion change in the joint checkout.
-test('worker verifies each encounter as elite and reports conditional capture only',
-  {skip:process.env.BOX_CHALLENGE_BATTLES!=='1'},async()=>{
+test('worker verifies each encounter as elite and reports conditional capture only',async()=>{
   const solver=nodeSolver();
   try{
     for(const target of [zone,roam,mega,chroma,league,chapter,{...chapter,shinyFoe:true},

@@ -37,7 +37,7 @@ const party = computed(() => {
   const { report, mode, box } = props;
   if (!report) return foe.value || mode === 'elite' ? [] : box.mons.slice(0,3);
   if (mode === 'bloc') return report.recommended.team;
-  if (mode === 'elite') return report.plans[0].opening.map(member);
+  if (mode === 'elite') return report.plans[0].order.map(member);
   if (mode === 'candy') return report.recommendation.team;
   const first = report[props.dispatchPlan].trips[0];
   return first ? first.order.map(member) : [];

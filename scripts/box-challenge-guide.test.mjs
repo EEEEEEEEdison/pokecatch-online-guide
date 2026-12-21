@@ -23,6 +23,12 @@ const locale={t:(zh,en)=>en,pokeName:id=>String(id),regionName:r=>r};
 const sample=example();
 const seen=new Set();
 
+test('all supported challenge selections have a model',()=>{
+  const targets=rows.flatMap(([mode,roster,options])=>roster.flatMap(row=>
+    options(row).map(diff=>JSON.stringify(guideTarget(mode,row,diff)))));
+  assert.equal(new Set(targets).size,554);
+});
+
 for(const [mode,roster,options] of rows){
   test('every selectable '+mode+' target reaches the matching battle model',()=>{
     for(const row of roster)for(const diff of options(row)){

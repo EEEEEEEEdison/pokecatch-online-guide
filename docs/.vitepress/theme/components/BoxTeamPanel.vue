@@ -120,15 +120,19 @@ const notice=computed(()=>{
           {{ t('我的 Box','My Box') }}
         </button>
       </div>
-      <div v-if="source==='box' && box" class="inventory">
-        <span>{{ t('已导入 '+box.mons.length+' 只',box.mons.length+' Pokémon imported') }}</span>
-        <a :href="boxPath">{{ t('管理 Box','Manage Box') }} →</a>
+      <div v-if="source==='box'" class="inventory">
+        <slot name="target-link" />
+        <strong v-if="box" role="status">
+          <svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="7.5"/><path d="m5 9 3 3 5-6"/></svg>
+          {{ t('已导入 '+box.mons.length+' 只',box.mons.length+' Pokémon imported') }}
+        </strong>
+        <a v-if="box" :href="boxPath">{{ t('管理 Box','Manage Box') }} →</a>
       </div>
     </div>
     <div v-if="source==='box'" class="workspace">
       <div v-if="error" role="alert" class="message">{{ error }}</div>
       <div v-if="!box" class="privacy">
-        {{ t('导入后即可在本机模拟配队。','Import your Box to simulate teams on this device.') }}
+        <strong>{{ t('尚未导入 Box','No Box imported') }}</strong>
         <a :href="boxPath">{{ t('导入 Box','Import Box') }} →</a>
       </div>
       <template v-if="box">
@@ -163,7 +167,7 @@ const notice=computed(()=>{
           <div v-if="notice" class="message" role="status">{{ notice }}</div>
         </div>
         <div v-if="hasResult" class="output">
-          <div v-if="restored" class="restored" role="status">{{ t('已恢复上次方案 · 条件一致，无需重算','Previous result restored · Same settings, no recalculation needed') }}</div>
+          <div v-if="restored" class="restored" role="status">{{ t('已恢复上次方案','Previous result restored') }}</div>
           <BoxTieNotice v-if="report.tieImpact" :impact="report.tieImpact" :box="box" />
           <BoxDayCareNotice v-if="mainOrder" :box="box" :order="mainOrder" />
           <slot name="result" :report="report" :box="box" :revision="revision" />
@@ -199,6 +203,9 @@ const notice=computed(()=>{
 .source button[aria-pressed=true] svg,.run svg {color:#ffda79}
 .source button[aria-pressed=false]:hover,.quality label:hover {background:var(--wash);color:var(--tone);border-color:var(--tone)}
 .inventory {color:var(--vp-c-text-2);font-size:13px;gap:12px}
+.inventory strong {display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;background:#ddf5ec;color:#075c43;font-size:14px;font-weight:750}
+.dark .inventory strong {color:#99eccf;background:#123f37}
+.privacy strong {color:var(--vp-c-text-1)}
 .inventory a,.privacy a {color:var(--tone);font-weight:700;text-decoration:none}
 .inventory a:hover,.privacy a:hover {text-decoration:underline}
 .workspace {margin-top:10px;overflow-wrap:anywhere}
