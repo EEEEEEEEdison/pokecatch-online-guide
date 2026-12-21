@@ -219,6 +219,11 @@ function hit(a,v,opts,scale,rand,forced,review){
     if(amount<v.hp){
       if(review&&crit>1)review[a.mon.enemy?'foeCrits':'allyCrits']++;
       amount+=Math.max(1,Math.round(raw*scale));
+      // In doubles the first surviving opponent need not have dealt the final hit.
+      if(review&&a.mon.enemy&&amount>=v.hp)review.finish={
+        cause:'attack',id:a.mon.id,victim:v.mon.id,type:move.typeless?null:move.type,
+        effective:attack.eff>1,critical:crit>1
+      };
     }
   }
   // The in-game damage meter credits the full last hit, including overkill.
@@ -298,6 +303,7 @@ function battle(group,model,side,rand,review){
   while(field.length&&front.length){
     if(turns>=db.rounds||calm>=db.stall){
       const pass=!model.tier&&ratio(side)>ratio(enemies);
+      if(review)review.finish={cause:turns>=db.rounds?'limit':'stall'};
       return {turns,loss:pass?null:front[0]};
     }
     calm++;turns++;
@@ -309,6 +315,7 @@ function battle(group,model,side,rand,review){
       if(skipped&&review&&!a.mon.enemy){
         const {missedActions}=review;
         missedActions[skipped]=(missedActions[skipped]??0)+1;
+        if(!alive(a))review.finish={cause:skipped,victim:a.mon.id};
       }
       let dealt=0;
       if(!skipped){
@@ -321,7 +328,11 @@ function battle(group,model,side,rand,review){
         }
       }
       // Knockouts still tick status damage while the opposing team has reserves.
-      if(alive(a)&&(a.mon.enemy?side:enemies).some(alive))residual(a);
+      if(alive(a)&&(a.mon.enemy?side:enemies).some(alive)){
+        const status=a.status;
+        residual(a);
+        if(review&&!a.mon.enemy&&!alive(a))review.finish={cause:status,victim:a.mon.id};
+      }
       if(dealt||a.status==='burn'||a.status==='poison')calm=0;
       if(model.boss&&!a.mon.enemy&&dealt&&alive(front[0])){
         const victims=field.filter(alive);
@@ -361,7 +372,7 @@ export function fight(model,rand,groups=model.groups,observe){
         [lineup[i],lineup[j]]=[lineup[j],lineup[i]];
       }
     }
-    // Capture only replayed battles. These counters never draw additional rolls.
+    // Route statistics and climb replays observe battles without extra rolls.
     const review=observe&&{
       entryHp:side.reduce((sum,a)=>sum+Math.max(0,a.hp),0),active:side.filter(alive).length,
       statuses:[...new Set(side.filter(alive).map(a=>a.status).filter(Boolean))],

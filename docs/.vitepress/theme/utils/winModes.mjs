@@ -76,7 +76,7 @@ export function battlePlan(q,variant=0){
   }else if(mode==='gym'||mode==='league'){
     const bosses=mode==='gym'?[row]:row.chapters.map(id=>data.gyms.find(g=>g.id===id));
     for(const g of bosses)plan.groups.push({
-      kind:'gym',slots:g.double?2:1,power:g.power,heal:mode==='league',
+      kind:'gym',gymId:g.id,slots:g.double?2:1,power:g.power,heal:mode==='league',
       team:g.team.map(([id,level],i)=>({id,level:tier?100:level,rank:tier,hp:tier?undefined:ref.hp[g.id][i]}))
     });
   }else if(mode==='chapter'){
