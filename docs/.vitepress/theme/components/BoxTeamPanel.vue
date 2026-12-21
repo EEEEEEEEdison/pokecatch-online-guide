@@ -68,6 +68,12 @@ const reasons={
 const notice=computed(()=>{
   const r=report.value;
   if(!r||r.status==='complete')return '';
+  if(props.mode==='underground'){
+    if(r.reason==='NO_LEGAL_TEAM')return t('可用成员无法组成合法的三人队。请核对同队限制，补充可搭配的成员后重新导入。','No legal trio can be formed. Check team restrictions, add compatible members and reimport.');
+    if(r.reason==='BUDGET_EXHAUSTED')return r.status==='partial'
+      ?t('本次搜索只排出部分趟次，以下为可用计划。','This search found a partial schedule. The available trips are shown below.')
+      :t('本次搜索未找到可行排程。请核对当前洞窟和起层后重试。','This search found no schedule. Check the visible caves and starting floor, then retry.');
+  }
   if(r.status==='partial')return r.reason==='INSUFFICIENT_STOCK'
     ?t('可用成员不足，以下为能排出的部分计划。','There are too few eligible members for a full day. A partial plan follows.')
     :t('本次搜索只排出了部分计划，可尝试更深的搜索。','Only a partial plan was found. Try a deeper search.');
@@ -116,7 +122,7 @@ const notice=computed(()=>{
             {{ progress?t('取消计算','Cancel'):t('生成推荐','Generate teams') }}
           </button>
         </div>
-        <div class="detail">{{ !target?t('请先选择完整的挑战目标。','Choose a target before generating.'):t('场次为每支入围队伍的独立复测次数。','Trial counts are per finalist in independent verification.') }}</div>
+        <div v-if="target || mode!=='underground'" class="detail">{{ !target?t('请先选择完整的挑战目标。','Choose a target before generating.'):t('场次为每支入围队伍的独立复测次数。','Trial counts are per finalist in independent verification.') }}</div>
         <div v-if="progress" class="progress">
           <span role="status">{{ phase }}</span>
           <template v-if="progress.total">

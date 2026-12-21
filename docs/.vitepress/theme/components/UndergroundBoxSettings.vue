@@ -3,15 +3,27 @@ import { computed, reactive, ref, watch, onBeforeUnmount } from 'vue';
 import { useLocale } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
 import data from '../../data/underground-full.json';
-import { freshDay, conditions, starts, afterVisit } from '../utils/undergroundBoxPage.mjs';
+import { freshDay, conditions, starts, afterVisit, dispatchPreview } from '../utils/undergroundBoxPage.mjs';
+import { inventory } from '../utils/boxTeam/request.mjs';
 
 const props = defineProps(['box', 'revision', 'saved']);
 const emit = defineEmits(['change','remember']);
-const { t, tf } = useLocale();
+const { t, tf, regionName } = useLocale();
 const { trUgTheme } = useDomainI18n();
 const saved = props.saved?.revision === props.revision ? props.saved : null;
 const form = reactive(saved?.form ?? freshDay(props.box));
 const state = computed(() => conditions(form, props.box));
+const stock = computed(() => inventory(props.revision, props.box));
+const preview = computed(() => dispatchPreview(stock.value, state.value));
+const exclusions = computed(() => ({
+  REGION:t('地区不符','Wrong region'),
+  UNDERGROUND_BUSY:t('地下在途','On expedition'),
+  FACTORY_BUSY:t('工厂占用','In factory'),
+  DAYCARE:t('寄养中','In day care')
+}));
+const importedState = computed(() => props.box.linkTo === null
+  ? t('已合流或未连接','Merged or no active link')
+  : tf('正与{region}连接，尚未合流','Linked to {region}, not yet merged',{region:regionName(props.box.linkTo)}));
 const pending = ref(saved?.pending ?? null);
 const collected = ref(saved?.collected ?? []);
 const elapsed = ref(saved?.elapsed ?? null);
@@ -24,9 +36,9 @@ const frozen = computed(() => !!(pending.value || form.resume));
 const needsNew = i => pending.value && collected.value.includes(i);
 const canApply = computed(() => pending.value && collected.value.length && state.value.target &&
   elapsed.value > pending.value.now && elapsed.value < 1440);
-watch([state, pending], () => {
+watch([state, pending, preview], () => {
   const {target, context, night} = state.value;
-  emit('change', {target:pending.value ? null : target, context, night, revision:props.revision});
+  emit('change', {target:pending.value || preview.value.issue ? null : target, context, night, revision:props.revision});
 }, {immediate:true});
 
 function record(prefix) {
@@ -58,7 +70,7 @@ defineExpose({record});
   <div ref="root" class="ug-settings">
     <div class="ug-title">
       <strong>{{ t('全天派遣', 'Full-day dispatch') }}</strong>
-      <span v-if="form.slots" class="ug-cap">{{ tf('{s} 坑 · 每日最多 {n} 趟', '{s} bays · up to {n} trips per day', {s:form.slots,n:state.maxTrips}) }}</span>
+      <span v-if="form.slots" class="ug-cap">{{ tf('{s} 坑 · 每日最多 {n} 趟', 'Open bays {s} · up to {n} trips per day', {s:form.slots,n:state.maxTrips}) }}</span>
     </div>
     <p>{{ t('按新一天的上限规划，不扣今天已派次数。只填游戏当前显示的洞窟，后续主题收队再确认。', 'Uses a fresh day’s limit, ignoring today’s sends. Enter the caves shown in game. Confirm the next caves after collection.') }}</p>
     <div v-if="!frozen" class="ug-row">
@@ -74,13 +86,6 @@ defineExpose({record});
           <option v-for="n in starts" :key="n" :value="n">F{{ n }}</option>
         </select>
       </label>
-      <label v-if="box.linkTo === undefined">{{ t('神奥是否为连接目标', 'Is Sinnoh the link destination?') }}
-        <select v-model="form.link" data-ug="link">
-          <option value="" disabled>{{ t('请选择', 'Select') }}</option>
-          <option value="sinnoh">{{ t('是', 'Yes') }}</option>
-          <option value="other">{{ t('否或未连接', 'No or no link') }}</option>
-        </select>
-      </label>
       <label>{{ t('战斗时段', 'Battle time') }}
         <select v-model="form.night" data-ug="night">
           <option :value="false">{{ t('白天', 'Day') }}</option>
@@ -89,9 +94,25 @@ defineExpose({record});
       </label>
     </div>
     <p v-if="state.levels.length">{{ t('已开放起层', 'Unlocked starts') }} · {{ state.levels.map(x=>'F'+x).join(' / ') }}</p>
+    <template v-if="!frozen">
+      <div v-if="!state.imported" class="ug-link">
+        <label>{{ t('是否仍在与神奥连接，且尚未合流？','Is your link to Sinnoh still active and unmerged?') }}
+          <select v-model="form.link" data-ug="link">
+            <option value="" disabled>{{ t('请选择连接状态','Select link status') }}</option>
+            <option value="sinnoh">{{ t('是，神奥尚未合流','Yes, Sinnoh is separate') }}</option>
+            <option value="other">{{ t('否，其他情况','No, all other cases') }}</option>
+          </select>
+        </label>
+        <p>{{ t('只有神奥仍单独连接时选「是」。已合流、未连接或正在连接其他地区时选「否」。仅解锁神奥不算连接。','Choose Yes only while Sinnoh is linked and separate. Choose No after merging, with no link, or when linked elsewhere. Unlocking Sinnoh alone does not count.') }}</p>
+      </div>
+      <p v-else data-ug="imported">{{ t('Box 记录的连接状态','Link status from Box') }} · {{ importedState }}</p>
+      <p v-if="!state.imported || !box.underground" class="ug-export">
+        {{ t('用「我的 Box」页面的新版书签重新导出并导入，可带入连接状态。游戏已有地下记录时，还会带入坑位和可选起层。','Export again with the latest My Box bookmark and reimport to include link status. If the game has Underground progress, this also brings in bays and unlocked starts.') }}
+      </p>
+    </template>
     <div v-if="!frozen" class="ug-confirm">
       <label><input v-model="form.unlocked" type="checkbox" data-ug="unlocked">{{ t('已解锁地下通道', 'Underground is unlocked') }}</label>
-      <label v-if="away"><input v-model="form.returned" type="checkbox" data-ug="returned">{{ tf('导入时在途的 {n} 只已在开局前全部归队，否则排除', 'All {n} away members returned before the day started. Leave unchecked to exclude them.', {n:away}) }}</label>
+      <label v-if="away"><input v-model="form.returned" type="checkbox" data-ug="returned">{{ tf('导入时地下在途的 {n} 只已在开局前全部归队（仍须符合地区限制）', 'All Pokémon on expedition at import ({n}) returned before the day started. Region restrictions still apply.', {n:away}) }}</label>
       <label v-if="box.factoryIndices"><input v-model="form.released" type="checkbox">{{ t('开局前糖果工厂已结束，否则保留占用', 'Factory finished before the day started. Otherwise keep its members busy.') }}</label>
     </div>
     <div v-if="frozen" class="ug-record">
@@ -121,6 +142,30 @@ defineExpose({record});
     </div>
     <p v-if="state.duplicate" role="alert">{{ t('当前洞窟不能重复，请核对坑位。', 'Current caves must be distinct. Check the bays.') }}</p>
     <p v-if="state.mismatch" role="alert">{{ t('坑数与扩格记录不一致，请重新导入。', 'Bay count and expansions conflict. Please reimport.') }}</p>
+    <div v-if="!frozen" class="ug-check" role="status" data-ug="eligibility"
+      :data-available="preview.available" :data-issue="preview.issue">
+      <p v-if="preview.issue==='locked'">{{ t('请确认已解锁地下通道，再检查可用成员。','Confirm Underground is unlocked to check eligibility.') }}</p>
+      <p v-else-if="preview.issue==='link'">{{ t('请先选择神奥的连接状态，才能判断哪些成员可用。','Select the Sinnoh link status to check which members are available.') }}</p>
+      <p v-else-if="preview.issue==='factory'">{{ t('无法确定工厂占用的成员。请重新导出并导入 Box，或在工厂结束后确认。','Factory members are unknown. Export and import again, or confirm the factory has finished once it ends.') }}</p>
+      <p v-else-if="preview.issue==='invalid'">{{ t('请核对坑位、起层和当前洞窟。','Check your bays, starting floors and visible caves.') }}</p>
+      <template v-else>
+        <div class="ug-count">
+          <strong>{{ tf('可用 {n} / {total} 只','{n} of {total} available',{n:preview.available,total:preview.total}) }}</strong>
+          <span v-for="(n,reason) in preview.excluded" :key="reason" :data-exclusion="reason">{{ exclusions[reason] }} {{ n }}</span>
+        </div>
+        <p v-if="preview.issue==='members'">{{ tf('每趟需要 3 只，还差 {n} 只才能出发。','Each trip needs 3 members. You need {n} more to dispatch.',{n:3-preview.available}) }}</p>
+        <p v-if="preview.issue==='groups'">{{ tf('同队需要 3 个不同组，目前只有 {n} 组。同形态同色的重复个体算一组，Mega 和原始形态合计限 1 只。请补充可同队的成员后重新导入。','Your members cover {n} of the 3 groups needed. Copies of the same form and color count as one group. Mega and Primal forms share one slot. Add compatible members and reimport.',{n:preview.groups}) }}</p>
+        <template v-if="preview.issue==='members' || preview.issue==='groups'">
+          <p v-if="preview.excluded.REGION && state.link==='sinnoh'">{{ t('神奥尚未合流时，只能派神奥一侧的成员。请核对连接状态。若仍未合流，请在神奥补齐队员，或合流后重新导出并导入。','Until Sinnoh merges, only members on the Sinnoh side can go. Check the link status. If it is still separate, add members there or export and reimport after merging.') }}</p>
+          <p v-else-if="preview.excluded.REGION">{{ t('其他尚未合流地区的成员无法派往神奥。请核对连接状态，合流后重新导出并导入。','Members in another unmerged region cannot go to Sinnoh. Check the link and export and reimport after merging.') }}</p>
+          <p v-if="preview.excluded.UNDERGROUND_BUSY || preview.excluded.FACTORY_BUSY">{{ t('实际收队或结束工厂后，再勾选对应的确认项。','Confirm returns or factory completion above only after they happen.') }}</p>
+          <p v-if="preview.excluded.DAYCARE">{{ t('取回寄养成员后，重新导出并导入 Box。','Retrieve members from day care, then export and reimport your Box.') }}</p>
+          <p v-if="preview.issue==='members' && preview.available===preview.total">{{ t('补齐可同队的成员后，请重新导出并导入 Box。','Add eligible members, then export and reimport your Box.') }}</p>
+        </template>
+        <p v-if="preview.issue==='settings' && !state.duplicate && !state.mismatch">{{ t('请补齐坑位、起层和各坑当前洞窟。','Complete the bays, starting floor and current cave for each bay.') }}</p>
+        <p v-if="preview.possible && preview.shortfall">{{ tf('按人数最多可派 {n} 趟，派满还差 {gap} 只。可尝试生成部分计划。','By headcount, up to {n} of {max} trips are possible. You need {gap} more for a full day. Try generating a partial plan.',{n:preview.tripUpperBound,max:state.maxTrips,gap:preview.shortfall}) }}</p>
+      </template>
+    </div>
     <button v-if="pending" class="apply" type="button" data-ug="apply" :disabled="!canApply" @click="applyVisit">
       {{ t('确认归队和新主题，再点生成', 'Confirm returns and caves, then generate again') }}
     </button>
@@ -139,7 +184,16 @@ defineExpose({record});
 input[type=checkbox] { appearance: auto; width: 16px; height: 16px; flex: none; accent-color: var(--vp-c-brand-1); }
 .ug-row { align-items: end; }
 .ug-row label, .ug-return > label { display: grid; gap: 4px; min-width: 0; }
-.caves label { flex: 1 1 144px; }
+.caves label { flex: 1 1 158px; }
+.caves select { min-width: 0; width: 100%; }
+.ug-link label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-weight: 600; }
+.ug-link p, .ug-export { font-size: 13px; }
+.ug-check { padding: 10px 12px; background: var(--vp-c-bg-soft); border-radius: 8px; margin-top: 12px; }
+.ug-check p { margin: 0; }
+.ug-check p + p, .ug-count + p { margin-top: 5px; }
+.ug-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.ug-count span { font-size: 13px; color: var(--vp-c-text-2); }
+.ug-check:is([data-issue=members],[data-issue=groups]) strong { color: var(--vp-c-warning-1); }
 select, input[type=number] { appearance: auto; border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 6px 10px; min-height: 38px; background: var(--vp-c-bg); color: var(--vp-c-text-1); max-width: 100%; }
 .ug-return { background: var(--vp-c-bg-soft); padding: 12px; border-radius: 10px; }
 .apply { padding: 9px 14px; background: var(--vp-c-brand-soft); border-radius: 8px; }
