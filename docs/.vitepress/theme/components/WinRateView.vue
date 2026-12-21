@@ -236,6 +236,13 @@ function start() {
 }
 const rateTitle=computed(()=>mode.value==='worldboss'||mode.value==='bloc'?t('达标率','Goal rate'):isFloor.value||['league','chapter'].includes(mode.value)?t('通关率','Clear rate'):t('击败率','Win rate'));
 const failures=computed(()=>Object.entries(result.value?.failures||{}).sort((a,b)=>b[1]-a[1]).slice(0,5));
+const guardStats=computed(()=>{
+  const losses=Object.entries(result.value.guardLosses);
+  return {
+    total:losses.reduce((sum,[,n])=>sum+n,0),
+    top:losses.sort((a,b)=>b[1]-a[1]).slice(0,3)
+  };
+});
 const count=n=>Math.round(n).toLocaleString('en-US');
 const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(4))+'%';
 </script>
@@ -359,12 +366,18 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
           <div><small>{{ t('预计打到','Expected floor reached') }}</small><strong>{{ floorText(result.depth.reached) }}</strong></div>
           <div><small>{{ t('平均通过至','Avg. last floor cleared') }}</small><b>{{ floorText(result.depth.mean) }}</b></div>
           <div><small>{{ t('通过楼层中位数','Median floor cleared') }}</small><b>{{ floorText(result.depth.median) }}</b></div>
+          <div><small>{{ t('最低通过至','Lowest floor cleared') }}</small><b>{{ floorText(result.depth.lowest) }}</b></div>
           <div><small>{{ t('最高通过至','Best floor cleared') }}</small><b>{{ floorText(result.depth.best) }}</b></div>
+          <div><small>{{ t('通过楼层标准差','Standard deviation') }}</small><b>{{ Number(result.depth.stdDev.toFixed(2)) }} {{ t('层','floors') }}</b></div>
         </div>
         <small v-if="result.depth" class="depth-note">
           {{ t('按 '+count(result.n)+' 次挑战统计，战败层计入打到的楼层，不计入已通过楼层。','Based on '+count(result.n)+' runs. A defeat counts as reaching that floor, but not clearing it.') }}
           <template v-if="fromFloor>1">{{ t('起始层战败时，通过楼层按第 '+(fromFloor-1)+' 层计算。','A loss on the starting floor leaves the last cleared floor at '+(fromFloor-1)+'.') }}</template>
           {{ t('通过楼层的第 10 至 90 百分位为 '+result.depth.low+'–'+result.depth.high+' 层。','The 10th and 90th percentiles for the last floor cleared are '+result.depth.low+' and '+result.depth.high+'.') }}
+          <span v-if="mode==='underground'" class="spread">
+            {{ t('每 '+targets.underground.guard+' 层会遇到随机守卫。沿途对手、营地和战斗结果也会影响最终层数。','A random guard appears every '+targets.underground.guard+' floors. Opponents, camps and battle outcomes also vary between runs.') }}
+            {{ t('增加模拟场次能让平均值更稳定，单次挑战仍可能相差很多。','More trials stabilize the average. Individual runs can still vary widely.') }}
+          </span>
           <template v-if="result.wins">{{ t('其中 '+count(result.wins)+' 次通过第 '+count(result.depth.limit)+' 层，模拟在此停止。',count(result.wins)+' runs reached the cutoff by clearing floor '+count(result.depth.limit)+'.') }}</template>
         </small>
         <div v-else class="numbers">
@@ -399,6 +412,11 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
           <span>{{ pokeName(m.id) }}</span><b>{{ count(result.damage[i]/result.n) }}</b><div class="bar"><i :style="{width:width(result.damage[i]/share)}"/><span>{{ pct(result.damage[i]/share) }}</span></div><b v-if="mode!=='worldboss'">{{ pct(result.alive[i]/result.n) }}</b>
         </div>
         <div v-if="failures.length && mode!=='worldboss'" class="stops"><b>{{ isFloor?t('未通过的楼层','Failed floors'):mode==='bloc'?t('未通过的阶段','Missed stages'):t('战败时的对手','Losses by opponent') }}</b><span v-for="[key,n] in failures" :key="key">{{ key.startsWith('#') ? key : pokeName(Number(key)) }} · {{ n }} {{ t('场','losses') }}</span></div>
+        <div v-if="result.depth && mode==='underground' && guardStats.total" class="stops">
+          <b>{{ t('败给守卫','Losses to guards') }}</b>
+          <span>{{ t('共 '+count(guardStats.total)+' 场，占全部挑战的 '+pct(guardStats.total/result.n),count(guardStats.total)+' runs ('+pct(guardStats.total/result.n)+' of all trials)') }}</span>
+          <span v-for="[id,n] in guardStats.top" :key="id">{{ pokeName(Number(id)) }} · {{ count(n) }} {{ t('场','losses') }}</span>
+        </div>
       </template>
     </section>
   </div>
@@ -473,8 +491,9 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
   .sim .report .topline {top:calc(var(--vp-nav-height,64px) + var(--vp-local-nav-height,48px))}
 }
 .sim .numbers {display:grid;grid-template-columns:1fr 1fr 1fr 1.4fr;align-items:center;gap:12px;background:var(--tint);border-radius:6px;padding:14px 16px;margin-bottom:8px}
-.sim .numbers.depth {grid-template-columns:1.35fr 1fr 1fr 1fr}
+.sim .numbers.depth {grid-template-columns:1.3fr repeat(5,1fr)}
 .sim .depth-note {margin:8px 0}
+.sim .depth-note .spread {display:block;margin-top:4px}
 .sim .numbers strong {display:block;color:var(--accent);font-size:30px;line-height:1.3}
 .numbers b {display:block;font-size:17px;margin-top:3px}
 .sim .comparison {margin:12px 0;padding:9px 13px;border-left:3px solid var(--accent);background:var(--vp-c-bg-soft)}
@@ -486,6 +505,9 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
 .sim .bar i {position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,var(--accent) 24%,transparent);border-right:2px solid var(--accent)}
 .sim .bar span {position:relative;font-weight:700}
 .stops {margin-top:14px}
+@container (max-width:900px) {
+  .sim .numbers.depth {grid-template-columns:repeat(3,1fr)}
+}
 @container (max-width:740px) {
   .sim .slot {grid-template-columns:auto 1fr auto 1fr;gap:6px;padding:8px 0}
   .sim .identity {grid-column:1/4;grid-row:1}
@@ -493,8 +515,11 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
   .sim .slot .actions button {width:37px}
   .sim .slot label {font-size:13px}
   .sim .slot select {width:100%;padding-inline:3px;font-size:13px}
-  .sim .numbers,.sim .numbers.depth {grid-template-columns:1fr 1.4fr}
+  .sim .numbers {grid-template-columns:1fr 1.4fr}
   .sim .numbers.depth strong {font-size:22px}
+}
+@container (max-width:540px) {
+  .sim .numbers.depth {grid-template-columns:repeat(2,1fr)}
 }
 @container (max-width:425px) {
   .sim .slot {grid-template-columns:1fr 1fr auto}

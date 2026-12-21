@@ -327,7 +327,7 @@ function battle(group,model,side,rand){
 }
 export function fight(model,rand,groups=model.groups){
   const side=model.allies.map(fresh);
-  let turns=0,stage=0,cleared=0,failure,stop;
+  let turns=0,stage=0,cleared=0,failure,stop,guardId;
   // Seeded battle entry also assigns opponent UIDs before the turn queue.
   if(model.zone||model.mode==='chapterRaid')rand();
   if(model.mode==='roam'){rand();rand();}
@@ -355,11 +355,12 @@ export function fight(model,rand,groups=model.groups){
     if(result.loss){
       stop=result.loss.mon.index;
       failure=group.floor?'#'+group.floor:String(result.loss.mon.id);
+      if(group.guard)guardId=result.loss.mon.id;
       cleared+=stop-group.offset;
       break;
     }
     cleared+=group.team.length;
     if(group.end)stage++;
   }
-  return {win:failure==null,turns,damage:side.map(a=>a.damage),alive:side.map(alive),stage,cleared,failure,stop};
+  return {win:failure==null,turns,damage:side.map(a=>a.damage),alive:side.map(alive),stage,cleared,failure,stop,guardId};
 }

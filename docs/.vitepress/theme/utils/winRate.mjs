@@ -38,7 +38,8 @@ function depthSummary(input,stats,floors){
     mean,reached:mean+(n-stats.wins)/n,
     median:(floors[mid-1]+floors[mid])/2,
     low:floors[Math.ceil(n*0.1)-1],high:floors[Math.ceil(n*0.9)-1],
-    best:floors.at(-1),limit:floorLimit(input.mode)
+    lowest:floors[0],best:floors.at(-1),limit:floorLimit(input.mode),
+    stdDev:Math.sqrt(floors.reduce((sum,floor)=>sum+(floor-mean)**2,0)/n)
   };
 }
 
@@ -49,7 +50,7 @@ export function simulate(input,progress=()=>{}){
   const climb=model.floors?climbGroups(model):null;
   Object.assign(model,prepareGroups(model));
   const floors=climb&&input.toFloor===undefined?new Uint16Array(runs):null;
-  const stats={failures:{},stage:0,cleared:0,total:0,min:Infinity,max:0,turns:0,timeouts:0,wins:0,
+  const stats={failures:{},guardLosses:{},stage:0,cleared:0,total:0,min:Infinity,max:0,turns:0,timeouts:0,wins:0,
     damage:team.map(()=>0),alive:team.map(()=>0),stops:model.foes.map(()=>0)};
   // Group trials by route. Keep only one extra route in memory on long climbs.
   const variants=climb?1:model.variants||1;
@@ -64,6 +65,8 @@ export function simulate(input,progress=()=>{}){
       else{
         const key=result.failure;
         stats.failures[key]=(stats.failures[key]??0)+1;
+        const id=result.guardId;
+        if(id!==undefined)stats.guardLosses[id]=(stats.guardLosses[id]??0)+1;
         const pos=climb?result.stage:result.stop??0;
         stats.stops[pos]=(stats.stops[pos]??0)+1;
       }
