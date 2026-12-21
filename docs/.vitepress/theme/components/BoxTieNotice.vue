@@ -35,9 +35,11 @@ function move(key){
 </script>
 
 <template>
-  <aside class="tie-notice" :data-ties="impact.state">
-    <strong>{{ t('多人同速复核','Multi-way speed ties') }}</strong>
-    <div>{{ verdict }}</div>
+  <details class="tie-notice" :data-ties="impact.state">
+    <summary>
+      <strong>{{ t('多人同速复核','Multi-way speed ties') }}</strong>
+      <span>{{ verdict }}</span>
+    </summary>
     <template v-if="impact.n">
       <div class="comparison">
         <b>{{ t(...labels[impact.metric]) }}</b>
@@ -49,8 +51,8 @@ function move(key){
           <b>{{ score(impact.alternative.linear) }}</b><b>{{ score(impact.alternative.binary) }}</b>
         </template>
       </div>
-      <details v-if="impact.alternative">
-        <summary>{{ t('备选编队与招式','Alternative team and moves') }}</summary>
+      <section v-if="impact.alternative">
+        <strong>{{ t('备选编队与招式','Alternative team and moves') }}</strong>
         <div>{{ t('按盒中编号编队','Use Box entries in this order') }}</div>
         <div>{{ impact.alternative.order.map(member).join(' → ') }}</div>
         <div v-if="!impact.alternative.changes.length">{{ t('保留导入的禁招设置','Keep imported move settings') }}</div>
@@ -59,18 +61,19 @@ function move(key){
           <span v-if="c.restore?.length">{{ t('恢复','Enable') }} {{ c.restore.map(move).join(' / ') }}</span>
           <span v-if="c.disable?.length">{{ t('禁用','Disable') }} {{ c.disable.map(move).join(' / ') }}</span>
         </div>
-      </details>
+      </section>
       <small>{{ tf('复核 {a} 个入围队序、{b} 个初筛备选。每个方案用相同的 {n} 个新种子，按配对差值的约 95% 区间判断。','Checked {a} finalists and {b} screened alternatives with {n} shared new seeds each. Based on approximate 95% intervals for paired differences.',
         {a:impact.scope.finalists,b:impact.scope.reserves,n:impact.n}) }}</small>
     </template>
     <small>{{ t('候选战斗中有至少三只同时同速，游戏可能采用不同出手顺序。下方主队详情按线性顺序估算。','At least three active Pokémon tied in a trial. The game can order them differently. Main team details below use linear insertion.') }}</small>
-  </aside>
+  </details>
 </template>
 
 <style scoped>
-.tie-notice { padding:12px 14px;background:var(--wash);border-inline-start:4px solid var(--tone);border-radius:6px;overflow-wrap:anywhere }
+.tie-notice { padding:8px 12px;background:var(--wash);border-inline-start:4px solid var(--tone);border-radius:6px;overflow-wrap:anywhere }
 .comparison { display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;max-width:390px;margin:8px 0;font-variant-numeric:tabular-nums }
 .comparison > :not(:nth-child(3n+1)) { text-align:end }
-summary { color:var(--tone);cursor:pointer;font-weight:600 }
+summary { color:var(--tone);cursor:pointer }
+summary span { color:var(--vp-c-text-1);margin-inline-start:6px }
 small { display:block;margin-top:6px;color:var(--vp-c-text-2);font-size:13px }
 </style>
