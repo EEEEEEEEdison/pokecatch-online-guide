@@ -14,7 +14,11 @@ test('Last cleared floor excludes the failed encounter even when starting above 
   const r=simulate({...climb,fromFloor:150,team:[defaultMember(1,1)]});
   assert.equal(r.avgStage,0);
   assert.deepEqual(r.failures,{'#150':100});
-  assert.deepEqual(r.depth,{mean:149,reached:150,low:149,high:149,median:149,best:149,limit:1000});
+  assert.deepEqual(r.depth,{mean:149,reached:150,low:149,high:149,median:149,lowest:149,best:149,stdDev:0,limit:1000});
+  assert.deepEqual(r.guardLosses,{}); // Wild defeat before the guard on the same floor.
+  const first=simulate({...climb,team:[defaultMember(1,1)]});
+  assert.equal(first.depth.lowest,0);
+  assert.equal(first.depth.reached,1);
 });
 
 test('A full climb draws independent underground routes and matches the equivalent full range',()=>{
@@ -25,6 +29,9 @@ test('A full climb draws independent underground routes and matches the equivale
   assert.equal(progress.at(-1).mean,r.depth.mean);
   const last=Object.entries(r.failures).flatMap(([k,n])=>Array(n).fill(Number(k.slice(1))-1)).sort((a,b)=>a-b);
   assert.equal(last.length,100);
+  assert.equal(r.depth.lowest,last[0]);
+  const variance=last.reduce((s,x)=>s+x*x,0)/r.n-r.depth.mean**2;
+  assert.ok(Math.abs(r.depth.stdDev-Math.sqrt(variance))<1e-9);
   assert.equal(last.reduce((a,b)=>a+b)/100,r.depth.mean);
   assert.equal(r.depth.reached,r.depth.mean+1);
   assert.deepEqual([r.depth.low,r.depth.median,r.depth.high,r.depth.best],[last[9],(last[49]+last[50])/2,last[89],last[99]]);
@@ -33,6 +40,20 @@ test('A full climb draws independent underground routes and matches the equivale
   assert.deepEqual(ranged.failures,r.failures);
   assert.deepEqual(ranged.damage,r.damage);
   assert.notDeepEqual(simulate({...climb,target:'crystal'}).failures,r.failures);
+});
+
+test('Only losses during guard fights count toward the underground guard breakdown',()=>{
+  const team=[[598,4,8],[64601,1,0],[103,5,12]].map(([id,rank,shinyBonus])=>({
+    ...defaultMember(id),rank,shiny:!!shinyBonus,shinyBonus
+  }));
+  const r=simulate({...climb,team,seed:2026});
+  const onGuardFloors=Object.entries(r.failures).reduce((n,[floor,count])=>
+    n+(Number(floor.slice(1))%data.underground.guard===0?count:0),0);
+  const guards=Object.entries(r.guardLosses);
+  const pool=data.underground.themes.find(x=>x.key===climb.target).guard;
+  assert.ok(guards.every(([id])=>pool.includes(Number(id))));
+  const losses=guards.reduce((n,[,count])=>n+count,0);
+  assert.ok(losses>0&&losses<onGuardFloors);
 });
 
 test('Burn can end a run on a knockout when a trainer still has reserves',()=>{
@@ -51,6 +72,8 @@ test('Candy rewards do not add a phantom battle or a floor above the cutoff',()=
   assert.equal(r.avgTurns,0);
   assert.equal(r.depth.reached,1000);
   assert.equal(r.depth.mean,1000);
+  assert.equal(r.depth.lowest,1000);
+  assert.equal(r.depth.stdDev,0);
 });
 
 test('The tower and factory retain their scheduled opponents between trials',()=>{
