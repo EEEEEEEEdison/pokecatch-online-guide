@@ -74,6 +74,7 @@ function record() {
     <div class="ug-schedule"><b>{{ t('预计回访','Estimated visits') }}</b>
       <span v-for="v in plan.returns" :key="v">{{ time(v) }}</span>
     </div>
+    <p class="ug-note">{{ t('层数取每队复测的平均值。每场自动选人，队伍编号不代表出战顺序。','Floor estimates are averages across repeat runs. Fighters are picked automatically for each encounter. Numbers show team slots, not battle order.') }}</p>
     <template v-for="section in ['current','later','protected']" :key="section">
       <section v-if="rows[section].length || section==='current'" :data-section="section">
         <div class="ug-section">{{ names[section] }} · {{ rows[section].length }}</div>
@@ -81,7 +82,11 @@ function record() {
         <p v-if="section==='current' && !rows.current.length">{{ t('先收队，再按实际主题续排。','Collect first, then replan with the revealed caves.') }}</p>
         <article v-for="trip in rows[section]" :key="trip.order.join()" :data-trip="trip.slot">
           <header>
-            <b>{{ tf('坑 {n}', 'Bay {n}', {n:trip.slot+1}) }} · {{ label(trip.theme) }} · F{{ trip.fromFloor }}</b>
+            <div class="ug-depth">
+              <b>{{ tf('坑 {n}', 'Bay {n}', {n:trip.slot+1}) }} · {{ label(trip.theme) }} · {{ tf('F{n} 起','From F{n}',{n:trip.fromFloor}) }}</b>
+              <strong>{{ tf('预计通过 {n} 层','Est. {n} floors cleared',{n:num(trip.meanFloor-trip.fromFloor+1)}) }}</strong>
+              <span v-if="trip.fromFloor>1 && trip.meanFloor>=trip.fromFloor">{{ tf('平均通关至 F{n}','Avg. last cleared F{n}',{n:num(trip.meanFloor)}) }}</span>
+            </div>
             <span>{{ t('派','Send') }} {{ time(trip.start) }} · {{ t('结束','End') }} {{ time(trip.end) }} · {{ t('收','Collect') }} {{ time(trip.claim) }}</span>
           </header>
           <ol>
@@ -126,6 +131,8 @@ function record() {
 .ug-schedule { justify-content:start; margin-top:12px; }
 .ug-schedule span { background:var(--vp-c-default-soft); padding:2px 9px; border-radius:6px; }
 .ug-section { margin:16px 0 7px; }
+.ug-depth { display:flex; align-items:center; flex-wrap:wrap; gap:5px 10px; }
+.ug-depth strong { background:var(--vp-c-brand-soft); color:var(--vp-c-brand-1); padding:2px 8px; border-radius:6px; font-size:13px; }
 article { border:1px solid var(--vp-c-divider); padding:10px 14px; border-radius:12px; margin-bottom:9px; background:var(--vp-c-bg); }
 [data-section=current] article { border-inline-start:3px solid var(--vp-c-brand-1); }
 [data-section=later] article { background:var(--vp-c-bg-soft); }

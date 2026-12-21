@@ -77,6 +77,8 @@ test('real solver retains a sent batch when one bay changes, protects both sets 
   for(const plan of [next.income,next.easy]){
     const s=sections(plan,f.themes,45);
     assert.deepEqual(s.protected.map(t=>t.order),a.trips.map(t=>t.order));
+    assert.deepEqual(s.protected.map(t=>t.meanFloor),a.trips.map(t=>t.meanFloor));
+    assert.ok(plan.trips.every(t=>t.meanFloor>=t.fromFloor-1 && t.trials===100));
     assert.equal(new Set(plan.trips.flatMap(t=>t.order)).size,3*plan.count);
     assert(s.current.every(t=>t.slot===0&&t.theme==='ancient'));
     assert(plan.trips.filter(t=>!t.protected&&t.slot===1).every(t=>t.conditional));
