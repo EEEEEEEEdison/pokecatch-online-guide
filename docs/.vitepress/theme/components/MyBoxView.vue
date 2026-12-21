@@ -94,12 +94,13 @@ function backup(){
         </div>
       </dl>
       <p v-if="snapshot.linkTo===undefined">
-        {{ t('只有游戏正连接神奥且尚未合流时，才把神奥选为连接目标。','Select Sinnoh as the destination only if the game shows an active link to Sinnoh that has not yet merged.') }}
+        {{ t('仅在导出时已前往神奥、尚未打通神奥联盟的情况下选神奥。','Select Sinnoh only if you had reached it but had not cleared its League when you exported this Box.') }}
         {{ atDestination?tf('文件中有 {n} 只标记在连接目标一侧。','{n} Pokémon are marked on the destination side.',{n:atDestination})
           :t('这份文件里没有标为目标一侧的成员，选神奥会无人可派。','This file has no Pokémon marked on the destination side. Choosing Sinnoh would leave no one to send.') }}
       </p>
       <p v-if="inTransit">{{ tf('导出时有 {n} 只在地下通道派遣中。配队时请确认开局前是否已全部归队。','{n} Pokémon were on Underground trips at export. When planning, confirm whether all returned before the day started.',{n:inTransit}) }}</p>
       <p v-if="snapshot.factoryIndices">{{ t('导出时糖果工厂正在进行。配队时请确认开局前是否已结束。','A Candy Factory run was active at export. Confirm whether it ended before the day started.') }}</p>
+      <p v-else-if="snapshot.linkTo===undefined">{{ t('旧书签未记录工厂占用。工厂仍在运行时，请重新导出，以免地下通道重复派人。','Older bookmarks omit Factory assignments. If a run is active, export again to avoid assigning the same members to Underground.') }}</p>
       <p v-if="needsInput" class="tip">{{ t('这份 Box 仍可使用。在地下通道切换到「我的 Box」后补选即可。想自动识别？请用下方的新书签替换旧书签，回游戏重新导出，再导入新文件。本站的「导出 Box」只备份已有信息。','You can keep this Box. Select My Box in Underground and fill in the missing settings. For automatic detection, replace your old bookmark with the one below, export again from the game, then import the new file. Export Box here only backs up existing data.') }}</p>
       <div v-if="preview" class="bar">
         <button class="cta" @click="accept">{{ box?t('替换本机 Box','Replace local Box'):t('确认导入','Confirm import') }}</button>

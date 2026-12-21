@@ -96,18 +96,19 @@ defineExpose({record});
     <p v-if="state.levels.length">{{ t('已开放起层', 'Unlocked starts') }} · {{ state.levels.map(x=>'F'+x).join(' / ') }}</p>
     <template v-if="!frozen">
       <div v-if="!state.imported" class="ug-link">
-        <label>{{ t('是否仍在与神奥连接，且尚未合流？','Is your link to Sinnoh still active and unmerged?') }}
+        <label>{{ t('导出 Box 时，神奥是否仍在连接、尚未合流？','When you exported this Box, was Sinnoh still linked and separate?') }}
           <select v-model="form.link" data-ug="link">
             <option value="" disabled>{{ t('请选择连接状态','Select link status') }}</option>
             <option value="sinnoh">{{ t('是，神奥尚未合流','Yes, Sinnoh is separate') }}</option>
             <option value="other">{{ t('否，其他情况','No, all other cases') }}</option>
           </select>
         </label>
-        <p>{{ t('只有神奥仍单独连接时选「是」。已合流、未连接或正在连接其他地区时选「否」。仅解锁神奥不算连接。','Choose Yes only while Sinnoh is linked and separate. Choose No after merging, with no link, or when linked elsewhere. Unlocking Sinnoh alone does not count.') }}</p>
+        <p>{{ t('已前往神奥、还没打通神奥联盟时选「是」。已合流、未连接或连接其他地区时选「否」。','Choose Yes if you had reached Sinnoh but had not cleared its League. Choose No if merged, unlinked or linked elsewhere.') }}</p>
       </div>
       <p v-else data-ug="imported">{{ t('Box 记录的连接状态','Link status from Box') }} · {{ importedState }}</p>
       <p v-if="!state.imported || !box.underground" class="ug-export">
-        {{ t('用「我的 Box」页面的新版书签重新导出并导入，可带入连接状态。游戏已有地下记录时，还会带入坑位和可选起层。','Export again with the latest My Box bookmark and reimport to include link status. If the game has Underground progress, this also brings in bays and unlocked starts.') }}
+        <template v-if="!state.imported && box.factoryIndices === undefined">{{ t('旧书签未记录工厂占用，按派遣前工厂已结束试算。若工厂仍在运行，请用新版书签从游戏重新导出并导入。','Older bookmarks omit Factory assignments. This plan assumes the run ends before dispatch. If it is still active, use the latest bookmark to export again from the game and reimport.') }}</template>
+        <template v-else>{{ t('用新版书签重新导出并导入，可带入连接状态和已有地下进度。','Export again with the latest bookmark and reimport to include link status and any Underground progress.') }}</template>
       </p>
     </template>
     <div v-if="!frozen" class="ug-confirm">

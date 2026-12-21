@@ -102,6 +102,11 @@ test('My Box labels only missing settings and keeps an explicit no-link distinct
     assert.match(await render({underground:{extra:0,slots:1,best:0}}),/F1</);
     assert.doesNotMatch(complete,/class="manual"|class="tip"|导出时糖果工厂正在进行|Factory run was active/);
     const old=await render({linkTo:'unknown',underground:undefined});
+    const oldFactory=zh?/旧书签未记录工厂占用/:/Older bookmarks omit Factory assignments/;
+    assert.match(old,oldFactory);
+    assert.doesNotMatch(complete,oldFactory);
+    assert.doesNotMatch(await render({linkTo:null,underground:undefined}),oldFactory);
+    assert.doesNotMatch(await render({linkTo:undefined,factoryIndices:[]}),oldFactory);
     assert.equal(old.match(/class="manual"/g).length,2);
     assert.match(old,zh?/新书签替换旧书签/:/replace your old bookmark/);
     assert.doesNotMatch(old,/无人可派|no one to send/);
