@@ -45,6 +45,16 @@ function curve(points,floor){
   return Math.floor(y+(floor-x)*(v-y)/(u-x));
 }
 const referenceDay='2026-12-20';
+// Trainer classes are chosen by the weekly stream. Names use the battle
+// stream. Paired trainers draw two distinct names, bosses draw none.
+const general=data.tower.trainers.filter(([types])=>!types);
+const specialists=data.tower.trainers.filter(([types])=>types);
+function namePool(ids,roll){
+  const matches=specialists.filter(([types])=>ids.every(id=>dex[id].types.some(t=>types.includes(t))));
+  const list=matches.length&&roll<0.5?matches:general;
+  const fraction=matches.length?(roll*2)%1:roll;
+  return list[Math.floor(fraction*list.length)][1];
+}
 export function towerFloor(floor,date=referenceDay){
   const cfg=data.tower;
   const monday=new Date(date+'T00:00:00Z');
@@ -57,10 +67,12 @@ export function towerFloor(floor,date=referenceDay){
   const boss=floor%cfg.bossEvery===0;
   if(boss)pool=pool.sort((a,b)=>dex[b].bst-dex[a].bst).slice(0,cfg.top);
   const level=Math.min(cfg.cap,Math.floor(cfg.start+(floor-1)*cfg.step)+(boss?cfg.bossLevel:0));
-  const points=curve(cfg.curve,floor)+(boss?cfg.bossRank:0);
-  const ids=shuffle(pool,calendarRandom(week+'|floor|'+floor)).slice(0,cfg.size);
+  // The game returns zero before applying the boss bonus through the first anchor.
+  const points=floor<=cfg.curve[0][0]?0:curve(cfg.curve,floor)+(boss?cfg.bossRank:0);
+  const schedule=calendarRandom(week+'|floor|'+floor);
+  const ids=shuffle(pool,schedule).slice(0,cfg.size);
   const ranks=Math.min(ids.length*5,points);
-  return {theme,team:ids.map((id,i)=>({id,level,rank:Math.floor(ranks/ids.length)+Number(i<ranks%ids.length),
+  return {theme,names:boss?null:namePool(ids,schedule()),team:ids.map((id,i)=>({id,level,rank:Math.floor(ranks/ids.length)+Number(i<ranks%ids.length),
     statMult:1+cfg.over*Math.max(0,points-ranks)}))};
 }
 export function candyFloor(floor,date,type){
@@ -100,7 +112,11 @@ export function* floorPlan(q,row,variant){
       out.push({team,floor,heal,guard,kind:'trainer',end:false});
       heal=false;
     };
-    if(q.mode==='tower')add(towerFloor(floor,date).team);
+    if(q.mode==='tower'){
+      const row=towerFloor(floor,date);
+      add(row.team);
+      out[0].names=row.names;
+    }
     else if(q.mode==='candy'){
       add(candyFloor(floor,date,q.target));
       heal=floor%data.candy.camp===0;
