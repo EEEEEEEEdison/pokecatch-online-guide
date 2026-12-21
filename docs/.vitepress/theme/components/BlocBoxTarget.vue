@@ -40,4 +40,11 @@ input[value="all"] + i { background:conic-gradient(#f06156 20%,#e7b62c 20% 40%,#
 @container boss (max-width: 780px) {
   .bloc-flavors { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
+@container boss (max-width: 480px) {
+  .bloc-flavors { grid-template-columns:1fr 1fr 1.4fr; }
+  label { text-align:center; gap:4px; }
+}
+@container boss (max-width: 350px) {
+  .bloc-flavors { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 </style>
