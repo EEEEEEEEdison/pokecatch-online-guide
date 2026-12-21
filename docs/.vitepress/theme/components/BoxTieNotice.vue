@@ -2,6 +2,7 @@
 import {computed} from 'vue';
 import {useLocale} from '../utils/i18n';
 import dictionary from '../../data/en-dict.json';
+import BoxDayCareNotice from './BoxDayCareNotice.vue';
 
 const props=defineProps({impact:Object,box:Object});
 const {t,tf,pokeName,typeName}=useLocale();
@@ -55,6 +56,7 @@ function move(key){
         <strong>{{ t('备选编队与招式','Alternative team and moves') }}</strong>
         <div>{{ t('按盒中编号编队','Use Box entries in this order') }}</div>
         <div>{{ impact.alternative.order.map(member).join(' → ') }}</div>
+        <BoxDayCareNotice :box="box" :order="impact.alternative.order" />
         <div v-if="!impact.alternative.changes.length">{{ t('保留导入的禁招设置','Keep imported move settings') }}</div>
         <div v-for="c in impact.alternative.changes" :key="c.key">
           {{ member(c.key) }}

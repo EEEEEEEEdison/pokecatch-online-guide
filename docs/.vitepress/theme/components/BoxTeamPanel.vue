@@ -6,6 +6,7 @@ import {useBox} from '../utils/useBox';
 import {useBoxRecommendations} from '../utils/boxTeam/useBoxRecommendations';
 import BoxTieNotice from './BoxTieNotice.vue';
 import BoxTeamArena from './BoxTeamArena.vue';
+import BoxDayCareNotice from './BoxDayCareNotice.vue';
 
 const props=defineProps({
   source:{type:String,default:'public'},
@@ -31,6 +32,11 @@ const request=computed(()=>props.source==='box'&&box.value?{
 }:null);
 const {report,progress,generate,cancel}=useBoxRecommendations(request);
 const hasResult=computed(()=>['complete','partial'].includes(report.value?.status));
+const mainOrder=computed(()=>{
+  if(props.mode==='bloc')return report.value.recommended.order;
+  if(props.mode==='candy')return report.value.recommendation.order;
+  if(props.mode==='elite')return report.value.plans[0].order;
+});
 const phases={
   loading:['正在加载计算模块','Loading solver'],starting:['正在读取队伍条件','Checking requirements'],
   profile:['分析库存','Evaluating members'],scout:['初筛队伍','Screening teams'],
@@ -150,6 +156,7 @@ const notice=computed(()=>{
         </div>
         <div v-if="hasResult" class="output">
           <BoxTieNotice v-if="report.tieImpact" :impact="report.tieImpact" :box="box" />
+          <BoxDayCareNotice v-if="mainOrder" :box="box" :order="mainOrder" />
           <slot name="result" :report="report" :box="box" :revision="revision" />
         </div>
       </template>

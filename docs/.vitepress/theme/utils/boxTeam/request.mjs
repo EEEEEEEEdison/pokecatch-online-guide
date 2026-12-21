@@ -46,7 +46,8 @@ function targetIssue(mode,t,ug){
 // Scope availability to this target. Old pc-box-1 had only a per-member
 // "away" flag and cannot tell which side of an unfinished link hosts a zone.
 export function availability(m,mode,target,context,linkTo){
-  if(m.source==='daycare')return 'DAYCARE';
+  // A guide team can be assembled after pickup. Keep checking the member's region.
+  if(m.source==='daycare'&&context.simulation!==true)return 'DAYCARE';
   if(m.source==='under'){
     if(mode!=='underground'||context.snapshot==='now')return 'UNDERGROUND_BUSY';
     const returned='returnedBeforeStart' in context?context.returnedBeforeStart:context.returned;

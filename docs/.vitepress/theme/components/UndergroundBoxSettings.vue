@@ -25,8 +25,7 @@ const preview = computed(() => dispatchPreview(stock.value, state.value));
 const exclusions = computed(() => ({
   REGION:t('地区不符','Wrong region'),
   UNDERGROUND_BUSY:t('地下在途','On expedition'),
-  FACTORY_BUSY:t('工厂占用','In factory'),
-  DAYCARE:t('寄养中','In day care')
+  FACTORY_BUSY:t('工厂占用','In factory')
 }));
 const pending = ref(saved?.pending ?? null);
 const collected = ref(saved?.collected ?? []);
@@ -142,7 +141,6 @@ defineExpose({record});
           <p v-if="preview.excluded.REGION && state.link==='sinnoh'">{{ t('神奥尚未合流时，只能派神奥一侧的成员。请核对连接状态。若仍未合流，请在神奥补齐队员，或合流后重新导出并导入。','Until Sinnoh merges, only members on the Sinnoh side can go. Check the link status. If it is still separate, add members there or export and reimport after merging.') }}</p>
           <p v-else-if="preview.excluded.REGION">{{ t('其他尚未合流地区的成员无法派往神奥。请核对连接状态，合流后重新导出并导入。','Members in another unmerged region cannot go to Sinnoh. Check the link and export and reimport after merging.') }}</p>
           <p v-if="preview.excluded.FACTORY_BUSY">{{ t('工厂结束后重新导入，可使用这些成员。','Reimport when the Factory run ends to include its members.') }}</p>
-          <p v-if="preview.excluded.DAYCARE">{{ t('取回寄养成员后，重新导出并导入 Box。','Retrieve members from day care, then export and reimport your Box.') }}</p>
           <p v-if="preview.issue==='members' && preview.available===preview.total">{{ t('补齐可同队的成员后，请重新导出并导入 Box。','Add eligible members, then export and reimport your Box.') }}</p>
         </template>
         <p v-if="preview.possible && preview.shortfall">{{ tf('按人数最多可派 {n} 趟，派满还差 {gap} 只。可尝试生成部分计划。','By headcount, up to {n} of {max} trips are possible. You need {gap} more for a full day. Try generating a partial plan.',{n:preview.tripUpperBound,max:state.maxTrips,gap:preview.shortfall}) }}</p>

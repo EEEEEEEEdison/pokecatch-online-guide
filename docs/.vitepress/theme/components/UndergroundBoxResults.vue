@@ -6,6 +6,7 @@ import { sections, commitWave } from '../utils/undergroundBoxPage.mjs';
 import data from '../../data/underground-full.json';
 import dictionary from '../../data/en-dict.json';
 import PokemonSlot from './PokemonSlot.vue';
+import BoxDayCareNotice from './BoxDayCareNotice.vue';
 
 const props = defineProps(['report','box','revision','target','resume']);
 const emit = defineEmits(['record']);
@@ -92,6 +93,7 @@ function record() {
               </div>
             </li>
           </ol>
+          <BoxDayCareNotice v-if="section!=='protected'" :box="box" :order="trip.order" />
           <div v-for="c in trip.changes" :key="c.key" class="ug-edit">
             Box #{{ index(c.key)+1 }} · {{ c.restore?t('恢复','Restore'):t('禁用','Disable') }}
             {{ (c.restore || c.disable).map(moveName).join(' / ') }} ·
