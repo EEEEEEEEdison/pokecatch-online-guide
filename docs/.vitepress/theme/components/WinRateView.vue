@@ -270,7 +270,7 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
       <SimModes :mode="mode" @choose="changeMode"/>
       <div class="workspace">
         <div class="editor">
-          <SimArena :mode="mode" :night="!timed&&night" :title="arenaTitle" :subtitle="arenaSubtitle"
+          <SimArena :mode="mode" :mode-label="modeName" :night="!timed&&night" :title="arenaTitle" :subtitle="arenaSubtitle"
             :party="ready" :foes="opponents" :can-choose="isRoster" :open="chooserOpen" @toggle="chooserOpen=!chooserOpen"/>
           <aside v-if="isRoster&&chooserOpen" class="chooser" :aria-label="t('选择对手','Choose opponent')">
             <div class="rail-filter"><select v-model="region" :aria-label="t('地区','Region')"><option value="">{{ t('全部地区','All regions') }}</option><option v-for="r in regions" :value="r.key" :key="r.key">{{ regionName(r.key) }}</option></select>
