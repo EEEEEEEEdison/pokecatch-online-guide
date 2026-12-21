@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, reactive, ref, watch, onBeforeUnmount } from 'vue';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { useLocale } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
 import data from '../../data/underground-full.json';
@@ -30,8 +30,8 @@ const exclusions = computed(() => ({
 const pending = ref(saved?.pending ?? null);
 const collected = ref(saved?.collected ?? []);
 const elapsed = ref(saved?.elapsed ?? null);
-onBeforeUnmount(() => emit('remember',{revision:props.revision,form,pending:pending.value,
-  collected:collected.value,elapsed:elapsed.value}));
+watch([form,pending,collected,elapsed],()=>emit('remember',{revision:props.revision,form,pending:pending.value,
+  collected:collected.value,elapsed:elapsed.value}),{deep:true});
 const root = ref(null);
 const away = computed(() => props.box.mons.filter(m => m.source === 'under').length);
 const active = computed(() => pending.value?.trips.filter(row => row.claim > pending.value.now) ?? []);

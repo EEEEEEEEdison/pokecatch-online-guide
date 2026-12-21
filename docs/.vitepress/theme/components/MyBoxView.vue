@@ -54,7 +54,7 @@ function accept(){
   showSummary();
 }
 function clear(){
-  if(!confirm(t('清除此浏览器中的 Box？游戏存档不受影响。','Clear My Box in this browser? Your game save is unaffected.')))return;
+  if(!confirm(t('清除此浏览器中的 Box 和配队方案？游戏存档不受影响。','Clear My Box and team plans in this browser? Your game save is unaffected.')))return;
   if(save(null)){preview.value=null;notice.value=t('已清除本机 Box。','Local Box cleared.');}
 }
 function backup(){
@@ -87,7 +87,7 @@ function backup(){
       <span v-else-if="box">{{ tf('确认后将替换本机的 {n} 只。','Confirm to replace the {n} Pokémon saved here.',{n:count(members.length)}) }}</span>
     </div>
     <p v-if="notice||error" role="status" class="feedback">{{ error||notice }}</p>
-    <p class="privacy">{{ t('只在此浏览器保存精简 Box，不上传存档。清除站点数据会移除 Box。游戏进度变化后请重新导入。','Only a reduced Box is stored in this browser. No save data is uploaded. Clearing site data removes it. Import again to refresh your progress.') }}</p>
+    <p class="privacy">{{ t('精简 Box 和配队方案只保存在此浏览器，不上传存档。每个玩法保留最近 3 组方案，条件相同时可在重开网页后恢复。重新导入或清空 Box 会移除旧方案。','Your reduced Box and team plans stay in this browser. Each mode keeps the last 3 plans for matching settings, even after reopening. Importing again or clearing My Box removes old plans.') }}</p>
     <input ref="file" type="file" accept=".json,application/json" hidden @change="event=>{if(event.target.files.length)inspect(event.target.files[0]);event.target.value=''}"/>
     <div v-if="!preview&&(box||error)" class="bar">
       <button @click="file.click()">{{ t('重新导入','Import again') }}</button>

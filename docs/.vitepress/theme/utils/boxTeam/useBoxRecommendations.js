@@ -1,5 +1,5 @@
 import {computed,onBeforeUnmount,onDeactivated,onMounted,shallowRef,toValue,watch} from 'vue';
-import {findReport,keepReport} from './session.js';
+import {findReport,keepReport,storedReport} from './session.js';
 
 const loaders={
   underground:()=>import('../undergroundBoxSolver.mjs').then(m=>m.createUndergroundSolver),
@@ -12,8 +12,9 @@ const loaders={
 // the same import. Dynamic imports and cancelled jobs may settle out of order.
 export function useBoxRecommendations(request,load=mode=>loaders[mode]()){
   const report=shallowRef(null),progress=shallowRef(null),restored=shallowRef(false);
-  let solver,active;
+  let solver,active,reading;
   function cancel(){
+    reading=undefined;
     const job=active;
     active=undefined;
     progress.value=null;
@@ -38,25 +39,38 @@ export function useBoxRecommendations(request,load=mode=>loaders[mode]()){
     const {box,mode,revision,...settings}=input;
     return {mode,revision,key:JSON.stringify([revision,settings])};
   });
+  async function restore(next){
+    if(!next||!toValue(request).target)return;
+    const token=reading={};
+    const value=findReport(next.mode,next.key)??await storedReport(next.mode,next.key);
+    if(reading!==token)return;
+    report.value=value??null;
+    restored.value=!!value;
+  }
   watch(signature,(next,prev)=>{
     if(!next||next.mode!==prev?.mode||next.revision!==prev?.revision)release();
     else if(next.key!==prev.key)reset();
     else return;
-    if(next&&toValue(request).target){
-      report.value=findReport(next.mode,next.key)??null;
-      restored.value=!!report.value;
-    }
+    restore(next);
   },{flush:'sync',immediate:true});
-  onMounted(()=>window.addEventListener('pagehide',release));
+  function resume(event){
+    if(event.persisted)restore(signature.value);
+  }
+  onMounted(()=>{
+    window.addEventListener('pagehide',release);
+    window.addEventListener('pageshow',resume);
+  });
   onDeactivated(release);
   onBeforeUnmount(()=>{
     window.removeEventListener('pagehide',release);
+    window.removeEventListener('pageshow',resume);
     release();
   });
 
   async function generate(){
     const input=toValue(request);
     if(!input?.box||!input.target||active)return;
+    reading=undefined;
     report.value=null;
     restored.value=false;
     const {mode,key}=signature.value;
@@ -75,8 +89,8 @@ export function useBoxRecommendations(request,load=mode=>loaders[mode]()){
       });
       const result=await job.handle.result;
       if(active===job&&result.status!=='cancelled'){
-        report.value=result;
-        if(result.status==='complete'||result.status==='partial')keepReport(mode,key,result);
+        if(result.status==='complete'||result.status==='partial')await keepReport(mode,key,result);
+        if(active===job)report.value=result;
       }
     }catch{
       if(active===job){
