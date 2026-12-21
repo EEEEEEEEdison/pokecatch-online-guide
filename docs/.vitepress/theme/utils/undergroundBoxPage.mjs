@@ -20,8 +20,8 @@ export function conditions(form,box){
   const levels=starts.filter(x=>x<=highest);
   const maxTrips=tripLimit(slots);
   const mismatch=!!box.underground&&slots!==box.underground.extra+1;
-  const ready=slots&&levels.length&&link&&form.unlocked&&!duplicate&&!mismatch&&visible.every(v=>known.has(v));
-  const context={unlocked:form.unlocked,snapshot:'new-day',returnedBeforeStart:form.returned,
+  const ready=slots&&levels.length&&link&&(form.simulation||form.unlocked)&&!duplicate&&!mismatch&&visible.every(v=>known.has(v));
+  const context={...(form.simulation?{simulation:true}:{unlocked:form.unlocked}),snapshot:'new-day',returnedBeforeStart:form.returned,
     ...(!imported&&link?{linkTo:link==='sinnoh'?'sinnoh':null}:{}),
     ...(form.released?{factoryRunning:false}:{}),...(resume?{undergroundResume:resume}:{})};
   return {target:ready?{slots,maxTrips,starts:levels,themes:visible}:null,

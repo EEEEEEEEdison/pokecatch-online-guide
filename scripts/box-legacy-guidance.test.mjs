@@ -107,14 +107,17 @@ test('My Box labels only missing settings and keeps an explicit no-link distinct
     assert.doesNotMatch(complete,oldFactory);
     assert.doesNotMatch(await render({linkTo:null,underground:undefined}),oldFactory);
     assert.doesNotMatch(await render({linkTo:undefined,factoryIndices:[]}),oldFactory);
-    assert.equal(old.match(/class="manual"/g).length,2);
+    assert.equal(old.match(/class="manual"/g).length,1);
+    const split=await render({linkTo:undefined,underground:undefined,mons:pickBox(raw()).mons.filter(m=>m.source==='box')});
+    assert.equal(split.match(/class="manual"/g).length,2);
     assert.match(old,zh?/新书签替换旧书签/:/replace your old bookmark/);
     assert.doesNotMatch(old,/无人可派|no one to send/);
     const home=await render({linkTo:undefined,mons:pickBox(raw()).mons.map(m=>({...m,away:false}))});
-    assert.match(home,zh?/无人可派/:/no one to send/);
+    assert.doesNotMatch(home,/class="manual"|无人可派|no one to send/);
+    assert.match(home,zh?/原有地区/:/Home side/);
     assert.match(old,zh?/在地下通道派遣中/:/on Underground trips/);
     assert.match(old,zh?/href="\/guide\/underground"/:/href="\/en\/guide\/underground"/);
-    for(const x of [{linkTo:undefined},{underground:undefined}]){
+    for(const x of [{linkTo:undefined,mons:pickBox(raw()).mons.filter(m=>m.source==='box')},{underground:undefined}]){
       const partial=await render(x);
       assert.equal(partial.match(/class="manual"/g).length,1);
     }

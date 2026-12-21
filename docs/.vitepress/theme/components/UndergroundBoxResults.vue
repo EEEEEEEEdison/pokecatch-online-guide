@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { useLocale } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
 import { sections, commitWave } from '../utils/undergroundBoxPage.mjs';
@@ -11,7 +11,7 @@ const props = defineProps(['report','box','revision','target','resume']);
 const emit = defineEmits(['record']);
 const { t, tf, pokeName, isEn } = useLocale();
 const { trUgTheme } = useDomainI18n();
-const selected = ref('income');
+const selected = defineModel('plan', { default:'income' });
 const plan = computed(() => props.report[selected.value]);
 const now = computed(() => props.resume?.now ?? 0);
 const rows = computed(() => sections(plan.value,props.target.themes,now.value));
@@ -24,7 +24,7 @@ const signed = (x,d=2) => (x>0?'+':'')+x.toFixed(d);
 const minutes = v => tf('{n} 分钟','{n} min',{n:Math.ceil(v)});
 const time = v => '+'+Math.ceil(v);
 const names = computed(() => ({
-  current:t('当前可派','Dispatch now'), later:t('后续条件预案','Conditional later trips'),
+  current:t('本轮方案','This wave'), later:t('后续条件预案','Conditional later trips'),
   protected:t('已派出 · 不再选用','Already sent · reserved')
 }));
 const moveNames = new Map(Object.entries(dictionary.moves).map(([zh,en])=>[
@@ -115,7 +115,8 @@ function record() {
 .ug-choices button { display:grid; text-align:left; gap:4px; padding:12px 14px; border:1px solid var(--vp-c-divider); border-radius:12px; font-size:13px; background:var(--vp-c-bg); color:var(--vp-c-text-1); }
 .ug-line b { font-size:15px; }
 .ug-line strong { font-size:22px; letter-spacing:-.02em; }
-.ug-choices button[aria-pressed=true], .ug-choices button:hover { background:var(--vp-c-brand-soft); border-color:var(--vp-c-brand-1); }
+.ug-choices button[aria-pressed=true] { background:var(--vp-c-brand-soft); border-color:var(--vp-c-brand-1); box-shadow:inset 0 0 0 1px var(--vp-c-brand-1); }
+.ug-choices button:hover { border-color:var(--vp-c-brand-1); }
 .ug-choices button[aria-pressed=true] b, .ug-section, .ug-position { color:var(--vp-c-brand-1); }
 .ug-plans p { margin:7px 0; }
 .ug-note, small, header span, footer, .ug-head span { font-size:13px; color:var(--vp-c-text-2); }

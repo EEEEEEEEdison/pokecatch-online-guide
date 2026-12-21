@@ -2,6 +2,7 @@
 import {computed,ref,shallowRef,watch} from 'vue';
 import {withBase} from 'vitepress';
 import {useLocale} from '../utils/i18n';
+import {sideForSimulation} from '../utils/boxTeam/simulation.mjs';
 import {bookmark,parseBox} from '../utils/box.mjs';
 import {useBox} from '../utils/useBox';
 import {findMembers} from '../utils/winSearch.mjs';
@@ -23,9 +24,9 @@ const undergroundLink=computed(()=>withBase(localePath('/guide/underground')));
 // Preview the exact snapshot that would be saved. parseBox normalizes an
 // unknown destination to absence, while null explicitly means no link.
 const snapshot=computed(()=>preview.value??box.value);
-const needsInput=computed(()=>snapshot.value.linkTo===undefined||!snapshot.value.underground);
+const side=computed(()=>sideForSimulation(snapshot.value,'sinnoh'));
+const needsInput=computed(()=>side.value===undefined||!snapshot.value.underground);
 const inTransit=computed(()=>snapshot.value.mons.filter(m=>m.source==='under').length);
-const atDestination=computed(()=>snapshot.value.mons.filter(m=>m.away).length);
 const highestStart=computed(()=>targets.underground.starts.filter(f=>f<=Math.max(1,snapshot.value.underground.best)).at(-1));
 const list=computed(()=>{
   const matches=query.value.trim()?new Set(findMembers(query.value).map(m=>m.id)):null;
@@ -83,9 +84,9 @@ function backup(){
       </div>
       <dl>
         <div>
-          <dt>{{ t('地区连接目标','Link destination') }}</dt>
-          <dd v-if="snapshot.linkTo===undefined" class="manual">{{ t('未记录，需手选','Not recorded · Select manually') }}</dd>
-          <dd v-else>{{ snapshot.linkTo===null?t('无连接目标','No active link'):regionName(snapshot.linkTo) }}</dd>
+          <dt>{{ t('地下配队地区','Underground roster') }}</dt>
+          <dd v-if="side===undefined" class="manual">{{ t('未记录，需手选','Not recorded · Select manually') }}</dd>
+          <dd v-else>{{ side==='sinnoh'?regionName('sinnoh'):side===null && snapshot.linkTo===null?t('无连接目标','No active link'):t('原有地区','Home side') }}</dd>
         </div>
         <div>
           <dt>{{ t('坑位与最高起层','Bays and highest start') }}</dt>
@@ -93,13 +94,8 @@ function backup(){
           <dd v-else>{{ tf('{n} 坑 · 最高起层 F{floor}','{n} open · Start up to F{floor}',{n:snapshot.underground.slots,floor:highestStart}) }}</dd>
         </div>
       </dl>
-      <p v-if="snapshot.linkTo===undefined">
-        {{ t('仅在导出时已前往神奥、尚未打通神奥联盟的情况下选神奥。','Select Sinnoh only if you had reached it but had not cleared its League when you exported this Box.') }}
-        {{ atDestination?tf('文件中有 {n} 只标记在连接目标一侧。','{n} Pokémon are marked on the destination side.',{n:atDestination})
-          :t('这份文件里没有标为目标一侧的成员，选神奥会无人可派。','This file has no Pokémon marked on the destination side. Choosing Sinnoh would leave no one to send.') }}
-      </p>
-      <p v-if="inTransit">{{ tf('导出时有 {n} 只在地下通道派遣中。配队时请确认开局前是否已全部归队。','{n} Pokémon were on Underground trips at export. When planning, confirm whether all returned before the day started.',{n:inTransit}) }}</p>
-      <p v-if="snapshot.factoryIndices">{{ t('导出时糖果工厂正在进行。配队时请确认开局前是否已结束。','A Candy Factory run was active at export. Confirm whether it ended before the day started.') }}</p>
+      <p v-if="inTransit">{{ tf('导出时有 {n} 只在地下通道派遣中，全天模拟按开局前已归队计算。','{n} Pokémon were on Underground trips at export. The full-day plan assumes they return before it starts.',{n:inTransit}) }}</p>
+      <p v-if="snapshot.factoryIndices">{{ t('导出时糖果工厂正在进行，地下配队会排除工厂成员。','A Candy Factory run was active at export. Underground excludes its team.') }}</p>
       <p v-else-if="snapshot.linkTo===undefined">{{ t('旧书签未记录工厂占用。工厂仍在运行时，请重新导出，以免地下通道重复派人。','Older bookmarks omit Factory assignments. If a run is active, export again to avoid assigning the same members to Underground.') }}</p>
       <p v-if="needsInput" class="tip">{{ t('这份 Box 仍可使用。在地下通道切换到「我的 Box」后补选即可。想自动识别？请用下方的新书签替换旧书签，回游戏重新导出，再导入新文件。本站的「导出 Box」只备份已有信息。','You can keep this Box. Select My Box in Underground and fill in the missing settings. For automatic detection, replace your old bookmark with the one below, export again from the game, then import the new file. Export Box here only backs up existing data.') }}</p>
       <div v-if="preview" class="bar">

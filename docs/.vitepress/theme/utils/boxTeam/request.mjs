@@ -98,8 +98,13 @@ export function requestContext(input,stock=inventory(input.revision,input.box)){
     return {status:'invalid',reason:'INVALID_TARGET'};
   if(unknown(night))missing.push('night');
   else if(typeof night!=='boolean')return invalid;
-  if(context.unlocked===false)return {status:'locked',reason:'LOCKED'};
-  if(context.unlocked!==true)missing.push('unlocked');
+  // Guide simulations plan for a chosen encounter. Entry checks still apply
+  // to actual runs, while both paths share the same roster and party rules.
+  const simulation=context.simulation===true;
+  if(!simulation){
+    if(context.unlocked===false)return {status:'locked',reason:'LOCKED'};
+    if(context.unlocked!==true)missing.push('unlocked');
+  }
   if(['elite','underground'].includes(mode)&&linkTo===undefined)missing.push('linkTo');
   if(mode==='underground'&&context.snapshot==='new-day'&&'returnedBeforeStart' in context&&
     unknown(context.returnedBeforeStart)&&stock.members.some(m=>m.source==='under'))missing.push('returnedBeforeStart');
@@ -111,7 +116,7 @@ export function requestContext(input,stock=inventory(input.revision,input.box)){
     if(factory.uncertain||factory.running&&!factory.inCandy.length)missing.push('inCandy');
     effective={...context,inCandy:factory.inCandy};
   }
-  if(mode==='elite'){
+  if(mode==='elite'&&!simulation){
     const zone=available.elite.find(z=>z.id===target.id);
     // Mega availability and rotating forms are part of the caller's zone check.
     if(!zone.mega&&zone.eliteId===zone.id&&!stock.members.some(m=>m.id===target.id))
