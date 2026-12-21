@@ -62,7 +62,7 @@ export function simulate(input,progress=()=>{}){
   Object.assign(model,prepareGroups(model));
   const floors=climb&&input.toFloor===undefined?new Uint16Array(runs):null;
   const stats={levelStops:0,ready:model.tower?team.map(()=>0):undefined,failures:{},guardLosses:{},stage:0,cleared:0,total:0,min:Infinity,max:0,turns:0,timeouts:0,wins:0,
-    damage:team.map(()=>0),alive:team.map(()=>0),stops:model.foes.map(()=>0)};
+    ...(model.tower?{exits:0,bossExits:0}:{}),damage:team.map(()=>0),alive:team.map(()=>0),stops:model.foes.map(()=>0)};
   // Group trials by route. Keep only one extra route in memory on long climbs.
   const variants=climb?1:model.variants||1;
   const route=model.mode==='chapter'||model.mode==='league'?routeReport(model):null;
@@ -92,6 +92,10 @@ export function simulate(input,progress=()=>{}){
         stats.stops[pos]=(stats.stops[pos]??0)+1;
       }
       stats.stage+=result.stage;
+      if(model.tower){
+        stats.exits+=result.exits;
+        stats.bossExits+=result.bossExits;
+      }
       if(floors)floors[j]=input.fromFloor-1+result.stage;
       stats.turns+=result.turns;
       stats.cleared+=result.cleared;

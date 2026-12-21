@@ -38,7 +38,7 @@ function choices(a,b,weather,night,tower){
     const physical=move.cat==='phys';
     const slope=base*(physical?a.stats.atk/b.stats.def:a.stats.spa/b.stats.spd);
     const score=(slope*move.power+2)*boost*move.accuracy;
-    damage.push({move,eff,stab,slope,physical,score,mult:boost*db.levelGap**(a.level-b.level)});
+    damage.push({move,eff,stab,slope,physical,score,towerBoost:tower?boost:undefined,mult:boost*db.levelGap**(a.level-b.level)});
   }
   const main=damage.reduce((a,b)=>b.score>a.score?b:a);
   // At large level gaps even the best incoming attack can round down to zero.
@@ -170,6 +170,7 @@ function residual(a){
   a.hp-=loss;
   a.source.damage+=loss;
   if(++a.age>=(mon.boss?db.dotTurns:db.statusFx.DOT_TURNS))a.status='';
+  return true;
 }
 function mod(physical,a,b){
   const up=physical?a.status==='burn':a.status==='poison';
@@ -180,7 +181,9 @@ function best(opts,a,b){
   if(!a.status&&!b.status)return opts.main;
   let score=0,selected=opts.main;
   for(const x of opts.damage){
-    const s=x.score*mod(x.physical,a,b);
+    const modifier=mod(x.physical,a,b);
+    const s=x.towerBoost===undefined?x.score*modifier:
+      (x.slope*x.move.power*modifier+2)*x.towerBoost*x.move.accuracy;
     if(s>score){score=s;selected=x;}
   }
   return selected;
@@ -197,13 +200,16 @@ function finisher(opts,a,v,scale){
   }
   return selected;
 }
-function hit(a,v,opts,scale,rand,forced,review){
+function hit(a,v,opts,scale,rand,forced,review,onStatus){
   let attack=forced??finisher(opts,a,v,scale);
   if(!attack){
     attack=best(opts,a,v);
     const status=opts.effects.findLast(m=>available(v,m.effect));
     if(status&&(rand()<db.statusChance||attack.move.typeless)){
-      if(rand()<status.chance*statusChance(v,status.effect))inflict(v,status.effect,a,rand);
+      if(rand()<status.chance*statusChance(v,status.effect)){
+        inflict(v,status.effect,a,rand);
+        onStatus?.();
+      }
       return 0;
     }
   }
@@ -349,19 +355,26 @@ function battle(group,model,side,rand,review,rotate){
   let front=enemies.slice(0,Math.min(max,3)),field=selectTeam(side,front,max,[],model.tower);
   if(review)Object.assign(review,{slots:max,enemies});
   let turns=0,calm=0;
+  // Tower has a prebuilt opening queue at turn zero. Only refills increment calm.
+  const limit=db.rounds+(rotate?1:0);
+  const onStatus=rotate?()=>{calm=0;}:undefined;
   const ratio=team=>team.reduce((s,a)=>s+Math.max(0,a.hp),0)/team.reduce((s,a)=>s+a.mon.max,0);
   while(field.length&&front.length){
-    if(turns>=db.rounds||calm>=db.stall){
+    if(turns>=limit||calm>=db.stall){
       const pass=!model.tier&&ratio(side)>ratio(enemies);
-      if(review)review.finish={cause:turns>=db.rounds?'limit':'stall'};
+      if(review)review.finish={cause:turns>=limit?'limit':'stall'};
+      if(rotate&&!pass)return {turns,exited:true,knockouts:enemies.filter(m=>!alive(m)).length};
       return {turns,loss:pass?null:front[0]};
     }
-    calm++;turns++;
+    if(!rotate||turns)calm++;
+    turns++;
     const queue=[...field,...front].sort((a,b)=>speed(b)-speed(a)||rand()-0.5);
     for(const a of queue){
       if(!field.length||!front.length)break;
       if(!alive(a)||!(a.mon.enemy?front:field).includes(a))continue;
+      const hp=a.hp;
       const skipped=skippedBy(a,rand);
+      if(rotate&&a.hp<hp)calm=0;
       if(skipped&&review&&!a.mon.enemy){
         const {missedActions}=review;
         missedActions[skipped]=(missedActions[skipped]??0)+1;
@@ -371,20 +384,20 @@ function battle(group,model,side,rand,review,rotate){
       if(!skipped){
         if(a.mon.enemy){
           const v=pick(field,rand);
-          dealt=hit(a,v,a.mon.options[v.index].incoming,group.power,rand,undefined,review);
+          dealt=hit(a,v,a.mon.options[v.index].incoming,group.power,rand,undefined,review,onStatus);
         }else{
           const v=target(a,front,rand);
-          dealt=hit(a,v,v.mon.options[a.index].out,1,rand,undefined,review);
+          dealt=hit(a,v,v.mon.options[a.index].out,1,rand,undefined,review,onStatus);
         }
       }
       // Knockouts still tick status damage while the opposing team has reserves.
       if(rotate&&a.mon.enemy&&!field.every(alive))rotate(group.floor);
       if(alive(a)&&(a.mon.enemy?side:enemies).some(alive)){
         const status=a.status;
-        residual(a);
+        if(residual(a)&&rotate)calm=0;
         if(review&&!a.mon.enemy&&!alive(a))review.finish={cause:status,victim:a.mon.id};
       }
-      if(dealt||a.status==='burn'||a.status==='poison')calm=0;
+      if(dealt||!rotate&&(a.status==='burn'||a.status==='poison'))calm=0;
       if(model.boss&&!a.mon.enemy&&dealt&&alive(front[0])){
         const victims=field.filter(alive);
         if(victims.length)retaliate(front[0],victims,group,model,rand);
@@ -407,6 +420,7 @@ function battle(group,model,side,rand,review,rotate){
 export function fight(model,rand,groups=model.groups,observe){
   const side=model.allies.map(fresh);
   const rotate=model.tower&&rotation(model,side);
+  let exits=0,bossExits=0;
   let turns=0,stage=0,cleared=0,failure,stop,guardId,levelStop;
   // Seeded battle entry also assigns opponent UIDs before the turn queue.
   if(model.zone||model.mode==='chapterRaid')rand();
@@ -421,9 +435,8 @@ export function fight(model,rand,groups=model.groups,observe){
     const ready=rotate?rotate(group.floor):side;
     if(!ready.length){levelStop=group.floor;break;}
     for(const a of ready){a.confusion=0;a.resist=0;}
-    // Seed at battle entry. Later regular Tower nodes draw a trainer name,
-    // while boss names are fixed. Enemy UIDs precede the format roll.
-    if(rotate&&stage&&group.names!==null){
+    // Seed before the first Tower node. Boss names are fixed.
+    if(rotate&&group.names!==null){
       const first=Math.floor(rand()*group.names);
       if(group.names)while(Math.floor(rand()*group.names)===first){} // paired names must differ
     }
@@ -455,8 +468,13 @@ export function fight(model,rand,groups=model.groups,observe){
       cleared+=stop-group.offset;
       break;
     }
-    cleared+=group.team.length;
+    if(result.exited){
+      exits++;
+      if(group.names===null)bossExits++;
+    }
+    cleared+=result.knockouts??group.team.length;
     if(group.end)stage++;
   }
-  return {win:failure==null&&!levelStop,levelStop,ready:rotate?side.map(m=>!!m.ready):undefined,turns,damage:side.map(a=>a.damage),alive:side.map(alive),stage,cleared,failure,stop,guardId};
+  return {win:failure==null&&!levelStop,levelStop,ready:rotate?side.map(m=>!!m.ready):undefined,
+    ...(rotate?{exits,bossExits}:{}),turns,damage:side.map(a=>a.damage),alive:side.map(alive),stage,cleared,failure,stop,guardId};
 }
