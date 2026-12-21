@@ -7,6 +7,7 @@ import reference from '../../data/win-reference.json';
 import index from '../../data/pokemon-index.json';
 import { useLocale, isMegaPokemon } from '../utils/i18n';
 import PokedexSprite from './PokedexSprite.vue';
+import UndergroundReport from './UndergroundReport.vue';
 
 import { available, challengeStage, challengeRosters, climbing, defaultMember, modeLimit, sameBuild, tastePenalty, validMember } from '../utils/winModes.mjs';
 const { t, pokeName, regionName, typeName, isEn } = useLocale();
@@ -236,13 +237,6 @@ function start() {
 }
 const rateTitle=computed(()=>mode.value==='worldboss'||mode.value==='bloc'?t('达标率','Goal rate'):isFloor.value||['league','chapter'].includes(mode.value)?t('通关率','Clear rate'):t('击败率','Win rate'));
 const failures=computed(()=>Object.entries(result.value?.failures||{}).sort((a,b)=>b[1]-a[1]).slice(0,5));
-const guardStats=computed(()=>{
-  const losses=Object.entries(result.value.guardLosses);
-  return {
-    total:losses.reduce((sum,[,n])=>sum+n,0),
-    top:losses.sort((a,b)=>b[1]-a[1]).slice(0,3)
-  };
-});
 const count=n=>Math.round(n).toLocaleString('en-US');
 const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(4))+'%';
 </script>
@@ -362,44 +356,7 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
       <div class="topline"><strong>{{ t('模拟结果','Results') }} · {{ label }}</strong><button v-if="result.n" @click="remember">{{ t('设为对照','Set baseline') }}</button></div>
       <p v-if="battleMode==='chroma' && firstClear">{{ t('首次胜利只解锁投球，本次不会捕获。','A first win only unlocks capture. No catch is rolled.') }}</p>
       <template v-if="result.n">
-        <div v-if="result.depth" class="numbers depth">
-          <div><small>{{ t('预计打到','Expected floor reached') }}</small><strong>{{ floorText(result.depth.reached) }}</strong></div>
-          <div><small>{{ t('平均通过至','Avg. last floor cleared') }}</small><b>{{ floorText(result.depth.mean) }}</b></div>
-          <div><small>{{ t('通过楼层中位数','Median floor cleared') }}</small><b>{{ floorText(result.depth.median) }}</b></div>
-          <div><small>{{ t('最低通过至','Lowest floor cleared') }}</small><b>{{ floorText(result.depth.lowest) }}</b></div>
-          <div><small>{{ t('最高通过至','Best floor cleared') }}</small><b>{{ floorText(result.depth.best) }}</b></div>
-          <div><small>{{ t('通过楼层标准差','Standard deviation') }}</small><b>{{ Number(result.depth.stdDev.toFixed(2)) }} {{ t('层','floors') }}</b></div>
-        </div>
-        <small v-if="result.depth" class="depth-note">
-          {{ t('按 '+count(result.n)+' 次挑战统计，战败层计入打到的楼层，不计入已通过楼层。','Based on '+count(result.n)+' runs. A defeat counts as reaching that floor, but not clearing it.') }}
-          <template v-if="fromFloor>1">{{ t('起始层战败时，通过楼层按第 '+(fromFloor-1)+' 层计算。','A loss on the starting floor leaves the last cleared floor at '+(fromFloor-1)+'.') }}</template>
-          {{ t('通过楼层的第 10 至 90 百分位为 '+result.depth.low+'–'+result.depth.high+' 层。','The 10th and 90th percentiles for the last floor cleared are '+result.depth.low+' and '+result.depth.high+'.') }}
-          <span v-if="mode==='underground'" class="spread">
-            {{ t('每 '+targets.underground.guard+' 层会遇到随机守卫。沿途对手、营地和战斗结果也会影响最终层数。','A random guard appears every '+targets.underground.guard+' floors. Opponents, camps and battle outcomes also vary between runs.') }}
-            {{ t('增加模拟场次能让平均值更稳定，单次挑战仍可能相差很多。','More trials stabilize the average. Individual runs can still vary widely.') }}
-          </span>
-          <template v-if="result.wins">{{ t('其中 '+count(result.wins)+' 次通过第 '+count(result.depth.limit)+' 层，模拟在此停止。',count(result.wins)+' runs reached the cutoff by clearing floor '+count(result.depth.limit)+'.') }}</template>
-        </small>
-        <div v-else class="numbers">
-          <div><small>{{ rateTitle }}</small><strong>{{ pct(result.rate) }}</strong></div>
-          <div><small>{{ mode==='worldboss'||mode==='bloc' ? t('达标 / 未达标','Met / missed') : t('胜 / 负','Wins / losses') }}</small><b>{{ result.wins }} / {{ result.n-result.wins }}</b></div>
-          <div><small>{{ timed?t('平均用时（秒）','Avg. seconds'):t('平均回合','Avg. rounds') }}</small><b>{{ result.avgTurns.toFixed(1) }}</b></div>
-          <div><small>{{ t('95% 置信区间','95% confidence interval') }}</small><b>{{ result.interval.map(pct).join(' – ') }}</b></div>
-        </div>
-        <div class="metrics"><b>{{ t('场均伤害','Avg. damage') }} {{ count(result.avgDamage) }}</b><span>{{ t('伤害范围','Range') }} {{ count(result.min) }}–{{ count(result.max) }}</span>
-          <span v-if="result.depth">{{ t('平均回合','Avg. rounds') }} {{ result.avgTurns.toFixed(1) }}</span>
-          <span v-if="(isFloor && (!forecast || fromFloor>1))||mode==='bloc'">{{ mode==='bloc'?t('平均完成阶段','Avg. stages'):t('平均通过层数','Avg. floors cleared per run') }} {{ result.avgStage.toFixed(2) }}</span>
-          <span v-if="['chapter','league'].includes(mode)">{{ t('场均击败数','Avg. knockouts') }} {{ result.avgCleared.toFixed(1) }}</span>
-        </div>
-        <div v-if="result.catchRate" class="capture">
-          <div><small>{{ t('胜后捕捉率','Catch on win') }}</small><b>{{ capturePercent(result.catchRate) }}</b></div>
-          <div><small>{{ t('单次挑战捕捉率','Catch per attempt') }}</small><strong>{{ capturePercent(result.catchChance) }}</strong></div>
-          <div><small>{{ t('100 次至少捕捉 1 次','At least one in 100') }}</small><b>{{ capturePercent(result.catchIn100) }}</b></div>
-          <div><small>{{ t('平均所需挑战次数','Expected attempts') }}</small><b>{{ result.attempts ? result.attempts.toFixed(1) : t('样本无胜场','No wins') }}</b></div>
-          <small>{{ t('单次捕捉率 = 击败率 × 胜后捕捉率。按每次挑战独立、无保底计算。','Catch per attempt = win rate × catch on win. Independent attempts, no pity guarantee.') }}</small>
-        </div>
-        <small v-if="!result.depth">{{ t('区间只反映模拟抽样误差，不包含规则简化造成的偏差。','The interval reflects sampling uncertainty only, not model error.') }}</small>
-        <p v-if="referenceMatch" class="comparison">{{ t(`同配置的本地引擎对照：${referenceMatch.runs} 场 ${referenceMatch.wins} 胜，平均 ${referenceMatch.turns} 回合。`,`Local engine reference: ${referenceMatch.wins} wins in ${referenceMatch.runs} battles, ${referenceMatch.turns} rounds on average.`) }}</p>
+        <UndergroundReport v-if="result.underground" :result="result" :from-floor="fromFloor" :pct="pct"/>
         <div v-if="baseline" class="comparison">
           <b v-if="delta!==null">{{ forecast?t('平均通过楼层变化','Change in avg. floor cleared'):t('相对对照队伍','Compared with baseline') }} {{ delta>0 ? '+' : '' }}{{ Number(delta.toFixed(2)) }} {{ forecast?t('层','floors'):t('个百分点','pp') }}</b>
           <span v-else>{{ t('对战条件或场次不同，暂不比较。','Settings differ. Restore the same conditions to compare.') }}</span>
@@ -407,16 +364,48 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
           <b v-if="delta!==null">{{ t('场均伤害变化','Avg. damage change') }} {{ result.avgDamage>=baseline.damage ? '+' : '' }}{{ count(result.avgDamage-baseline.damage) }}</b>
           <button @click="baseline=null">{{ t('清除对照','Clear baseline') }}</button>
         </div>
-        <div class="breakdown header"><b>{{ t('队员','Member') }}</b><b>{{ t('场均伤害','Avg. damage') }}</b><b>{{ t('伤害占比','Share') }}</b><b v-if="mode!=='worldboss'">{{ t('存活率','Survival') }}</b></div>
-        <div v-for="(m,i) in request.team" :key="m.id" class="breakdown">
-          <span>{{ pokeName(m.id) }}</span><b>{{ count(result.damage[i]/result.n) }}</b><div class="bar"><i :style="{width:width(result.damage[i]/share)}"/><span>{{ pct(result.damage[i]/share) }}</span></div><b v-if="mode!=='worldboss'">{{ pct(result.alive[i]/result.n) }}</b>
-        </div>
-        <div v-if="failures.length && mode!=='worldboss'" class="stops"><b>{{ isFloor?t('未通过的楼层','Failed floors'):mode==='bloc'?t('未通过的阶段','Missed stages'):t('战败时的对手','Losses by opponent') }}</b><span v-for="[key,n] in failures" :key="key">{{ key.startsWith('#') ? key : pokeName(Number(key)) }} · {{ n }} {{ t('场','losses') }}</span></div>
-        <div v-if="result.depth && mode==='underground' && guardStats.total" class="stops">
-          <b>{{ t('败给守卫','Losses to guards') }}</b>
-          <span>{{ t('共 '+count(guardStats.total)+' 场，占全部挑战的 '+pct(guardStats.total/result.n),count(guardStats.total)+' runs ('+pct(guardStats.total/result.n)+' of all trials)') }}</span>
-          <span v-for="[id,n] in guardStats.top" :key="id">{{ pokeName(Number(id)) }} · {{ count(n) }} {{ t('场','losses') }}</span>
-        </div>
+        <component :is="result.underground?'details':'div'">
+          <summary v-if="result.underground">{{ t('完整统计与队员表现','All statistics and party performance') }}</summary>
+          <div v-if="result.depth" class="numbers depth">
+            <div><small>{{ t('预计打到','Expected floor reached') }}</small><strong>{{ floorText(result.depth.reached) }}</strong></div>
+            <div><small>{{ t('平均通过至','Avg. last floor cleared') }}</small><b>{{ floorText(result.depth.mean) }}</b></div>
+            <div><small>{{ t('通过楼层中位数','Median floor cleared') }}</small><b>{{ floorText(result.depth.median) }}</b></div>
+            <div><small>{{ t('最低通过至','Lowest floor cleared') }}</small><b>{{ floorText(result.depth.lowest) }}</b></div>
+            <div><small>{{ t('最高通过至','Best floor cleared') }}</small><b>{{ floorText(result.depth.best) }}</b></div>
+            <div><small>{{ t('通过楼层标准差','Standard deviation') }}</small><b>{{ Number(result.depth.stdDev.toFixed(2)) }} {{ t('层','floors') }}</b></div>
+          </div>
+          <small v-if="result.depth" class="depth-note">
+            {{ t('按 '+count(result.n)+' 次挑战统计，战败层计入打到的楼层，不计入已通过楼层。','Based on '+count(result.n)+' runs. A defeat counts as reaching that floor, but not clearing it.') }}
+            <template v-if="fromFloor>1">{{ t('起始层战败时，通过楼层按第 '+(fromFloor-1)+' 层计算。','A loss on the starting floor leaves the last cleared floor at '+(fromFloor-1)+'.') }}</template>
+            {{ t('通过楼层的第 10 至 90 百分位为 '+result.depth.low+'–'+result.depth.high+' 层。','The 10th and 90th percentiles for the last floor cleared are '+result.depth.low+' and '+result.depth.high+'.') }}
+            <template v-if="result.wins">{{ t('其中 '+count(result.wins)+' 次通过第 '+count(result.depth.limit)+' 层，模拟在此停止。',count(result.wins)+' runs reached the cutoff by clearing floor '+count(result.depth.limit)+'.') }}</template>
+          </small>
+          <div v-else class="numbers">
+            <div><small>{{ rateTitle }}</small><strong>{{ pct(result.rate) }}</strong></div>
+            <div><small>{{ mode==='worldboss'||mode==='bloc' ? t('达标 / 未达标','Met / missed') : t('胜 / 负','Wins / losses') }}</small><b>{{ result.wins }} / {{ result.n-result.wins }}</b></div>
+            <div><small>{{ timed?t('平均用时（秒）','Avg. seconds'):t('平均回合','Avg. rounds') }}</small><b>{{ result.avgTurns.toFixed(1) }}</b></div>
+            <div><small>{{ t('95% 置信区间','95% confidence interval') }}</small><b>{{ result.interval.map(pct).join(' – ') }}</b></div>
+          </div>
+          <div class="metrics"><b>{{ t('场均伤害','Avg. damage') }} {{ count(result.avgDamage) }}</b><span>{{ t('伤害范围','Range') }} {{ count(result.min) }}–{{ count(result.max) }}</span>
+            <span v-if="result.depth">{{ t('平均回合','Avg. rounds') }} {{ result.avgTurns.toFixed(1) }}</span>
+            <span v-if="(isFloor && (!forecast || fromFloor>1))||mode==='bloc'">{{ mode==='bloc'?t('平均完成阶段','Avg. stages'):t('平均通过层数','Avg. floors cleared per run') }} {{ result.avgStage.toFixed(2) }}</span>
+            <span v-if="['chapter','league'].includes(mode)">{{ t('场均击败数','Avg. knockouts') }} {{ result.avgCleared.toFixed(1) }}</span>
+          </div>
+          <div v-if="result.catchRate" class="capture">
+            <div><small>{{ t('胜后捕捉率','Catch on win') }}</small><b>{{ capturePercent(result.catchRate) }}</b></div>
+            <div><small>{{ t('单次挑战捕捉率','Catch per attempt') }}</small><strong>{{ capturePercent(result.catchChance) }}</strong></div>
+            <div><small>{{ t('100 次至少捕捉 1 次','At least one in 100') }}</small><b>{{ capturePercent(result.catchIn100) }}</b></div>
+            <div><small>{{ t('平均所需挑战次数','Expected attempts') }}</small><b>{{ result.attempts ? result.attempts.toFixed(1) : t('样本无胜场','No wins') }}</b></div>
+            <small>{{ t('单次捕捉率 = 击败率 × 胜后捕捉率。按每次挑战独立、无保底计算。','Catch per attempt = win rate × catch on win. Independent attempts, no pity guarantee.') }}</small>
+          </div>
+          <small v-if="!result.depth">{{ t('区间只反映模拟抽样误差，不包含规则简化造成的偏差。','The interval reflects sampling uncertainty only, not model error.') }}</small>
+          <p v-if="referenceMatch" class="comparison">{{ t(`同配置的本地引擎对照：${referenceMatch.runs} 场 ${referenceMatch.wins} 胜，平均 ${referenceMatch.turns} 回合。`,`Local engine reference: ${referenceMatch.wins} wins in ${referenceMatch.runs} battles, ${referenceMatch.turns} rounds on average.`) }}</p>
+          <div class="breakdown header"><b>{{ t('队员','Member') }}</b><b>{{ t('场均伤害','Avg. damage') }}</b><b>{{ t('伤害占比','Share') }}</b><b v-if="mode!=='worldboss'">{{ t('存活率','Survival') }}</b></div>
+          <div v-for="(m,i) in request.team" :key="m.id" class="breakdown">
+            <span>{{ pokeName(m.id) }}</span><b>{{ count(result.damage[i]/result.n) }}</b><div class="bar"><i :style="{width:width(result.damage[i]/share)}"/><span>{{ pct(result.damage[i]/share) }}</span></div><b v-if="mode!=='worldboss'">{{ pct(result.alive[i]/result.n) }}</b>
+          </div>
+          <div v-if="failures.length && mode!=='worldboss'" class="stops"><b>{{ isFloor?t('未通过的楼层','Failed floors'):mode==='bloc'?t('未通过的阶段','Missed stages'):t('战败时的对手','Losses by opponent') }}</b><span v-for="[key,n] in failures" :key="key">{{ key.startsWith('#') ? key : pokeName(Number(key)) }} · {{ n }} {{ t('场','losses') }}</span></div>
+        </component>
       </template>
     </section>
   </div>
@@ -493,7 +482,6 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
 .sim .numbers {display:grid;grid-template-columns:1fr 1fr 1fr 1.4fr;align-items:center;gap:12px;background:var(--tint);border-radius:6px;padding:14px 16px;margin-bottom:8px}
 .sim .numbers.depth {grid-template-columns:1.3fr repeat(5,1fr)}
 .sim .depth-note {margin:8px 0}
-.sim .depth-note .spread {display:block;margin-top:4px}
 .sim .numbers strong {display:block;color:var(--accent);font-size:30px;line-height:1.3}
 .numbers b {display:block;font-size:17px;margin-top:3px}
 .sim .comparison {margin:12px 0;padding:9px 13px;border-left:3px solid var(--accent);background:var(--vp-c-bg-soft)}

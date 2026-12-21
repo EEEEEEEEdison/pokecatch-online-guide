@@ -1,3 +1,4 @@
+import {undergroundReport} from './winUnderground.mjs';
 import {unit,prepareGroups,climbGroups,fight} from './winCombat.mjs';
 import {randomStream,floorLimit} from './winFloors.mjs';
 import {timedBattle} from './winTimed.mjs';
@@ -30,8 +31,8 @@ export function prepare(input,variant=0,matchups){
 
 // The native record is the last fully cleared floor. Losing the first
 // encounter leaves it at start-1. Reaching the cap never adds a phantom floor.
-function depthSummary(input,stats,floors){
-  floors.sort();
+function depthSummary(input,stats,trials){
+  const floors=trials.slice().sort();
   const n=floors.length,mid=n/2;
   const mean=input.fromFloor-1+stats.stage/n;
   return {
@@ -54,12 +55,13 @@ export function simulate(input,progress=()=>{}){
     damage:team.map(()=>0),alive:team.map(()=>0),stops:model.foes.map(()=>0)};
   // Group trials by route. Keep only one extra route in memory on long climbs.
   const variants=climb?1:model.variants||1;
+  // Route draws and battle rolls are independent. Replay a trial with the same two streams.
+  const rolls=j=>randomStream(input.mode==='underground'?(seed+j)^0x80000000:seed+j);
   let done=0;
   for(let i=0;i<variants;i++){
     const current=i?prepare(input,i):model;
     for(let j=i;j<runs;j+=variants){
-      // Keep combat independent of the underground route generated from seed+j.
-      const rand=randomStream(input.mode==='underground'?(seed+j)^0x80000000:seed+j);
+      const rand=rolls(j);
       const result=current.timed?current.runTimed(seed+j,rand):fight(current,rand,climb?.(j));
       if(result.win)stats.wins++;
       else{
@@ -89,7 +91,11 @@ export function simulate(input,progress=()=>{}){
     }
   }
   const n=done,rate=stats.wins/n,chance=rate*model.catchRate;
-  return {...stats,n,rate,depth:floors?depthSummary(input,stats,floors):undefined,
+  const depth=floors?depthSummary(input,stats,floors):undefined;
+  const underground=depth&&input.mode==='underground'
+    ?undergroundReport(input,depth,floors,stats.guardLosses,model.allies,(j,observe)=>fight(model,rolls(j),climb(j),observe))
+    :undefined;
+  return {...stats,n,rate,depth,underground,
     avgDamage:stats.total/n,avgStage:stats.stage/n,avgCleared:stats.cleared/n,
     catchRate:model.catchRate,catchChance:chance,catchIn100:-Math.expm1(100*Math.log1p(-chance)),
     attempts:chance?1/chance:null,interval:interval(stats.wins,n),avgTurns:stats.turns/n,
