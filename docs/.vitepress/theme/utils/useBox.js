@@ -1,13 +1,14 @@
 import {computed,onBeforeUnmount,onMounted,shallowRef,ref} from 'vue';
 import {boxKey,readBox,boxMembers} from './box.mjs';
 import {useLocale} from './i18n';
+import {boxRevision} from './boxTeam/session';
 
 export function useBox(){
   const {t}=useLocale();
   const box=shallowRef(null),error=ref(''),revision=ref(0);
   const members=computed(()=>box.value?boxMembers(box.value):[]);
   function refresh(){
-    revision.value++;
+    revision.value=boxRevision();
     try{
       box.value=readBox();
       error.value='';

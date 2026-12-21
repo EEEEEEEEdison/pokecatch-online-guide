@@ -26,7 +26,11 @@ function createModel(input,variant=0){
   if(!tower){
     const limit=modeLimit(input.mode);
     const incomplete=input.mode==='underground'&&team.length!==limit&&team.some(m=>m.source!==undefined||m.key!==undefined);
-    const conflict=boxModes.includes(input.mode)?partyIssue(input.mode,team):new Set(team.map(m=>m.id)).size!==team.length;
+    // Ordinary encounters use beingOf, even for a chapter's Mega opponent.
+    // League, legendary Mega, shiny captures and Elite keep the Elite limits.
+    const partyMode=input.mode==='elite'&&['zone','roam','chapterRaid'].includes(input.encounter)
+      ?input.encounter:input.mode;
+    const conflict=boxModes.includes(input.mode)?partyIssue(partyMode,team):new Set(team.map(m=>m.id)).size!==team.length;
     if(incomplete||team.length>limit||conflict)throw new RangeError('Invalid party');
   }
   const model=battlePlan(input.mode==='underground'
