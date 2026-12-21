@@ -1,4 +1,5 @@
 import {climbReport} from './winClimbReport.mjs';
+import {routeReport} from './winRouteReport.mjs';
 import {unit,prepareGroups,climbGroups,fight} from './winCombat.mjs';
 import {randomStream,floorLimit} from './winFloors.mjs';
 import {timedBattle} from './winTimed.mjs';
@@ -55,14 +56,17 @@ export function simulate(input,progress=()=>{}){
     damage:team.map(()=>0),alive:team.map(()=>0),stops:model.foes.map(()=>0)};
   // Group trials by route. Keep only one extra route in memory on long climbs.
   const variants=climb?1:model.variants||1;
+  const route=model.mode==='chapter'||model.mode==='league'?routeReport(model):null;
   // Route draws and battle rolls are independent. Replay a trial with the same two streams.
   const rolls=j=>randomStream(input.mode==='underground'?(seed+j)^0x80000000:seed+j);
   let done=0;
   for(let i=0;i<variants;i++){
     const current=i?prepare(input,i):model;
+    const record=route?.register(current.groups);
     for(let j=i;j<runs;j+=variants){
       const rand=rolls(j);
-      const result=current.timed?current.runTimed(seed+j,rand):fight(current,rand,climb?.(j));
+      const observe=record&&((group,outcome,review)=>record(j,group,outcome,review));
+      const result=current.timed?current.runTimed(seed+j,rand):fight(current,rand,climb?.(j),observe);
       if(result.win)stats.wins++;
       else{
         const key=result.failure;
@@ -97,7 +101,7 @@ export function simulate(input,progress=()=>{}){
     :undefined;
   const underground=input.mode==='underground'?report:undefined;
   const scheduled=report&&!underground?report:undefined;
-  return {...stats,n,rate,depth,underground,scheduled,
+  return {...stats,n,rate,depth,underground,scheduled,route:route?.result(),
     avgDamage:stats.total/n,avgStage:stats.stage/n,avgCleared:stats.cleared/n,
     catchRate:model.catchRate,catchChance:chance,catchIn100:-Math.expm1(100*Math.log1p(-chance)),
     attempts:chance?1/chance:null,interval:interval(stats.wins,n),avgTurns:stats.turns/n,
