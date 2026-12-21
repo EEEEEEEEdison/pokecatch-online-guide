@@ -84,8 +84,8 @@ function record() {
           </header>
           <div class="ug-depth">
             <strong>{{ tf('预计通过 {n} 层','Est. {n} floors cleared',{n:num(trip.meanFloor-trip.fromFloor+1)}) }}</strong>
-            <span v-if="trip.meanFloor>trip.fromFloor-1">{{ tf('平均通关至 F{n}','Avg. last cleared F{n}',{n:num(trip.meanFloor)}) }}</span>
-            <span v-else class="ug-warning">{{ t('未通过起层','Starting floor not cleared') }}</span>
+            <span v-if="trip.meanFloor<=trip.fromFloor-1" class="ug-warning">{{ t('未通过起层','Starting floor not cleared') }}</span>
+            <span v-else-if="trip.fromFloor>1">{{ tf('平均通关至 F{n}','Avg. last cleared F{n}',{n:num(trip.meanFloor)}) }}</span>
             <small>{{ tf('模拟 {n} 场','{n} simulations',{n:trip.trials}) }}</small>
           </div>
           <ol :aria-label="t('编队顺序','Team slots')">
