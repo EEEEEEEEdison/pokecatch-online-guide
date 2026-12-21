@@ -6,6 +6,7 @@ import { data as shinyFiles } from '../utils/shinySprites.data';
 import PokedexSprite from './PokedexSprite.vue';
 import { boxMembers } from '../utils/box.mjs';
 import { editMoves } from '../utils/boxTeam/party.mjs';
+import CaptureTime from './CaptureTime.vue';
 import BoxMoveSettings from './BoxMoveSettings.vue';
 import BoxSwitchState from './BoxSwitchState.vue';
 
@@ -66,6 +67,7 @@ const lineup=computed(()=>{
       <span v-if="plan.condition.encounter==='roam'">{{ t('不计树果和大师球','Without berries or a Master Ball') }}</span>
       <span v-else-if="plan.condition.encounter==='zone'">{{ t('不计树果加成','Without berry bonuses') }}</span>
     </div>
+    <CaptureTime v-if="plan.catchRate" :condition="plan.condition" :stats="{...score,catchRate:plan.catchRate}" />
     <p v-if="score.wins===0" class="eb-warning" data-elite-zero>
       {{ t('本次模拟未获胜，请尝试较低难度或调整队伍。','No wins in this sample. Try an easier difficulty or a different team.') }}
     </p>

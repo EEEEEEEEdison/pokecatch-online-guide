@@ -12,6 +12,8 @@ import { pokemonSpriteUrl } from '../utils/sprite';
 import PokemonSlot from './PokemonSlot.vue';
 import UndergroundDailyBatches from './UndergroundDailyBatches.vue';
 import UndergroundBoxPlanner from './UndergroundBoxPlanner.vue';
+import TeamSimulationLink from './TeamSimulationLink.vue';
+import { pushTripRequest } from '../utils/undergroundSimulation.mjs';
 import SupremeGeodeGuide from './SupremeGeodeGuide.vue';
 
 const { t, tf, pokeName, typeName } = useLocale();
@@ -380,6 +382,9 @@ const farmedMegaHelp = computed(() => t( '关闭后排除 29 只概率刷取的�
       <p v-if="viewMode === 'maxpush'" class="pc-meta">{{ t('按单队平均通关层排序。全异色 Lv.100 R5，口味与地区图鉴加成满级。不计跨队每日出场限制。', 'Ranked by average last floor cleared. All Shiny Lv.100 R5 with maxed taste and regional bonuses. Ignores daily limits across teams.') }}</p>
     </div>
 
+    <p v-if="viewMode !== 'pool'" class="pc-meta">
+      {{ t('带队模拟按当前规则重跑所选队伍的单趟战斗，共 1,000 场。', 'Replay the selected team for a single trip under current rules, using 1,000 simulations.') }}
+    </p>
     <!-- 视图一：四槽日常派队 -->
     <UndergroundDailyBatches v-if="viewMode === 'push'" />
 
@@ -429,6 +434,7 @@ const farmedMegaHelp = computed(() => t( '关闭后排除 29 只概率刷取的�
           <p v-if="tm.r5.bestFromFloor !== tm.bestPushFromFloor" class="pc-meta">
             {{ tf('单趟收益最高的起点为 {f} 层，约 {s} 碎片等值。', 'Starting at {f}F gives the most value per trip: {s} shard equivalents.', { f: tm.r5.bestFromFloor, s: tm.r5.shardEq }) }}
           </p>
+          <TeamSimulationLink :request="pushTripRequest(currentTheme.key, tm)" />
           <details v-if="tm.r5.byFromFloor?.length" class="pc-details ug-start-details">
             <summary>{{ t('对比各起点的层数和收益', 'Compare floors and rewards by starting floor') }}</summary>
             <div class="pc-table-wrap">
@@ -436,6 +442,7 @@ const farmedMegaHelp = computed(() => t( '关闭后排除 29 只概率刷取的�
                 <thead>
                   <tr>
                     <th>{{ t('起步', 'Start') }}</th>
+                    <th>{{ t('单趟模拟', 'Single trip') }}</th>
                     <th>{{ t('平均通关层', 'Avg. last cleared') }}</th>
                     <th>{{ t('模拟场次','Simulations') }}</th>
                     <th>{{ t('碎片', 'Shards') }}</th>
@@ -457,6 +464,7 @@ const farmedMegaHelp = computed(() => t( '关闭后排除 29 只概率刷取的�
                       <span v-if="row.fromFloor === tm.bestPushFromFloor" class="pc-badge pc-badge-ok ug-opt-tag">{{ t('基准', 'Bench') }}</span>
                       <span v-else-if="row.fromFloor === tm.r5.bestFromFloor" class="pc-badge pc-badge-neutral ug-opt-tag">{{ t('最高收益', 'Loot') }}</span>
                     </td>
+                    <td><TeamSimulationLink :request="pushTripRequest(currentTheme.key, tm, row.fromFloor)" /></td>
                     <td class="pc-num"><strong>F{{ formatMeanFloor(row) }}</strong></td>
                     <td class="pc-num">{{ row.runs }}</td>
                     <td class="pc-num">{{ row.directShards }}</td>
@@ -480,6 +488,7 @@ const farmedMegaHelp = computed(() => t( '关闭后排除 29 只概率刷取的�
               <tr>
                 <th>{{ t('副本', 'Theme') }}</th>
                 <th>{{ t('最高冲层 3 人队', 'Top Push Team') }}</th>
+                <th>{{ t('单趟模拟', 'Single trip') }}</th>
                 <th>{{ t('冲层起点', 'Start') }}</th>
                 <th>{{ t('平均通关层', 'Avg. last cleared') }}</th>
                 <th>{{ t('耗时', 'Time') }}</th>
@@ -502,6 +511,7 @@ const farmedMegaHelp = computed(() => t( '关闭后排除 29 只概率刷取的�
                       {{ row.champ.ids.map((id, i) => pokeName(id, shortName(row.champ!.namesZh[i]))).join(' + ') }}
                   </template>
                 </td>
+                <td @click.stop><TeamSimulationLink v-if="row.champ" :request="pushTripRequest(row.theme.key, row.champ)" /></td>
                 <td class="pc-num">
                   <span v-if="row.champ" class="pc-badge pc-badge-ok">{{ row.champ.bestPushFromFloor }}F</span>
                 </td>
@@ -523,7 +533,7 @@ const farmedMegaHelp = computed(() => t( '关闭后排除 29 只概率刷取的�
 
     <div v-else class="ug-pool">
       <p v-if="!activePool.length" class="pc-meta">{{ t('当前条件下没有候选，请调整筛选条件。', 'No matches. Try a different filter.') }}</p>
-      <p v-else class="pc-meta">{{ t('按满配 R5 单只模拟层数排序，缺少 R5 数据时参考裸 R0。候选排名不代表组队后的层数。', 'Ranked by solo floors at maxed R5, using Bare R0 when R5 is unavailable. Solo results are not team estimates.') }}</p>
+      <p v-else class="pc-meta">{{ t('按满配 R5 单只模拟层数排序，缺少 R5 数据时参考裸 R0。单只候选没有完整编队，请从日常或冲层队伍带入模拟。', 'Ranked by solo floors at maxed R5, using Bare R0 when R5 is unavailable. To simulate a complete team, choose a daily or push lineup.') }}</p>
       <div class="ug-pool-grid">
         <article
           v-for="(m, idx) in activePool"

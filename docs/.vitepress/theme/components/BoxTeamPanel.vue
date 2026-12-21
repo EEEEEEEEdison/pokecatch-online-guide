@@ -5,6 +5,8 @@ import {withBase} from 'vitepress';
 import {useLocale} from '../utils/i18n';
 import {useBox} from '../utils/useBox';
 import {useBoxRecommendations} from '../utils/boxTeam/useBoxRecommendations';
+import TeamSimulationLink from './TeamSimulationLink.vue';
+import {boxSimulation} from '../utils/boxTeam/simulationLink.mjs';
 import BoxTieNotice from './BoxTieNotice.vue';
 import BoxTeamArena from './BoxTeamArena.vue';
 import BoxDayCareNotice from './BoxDayCareNotice.vue';
@@ -41,11 +43,12 @@ const request=computed(()=>props.source==='box'&&box.value?{
 }:null);
 const {report,progress,restored,generate,cancel}=useBoxRecommendations(request);
 const hasResult=computed(()=>['complete','partial'].includes(report.value?.status));
-const mainOrder=computed(()=>{
-  if(props.mode==='bloc')return report.value.recommended.order;
-  if(props.mode==='candy')return report.value.recommendation.order;
-  if(props.mode==='elite')return report.value.plans[0].order;
+const mainPlan=computed(()=>{
+  if(props.mode==='bloc')return report.value.recommended;
+  if(props.mode==='candy')return report.value.recommendation;
+  if(props.mode==='elite')return report.value.plans[0];
 });
+const simulation=computed(()=>mainPlan.value&&boxSimulation(request.value,mainPlan.value));
 const phases={
   loading:['正在加载计算模块','Loading solver'],starting:['正在读取队伍条件','Checking requirements'],
   profile:['分析库存','Evaluating members'],scout:['初筛队伍','Screening teams'],
@@ -171,7 +174,8 @@ const notice=computed(()=>{
           <div v-if="memoryOnly" class="message" role="status">{{ t('浏览器未能保存方案或设置，关闭后可能需要重算。','Could not save this plan or settings. You may need to recalculate after closing the page.') }}</div>
           <div v-else-if="restored" class="restored" role="status">{{ t('已恢复上次方案','Previous result restored') }}</div>
           <BoxTieNotice v-if="report.tieImpact" :impact="report.tieImpact" :box="box" />
-          <BoxDayCareNotice v-if="mainOrder" :box="box" :order="mainOrder" />
+          <BoxDayCareNotice v-if="mainPlan" :box="box" :order="mainPlan.order" />
+          <TeamSimulationLink v-if="simulation" :request="simulation" class="simulate-plan" />
           <slot name="result" :report="report" :box="box" :revision="revision" />
         </div>
       </template>
@@ -214,6 +218,7 @@ const notice=computed(()=>{
 .privacy,.setup,.output {border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:14px 16px}
 .privacy {color:var(--vp-c-text-2);display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px}
 .setup {border-top:0;border-radius:0 0 10px 10px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.simulate-plan {margin:0 0 10px}
 .restored {color:var(--tone);font-size:13px;margin-bottom:8px}
 .setup :deep(select) {border-radius:6px;color:var(--vp-c-text-1);background-color:var(--surface);border-color:var(--pc-border-strong)}
 .setup :deep(select:focus-visible) {outline:2px solid var(--tone);outline-offset:2px}

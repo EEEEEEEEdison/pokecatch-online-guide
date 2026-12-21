@@ -11,6 +11,8 @@ import { openQuickDex } from '../utils/quickDex';
 import { useLocale } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
 import BlocBossPayout from './BlocBossPayout.vue';
+import TeamSimulationLink from './TeamSimulationLink.vue';
+import { blocPublicRequest, singleFlavors } from '../utils/blocPublicSimulation.mjs';
 
 const { isEn, t, tf, pokeName, typeName } = useLocale();
 const { trMove, trFlavor, trCat, trTerm } = useDomainI18n();
@@ -19,8 +21,9 @@ const data = blocData;
 type PlanTierKey = keyof typeof data.bosses[number]['plans'];
 const selectedBossId = ref<number>();
 const flavor = ref('');
+const publicFlavor = ref('');
 const tierKey = ref<PlanTierKey>('r5');
-rememberFields('bloc', { selectedBossId, flavor, tierKey });
+rememberFields('bloc', { selectedBossId, flavor, tierKey, publicFlavor });
 const copiedKey = ref('');
 const failedKey = ref('');
 const source = ref<'public' | 'box'>('public');
@@ -33,11 +36,12 @@ const currentBoss = computed(
 );
 
 const activePlan = computed(() => currentBoss.value.plans[tierKey.value]);
+const simulationRequest = computed(() => blocPublicRequest(currentBoss.value, tierKey.value, publicFlavor.value));
 const activeWeekdayStat = computed(() => activePlan.value.weekday);
 const activeWeekendStat = computed(() => activePlan.value.weekend);
 // solve-bloc-boss evaluates ten seeds per flavor and per weekend day.
 const payouts = computed(() => [
-  { label: t('平日单色', 'Weekday · single color'), runs: 50, stat: activeWeekdayStat.value },
+  { label: t('平日单色 · 五味均值', 'Weekday · 5-flavor average'), runs: 50, stat: activeWeekdayStat.value },
   { label: t('周末全色', 'Weekend mix'), runs: 20, stat: activeWeekendStat.value }
 ]);
 
@@ -151,6 +155,19 @@ async function copyNames(key: string, label: string, ids: number[], names: strin
           </p>
         </BlocBossPayout>
       </div>
+      <div v-if="source === 'public'" class="bb-sim">
+        <label>
+          {{ t('模拟口味', 'Simulation flavor') }}
+          <select v-model="publicFlavor" class="pc-select">
+            <option disabled value="">{{ t('请选择', 'Select flavor') }}</option>
+            <option v-for="(name, key) in singleFlavors" :key="key" :value="key">{{ trFlavor(name) }}</option>
+            <option value="all">{{ t('周末全色', 'Weekend mix') }}</option>
+          </select>
+        </label>
+        <TeamSimulationLink v-if="simulationRequest" :request="simulationRequest" />
+        <span v-else-if="!publicFlavor">{{ t('选择口味后，可带这支队伍去胜率模拟。', 'Choose a flavor to try this lineup in the simulator.') }}</span>
+        <span v-else role="alert">{{ t('无法完整还原这支队伍的口味设置，暂不能带队模拟。', 'This team’s flavor settings cannot be reproduced for simulation.') }}</span>
+      </div>
       <p class="bb-order"><strong>{{ t('出战顺序', 'Party order') }}</strong> · {{ t('按编号组队，换位可能影响收益。', 'Follow the numbers. Changing positions can affect rewards.') }}</p>
       <div class="bb-team-10">
         <PokemonSlot
@@ -201,7 +218,7 @@ async function copyNames(key: string, label: string, ids: number[], names: strin
   overflow-wrap: anywhere;
 }
 .bb-wrap p { margin: 8px 0; font-size: 14px; line-height: 1.6; }
-.bb-target, .bb-team-bar, .bb-moves {
+.bb-target, .bb-team-bar, .bb-moves, .bb-sim {
   display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px;
 }
 .bb-target { font-size: 13px; color: var(--vp-c-text-2); }
@@ -216,6 +233,11 @@ async function copyNames(key: string, label: string, ids: number[], names: strin
 .bb-wrap .pc-btn { color: var(--accent); border-color: var(--keyline); }
 .bb-wrap .bb-build { font-size: 13px; color: var(--vp-c-text-2); }
 .bb-estimates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.bb-sim { padding: 10px 12px; border-radius: 8px; background: var(--tint); }
+.bb-sim label { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+.bb-sim select { min-height: 40px; font-weight: 400; }
+.bb-sim span { font-size: 13px; color: var(--vp-c-text-2); }
+.bb-sim [role="alert"] { color: var(--pc-warn); }
 .bb-team-10 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .bb-team-10 :deep(.ps-avatar-chip) {
   width: 100%;
@@ -251,6 +273,7 @@ async function copyNames(key: string, label: string, ids: number[], names: strin
   .bb-team-10 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @container boss (max-width: 480px) {
+  .bb-sim label { width: 100%; justify-content: space-between; }
   .bb-team-10 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bb-team-bar .pc-seg { flex: 1; }
   .bb-wrap .pc-seg-btn { flex: 1 1 0; padding-inline: 4px; }

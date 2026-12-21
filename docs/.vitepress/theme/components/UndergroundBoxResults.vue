@@ -3,16 +3,21 @@ import { computed } from 'vue';
 import { useLocale } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
 import { sections, commitWave, tripMembers } from '../utils/undergroundBoxPage.mjs';
+import { boxMembers } from '../utils/box.mjs';
+import { boxTripRequest } from '../utils/undergroundSimulation.mjs';
+import TeamSimulationLink from './TeamSimulationLink.vue';
 import data from '../../data/underground-full.json';
 import PokemonSlot from './PokemonSlot.vue';
 import BoxMoveSettings from './BoxMoveSettings.vue';
 
-const props = defineProps(['report','box','revision','target','resume']);
+const props = defineProps(['report','box','revision','target','resume','night']);
 const emit = defineEmits(['record']);
 const { t, tf, pokeName } = useLocale();
 const { trUgTheme } = useDomainI18n();
 const selected = defineModel('plan', { default:'income' });
 const plan = computed(() => props.report[selected.value]);
+const stock = computed(() => ({ mons: boxMembers(props.box) }));
+const replay = computed(() => ({ night: props.night, seed: props.report.seeds.verify }));
 const now = computed(() => props.resume?.now ?? 0);
 const rows = computed(() => sections(plan.value,props.target.themes,now.value));
 const label = id => trUgTheme(data.themes.find(t => t.key === id).shortZh);
@@ -38,7 +43,7 @@ const comparison = computed(() => {
     : t('两案预计收益、回访次数和耗时相同。','Both plans have the same estimated yield, visits and duration.');
 });
 function record() {
-  emit('record',commitWave(plan.value, props.target.themes, props.revision, now.value, props.resume));
+  emit('record',commitWave(plan.value, props.target.themes, props.revision, now.value, props.resume, replay.value));
 }
 </script>
 
@@ -89,7 +94,7 @@ function record() {
             <small>{{ tf('模拟 {n} 场','{n} simulations',{n:trip.trials}) }}</small>
           </div>
           <ol :aria-label="t('编队顺序','Team slots')">
-            <li v-for="(m,i) in tripMembers(box,trip)" :key="m.index" :data-member="m.index">
+            <li v-for="(m,i) in tripMembers(stock,trip)" :key="m.index" :data-member="m.index">
               <span class="ug-position">{{ i+1 }}</span>
               <PokemonSlot variant="avatar" size="sm" :id="m.id" :shiny="m.shiny" />
               <div>
@@ -101,8 +106,12 @@ function record() {
             </li>
           </ol>
           <footer>
-            {{ t('预计真碎片','Est. shards') }} {{ num(trip.shards) }} · {{ t('晶洞折价','Geode value') }} {{ num(trip.geodeEq) }} · {{ t('合计等值','Value') }} {{ num(trip.eq) }}
-            <span v-if="trip.changes.length"> · {{ tf('其中招式调整约增加 {n} 碎片等值','Includes an estimated gain of {n} in shard value from move changes',{n:num(trip.acceptedGain)}) }}</span>
+            <span>
+              {{ t('预计真碎片','Est. shards') }} {{ num(trip.shards) }} · {{ t('晶洞折价','Geode value') }} {{ num(trip.geodeEq) }} · {{ t('合计等值','Value') }} {{ num(trip.eq) }}
+              <span v-if="trip.changes.length"> · {{ tf('其中招式调整约增加 {n} 碎片等值','Includes an estimated gain of {n} in shard value from move changes',{n:num(trip.acceptedGain)}) }}</span>
+            </span>
+            <TeamSimulationLink v-if="!trip.protected || trip.replay" :request="boxTripRequest(stock, trip, replay)" />
+            <small v-else>{{ t('这趟旧记录缺少派出时段，无法准确带入模拟。','This earlier dispatch has no time of day recorded for replay.') }}</small>
           </footer>
         </article>
         <button v-if="section==='current' && rows.later.length" class="ug-next" type="button" data-ug="record" @click="record">
@@ -115,8 +124,8 @@ function record() {
 
 <style scoped>
 .ug-plans { min-width:0; font-size:14px; line-height:1.55; color:var(--vp-c-text-1); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.ug-line, header, .ug-schedule, .ug-depth { display:flex; align-items:center; gap:5px 10px; flex-wrap:wrap; }
-.ug-line, header { justify-content:space-between; }
+.ug-line, header, footer, .ug-schedule, .ug-depth { display:flex; align-items:center; gap:5px 10px; flex-wrap:wrap; }
+.ug-line, header, footer { justify-content:space-between; }
 .ug-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 .ug-choices button { display:grid; text-align:start; gap:3px; padding:10px 14px; border:1px solid var(--keyline); border-radius:8px; font-size:13px; background:var(--vp-c-bg); color:var(--vp-c-text-1); }
 .ug-line b, header b { font-size:15px; }

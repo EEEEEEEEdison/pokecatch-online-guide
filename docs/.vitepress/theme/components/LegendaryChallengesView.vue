@@ -602,6 +602,7 @@ const heroBoss = computed(() => currentChapterMegaRaid.value ?? currentMegaRaid.
 const BoxTeamPanel = defineAsyncComponent(() => import('./BoxTeamPanel.vue'));
 const EliteBoxSettings = defineAsyncComponent(() => import('./EliteBoxSettings.vue'));
 const EliteBoxResult = defineAsyncComponent(() => import('./EliteBoxResult.vue'));
+const EliteTeamSimulation = defineAsyncComponent(() => import('./EliteTeamSimulation.vue'));
 const eliteTarget = computed(() => guideTarget(mode.value,
   currentLeague.value ?? heroBoss.value, selectedDiff.value));
 const entry = ref<{ ready: boolean; night: boolean; context: Record<string, unknown> }>();
@@ -1727,27 +1728,35 @@ const UNIVERSAL_GROUPS = computed(() => [
                         }) }}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      class="pc-btn pc-btn-sm"
-                      @click="
-                        copyBuild(
-                          `${challengeKey}-${selectedDiff}-${row.squad.compKey}-${row.activeVariant.variantIdx}`,
-                          row.squad.ids,
-                          row.squad.namesZh,
-                          row.activeVariant.monBuilds,
-                          row.activeVariant.costSummary,
-                          row.activeVariant.winRate,
-                          row.activeVariant.avgTurns
-                        )
-                      "
-                    >
-                      {{
-                        copiedKey === `${challengeKey}-${selectedDiff}-${row.squad.compKey}-${row.activeVariant.variantIdx}`
-                          ? t('已复制', 'Copied')
-                          : t('复制配队', 'Copy team')
-                      }}
-                    </button>
+                    <div class="tr-actions">
+                      <EliteTeamSimulation
+                        v-if="challengeResolved && teamSource === 'public'"
+                        :target="eliteTarget"
+                        :ids="row.squad.ids"
+                        :builds="row.activeVariant.monBuilds"
+                      />
+                      <button
+                        type="button"
+                        class="pc-btn pc-btn-sm"
+                        @click="
+                          copyBuild(
+                            `${challengeKey}-${selectedDiff}-${row.squad.compKey}-${row.activeVariant.variantIdx}`,
+                            row.squad.ids,
+                            row.squad.namesZh,
+                            row.activeVariant.monBuilds,
+                            row.activeVariant.costSummary,
+                            row.activeVariant.winRate,
+                            row.activeVariant.avgTurns
+                          )
+                        "
+                      >
+                        {{
+                          copiedKey === `${challengeKey}-${selectedDiff}-${row.squad.compKey}-${row.activeVariant.variantIdx}`
+                            ? t('已复制', 'Copied')
+                            : t('复制配队', 'Copy team')
+                        }}
+                      </button>
+                    </div>
                   </div>
 
                   <TeamAvatarStrip
@@ -2682,6 +2691,14 @@ const UNIVERSAL_GROUPS = computed(() => [
   gap: 8px;
 }
 
+.tr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 .tr-meta {
   display: flex;
   flex-wrap: wrap;
@@ -2735,6 +2752,11 @@ const UNIVERSAL_GROUPS = computed(() => [
 @media (prefers-reduced-motion: reduce) {
   .lc-wrap :is(button, .filter-chip, .mfb-caret, .bh-dex-dot) { transition: none; }
 }
+@container (max-width: 620px) {
+  .team-row .tr-head { grid-template-columns: minmax(0, 1fr); }
+  .tr-actions { justify-content: flex-start; }
+}
+
 @media (max-width: 480px) {
   .team-row {
     padding-inline: 8px;
