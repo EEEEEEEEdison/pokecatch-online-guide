@@ -413,7 +413,8 @@ function battle(group,model,side,rand,review,rotate){
   if(review)Object.assign(review,{slots:max,enemies});
   // One Adventure.step opens a boss battle. Live queue entries each use
   // one more step, including status skips. Counters and throws are inline.
-  let turns=0,calm=0,steps=1;
+  let steps=1;
+  let turns=0,calm=0;
   // The opening queue precedes the first turn and calm counter increment.
   const limit=db.rounds+1;
   const onStatus=rotate?()=>{calm=0;}:undefined;

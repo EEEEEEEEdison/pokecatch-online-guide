@@ -19,6 +19,7 @@ import WinTeamEditor from './WinTeamEditor.vue';
 import {receiveTeam,tasteText} from '../utils/teamSimulation.mjs';
 import {effectiveSwitch} from '../utils/boxTeam/party.mjs';
 import BlocReport from './BlocReport.vue';
+import CaptureTime from './CaptureTime.vue';
 import RouteReport from './RouteReport.vue';
 import ClimbReport from './ClimbReport.vue';
 
@@ -39,6 +40,7 @@ const climbs=ref(Object.fromEntries(climbing.map(key=>[key,{forecast:true,start:
 const climb=computed(()=>climbs.value[mode.value]);
 const forecast=computed(()=>isFloor.value&&climb.value.forecast);
 const caveStart=ref(1);
+const captureSpeed=ref(1);
 const fromFloor=computed(()=>incoming.value?.request.fromFloor??(forecast.value?(mode.value==='underground'?caveStart.value:1):climb.value.start));
 const floorLabel=computed(()=>forecast.value
   ?t('从第 '+fromFloor.value+' 层出发','Start at floor '+fromFloor.value)
@@ -579,6 +581,7 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
           <div><small>{{ t('100 次至少捕捉 1 次','At least one in 100') }}</small><b>{{ capturePercent(result.catchIn100) }}</b></div>
           <div><small>{{ t('平均所需挑战次数','Expected attempts') }}</small><b>{{ result.attempts ? result.attempts.toFixed(1) : t('样本无胜场','No wins') }}</b></div>
         </div>
+        <CaptureTime v-if="result.catchRate" v-model:speed="captureSpeed" :condition="request" :stats="result" />
         <BlocReport v-if="result.bloc" :result="result" :pct="pct"/>
         <RouteReport v-if="result.route" :mode="mode" :result="result" :pct="pct"/>
         <ClimbReport v-if="result.depth" :mode="mode" :result="result" :from-floor="fromFloor" :pct="pct"/>
