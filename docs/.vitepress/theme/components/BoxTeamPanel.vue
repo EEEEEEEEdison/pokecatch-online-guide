@@ -1,6 +1,6 @@
 <script setup>
 import {computed,onMounted,ref,useId,watch} from 'vue';
-import {readSetting,saveSetting,rememberFields} from '../utils/boxTeam/session';
+import {readSetting,saveSetting,rememberFields,storageWarning} from '../utils/boxTeam/session';
 import {withBase} from 'vitepress';
 import {useLocale} from '../utils/i18n';
 import {useBox} from '../utils/useBox';
@@ -21,6 +21,7 @@ const props=defineProps({
 const emit=defineEmits(['update:source']);
 const {t,localePath}=useLocale();
 const {box,error,revision}=useBox();
+const memoryOnly=storageWarning();
 const boxPath=computed(()=>withBase(localePath('/tools/box')));
 const quality=ref('quick'),group=useId();
 rememberFields(props.mode,{quality});
@@ -150,7 +151,7 @@ const notice=computed(()=>{
             </div>
             <button type="button" class="run" :disabled="!progress&&!target" @click="progress?cancel():generate()">
               <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path :d="progress?'M4 4h12v12H4z':'M5 2l13 8-13 8z'"/></svg>
-              {{ progress?t('取消计算','Cancel'):t('生成推荐','Generate teams') }}
+              {{ progress?t('取消计算','Cancel'):hasResult?t('重新计算','Recalculate'):t('生成推荐','Generate teams') }}
             </button>
           </div>
           <div v-if="progress" class="progress">
@@ -167,7 +168,8 @@ const notice=computed(()=>{
           <div v-if="notice" class="message" role="status">{{ notice }}</div>
         </div>
         <div v-if="hasResult" class="output">
-          <div v-if="restored" class="restored" role="status">{{ t('已恢复上次方案','Previous result restored') }}</div>
+          <div v-if="memoryOnly" class="message" role="status">{{ t('浏览器未能保存方案或设置，关闭后可能需要重算。','Could not save this plan or settings. You may need to recalculate after closing the page.') }}</div>
+          <div v-else-if="restored" class="restored" role="status">{{ t('已恢复上次方案','Previous result restored') }}</div>
           <BoxTieNotice v-if="report.tieImpact" :impact="report.tieImpact" :box="box" />
           <BoxDayCareNotice v-if="mainOrder" :box="box" :order="mainOrder" />
           <slot name="result" :report="report" :box="box" :revision="revision" />

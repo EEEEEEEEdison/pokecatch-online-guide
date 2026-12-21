@@ -4,7 +4,7 @@ import {createRenderer,ref,isProxy} from 'vue';
 import {useBoxRecommendations} from '../docs/.vitepress/theme/utils/boxTeam/useBoxRecommendations.js';
 import {sample} from './box-team-fixtures.mjs';
 import {boxKey} from '../docs/.vitepress/theme/utils/box.mjs';
-import {boxRevision,readSetting,saveSetting} from '../docs/.vitepress/theme/utils/boxTeam/session.js';
+import {boxRevision,readSetting,saveSetting,storageWarning} from '../docs/.vitepress/theme/utils/boxTeam/session.js';
 
 function mount(t,defer){
   const request=ref(null),jobs=[];
@@ -42,6 +42,44 @@ function mount(t,defer){
   return {request,jobs,counts,unmount,...control};
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
+
+test('reload keeps the import identity and settings, replacing it invalidates both',t=>{
+  const values=new Map([[boxKey,JSON.stringify(sample('candy').box)]]);
+  function open(){
+    globalThis.window=Object.assign(new EventTarget(),{localStorage:{
+      getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)
+    }});
+  }
+  t.after(()=>{delete globalThis.window;});
+  open();
+  const rev=boxRevision();
+  saveSetting('candy/boxSelection',{revision:rev,theme:'water'});
+  open();
+  assert.equal(boxRevision(),rev);
+  assert.deepEqual(readSetting('candy/boxSelection'),{revision:rev,theme:'water'});
+  values.set(boxKey,JSON.stringify({...sample('candy').box,importId:42}));
+  open();
+  assert.equal(boxRevision(),42);
+  assert.equal(readSetting('candy/boxSelection'),undefined);
+});
+
+test('a denied database keeps completed reports in memory and shows a warning',async t=>{
+  const c=mount(t),q=sample('elite');
+  window.localStorage={getItem:key=>key===boxKey?JSON.stringify(q.box):null};
+  Object.defineProperty(window,'indexedDB',{get(){throw new DOMException('denied','SecurityError');}});
+  q.revision=boxRevision();
+  c.request.value=q;
+  const task=c.generate();
+  await tick();
+  const out={revision:q.revision,status:'complete',plans:[]};
+  c.jobs[0].resolve(out);
+  await task;
+  assert.equal(storageWarning().value,true);
+  c.request.value=null;
+  c.request.value=q;
+  assert.equal(c.report.value,out);
+  assert.equal(c.restored.value,true);
+});
 
 test('restore only finished reports with the exact same settings and Box',async t=>{
   const c=mount(t);
