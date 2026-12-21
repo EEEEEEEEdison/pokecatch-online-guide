@@ -76,6 +76,12 @@ function runTrial(current,seed,j,climb,observe){
   return current.timed?current.runTimed(planSeed,rand):fight(current,rand,climb?.(j),observe);
 }
 
+function recordSteps(stats,result){
+  if(result.steps===undefined)return;
+  stats.steps=(stats.steps??0)+result.steps;
+  stats.directDefeats=(stats.directDefeats??0)+Number(result.directDefeat);
+}
+
 // Return integer sufficient statistics, not an average of batch percentiles.
 // One call owns one model and one team's matchup cache.
 export function simulateBatch(input){
@@ -87,6 +93,7 @@ export function simulateBatch(input){
   const climb=model.floors?climbGroups(model):null;
   prepareGroups(model);
   const batch={seed,n:runs,wins:0,exits:0,damage:0,turns:0,counts:{}};
+  if(mode==='elite'&&model.catchRate)batch.catchRate=model.catchRate;
   // Bloc is timed and Underground always fields one per side. Neither
   // can encounter a three-way speed tie. Only paired replays need traces.
   if(mode==='elite'||mode==='candy'){
@@ -105,6 +112,7 @@ export function simulateBatch(input){
     batch.wins+=Number(result.win);
     batch.exits+=result.exits??0;
     batch.turns+=result.turns;
+    recordSteps(batch,result);
     for(const d of result.damage)batch.damage+=d;
   }
   return batch;
@@ -149,6 +157,7 @@ export function simulate(input,progress=()=>{}){
       }
       if(floors)floors[j]=input.fromFloor-1+result.stage;
       stats.turns+=result.turns;
+      recordSteps(stats,result);
       stats.cleared+=result.cleared;
       let total=0;
       for(let k=0;k<team.length;k++){
@@ -174,6 +183,7 @@ export function simulate(input,progress=()=>{}){
   const underground=input.mode==='underground'?report:undefined;
   const scheduled=report&&!underground?report:undefined;
   return {...stats,n,rate,exits,depth,underground,scheduled,route:route?.result(),bloc:bloc?.result(n),
+    ...(stats.steps!==undefined&&{avgSteps:stats.steps/n}),
     avgDamage:stats.total/n,avgStage:stats.stage/n,avgCleared:stats.cleared/n,
     catchRate:model.catchRate,catchChance:chance,catchIn100:-Math.expm1(100*Math.log1p(-chance)),
     attempts:chance?1/chance:null,interval:interval(stats.wins,n),avgTurns:stats.turns/n,
