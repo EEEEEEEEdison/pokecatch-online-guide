@@ -1,4 +1,4 @@
-import {floorPlan} from './winFloors.mjs';
+import {floorLimit,floorPlan} from './winFloors.mjs';
 import rules from '../../data/win-rules.json' with {type:'json'};
 import data from '../../data/win-targets.json' with {type:'json'};
 import dex from '../../data/pokemon-index.json' with {type:'json'};
@@ -87,10 +87,11 @@ export function battlePlan(q,variant=0){
     }
   }else if(climbing.includes(mode)){
     const {fromFloor,toFloor}=q;
-    check(int(fromFloor,1,1000)&&int(toFloor,fromFloor,Math.min(1000,fromFloor+49)));
+    const limit=floorLimit(mode);
+    check(int(fromFloor,1,limit)&&(toFloor===undefined||int(toFloor,fromFloor,limit)));
     if(q.date!=null)check(/^\d{4}-\d\d-\d\d$/.test(q.date)&&Number.isFinite(Date.parse(q.date)));
     if(mode==='underground')plan.variants=q.runs;
-    plan.groups=floorPlan(q,row,variant);
+    plan.floors=i=>floorPlan(q,row,i);
   }else if(mode==='bloc'){
     check(int(q.targetStep,1,data.bloc.steps.length-1)&&Object.hasOwn(tastePenalty,q.flavor));
     plan.timed=true;
