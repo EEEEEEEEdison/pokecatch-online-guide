@@ -1,5 +1,6 @@
 import targets from '../../data/win-targets.json' with {type:'json'};
 import {tripLimit,requestContext,capacity} from './boxTeam/request.mjs';
+import {editMoves} from './boxTeam/party.mjs';
 
 export const starts=targets.underground.starts;
 const known=new Set(targets.underground.themes.map(row=>row.key));
@@ -45,6 +46,17 @@ export function dispatchPreview(stock,{target,context,night}){
   const available=pool?.available??(total-Object.values(excluded).reduce((a,b)=>a+b,0));
   const issue=available<3?'members':!pool?'settings':pool.possible?null:'groups';
   return {total,excluded,available,...pool,issue};
+}
+
+// Only accepted changes belong to the dispatched lineup. Keep the original
+// order and include disabled moves carried over from the import.
+export function tripMembers(box,trip){
+  return trip.order.map(key=>{
+    const index=Number(key.split(':')[1]),member=box.mons[index];
+    const change=trip.changes.find(c=>c.key===key);
+    const final=change?editMoves(member,change):member;
+    return {...final,index,restore:change?.restore??[]};
+  });
 }
 
 // A forecast can include an unoccupied bay used later. Only a matching,
