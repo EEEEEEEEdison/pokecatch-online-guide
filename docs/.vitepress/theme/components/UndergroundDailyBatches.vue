@@ -3,6 +3,8 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import frozenSchedule from '../../data/underground-daily-batches.json';
 import UndergroundReserves from './UndergroundReserves.vue';
 import UndergroundDailyAlternatives from './UndergroundDailyAlternatives.vue';
+import TeamSimulationLink from './TeamSimulationLink.vue';
+import { dailyTripRequest } from '../utils/undergroundSimulation.mjs';
 import cards from '../../data/underground-daily-alternatives.json';
 import rules from '../../data/underground-party-options.json';
 import { createPartyPlanner } from '../utils/undergroundAlternatives.mjs';
@@ -72,6 +74,11 @@ function choose(id: string, key: string) {
   if (day.value !== dayOf()) { editStart.value = true; return; }
   if (!key) delete choices.value[id];
   else if (planner.accepts(id,key,choices.value)) choices.value[id] = key;
+}
+function simulation(team: Team) {
+  return showAlternatives.value
+    ? dailyTripRequest(team.key, team.fromFloor, planner.current(team.id, choices.value), rules.members)
+    : dailyTripRequest(team.key, team.fromFloor, team.ids, memberLoadouts);
 }
 function roster(team: Team) {
   if (!showAlternatives.value || !choices.value[team.id]) return team.ids.map((_,i) => localizedName(team,i));
@@ -215,6 +222,7 @@ function finishWave(index: number) {
                 </li>
               </ol>
             </template>
+            <div class="ud-replay"><TeamSimulationLink :request="simulation(team)" /></div>
           </article>
         </div>
         <p class="ud-warning" role="note">{{ t('缺洞先别派。少派一队就结算，会改变下一波的洞窟，可能凑不满 10 趟。', 'Missing a cave? Wait. Collecting a partial wave can change the next caves and leave you short of ten trips.') }}</p>
@@ -249,7 +257,12 @@ function finishWave(index: number) {
       </details>
       <details>
         <summary>{{ t('提前备队：10 队、30 只', 'Prepare all ten teams: 30 Pokémon') }}</summary>
-        <ul><li v-for="team in profile.teams" :key="team.id"><strong>{{ team.id }} · {{ themeName(team.key) }}</strong>：{{ roster(team).join(isEn ? ', ' : '、') }}</li></ul>
+        <ul>
+          <li v-for="team in profile.teams" :key="team.id" class="ud-prep">
+            <span><strong>{{ team.id }} · {{ themeName(team.key) }}</strong>：{{ roster(team).join(isEn ? ', ' : '、') }}</span>
+            <TeamSimulationLink :request="simulation(team)" />
+          </li>
+        </ul>
         <p v-if="hasAlternatives">{{ t('名单已包含今天的配队调整。没有标注颜色的成员均为异色。', 'Includes today’s substitutes. Members without a color label are Shiny.') }}</p>
         <p v-else>{{ tf('每套只需 30 只，跨日两套换着用则共备 {n} 只。队号不能跨方案混用。', 'Either plan needs 30 Pokémon; prepare {n} to switch plans on different days. Team letters don’t carry over.', { n: unionRoster }) }}</p>
       </details>
@@ -343,6 +356,8 @@ function finishWave(index: number) {
 .ud-team:only-child { grid-column: 1 / -1; }
 .ud-team h4 { background: var(--tint); padding: 8px 10px; border-left: 4px solid var(--accent); color: var(--accent); }
 .ud-team-floor { padding-inline: 8px; }
+.ud-replay { padding: 8px 10px 12px; }
+.ud-prep { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 12px; padding-block:4px; }
 .ud-team .ud-members, .ud-overview { margin: 6px 0; padding: 0; list-style: none; }
 .ud-members li, .ud-overview li { display: grid; align-items: center; gap: 8px; margin: 0; line-height: 1.45; padding: 6px 4px; border-bottom: 1px dashed var(--keyline); }
 .ud-members li { grid-template-columns: 1.4rem 46px minmax(0, 1fr); }

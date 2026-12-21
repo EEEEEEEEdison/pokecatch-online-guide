@@ -70,12 +70,13 @@ export function sections(plan,visible,now){
   }
   return out;
 }
-export function commitWave(plan,visible,revision,now,previous){
+export function commitWave(plan,visible,revision,now,previous,replay){
   const parts=sections(plan,visible,now);
   // The solver can optimistically schedule a collection at "now" when a
   // different bay was collected late. Only the player confirms prior returns.
   const kept=previous?.trips??parts.protected;
-  const trips=[...kept,...parts.current].map(t=>({...t,protected:true}));
+  // Only new departures use the current verification clock and seed.
+  const trips=[...kept,...parts.current.map(t=>({...t,protected:true,replay}))];
   return {revision,now,trips};
 }
 
