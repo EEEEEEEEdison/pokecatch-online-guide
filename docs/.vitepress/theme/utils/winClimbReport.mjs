@@ -3,23 +3,20 @@ import {factoryRewards,towerFloor} from './winFloors.mjs';
 
 const rewards=factoryRewards();
 
-function scheduledSummary(input,depth,floors,count){
+function scheduledSummary(input,depth,floors,count,failures){
   const {tower,candy}=targets;
   const factory=input.mode==='candy';
   const threshold=Math.max(depth.median,input.fromFloor);
   const rareStep=factory&&rewards.find(([floor,rare])=>floor>=threshold&&rare);
   const milestone=factory?rareStep?.[0]??depth.limit:Math.ceil(threshold/tower.bossEvery)*tower.bossEvery;
-  const losses=new Map();
+  const losses=Object.entries(failures).map(([key,n])=>[Number(key.slice(1)),n]);
   let special=0;
-  for(const cleared of floors){
-    if(cleared===depth.limit)continue;
-    const stop=cleared+1;
-    if(factory?(stop+1)%candy.reward===0:stop%tower.bossEvery===0)special++;
-    losses.set(stop,(losses.get(stop)??0)+1);
+  for(const [stop,n] of losses){
+    if(factory?(stop+1)%candy.reward===0:stop%tower.bossEvery===0)special+=n;
   }
-  // Conditional loss rates count only runs that entered this battle.
-  const stops=[...losses].sort(([a,x],[b,y])=>y-x||a-b).slice(0,3).map(([floor,n])=>({
-    floor,n,entered:count(x=>x>=floor-1),
+  // Level-locked runs did not enter the next battle.
+  const stops=losses.sort(([a,x],[b,y])=>y-x||a-b).slice(0,3).map(([floor,n])=>({
+    floor,n,entered:count(x=>x>=floor)+n,
     theme:factory?undefined:towerFloor(floor,input.date).theme
   }));
   const info={milestone,special,stops};
@@ -41,7 +38,7 @@ function scheduledSummary(input,depth,floors,count){
 function battleSummary(input,group,result,review,fullHp,fightsSinceHeal){
   const {floor,guard,team}=group;
   const {entryHp,missedActions,active,slots,misses,allyCrits,foeCrits,enemies}=review;
-  const common={floor,turns:result.turns,partyHp:entryHp/fullHp,fightsSinceHeal,missedActions};
+  const common={floor,turns:result.turns,partyHp:entryHp/(review.fullHp??fullHp),fightsSinceHeal,missedActions};
   if(input.mode==='underground'){
     return {...common,id:team[0].id,guard,foeHp:result.loss.hp/result.loss.mon.max};
   }
@@ -53,7 +50,7 @@ function battleSummary(input,group,result,review,fullHp,fightsSinceHeal){
 
 // Keep the batch in trial order. Replay only the first run at each extreme,
 // so ties are deterministic and no full combat logs cross the worker boundary.
-export function climbReport(input,depth,floors,guardLosses,allies,replay){
+export function climbReport(input,depth,floors,{guardLosses,failures},allies,replay){
   const count=matches=>floors.reduce((sum,floor)=>sum+Number(matches(floor)),0);
   const fullHp=allies.reduce((n,a)=>n+a.max,0);
   const underground=input.mode==='underground';
@@ -62,7 +59,7 @@ export function climbReport(input,depth,floors,guardLosses,allies,replay){
   const info=underground?{
     milestone:Math.min(depth.limit,Math.ceil(Math.max(input.fromFloor,depth.median)/step)*step),
     guards,guardDefeats:guards.reduce((sum,g)=>sum+g.n,0)
-  }:scheduledSummary(input,depth,floors,count);
+  }:scheduledSummary(input,depth,floors,count,failures);
 
   function example(cleared,compare){
     const trial=floors.indexOf(cleared);
@@ -95,7 +92,7 @@ export function climbReport(input,depth,floors,guardLosses,allies,replay){
     }
     const {bossEvery,bp,bossBp}=targets.tower;
     const bosses=Math.floor(cleared/bossEvery)-Math.floor((input.fromFloor-1)/bossEvery);
-    return {...run,bosses,bp:(cleared-input.fromFloor+1)*bp+bosses*bossBp};
+    return {...run,levelStop:result.levelStop,bosses,bp:(cleared-input.fromFloor+1)*bp+bosses*bossBp};
   }
   const lowest=example(depth.lowest);
   return {

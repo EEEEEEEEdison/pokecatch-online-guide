@@ -54,7 +54,11 @@ test('Tower reports use weekly boss floors, first-clear BP and actual entrants f
   const weak=simulate({...q,team:[defaultMember(1,1)]});
   assert.equal(weak.scheduled.highest,null);
   assert.equal(weak.scheduled.bp,0);
-  assert.equal(weak.scheduled.stops[0].entered,100);
+  assert.equal(weak.levelStops,100);
+  assert.equal(weak.depth.reached,0);
+  assert.deepEqual(weak.scheduled.stops,[]);
+  assert.equal(weak.scheduled.lowest.levelStop,1);
+  assert.equal(weak.avgTurns,0);
 });
 
 test('Last cleared floor excludes the failed encounter even when starting above 1',()=>{

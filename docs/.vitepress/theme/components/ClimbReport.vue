@@ -13,7 +13,7 @@ const factory=computed(()=>props.mode==='candy');
 const underground=computed(()=>props.mode==='underground');
 const examples=computed(()=>[report.value.lowest,report.value.highest].filter(Boolean));
 const primary=computed(()=>underground.value?report.value.guardDefeats:report.value.special);
-const secondary=computed(()=>props.result.n-props.result.wins-primary.value);
+const secondary=computed(()=>props.result.n-props.result.wins-primary.value-props.result.levelStops);
 const labels=computed(()=>{
   if(underground.value)return [t('败给守卫','Lost to guards'),t('败给野生对手','Lost to wild opponents')];
   if(factory.value)return [t('差一战领奖','Lost the last battle before a reward'),t('更早战败','Lost earlier in the cycle')];
@@ -141,11 +141,12 @@ function lossText(end){
 
     <div class="caption"><b>{{ t('挑战结束原因','How runs ended') }}</b><small>{{ runs(result.n) }}</small></div>
     <div class="segments" aria-hidden="true">
-      <i :style="{flex:primary}"></i><i :style="{flex:secondary}"></i><i :style="{flex:result.wins}"></i>
+      <i :style="{flex:primary}"></i><i :style="{flex:secondary}"></i><i class="level" :style="{flex:result.levelStops}"></i><i :style="{flex:result.wins}"></i>
     </div>
     <div class="legend">
       <span v-if="primary">{{ labels[0] }} <b>{{ pct(primary/result.n) }}</b> · {{ runs(primary) }}</span>
       <span v-if="secondary" class="wild">{{ labels[1] }} <b>{{ pct(secondary/result.n) }}</b> · {{ runs(secondary) }}</span>
+      <span v-if="result.levelStops" class="level">{{ t('无人达到下一层等级要求','No one met the next level requirement') }} <b>{{ pct(result.levelStops/result.n) }}</b> · {{ runs(result.levelStops) }}</span>
       <span v-if="result.wins" class="cleared">{{ underground?t('通关','Cleared'):t('达到模拟上限','Reached the cutoff') }} <b>{{ pct(result.rate) }}</b> · {{ runs(result.wins) }}</span>
     </div>
     <div v-if="!underground && report.stops.length" class="stop-list">
@@ -191,6 +192,7 @@ function lossText(end){
 .segments {display:flex;overflow:hidden;height:8px;border-radius:3px}
 .segments i,.legend span::before {background:var(--accent)}
 .segments i:nth-child(2),.legend .wild::before {background:var(--wild)}
+.segments i.level,.legend .level::before {background:#9468c7}
 .segments i:last-child,.legend .cleared::before {background:var(--clear)}
 .legend span::before {content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:2px}
 .legend,.guards {margin-top:8px}

@@ -32,7 +32,7 @@ export const available={
   duel:Object.values(dex).map(p=>({id:p.id})),
   tower:[{id:'normal'}],candy:data.types.map(id=>({id})),underground:data.underground.themes.map(t=>({...t,id:t.key}))
 };
-export function modeLimit(mode){return ({bloc:data.bloc.size,raid:data.raid.size,underground:data.underground.size,tower:data.tower.size})[mode]??6;}
+export function modeLimit(mode){return ({bloc:data.bloc.size,raid:data.raid.size,underground:data.underground.size,tower:data.tower.teamSize})[mode]??6;}
 const int=(x,lo,hi)=>Number.isInteger(x)&&x>=lo&&x<=hi;
 const pct=(x,hi)=>Number.isFinite(x)&&x>=0&&x<=hi;
 export function validMember(m){

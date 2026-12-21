@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { useLocale } from '../utils/i18n';
+import {towerMinimum} from '../utils/winStats.mjs';
 import targets from '../../data/win-targets.json';
 
 const props=defineProps({run:Object,mode:String,teamSize:Number,pct:Function,limit:Number});
@@ -27,6 +28,7 @@ const stopTitle=computed(()=>{
 
 function entry(b){
   const format=Math.min(b.active,b.slots)+' '+t('对','vs')+' '+b.slots;
+  if(!factory.value)return t(`开局 ${format}，备战的 ${b.active} 只还剩 ${props.pct(b.partyHp)} 体力。`,`${format} with ${b.active} ready at ${props.pct(b.partyHp)} combined HP. `);
   const available=props.teamSize>1?t(`我方剩 ${b.active} 只，`,`${b.active} of ${props.teamSize} available, `):'';
   const hp=props.pct(b.partyHp);
   return t(`开局 ${format}，${available}全队体力 ${hp}。`,`${format}, ${available}${hp} team HP at entry. `);
@@ -65,6 +67,7 @@ function crossing(b){
       <p>{{ entry(last) }}{{ t(last.turns+' 回合后，对方还剩 '+last.remaining+' 只。','After '+last.turns+(last.turns===1?' round, ':' rounds, ')+last.remaining+'/'+last.teamSize+' opponents remained.') }}</p>
       <small>{{ actions(last) }}</small>
     </template>
+    <p v-else-if="run.levelStop">{{ t(`第 ${run.levelStop} 层要求 Lv.${towerMinimum(run.levelStop)}，剩余成员等级不足，未进入战斗。`,`Floor ${run.levelStop} requires Lv.${towerMinimum(run.levelStop)}. No remaining member could enter.`) }}</p>
     <p v-else>{{ t('已通过模拟上限第 '+limit+' 层。','Cleared floor '+limit+', the simulation cutoff.') }}</p>
   </div>
 </template>
