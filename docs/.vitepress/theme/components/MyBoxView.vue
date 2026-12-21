@@ -1,5 +1,5 @@
 <script setup>
-import {computed,nextTick,ref,shallowRef,watch} from 'vue';
+import {computed,nextTick,onMounted,ref,shallowRef,watch} from 'vue';
 import {withBase} from 'vitepress';
 import {useLocale} from '../utils/i18n';
 import {sideForSimulation} from '../utils/boxTeam/simulation.mjs';
@@ -16,6 +16,27 @@ const {t,tf,pokeName,regionName,localePath}=useLocale();
 const {box,members,error,save}=useBox();
 const raw=ref(''),preview=shallowRef(null),notice=ref(''),file=ref(null),summary=ref(null);
 const query=ref(''),filter=ref('all'),limit=ref(48);
+const mobile=ref(false),copyState=ref(''),manualCopy=ref(null),address=ref(null);
+onMounted(()=>{
+  mobile.value=window.matchMedia('(max-width: 700px), (pointer: coarse)').matches;
+});
+function selectAddress(){
+  address.value.focus();
+  address.value.select();
+  address.value.scrollTop=0;
+}
+async function copyBookmark(){
+  copyState.value='copying';
+  try{
+    await navigator.clipboard.writeText(bookmark);
+    copyState.value='copied';
+  }catch{
+    // Clipboard access may be unavailable or denied. Offer the same URL as the desktop link.
+    copyState.value='manual';
+    manualCopy.value.open=true;
+    selectAddress();
+  }
+}
 const displayed=computed(()=>preview.value?boxMembers(preview.value):members.value);
 const tower=computed(()=>towerRoster(displayed.value,1));
 const qualified=computed(()=>new Set(tower.value.eligible.map(row=>row.index)));
@@ -122,12 +143,37 @@ function backup(){
     </div>
     <details :open="!box&&!preview" class="instructions">
       <summary>{{ t('从游戏导出 Box 或更新书签','Export from the game or update your bookmark') }}</summary>
-      <ol>
+      <div class="device" role="group" :aria-label="t('选择导出设备','Choose export device')">
+        <button type="button" :aria-pressed="!mobile" @click="mobile=false">{{ t('电脑','Desktop') }}</button>
+        <button type="button" :aria-pressed="mobile" @click="mobile=true">{{ t('安卓手机','Android') }}</button>
+      </div>
+      <ol v-show="!mobile" class="desktop">
         <li>{{ t('在电脑上把这个按钮拖到书签栏。已有旧书签的请先删除，书签不会自动更新。','On desktop, drag this button to your bookmarks bar. Delete any old copy first. Bookmarks do not update automatically.') }}
           <a class="bookmark" draggable="true" :href="bookmark" @click.prevent="notice=t('请拖到书签栏，在游戏页点击该书签。','Drag to the bookmarks bar and click it on the game page.')">{{ t('导出我的 Box','Export My Box') }}</a></li>
         <li>{{ t('打开有存档的 pokecatch-online.app 游戏页，点击刚才的书签，下载 pokecatch-box.json。','Open your game at pokecatch-online.app and click the bookmark to download pokecatch-box.json.') }}</li>
         <li>{{ t('回本页导入文件，核对数量和地下进度后确认。手机也可以导入同一文件。','Import the file here, check the count and Underground progress, then confirm. The same file works on mobile.') }}</li>
       </ol>
+      <div v-show="mobile" class="phone">
+        <button type="button" class="copy-address" :disabled="copyState==='copying'" @click="copyBookmark">{{ t('复制完整书签地址','Copy full bookmark URL') }}</button>
+        <div role="status">
+          <span v-if="copyState==='copied'">{{ t('已复制。请粘贴到书签的网址栏。','Copied. Paste it into the bookmark’s URL field.') }}</span>
+          <span v-else-if="copyState==='manual'">{{ t('无法自动复制。请全选下方地址并复制。','Couldn’t copy automatically. Select and copy the full URL below.') }}</span>
+        </div>
+        <details ref="manualCopy">
+          <summary>{{ t('手动复制书签地址','Copy the URL manually') }}</summary>
+          <textarea ref="address" readonly rows="3" spellcheck="false" :value="bookmark" :aria-label="t('完整书签地址','Full bookmark URL')"></textarea>
+          <button type="button" @click="selectAddress">{{ t('全选地址','Select full URL') }}</button>
+        </details>
+        <ol>
+          <li>{{ t('在安卓 Chrome 或同类浏览器中收藏任意网页，编辑书签并命名为','In Chrome or a similar Android browser, bookmark any page. Edit the bookmark and name it') }} <b>BoxExport</b>{{ t('。已有此书签可直接编辑。','. If you already have one, edit it instead.') }}</li>
+          <li>{{ t('把书签网址全部替换为复制的地址，确认以 javascript: 开头后保存。','Replace the entire bookmark URL with the copied text. Check that it starts with javascript: and save.') }}</li>
+          <li>{{ t('回到同一浏览器中有存档的游戏页，在地址栏输入','Return to the game tab with your save in the same browser. In the address bar type') }} <b>BoxExport</b>{{ t('，点带星标的书签建议。',', then tap the starred bookmark suggestion.') }}
+            <strong>★ BoxExport</strong>
+            {{ t('不要点搜索，也不要从书签列表打开。','Avoid the search result and the bookmarks menu.') }}</li>
+          <li>{{ t('下载 pokecatch-box.json 后回到本页导入，核对数量再确认。','After pokecatch-box.json downloads, import it here and check the count before confirming.') }}</li>
+        </ol>
+        <p>{{ t('iOS 尚未验证。也可以用电脑导出，再将文件传到手机导入。','iOS is untested. You can also export on a computer and transfer the file to your phone.') }}</p>
+      </div>
       <small>{{ t('只读书签提取宝可梦、派遣与寄养、异色图鉴、自动换人、地区连接、地下进度和工厂占用，不改写游戏。Box 文件不能恢复游戏进度。','The read-only bookmark exports Pokémon, assignments, Day Care, shiny dex, auto-switch, region link, Underground progress and Factory occupancy. It leaves the game unchanged. The Box file cannot restore game progress.') }}</small>
     </details>
     <details v-if="!preview">
@@ -169,6 +215,17 @@ function backup(){
 .box-tool textarea {display:block;width:100%;margin-bottom:10px}
 .box-tool button,.box-tool summary,.box-tool .cta,.box-tool .bookmark {font-weight:650;cursor:pointer}
 .box-tool .bookmark {display:inline-block;border:2px dashed currentColor;cursor:grab;color:var(--accent);margin:4px}
+.device {display:flex;gap:4px;flex-wrap:wrap;margin:12px 0}
+.device button {flex:1 1 100px;max-width:170px}
+.device button[aria-pressed=true] {background:var(--accent);color:var(--pc-surface);border-color:var(--accent)}
+.phone {overflow-wrap:anywhere}
+.phone .copy-address {min-height:44px;background:#ffda71;color:#193552;border-color:#ffda71}
+.phone [role=status] {color:var(--accent);font-weight:650;font-size:14px}
+.phone [role=status]:not(:empty) {margin-top:6px}
+.phone details {background:var(--pc-surface);padding:8px 12px;margin:8px 0}
+.phone textarea {font:13px/1.5 monospace;overflow-wrap:anywhere;resize:vertical}
+.phone strong {display:block;width:fit-content;color:var(--accent);background:var(--pc-surface);padding:4px 12px;border-left:3px solid currentColor;margin:6px 0}
+.phone p {font-size:13px;color:var(--vp-c-text-2)}
 .box-tool .clear {color:var(--vp-c-danger-1);margin-left:auto}
 .box-tool button:hover {border-color:var(--vp-c-brand-1)}
 .box-tool button:disabled {opacity:.5}
@@ -213,6 +270,7 @@ article img {margin:0 auto;width:70px;height:64px;object-fit:contain;image-rende
   .box-tool .summary {padding:15px 14px 19px;font-size:14px}
   .summary .intro {font-size:18px}
   .summary .cta {width:100%}
+  .phone .copy-address {width:100%}
   .figures {gap:3px 12px;font-size:13px}
   .bar {gap:7px}
   .box-tool .bar button {padding-inline:9px;font-size:14px}
