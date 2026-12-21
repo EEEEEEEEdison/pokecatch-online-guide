@@ -7,7 +7,7 @@ import reference from '../../data/win-reference.json';
 import index from '../../data/pokemon-index.json';
 import { useLocale, isMegaPokemon } from '../utils/i18n';
 import PokedexSprite from './PokedexSprite.vue';
-import UndergroundReport from './UndergroundReport.vue';
+import ClimbReport from './ClimbReport.vue';
 
 import { available, challengeStage, challengeRosters, climbing, defaultMember, modeLimit, sameBuild, tastePenalty, validMember } from '../utils/winModes.mjs';
 const { t, pokeName, regionName, typeName, isEn } = useLocale();
@@ -356,7 +356,7 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
       <div class="topline"><strong>{{ t('模拟结果','Results') }} · {{ label }}</strong><button v-if="result.n" @click="remember">{{ t('设为对照','Set baseline') }}</button></div>
       <p v-if="battleMode==='chroma' && firstClear">{{ t('首次胜利只解锁投球，本次不会捕获。','A first win only unlocks capture. No catch is rolled.') }}</p>
       <template v-if="result.n">
-        <UndergroundReport v-if="result.underground" :result="result" :from-floor="fromFloor" :pct="pct"/>
+        <ClimbReport v-if="result.depth" :mode="mode" :result="result" :from-floor="fromFloor" :pct="pct"/>
         <div v-if="baseline" class="comparison">
           <b v-if="delta!==null">{{ forecast?t('平均通过楼层变化','Change in avg. floor cleared'):t('相对对照队伍','Compared with baseline') }} {{ delta>0 ? '+' : '' }}{{ Number(delta.toFixed(2)) }} {{ forecast?t('层','floors'):t('个百分点','pp') }}</b>
           <span v-else>{{ t('对战条件或场次不同，暂不比较。','Settings differ. Restore the same conditions to compare.') }}</span>
@@ -364,8 +364,8 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
           <b v-if="delta!==null">{{ t('场均伤害变化','Avg. damage change') }} {{ result.avgDamage>=baseline.damage ? '+' : '' }}{{ count(result.avgDamage-baseline.damage) }}</b>
           <button @click="baseline=null">{{ t('清除对照','Clear baseline') }}</button>
         </div>
-        <component :is="result.underground?'details':'div'">
-          <summary v-if="result.underground">{{ t('完整统计与队员表现','All statistics and party performance') }}</summary>
+        <component :is="result.depth?'details':'div'">
+          <summary v-if="result.depth">{{ t('完整统计与队员表现','All statistics and party performance') }}</summary>
           <div v-if="result.depth" class="numbers depth">
             <div><small>{{ t('预计打到','Expected floor reached') }}</small><strong>{{ floorText(result.depth.reached) }}</strong></div>
             <div><small>{{ t('平均通过至','Avg. last floor cleared') }}</small><b>{{ floorText(result.depth.mean) }}</b></div>

@@ -3,7 +3,7 @@ import {existsSync,readFileSync} from 'node:fs';
 import test from 'node:test';
 import {verifyReferenceBuild} from './reference-build.mjs';
 import {fight} from '../docs/.vitepress/theme/utils/winCombat.mjs';
-import {candyFloor,floorDates,randomStream,towerFloor} from '../docs/.vitepress/theme/utils/winFloors.mjs';
+import {candyFloor,floorDates,factoryRewards,randomStream,towerFloor} from '../docs/.vitepress/theme/utils/winFloors.mjs';
 import {defaultMember} from '../docs/.vitepress/theme/utils/winModes.mjs';
 import {prepare,simulate} from '../docs/.vitepress/theme/utils/winRate.mjs';
 import db from '../docs/.vitepress/data/win-rules.json' with {type:'json'};
@@ -138,6 +138,18 @@ test('Local engine replay matches wins and every party member’s damage meter o
   const engine=await createEngine({autoUpdate:false});
   const {g}=engine;
   g.Game.load();
+  await t.test('All factory rewards and tower BP match the local game schedule',()=>{
+    const rewards=factoryRewards();
+    const {candy,tower,scheduledLimit}=targets;
+    assert.equal(rewards.length,scheduledLimit/candy.reward);
+    for(let floor=1;floor<=scheduledLimit;floor++){
+      assert.equal(g.Tower.bpOf(floor),tower.bp+(floor%tower.bossEvery===0?tower.bossBp:0));
+      if(floor%candy.reward)continue;
+      const {sb,candy:[id,n]}=g.CandyRun.stepOf(floor);
+      assert.deepEqual(rewards[floor/candy.reward-1],
+        [floor,sb,id==='exp-candy-xl'?n:0,id==='exp-candy-big'?n:0]);
+    }
+  });
   await t.test('Candy Factory starts at 1 and continues from the reward on 200 to a fight on 201',()=>{
     assert.deepEqual([...g.CONFIG.CANDY_RUN.STARTS],[1]);
     assert.equal(g.CandyRun.floorNode(200).type,'candy');

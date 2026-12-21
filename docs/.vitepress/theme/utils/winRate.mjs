@@ -1,4 +1,4 @@
-import {undergroundReport} from './winUnderground.mjs';
+import {climbReport} from './winClimbReport.mjs';
 import {unit,prepareGroups,climbGroups,fight} from './winCombat.mjs';
 import {randomStream,floorLimit} from './winFloors.mjs';
 import {timedBattle} from './winTimed.mjs';
@@ -92,10 +92,12 @@ export function simulate(input,progress=()=>{}){
   }
   const n=done,rate=stats.wins/n,chance=rate*model.catchRate;
   const depth=floors?depthSummary(input,stats,floors):undefined;
-  const underground=depth&&input.mode==='underground'
-    ?undergroundReport(input,depth,floors,stats.guardLosses,model.allies,(j,observe)=>fight(model,rolls(j),climb(j),observe))
+  const report=depth
+    ?climbReport(input,depth,floors,stats.guardLosses,model.allies,(j,observe)=>fight(model,rolls(j),climb(j),observe))
     :undefined;
-  return {...stats,n,rate,depth,underground,
+  const underground=input.mode==='underground'?report:undefined;
+  const scheduled=report&&!underground?report:undefined;
+  return {...stats,n,rate,depth,underground,scheduled,
     avgDamage:stats.total/n,avgStage:stats.stage/n,avgCleared:stats.cleared/n,
     catchRate:model.catchRate,catchChance:chance,catchIn100:-Math.expm1(100*Math.log1p(-chance)),
     attempts:chance?1/chance:null,interval:interval(stats.wins,n),avgTurns:stats.turns/n,
