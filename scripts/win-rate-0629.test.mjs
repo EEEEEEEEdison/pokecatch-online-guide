@@ -131,13 +131,24 @@ test('Timed modes use native damage totals, independent of the chosen threshold'
 const app=new URL('../../cache/app.js',import.meta.url);
 test('Local engine replay matches wins and every party member’s damage meter on five boss encounters',{
   skip:!existsSync(app)&&'requires the local game cache'
-},async()=>{
+},async t=>{
   const identity=verifyReferenceBuild(readFileSync(app),targets);
   assert.equal(identity.sha256,db.sha256);
   const {createEngine,setChapterRaidTrialProfile}=await import('../../sim/core/engine.mjs');
   const engine=await createEngine({autoUpdate:false});
   const {g}=engine;
   g.Game.load();
+  await t.test('Candy Factory starts at 1 and continues from the reward on 200 to a fight on 201',()=>{
+    assert.deepEqual([...g.CONFIG.CANDY_RUN.STARTS],[1]);
+    assert.equal(g.CandyRun.floorNode(200).type,'candy');
+    const next=g.CandyRun.floorNode(201);
+    assert.equal(next.type,'trainer');
+    const groups=prepare(config('candy','fire',{fromFloor:200,toFloor:201})).groups;
+    assert.equal(groups[0].team.length,0);
+    assert.equal(groups[1].heal,true);
+    assert.equal(groups[1].team.length,next.team.length);
+    assert.equal(groups[1].team[0].statMult,next.statMult);
+  });
   for(const [mode,target,rank,bonus,seed,tier=0] of [
     ['zone',150,0,null,630000],['elite',150,3,16,631000,1],['chroma',150,5,20,632000],
     ['chroma',381,5,20,651000],['chapterRaid',70181,3,0,653000]

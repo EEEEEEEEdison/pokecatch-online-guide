@@ -71,14 +71,17 @@ export function candyFloor(floor,date,type){
   const statMult=1+cfg.over*Math.max(0,floor-cfg.rankFrom-4*cfg.every);
   return Array.from({length:cfg.size},()=>({id:pool[Math.floor(rand()*pool.length)],level,rank,statMult}));
 }
-export function floorPlan(q,row,variant){
+// The underground has an actual last floor. The other two use a simulator cutoff.
+export const floorLimit=mode=>mode==='underground'?data.underground.cap:1000;
+export function* floorPlan(q,row,variant){
   const rand=randomStream(q.seed+variant);
   // Two initial state IDs and one ID per party member precede the route rolls.
   for(let i=0;i<2+q.team.length;i++)rand();
-  const out=[];
   let heal=false;
   const date=q.date??'2026-12-20';
-  for(let floor=q.fromFloor;floor<=q.toFloor;floor++){
+  const end=q.toFloor??floorLimit(q.mode);
+  for(let floor=q.fromFloor;floor<=end;floor++){
+    const out=[];
     const add=(team,guard=false)=>{
       out.push({team,floor,heal,guard,kind:'trainer',end:false});
       heal=false;
@@ -105,6 +108,6 @@ export function floorPlan(q,row,variant){
       if(floor%c.guard===0){heal=true;encounter(row.guard,true);}
     }
     out.at(-1).end=true;
+    yield* out;
   }
-  return out;
 }

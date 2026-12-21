@@ -48,45 +48,59 @@ function choices(a,b,weather,night){
   const turns=Math.max(1,b.max/Math.max(0.001,Math.floor((main.slope*main.move.power+2)*main.mult*0.925)*main.move.accuracy));
   return {damage,effects,main,turns};
 }
-export function prepareGroups(model,matchups){
-  const {groups,allies,tier,zone,boss,condition:q}=model;
+function prepareGroup(group,model,offset,matchups){
+  const {allies,tier,zone,boss,condition:q}=model;
   const weather=model.weatherDamage??db.weather[model.weather]??{};
-  const foes=[],pairs=[];
-  for(const group of groups){
-    const gym=group.kind==='gym',power=group.power??1;
-    const multiplier=gym?db.gymScale*power*Math.max(1,db.size/group.team.length)**db.gymExp:1;
-    group.power=(gym?db.gymDamage:db.enemyDamage[group.kind])*power;
-    group.offset=foes.length;
-    group.monsters=group.team.map(m=>{
-      const key=matchups&&[m.id,m.level,m.rank,m.statMult].join('/');
-      const cached=matchups?.get(key);
-      if(cached){
-        const mon={...cached,index:foes.length};
-        pairs.push(mon.options);
-        foes.push(mon);
-        return mon;
-      }
-      const scale=boss?(1+db.perAlly*(db.size-1))*m.hpPower:multiplier;
-      const mon=unit(m,0,zone?1:db.hpBoost,scale,true);
-      mon.index=foes.length;
-      mon.boss=boss;
-      mon.elite=tier;
-      mon.options=allies.map(a=>{
-        const out=choices(a,mon,weather,q.night),incoming=choices(mon,a,weather,q.night);
-        const pool=incoming.damage.filter(x=>!x.move.typeless);
-        const stab=pool.filter((x,i)=>x.stab&&pool.findIndex(v=>v.move.key===x.move.key)===i).sort((a,b)=>a.move.power-b.move.power);
-        const other=pool.filter(x=>x!==incoming.main).sort((a,b)=>Number(a.stab)-Number(b.stab)||a.move.power-b.move.power);
-        const counter=pool.find(x=>x.move.key===model.counter)||
-          (zone&&!model.counter&&stab.length?stab[(stab.length-1)>>1]:other[0]??incoming.main);
-        return {out,incoming,counter,burst:pool.find(x=>x.move.key===model.burst),value:Math.log2(incoming.turns/out.turns)};
-      });
-      matchups?.set(key,mon);
-      pairs.push(mon.options);
-      foes.push(mon);
-      return mon;
+  const gym=group.kind==='gym',power=group.power??1;
+  const multiplier=gym?db.gymScale*power*Math.max(1,db.size/group.team.length)**db.gymExp:1;
+  group.power=(gym?db.gymDamage:db.enemyDamage[group.kind])*power;
+  group.offset=offset;
+  group.monsters=group.team.map((m,i)=>{
+    const key=matchups&&[m.id,m.level,m.rank,m.statMult].join('/');
+    const cached=matchups?.get(key);
+    if(cached)return {...cached,index:offset+i};
+    const scale=boss?(1+db.perAlly*(db.size-1))*m.hpPower:multiplier;
+    const mon=unit(m,0,zone?1:db.hpBoost,scale,true);
+    mon.index=offset+i;
+    mon.boss=boss;
+    mon.elite=tier;
+    mon.options=allies.map(a=>{
+      const out=choices(a,mon,weather,q.night),incoming=choices(mon,a,weather,q.night);
+      const pool=incoming.damage.filter(x=>!x.move.typeless);
+      const stab=pool.filter((x,i)=>x.stab&&pool.findIndex(v=>v.move.key===x.move.key)===i).sort((a,b)=>a.move.power-b.move.power);
+      const other=pool.filter(x=>x!==incoming.main).sort((a,b)=>Number(a.stab)-Number(b.stab)||a.move.power-b.move.power);
+      const counter=pool.find(x=>x.move.key===model.counter)||
+        (zone&&!model.counter&&stab.length?stab[(stab.length-1)>>1]:other[0]??incoming.main);
+      return {out,incoming,counter,burst:pool.find(x=>x.move.key===model.burst),value:Math.log2(incoming.turns/out.turns)};
     });
+    matchups?.set(key,mon);
+    return mon;
+  });
+}
+
+export function prepareGroups(model,matchups){
+  const foes=[];
+  for(const group of model.groups){
+    prepareGroup(group,model,foes.length,matchups);
+    foes.push(...group.monsters);
   }
-  return {foes,pairs};
+  return {foes,pairs:foes.map(m=>m.options)};
+}
+
+// Draw only the floors that are reached. Fixed weekly/daily encounters can
+// reuse the same prepared groups, but underground routes change on every run.
+export function climbGroups(model){
+  const random=model.mode==='underground';
+  const matchups=random?new Map():undefined;
+  const fixed=random?null:[...model.floors(0)];
+  return function* (trial){
+    let offset=0;
+    for(const group of fixed??model.floors(trial)){
+      if(!group.monsters)prepareGroup(group,model,offset,matchups);
+      offset+=group.team.length;
+      yield group;
+    }
+  };
 }
 
 function fresh(mon,index){
@@ -295,7 +309,8 @@ function battle(group,model,side,rand){
           dealt=hit(a,v,v.mon.options[a.index].out,1,rand);
         }
       }
-      if(alive(a)&&front.some(alive)&&field.some(alive))residual(a);
+      // Knockouts still tick status damage while the opposing team has reserves.
+      if(alive(a)&&(a.mon.enemy?side:enemies).some(alive))residual(a);
       if(dealt||a.status==='burn'||a.status==='poison')calm=0;
       if(model.boss&&!a.mon.enemy&&dealt&&alive(front[0])){
         const victims=field.filter(alive);
@@ -310,13 +325,13 @@ function battle(group,model,side,rand){
   }
   return {turns,loss:front[0]};
 }
-export function fight(model,rand){
+export function fight(model,rand,groups=model.groups){
   const side=model.allies.map(fresh);
   let turns=0,stage=0,cleared=0,failure,stop;
   // Seeded battle entry also assigns opponent UIDs before the turn queue.
   if(model.zone||model.mode==='chapterRaid')rand();
   if(model.mode==='roam'){rand();rand();}
-  for(const group of model.groups){
+  for(const group of groups){
     if(group.heal){
       for(const a of side){
         a.hp=a.mon.max;a.status='';a.age=0;
