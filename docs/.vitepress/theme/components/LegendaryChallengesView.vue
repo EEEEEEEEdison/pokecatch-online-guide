@@ -645,18 +645,6 @@ const isCaptureRanked = computed(() => isNormalCapture.value || isChroma.value);
 
 const eliteFirstClear = computed(() => isBoss.value && !isNormalCapture.value && !isChroma.value && currentBucket.value?.release === '1.0.0');
 const isDualCapture = computed(() => isCaptureRanked.value && currentBucket.value?.captureUnion === true);
-function repeatSource(build: SquadVariant) {
-  if (build.dexCheck && isDualCapture.value) return t('最低实测异色加成', 'Lowest tested shiny bonus');
-  if ((!repeatRaid.value && !eliteFirstClear.value && !isDualCapture.value) || !build.sources?.length) return '';
-  const names = {
-    regular: t('常规算法', 'Standard search'),
-    preferred: t('核心偏好算法', 'Core preference'),
-    special: t('专项搜索', 'Targeted search'),
-    history: t('旧阵容复测', 'Retested lineup')
-  };
-  return build.sources.map(source => names[source]).join(' / ');
-}
-
 function repeatEvidence(build: SquadVariant) {
   const e = build.evidence;
   if (!repeatRaid.value || !e) return '';
@@ -1463,11 +1451,8 @@ const UNIVERSAL_GROUPS = computed(() => [
           <p v-if="isBoss && currentBoss && isDeoxys(currentBoss.foeId) && selectedDiff !== '0'" class="normal-rules elite-note">
             {{ t('四种形态共用代欧奇希斯（#386）的精英入口和通关进度。对手每周自动轮换，不能手动选择。请按游戏中本周的形态查看配队。', 'All four formes share the Deoxys (#386) Elite entry and progress. The opponent rotates weekly and cannot be selected manually. Use the teams for this week’s in-game forme.') }}
           </p>
-          <p v-if="isDualCapture && currentBucket?.union?.history" class="normal-rules elite-note">
-            {{ tf('游戏 v{version} · 合并常规算法、核心偏好算法和旧阵容复测结果。每套终验 100 场，至少击败 80 次。击败率不等于捕获率。', 'Game v{version} · Standard search, core preference and retested lineups combined. Each build needs at least 80 wins in 100 battles. Win rate is not catch chance.', { version: currentBucket?.gameVersion }) }}
-          </p>
-          <p v-else-if="isDualCapture" class="normal-rules elite-note">
-            {{ tf('游戏 v{version} · 常规算法与核心偏好算法的合并结果。每套终验 100 场，至少击败 80 次。击败率不等于捕获率。', 'Game v{version} · Standard search and core preference combined. Each build needs at least 80 wins in 100 battles. Win rate is not catch chance.', { version: currentBucket?.gameVersion }) }}
+          <p v-if="isDualCapture" class="normal-rules elite-note">
+            {{ tf('游戏 v{version} · 每队 100 场，胜率表示击败首领的概率。捕获另算。', 'Game v{version} · 100 battles per team. Win rate measures defeating the boss. Catch chance is separate.', { version: currentBucket?.gameVersion }) }}
           </p>
           <p v-if="isDualCapture && currentBucket?.dexRelease" class="normal-rules elite-note">
             {{ tf('精英挑战 v{version} · 同一队只列实测达标的最低异色图鉴加成。各地区要求须同时满足。', 'Elite Challenges v{version} · Each team shows only its lowest verified shiny dex bonus. Meet all regional requirements together.', { version: currentBucket.dexRelease }) }}
@@ -1775,14 +1760,14 @@ const UNIVERSAL_GROUPS = computed(() => [
                     show-order
                   />
                   <p v-if="(eliteFirstClear || isDualCapture) && row.activeVariant.sources?.length" class="lc-repeat-evidence">
-                    {{ repeatSource(row.activeVariant) }} · {{ tf('{wins} 胜 / 100 场', '{wins} wins / 100 battles', { wins: row.activeVariant.winRate }) }}
+                    <template v-if="row.activeVariant.dexCheck && isDualCapture">{{ t('最低实测异色加成', 'Lowest tested shiny bonus') }} · </template>{{ tf('{wins} 胜 / 100 场', '{wins} wins / 100 battles', { wins: row.activeVariant.winRate }) }}
                   </p>
                   <p v-if="isDualCapture && row.activeVariant.dexCheck" class="lc-repeat-evidence">
                     {{ tf('独立复测 {wins} 胜 / {trials} 场 · 闪图需 {need} 种', 'Independent check: {wins} wins / {trials} battles · {need} shiny species required', { wins: row.activeVariant.dexCheck.wins, trials: row.activeVariant.dexCheck.trials, need: row.activeVariant.dexCheck.need }) }}
                     <span v-if="row.activeVariant.dexCheck.saved">{{ tf(' · 比原档少 {n} 种', ' · {n} fewer than the original build', { n: row.activeVariant.dexCheck.saved }) }}</span>
                   </p>
                   <p v-if="repeatRaid && row.activeVariant.evidence" class="lc-repeat-evidence">
-                    <span v-if="row.activeVariant.sources?.length">{{ repeatSource(row.activeVariant) }} · </span>{{ repeatEvidence(row.activeVariant) }}
+                    {{ repeatEvidence(row.activeVariant) }}
                   </p>
                   <details v-if="row.eligibleVariants.length > 1" class="lc-rules tr-builds">
                     <summary>

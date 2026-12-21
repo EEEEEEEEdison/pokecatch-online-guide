@@ -236,7 +236,7 @@ test('every Tuesday raid defaults to capture and preserves explicit Elite and Sh
         }
       } else {
         assert.equal(vm.repeatRaid, undefined);
-        assert.equal(vm.repeatSource({ sources: ['preferred'] }), '');
+        assert.doesNotMatch(await html(), /专项搜索|常规算法/);
         if (key !== '1') assert.equal(vm.currentBucket, key === 'chroma' ? chroma : raid.elites[key]);
         else if (raid.eliteReward) {
           assert.ok((await html()).includes(`精英 I 首通奖励：${raid.eliteReward.zh}`));
@@ -321,8 +321,7 @@ test('capture evidence follows each build, and Elite I shows its own first-clear
       const row = vm.resolvedSquads.find(r => r.squad.compKey === squad.compKey);
       assert.deepEqual([...row.squad.ids], v.orderIds ?? squad.ids);
       assert.equal(row.activeVariant.costScore, v.costScore);
-      const labels = { regular: '常规算法', preferred: '核心偏好算法', special: '专项搜索' };
-      assert.equal(vm.repeatSource(row.activeVariant), v.sources.map(k => labels[k]).join(' / '));
+      assert.deepEqual(row.activeVariant.sources, v.sources);
       assert.deepEqual(row.activeVariant.monBuilds, v.monBuilds);
       assert.deepEqual(row.activeVariant.evidence, v.evidence);
       assert(vm.repeatEvidence(row.activeVariant).includes((100*v.evidence.n/v.evidence.wins).toFixed(1)));
@@ -336,13 +335,13 @@ test('capture evidence follows each build, and Elite I shows its own first-clear
   assert.match(en, /one throw per win, with a 1% catch chance/);
   assert.match(en, /above R1 count at 10%. There is no rank aura/);
   assert.doesNotMatch(en, /Team sources:|95% CI|confidence interval/);
-  assert.equal(vm.repeatSource({sources:['regular','preferred','special']}), 'Standard search / Core preference / Targeted search');
+  assert.doesNotMatch(en, /Standard search|Core preference|Targeted search/);
   assert.match(en, /attempts per catch on average/);
-  assert.match(en, /Core preference \/ Targeted search/);
+  assert.ok(vm.resolvedSquads.some(r => r.activeVariant.sources.join('/') === 'preferred/special'));
   vm.onlyZeroShiny = true;
   await vue.nextTick();
   assert.equal(maxEligibleRate(vm), 90);
-  assert.equal(vm.repeatSource(vm.resolvedSquads[0].activeVariant), 'Standard search');
+  assert.deepEqual(vm.resolvedSquads[0].activeVariant.sources, ['regular']);
   vm.toggleMemberConstraint(8, 'missing');
   await vue.nextTick();
   assert.equal(vm.resolvedSquads.length, 0);
@@ -694,7 +693,7 @@ test('Elite v1 keeps the measured order and training, skips one-win or substitut
   const text = await html();
   assert.match(text, /v1\.0\.0/);
   assert.match(text, /0\.6\.232/);
-  assert.match(text, /常规算法 \/ 核心偏好算法/);
+  assert.doesNotMatch(text,/常规算法|核心偏好算法/);
   vm.selectDifficulty('0');
   assert.doesNotMatch(await html(), /0\.6\.232/);
 });
@@ -760,10 +759,10 @@ test('dual capture replaces legacy data, keeps both sources and measured order, 
     const row=vm.resolvedSquads[0];
     assert.equal(vm.resolvedSquads.length,1);
     assert.equal(row.eligibleVariants.length,2);
-    assert.equal(vm.repeatSource({sources:['history']}),'旧阵容复测');
+    assert.deepEqual(row.activeVariant.sources, sq.variants[1].sources);
     assert.deepEqual([...row.squad.ids],sq.variants[1].orderIds);
     assert.deepEqual(row.activeVariant.monBuilds,sq.variants[1].monBuilds);
-    assert.match(await html(),/常规算法 \/ 核心偏好算法/);
+    assert.doesNotMatch(await html(),/常规算法|核心偏好算法/);
   }
   vm.selectBoss(150);
   await vue.nextTick();
@@ -811,20 +810,21 @@ test('real Hoopa pilot displays every qualifying capture roster and its verified
     assert.equal(rows.length,bucket.union.displayVariants);
     const text=await html();
     assert.match(text,/0\.6\.247/);
-    assert.match(text,/核心偏好算法/);
+    assert.doesNotMatch(text,/核心偏好算法/);
     if (bucket.union.history?.builds) {
       const historical = vm.resolvedSquads.find(s=>s.eligibleVariants.some(v=>v.sources.includes('history')));
       assert.ok(historical,mode+' must keep qualified history');
       const variant=historical.eligibleVariants.find(v=>v.sources.includes('history'));
       vm.selectVariant(historical.squad.compKey,variant.variantIdx);
       await vue.nextTick();
-      assert.match(await html(),/旧阵容复测/);
+      assert.ok(vm.resolvedSquads.find(r=>r.squad.compKey===historical.squad.compKey).activeVariant.sources.includes('history'));
+      assert.doesNotMatch(await html(),/旧阵容复测/);
     }
     const both=vm.resolvedSquads.find(r=>r.eligibleVariants.some(v=>v.sources.includes('regular')&&v.sources.includes('preferred')));
     if (both) {
       vm.selectVariant(both.squad.compKey,both.eligibleVariants.find(v=>v.sources.includes('regular')&&v.sources.includes('preferred')).variantIdx);
       await vue.nextTick();
-      assert.match(await html(),/常规算法 \/ 核心偏好算法/);
+      assert.doesNotMatch(await html(),/常规算法|核心偏好算法/);
     }
   }
 });
