@@ -16,10 +16,10 @@ const party=(rank=0,bonus=null)=>[248,94,212,47,442,130].map(id=>({
 }));
 const config=(mode,target,extra={})=>({mode,target,team:party(),night:false,date:day,seed:630000,runs:100,...extra});
 
-test('Build, inherited moves, multi-hit power and opponent data match the 0.6.29 snapshot',()=>{
+test('Build, inherited moves, multi-hit power and opponent data match the 0.6.292 snapshot',()=>{
   for(const data of [targets,db,refs]){
-    assert.equal(data.version,'0.6.29');
-    assert.equal(data.build,'921f27e475');
+    assert.equal(data.version,'0.6.292');
+    assert.equal(data.build,'34d9d7d808');
   }
   assert.equal(Object.keys(db.stats).length,909);
   assert.ok(db.stats[248].learn.some(([level,key])=>level===59&&key==='rock-blast'));
@@ -58,13 +58,13 @@ test('All routes end with the scaled gym where applicable, including Misty and t
   assert.ok(prepare(config('league','kanto',{tier:3})).groups.every(g=>g.heal));
 });
 
-test('Normal, roaming, Mega, first-clear and unlocked shiny captures have distinct conditions',()=>{
+test('Normal, roaming, Mega, shiny captures including the first win have distinct conditions',()=>{
   const rate=(mode,id,q)=>prepare(config(mode,id,q)).catchRate;
   assert.equal(rate('zone',150),3/255);
   assert.equal(rate('roam',243),0.04);
   assert.equal(rate('roam',243,{masterBall:true}),1);
   assert.equal(rate('mega',71501),0.01);
-  assert.equal(rate('chroma',150,{firstClear:true}),0);
+  assert.equal(rate('chroma',150,{firstClear:true}),0.01);
   assert.equal(rate('chroma',150),0.01);
   assert.equal(prepare(config('chroma',150)).foes[0].max,40851);
   const world=prepare(config('worldCatch',493));

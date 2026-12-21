@@ -65,7 +65,7 @@ export function battlePlan(q,variant=0){
       hp*=aura;power*=aura**2;
     }
     if(!tier&&mode==='zone')plan.catchRate=data.normalCatch;
-    if((mode==='chroma'&&!q.firstClear)||mode==='mega')plan.catchRate=data.catchRate;
+    if(mode==='chroma'||mode==='mega')plan.catchRate=data.catchRate;
     if(mode==='roam')plan.catchRate=q.masterBall?1:data.roamCatch;
     if(mode==='raid')plan.catchRate=data.raid.catch;
     if(mode==='worldCatch')plan.catchRate=data.world.catch;

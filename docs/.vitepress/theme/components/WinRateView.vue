@@ -34,7 +34,7 @@ const fromFloor=computed(()=>forecast.value?(mode.value==='underground'?caveStar
 const floorLabel=computed(()=>forecast.value
   ?t('从第 '+fromFloor.value+' 层出发','Start at floor '+fromFloor.value)
   :t('第 '+fromFloor.value+'–'+climb.value.end+' 层','Floors '+fromFloor.value+'–'+climb.value.end));
-const dates=ref({tower:'',candy:''}),masterBall=ref(false),firstClear=ref(false);
+const dates=ref({tower:'',candy:''}),masterBall=ref(false);
 const date=computed({
   get:()=>dates.value[mode.value],
   set:value=>{dates.value[mode.value]=value;}
@@ -119,7 +119,6 @@ const setting=computed(()=>({...battle.value,target:target.value,night:night.val
   ...(isFloor.value?{fromFloor:fromFloor.value,...(forecast.value?{}:{toFloor:climb.value.end})}:{}),
   ...(dated.value?{date:date.value}:{}),
   ...(battleMode.value==='roam'?{masterBall:masterBall.value}:{}),
-  ...(battleMode.value==='chroma'?{firstClear:firstClear.value}:{}),
   ...(mode.value==='bloc'?{flavor:flavor.value}:{}),
   ...(mode.value==='worldboss'?{targetDmg:targetDmg.value,boost:boost.value}:{}),
   ...(mode.value==='chapterRaid'?{shinyFoe:shinyFoe.value}:{}),
@@ -289,7 +288,6 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
               <label v-if="mode==='chapterRaid'"><input type="checkbox" v-model="shinyFoe" :disabled="match.shinyOnly"/>{{ t('异色对手','Shiny opponent') }}</label>
               <label v-if="dated">{{ t('游戏日期','Game date') }}<input type="date" v-model="date"/></label>
               <label v-if="battleMode==='roam'"><input type="checkbox" v-model="masterBall"/>{{ t('持有大师球','Master Ball available') }}</label>
-              <label v-if="battleMode==='chroma'"><input type="checkbox" v-model="firstClear"/>{{ t('首次挑战，尚未解锁投球','First clear, capture locked') }}</label>
               <label v-if="forecast && mode==='underground'">{{ t('起始层','Start') }}
                 <select v-model="caveStart"><option v-for="n in targets.underground.starts" :key="n" :value="n">{{ n }}</option></select>
               </label>
@@ -369,7 +367,8 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
     <div role="status" class="notice">{{ configError || message }}</div>
     <section v-if="result" ref="report" aria-live="polite" class="report">
       <div class="topline"><strong>{{ t('模拟结果','Results') }} · {{ label }}</strong><button v-if="result.n" @click="remember">{{ t('设为对照','Set baseline') }}</button></div>
-      <p v-if="battleMode==='chroma' && firstClear">{{ t('首次胜利只解锁投球，本次不会捕获。','A first win only unlocks capture. No catch is rolled.') }}</p>
+      <p v-if="battleMode==='zone' && !battle.tier">{{ t('普通战斗陷入僵局时，双方按全队剩余 HP 比例比较。倒下的成员仍计入总 HP 上限。', 'In a stalemate, normal battles compare each team’s remaining HP as a share of its maximum HP, including fainted members in the maximum.') }}</p>
+      <p v-if="battleMode==='chroma'">{{ t('从第一次胜利起，每胜投 1 球，捕获率 1%。', 'Every win, including the first, gives one throw at a 1% catch chance.') }}</p>
       <template v-if="result.n">
         <BlocReport v-if="result.bloc" :result="result" :pct="pct"/>
         <RouteReport v-if="result.route" :mode="mode" :result="result" :pct="pct"/>
