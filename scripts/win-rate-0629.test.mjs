@@ -128,6 +128,29 @@ test('Timed modes use native damage totals, independent of the chosen threshold'
   assert.equal(simulate({...bloc,targetStep:1}).total,result.total);
 });
 
+test('Pokéblock runs distinguish team knockouts from surviving the timer and vary the opening move',()=>{
+  const weak=config('bloc',143,{team:[defaultMember(1,1)],flavor:'atk',seed:2026});
+  const {bloc:r}=simulate(weak);
+  assert.equal(r.knockouts,100);
+  assert.equal(r.cap,13);
+  assert.deepEqual([r.low,r.high,r.median,r.blocks,r.rainbow],[0,0,0,0,0]);
+  assert.equal(r.rows[0].ko,100);
+  assert.deepEqual(r.moves,[['crunch',36],['earthquake',33],['body-slam',31]]);
+  assert.deepEqual(simulate(weak).bloc,r);
+  assert.equal(r.lowest.firstKo,5);
+  assert.equal(r.lowest.finish.knocked,1);
+  const weekend=config('bloc',143,{team:[534,71501,620,68,286,214,106,448,297,57].map(id=>({...defaultMember(id),rank:2})),flavor:'all'});
+  const result=simulate(weekend),b=result.bloc;
+  assert.equal(b.cap,17);
+  assert.equal(b.rows.reduce((n,x)=>n+x.ended,0),100);
+  assert.equal(b.rows.reduce((n,x)=>n+x.ko,0),b.knockouts);
+  assert.equal(b.rows.reduce((n,x)=>n+x.stage*x.ended,0),result.stage);
+  assert.ok(b.knockouts<100);
+  assert.equal(b.highest.turns,150);
+  assert.deepEqual([b.lowest.total,b.highest.total],[result.min,result.max]);
+  assert.equal(simulate(config('worldboss',493,{boost:1,targetDmg:50000})).bloc,undefined);
+});
+
 const app=new URL('../../cache/app.js',import.meta.url);
 test('Local engine replay matches wins and every party member’s damage meter on five boss encounters',{
   skip:!existsSync(app)&&'requires the local game cache'
@@ -138,6 +161,30 @@ test('Local engine replay matches wins and every party member’s damage meter o
   const engine=await createEngine({autoUpdate:false});
   const {g}=engine;
   g.Game.load();
+  await t.test('Pokéblock damage, stage, KO move and rewards match the offline weekday and weekend plans',async()=>{
+    const team=[534,71501,620,68,286,214,106,448,297,57].map(id=>({...defaultMember(id),rank:2}));
+    await engine.runOnce({mode:'bloc',team,taste:'atk',target:143,env:{
+      time:'2026-12-20T12:00:00+08:00',weather:'clear',daytime:'day',allowXp:false
+    }},834000,false);
+    const mons=g.Game.teamMons();
+    for(const flavor of ['atk','all']){
+      const q=config('bloc',143,{team,flavor,seed:834000});
+      const r=simulate(q);
+      let blocks=0,rainbow=0,ko=0,total=0;
+      for(let j=0;j<q.runs;j++){
+        const seed=1+Math.floor(randomStream(q.seed+j)()*2147483646);
+        const plan=g.BlocBoss.plan(mons,{boss:q.target,taste:flavor},seed);
+        blocks+=plan.got;rainbow+=plan.rb;total+=plan.dmg;
+        if(plan.allKo)ko++;
+        for(const sample of [r.bloc.lowest,r.bloc.highest]){
+          if(sample.trial!==j+1)continue;
+          assert.deepEqual([sample.total,sample.stage,sample.hpLeft,sample.turns],[plan.dmg,plan.step,plan.pct,plan.dur]);
+          if(plan.allKo)assert.equal(sample.finish.move,plan.events.at(-1)[2]);
+        }
+      }
+      assert.deepEqual([r.total,r.bloc.knockouts,r.bloc.blocks,r.bloc.rainbow],[total,ko,blocks/q.runs,rainbow/q.runs]);
+    }
+  });
   await t.test('All factory rewards and tower BP match the local game schedule',()=>{
     const rewards=factoryRewards();
     const {candy,tower,scheduledLimit}=targets;

@@ -93,7 +93,10 @@ export function battlePlan(q,variant=0){
     if(mode==='underground')plan.variants=q.runs;
     plan.floors=i=>floorPlan(q,row,i);
   }else if(mode==='bloc'){
-    check(int(q.targetStep,1,data.bloc.steps.length-1)&&Object.hasOwn(tastePenalty,q.flavor));
+    check(q.flavor==='all'||Object.hasOwn(tastePenalty,q.flavor));
+    plan.steps=q.flavor==='all'?data.bloc.weekend:data.bloc.steps;
+    // Older offline calibration inputs include a threshold. The UI always runs to the end.
+    if(q.targetStep!==undefined)check(int(q.targetStep,1,plan.steps.length-1));
     plan.timed=true;
   }else if(mode==='worldboss'){
     check(int(q.targetDmg,1,1e9)&&[1,1.5,2].includes(q.boost));
