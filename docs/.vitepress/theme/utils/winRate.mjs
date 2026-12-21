@@ -1,5 +1,6 @@
 import {climbReport} from './winClimbReport.mjs';
 import {routeReport} from './winRouteReport.mjs';
+import {blocReport} from './winBlocReport.mjs';
 import {unit,prepareGroups,climbGroups,fight} from './winCombat.mjs';
 import {randomStream,floorLimit} from './winFloors.mjs';
 import {timedBattle} from './winTimed.mjs';
@@ -57,6 +58,7 @@ export function simulate(input,progress=()=>{}){
   // Group trials by route. Keep only one extra route in memory on long climbs.
   const variants=climb?1:model.variants||1;
   const route=model.mode==='chapter'||model.mode==='league'?routeReport(model):null;
+  const bloc=model.mode==='bloc'?blocReport(model.steps):null;
   // Route draws and battle rolls are independent. Replay a trial with the same two streams.
   const rolls=j=>randomStream(input.mode==='underground'?(seed+j)^0x80000000:seed+j);
   let done=0;
@@ -66,7 +68,11 @@ export function simulate(input,progress=()=>{}){
     for(let j=i;j<runs;j+=variants){
       const rand=rolls(j);
       const observe=record&&((group,outcome,review)=>record(j,group,outcome,review));
-      const result=current.timed?current.runTimed(seed+j,rand):fight(current,rand,climb?.(j),observe);
+      // Adjacent Park–Miller seeds can select the same opening move for thousands
+      // of runs. Sample across its full range. Legacy threshold fixtures replay
+      // their exact native seeds for comparisons with archived engine runs.
+      const planSeed=bloc&&input.targetStep===undefined?1+Math.floor(rand()*2147483646):seed+j;
+      const result=current.timed?current.runTimed(planSeed,rand):fight(current,rand,climb?.(j),observe);
       if(result.win)stats.wins++;
       else{
         const key=result.failure;
@@ -87,11 +93,12 @@ export function simulate(input,progress=()=>{}){
         total+=damage;
         if(result.alive[k])stats.alive[k]++;
       }
+      bloc?.record(j,result,total);
       stats.total+=total;
       stats.min=Math.min(stats.min,total);stats.max=Math.max(stats.max,total);
       done++;
       if(done%Math.max(1,runs/100)===0)progress({done,wins:stats.wins,timeouts:0,
-        ...(floors?{mean:input.fromFloor-1+stats.stage/done}:{})});
+        ...(floors||bloc?{mean:(floors?input.fromFloor-1:0)+stats.stage/done}:{})});
     }
   }
   const n=done,rate=stats.wins/n,chance=rate*model.catchRate;
@@ -101,7 +108,7 @@ export function simulate(input,progress=()=>{}){
     :undefined;
   const underground=input.mode==='underground'?report:undefined;
   const scheduled=report&&!underground?report:undefined;
-  return {...stats,n,rate,depth,underground,scheduled,route:route?.result(),
+  return {...stats,n,rate,depth,underground,scheduled,route:route?.result(),bloc:bloc?.result(n),
     avgDamage:stats.total/n,avgStage:stats.stage/n,avgCleared:stats.cleared/n,
     catchRate:model.catchRate,catchChance:chance,catchIn100:-Math.expm1(100*Math.log1p(-chance)),
     attempts:chance?1/chance:null,interval:interval(stats.wins,n),avgTurns:stats.turns/n,
