@@ -486,6 +486,11 @@ test('双语攻略按当前构建展示保底、捕获和官方推荐，不推�
     }
     const costs = pages['sec-stone-cost'];
     const all = raids + lookup + rulesPage + Object.values(pages).join('');
+    assert.ok(rulesPage.includes(en ? 'share 1 Mega slot' : '共用 1 个 Mega 名额'));
+    assert.ok(pages['sec-mode-list'].includes(en ? 'borrow up to 4' : '最多借 4 只'));
+    assert.ok(pages['sec-mode-list'].includes(en ? 'Daily trainers fill' : '由当日训练家补齐'));
+    assert.ok(pages['sec-chapter-raids'].includes(en ? 'up to 1 loan' : '最多借 1 只'));
+    assert.doesNotMatch(all, /不占己方名额|uses a separate slot|do not count against your limit/);
     assert.doesNotMatch(all, /八周|8 周轮换|预测日期|eight-week|predicted date|2026-12-15|undefined/i);
     assert.doesNotMatch(all, /NaN/);
     assert.ok(pages['sec-mode-list'].includes(en ? (separate ? 'Megas share' : 'separate candy family') : (separate ? '按本体归入家族' : '糖果家族与基础种分离')));
