@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {receiveTeam,teamSimulation,teamSimulationKey,tasteText,tasteChoice,setTaste,guideSettings} from '../docs/.vitepress/theme/utils/teamSimulation.mjs';
+import {receiveTeam,teamSimulation,teamSimulationKey,tasteText,tasteChoice,setTaste,tastePercent,setTastePercent,guideSettings} from '../docs/.vitepress/theme/utils/teamSimulation.mjs';
 import {statsOf} from '../docs/.vitepress/theme/utils/winStats.mjs';
 import {simulate} from '../docs/.vitepress/theme/utils/winRate.mjs';
 
@@ -91,13 +91,36 @@ test('Validate the transfer boundary without accepting full inventory, illegal p
   assert.deepEqual(teamSimulation(pack(request)).request,base);
 });
 
+test('Imported boosts display percentages and edits preserve other stats and original precision',()=>{
+  const m=structuredClone(team[0]);
+  const before=statsOf(m);
+  const label=()=>tasteText(m,k=>k);
+  assert.equal(label(),'atk +20% / def +3.67% / spa −20%');
+  assert.equal(tastePercent(m,'atk'),20);
+  assert.deepEqual(m,team[0]);
+  setTastePercent(m,'atk','12.5');
+  const manual=statsOf({...m,up:undefined,taste:'atk',tastePct:12.5,penalty:'spa'});
+  assert.deepEqual(statsOf(m),{...before,atk:manual.atk});
+  assert.equal(label(),'atk +12.5% / def +3.67% / spa −20%');
+  setTastePercent(m,'def','0');
+  assert.equal(statsOf(m).def,manual.def);
+  setTastePercent(m,'atk','20');
+  setTastePercent(m,'def','3.67');
+  assert.deepEqual(m,team[0]);
+  assert.deepEqual(statsOf(m),before);
+  setTastePercent(m,'def','5');
+  setTaste(m,'spe');
+  assert.ok(!('tasteEdits' in m));
+  assert.equal(label(),'spe +20% / atk −20%');
+});
+
 test('Public percentages, no taste and Elite points keep the same inputs and labels as statsOf',()=>{
   const neutral={id:248,level:100,rank:0,shiny:false,shinyBonus:0,taste:''};
   const percent={...neutral,rank:5,shiny:true,shinyBonus:20,taste:'atk',tastePct:20,penalty:'spd',penaltyPct:20};
   const dual={...percent,tastePct:10,up:{atk:9.0377},h:'spd'};
-  const label=m=>tasteText(m,key=>key,zh=>zh);
+  const label=m=>tasteText(m,key=>key);
   assert.equal(label(percent),'atk +20% / spd −20%');
-  assert.equal(label(dual),'atk ↑9.0377 · 忌spd');
+  assert.equal(label(dual),'atk +10% / spd −20%');
   for(const m of [neutral,{...neutral,penalty:'spa',tastePct:20,penaltyPct:20},
     {...neutral,penalty:'',tastePct:0,penaltyPct:0},percent,dual]){
     const q={...base,mode:'bloc',target:143,flavor:'spa',tier:0,team:[m]};
