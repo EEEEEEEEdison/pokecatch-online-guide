@@ -21,7 +21,7 @@ import boxRules from '../../data/box-rules.json';
 import {receiveTeam,guideSettings,setTaste,tasteChoice,tastePercent,setTastePercent,tasteText} from '../utils/teamSimulation.mjs';
 import {effectiveSwitch,partyIssue} from '../utils/boxTeam/party.mjs';
 import BlocReport from './BlocReport.vue';
-import EliteBattleReport from './EliteBattleReport.vue';
+import EliteBattleReport,{battleRate} from './EliteBattleReport.vue';
 import RouteReport from './RouteReport.vue';
 import ClimbReport from './ClimbReport.vue';
 
@@ -318,9 +318,11 @@ function add(id) {
 function move(i,by) { chooseSlot(-1);selected.value=i+by; team.value.splice(i+by,0,...team.value.splice(i,1)); }
 const depthMetric=computed(()=>forecast.value||mode.value==='bloc');
 const achieved=computed(()=>mode.value==='bloc'?result.value.avgStage:result.value?.depth?.mean);
+const resultScore=computed(()=>depthMetric.value?floorText(achieved.value):
+  sharedBattle.value?battleRate(result.value):pct(result.value.rate));
 function remember(party=ready.value) {
   baseline.value={key:situation.value,label:label.value,settings:settings.value,n:result.value.n,
-    score:depthMetric.value?floorText(achieved.value):pct(result.value.rate),
+    score:resultScore.value,
     rate:result.value.rate,depth:achieved.value,damage:result.value.avgDamage,
     team:party.map(statLabel),pool:roster.value?.eligible.length};
 }
@@ -606,7 +608,7 @@ const count=n=>Math.round(n).toLocaleString('en-US');
           <template #setup>
             <div v-if="incoming&&!originalResult&&delta!==null" class="comparison">
               <span>{{ t('原方案 → 调整后','Original → Edited') }} · {{ scoreTitle }}</span>
-              <b>{{ baseline.score }} → {{ depthMetric?floorText(achieved):pct(result.rate) }} ({{ changeText }})</b>
+              <b>{{ baseline.score }} → {{ resultScore }} ({{ changeText }})</b>
               <span>{{ damageChange }}</span>
             </div>
             <div v-if="baseline&&!incoming" class="comparison">

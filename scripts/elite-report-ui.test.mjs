@@ -51,11 +51,17 @@ test('standalone Mewtwo shows damage, survival, four capture metrics and a singl
   const stats=simulate(ordinary);
   const {html,text,cards}=await render(ordinary,{...stats,avgFainted:undefined});
   assert.match(text,/击败率 96.0% 胜 \/ 负 96 \/ 4 场均伤害 19,170 平均回合 19.8 平均阵亡 3.55 只/);
-  assert.match(text,/基础捕捉率 1.1765% 单次挑战时间（4×） 1 分 57 秒 期望捕捉挑战次数 88.5 期望捕捉总挑战时间 2 小时 53 分 仅计首领战 SETUP 伤害范围 18,099–19,316/);
+  assert.match(text,/基础捕捉率 1.1765% 单次挑战时间（4×） 1 分 57 秒 期望捕捉挑战次数 88.5 期望捕捉总挑战时间 2 小时 53 分 SETUP 伤害范围 18,099–19,316/);
   assert.equal(html.match(/class="capture"/g).length,1);
   assert.match(cards[0],/班基拉斯.*3,795.*SLOT-0.*19.8%.*11.0%/);
   assert.match(cards[1],/耿鬼.*2,260.*SLOT-1.*11.8%.*0.0%/);
-  assert.doesNotMatch(text,/1×|胜后捕捉率|100 次至少/);
+  assert.doesNotMatch(text,/1×|胜后捕捉率|100 次至少|仅计首领战/);
+});
+
+test('deep samples preserve one-victory resolution and two decimals for mean rounds',async()=>{
+  const stats={n:10000,wins:1915,rate:1915/10000,avgDamage:66515,avgTurns:19.59,avgFainted:5.68};
+  const {text}=await render(ordinary,stats);
+  assert.match(text,/击败率 19[.]15% .*平均回合 19[.]59 平均阵亡 5[.]68 只/);
 });
 
 test('Box condition, repeated species and a supplied faint count stay aligned with formation slots',async()=>{

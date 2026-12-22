@@ -1,3 +1,10 @@
+<script>
+// The deep sample resolves a single victory to 0.01 percentage points.
+export function battleRate({wins,n}){
+  return (wins*100/n).toFixed(n===10000?2:1)+'%';
+}
+</script>
+
 <script setup>
 import {computed} from 'vue';
 import {useLocale} from '../utils/i18n';
@@ -44,11 +51,11 @@ function duration(seconds){
     <div class="numbers">
       <div class="dial" :style="{'--value':stats.rate*100+'%'}">
         <small>{{ league?t('通关率','Clear rate'):t('击败率','Win rate') }}</small>
-        <strong>{{ pct(stats.rate) }}</strong>
+        <strong :class="{deep:stats.n===10000}">{{ battleRate(stats) }}</strong>
       </div>
       <div><small>{{ league?t('通关 / 战败','Clears / losses'):t('胜 / 负','Wins / losses') }}</small><b>{{ count(stats.wins) }} / {{ count(stats.n-stats.wins) }}</b></div>
       <div><small>{{ t('场均伤害','Avg. damage') }}</small><b>{{ averageDamage(stats.avgDamage) }}</b></div>
-      <div><small>{{ t('平均回合','Avg. rounds') }}</small><b>{{ stats.avgTurns.toFixed(1) }}</b></div>
+      <div><small>{{ t('平均回合','Avg. rounds') }}</small><b>{{ stats.avgTurns.toFixed(stats.n===10000?2:1) }}</b></div>
       <div><small>{{ t('平均阵亡','Avg. fainted') }}</small><b>{{ fainted==null?'—':Number(fainted.toFixed(2))+t(' 只','') }}</b></div>
     </div>
     <div v-if="stats.catchRate>0" class="capture">
@@ -56,7 +63,6 @@ function duration(seconds){
       <div><small>{{ t('单次挑战时间（4×）','Time per attempt (4×)') }}</small><b>{{ duration(capture?.battleSeconds) }}</b></div>
       <div><small>{{ t('期望捕捉挑战次数','Expected attempts to catch') }}</small><b>{{ capture?.attempts==null?(stats.wins===0?t('样本无胜场','No wins'):'—'):capture.attempts.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}) }}</b></div>
       <div><small>{{ t('期望捕捉总挑战时间','Expected total battle time to catch') }}</small><b>{{ duration(capture?.totalSeconds) }}</b></div>
-      <small v-if="capture?.scope==='boss-only'" class="scope">{{ t('仅计首领战','Boss battles only') }}</small>
     </div>
     <slot name="setup"/>
     <div class="metrics">
@@ -95,11 +101,11 @@ small {display:block;color:var(--vp-c-text-2);font-size:13px;line-height:1.5}
 .dial {position:relative;display:grid;place-content:center;width:105px;aspect-ratio:1;background:conic-gradient(var(--accent) var(--value),var(--pc-border) 0);border-radius:50%;text-align:center}
 .dial::before {content:"";position:absolute;inset:8px;background:var(--pc-surface);border-radius:50%}
 .dial :is(small,strong) {position:relative}
-.dial strong {color:var(--accent);font-size:21px;line-height:1.3}
+.dial strong {color:var(--accent);font-size:21px;line-height:1.3;white-space:nowrap}
+.dial strong.deep {font-size:18px}
 .capture {grid-template-columns:repeat(4,minmax(0,1fr));background:var(--pc-surface);margin:12px 0;border:1px solid var(--pc-border)}
 .capture>div {display:flex;flex-direction:column;justify-content:space-between;gap:4px;font-size:16px}
 .capture strong {color:var(--accent);font-size:18px}
-.scope {grid-column:1/-1;width:fit-content;background:var(--tint);color:var(--accent);border-radius:5px;padding:2px 7px;font-weight:650}
 .metrics,.ratios,.identity {display:flex;align-items:center;gap:5px 10px}
 .metrics {flex-wrap:wrap;gap:6px 18px;margin:12px 0}
 .performance {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr));gap:10px}
@@ -120,6 +126,7 @@ small {display:block;color:var(--vp-c-text-2);font-size:13px;line-height:1.5}
   .numbers {grid-template-columns:auto minmax(0,1fr);gap:4px 12px}
   .numbers .dial {grid-row:1/5;width:94px}
   .dial strong {font-size:18px}
+  .dial strong.deep {font-size:16px}
   .numbers>div:not(.dial) {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0 5px}
   .numbers small {font-size:12px}
   .numbers b,.capture b {font-size:14px;margin-top:0}
