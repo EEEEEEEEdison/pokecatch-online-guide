@@ -1,5 +1,5 @@
 import db from '../../data/win-rules.json' with {type:'json'};
-import {statsOf,towerMinimum} from './winStats.mjs';
+import {statsOf,towerOrder} from './winStats.mjs';
 
 const moves=Object.fromEntries(Object.entries(db.moves).map(([key,m])=>[key,{...m,key}]));
 const fallback={...moves.struggle,typeless:true};
@@ -375,24 +375,18 @@ function retaliate(foe,field,group,model,rand){
     else foe.miss=false;
   }
 }
-// The game refreshes the eligible six during battle. Both the KO list and
-// the minimum level are monotonic, so a reserve needs to be scanned only once.
+// The same array is used by battle() through each knockout and refill.
 function rotation(model,side){
-  let cursor=0;
   const ready=[];
-  const {eligible}=model.tower;
   return floor=>{
-    const min=towerMinimum(floor);
-    for(let i=ready.length-1;i>=0;i--){
-      if(!alive(ready[i])||ready[i].mon.level<min)ready.splice(i,1);
-    }
-    while(ready.length<db.size&&cursor<eligible.length){
-      const {index,forms}=eligible[cursor++];
+    ready.length=0;
+    for(const {index,forms} of towerOrder(model.tower,floor)){
       const m=side[index];
-      if(m.mon.level<min)continue;
+      if(!alive(m))continue;
       m.forms=forms;
       m.ready=true;
       ready.push(m);
+      if(ready.length===db.size)break;
     }
     return ready;
   };
