@@ -89,6 +89,41 @@ export function teamSimulation(payload){
   return {request,screen,row,plan:battlePlan(request)};
 }
 
+// The main editor uses one stage picker for three types of encounter, while
+// the guide worker keeps them under elite. Preserve that worker contract for
+// special forms and the night roster, but read every editable field live.
+export function guideSettings(source,settings,autoSwitch){
+  const q={...settings,autoSwitch};
+  if(source.mode==='elite'){
+    if(q.mode!=='elite')q.encounter=q.mode;
+    q.mode='elite';
+    if(q.target===source.target&&source.forme!==undefined)q.forme=source.forme;
+    if(!q.masterBall&&source.masterBall===undefined)delete q.masterBall;
+  }else{
+    if(source.tier===undefined)delete q.tier;
+    if(q.mode==='bloc'&&source.date!==undefined)q.date=source.date;
+  }
+  return q;
+}
+
+export function tasteChoice(m){
+  return m.up&&(Object.keys(m.up).length||m.h)?'points':m.taste;
+}
+
+// A percentage preset replaces the points profile deliberately. Leaving up
+// on the member would silently override every percentage edit in statsOf.
+export function setTaste(m,key){
+  const keepPercent=!!m.taste&&!m.up;
+  delete m.up;
+  delete m.h;
+  m.taste=key;
+  if(!keepPercent){
+    m.tastePct=20;
+    m.penaltyPct=20;
+  }
+  if(!key||!m.penalty||m.penalty===key)m.penalty=tastePenalty[key]??'spa';
+}
+
 export function receiveTeam(search,getStore){
   const params=new URLSearchParams(search);
   if(params.get('from')!=='team'||params.get('mode')==='tower')return null;

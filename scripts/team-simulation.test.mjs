@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {receiveTeam,teamSimulation,teamSimulationKey,tasteText} from '../docs/.vitepress/theme/utils/teamSimulation.mjs';
+import {receiveTeam,teamSimulation,teamSimulationKey,tasteText,tasteChoice,setTaste,guideSettings} from '../docs/.vitepress/theme/utils/teamSimulation.mjs';
+import {statsOf} from '../docs/.vitepress/theme/utils/winStats.mjs';
 import {simulate} from '../docs/.vitepress/theme/utils/winRate.mjs';
 
 const team=[248,94,212,47,442,130].map((id,i)=>({
@@ -9,6 +10,50 @@ const team=[248,94,212,47,442,130].map((id,i)=>({
 }));
 const base={mode:'elite',target:150,tier:1,autoSwitch:false,night:true,team,runs:100,seed:71001};
 const pack=request=>({version:1,request});
+
+test('The regular editor uses live controls and retains guide-only encounter details',()=>{
+  const original={...base,target:386,forme:38602};
+  const knobs={mode:'chroma',target:386,tier:0,runs:1000,seed:7,night:false};
+  assert.deepEqual(guideSettings(original,knobs,true),{
+    ...knobs,mode:'elite',encounter:'chroma',forme:38602,autoSwitch:true
+  });
+  const other=guideSettings(original,{...knobs,target:150,mode:'elite',tier:2},false);
+  assert.equal(other.forme,undefined);
+  assert.equal(other.encounter,undefined);
+  assert.equal(other.tier,2);
+  const cave=guideSettings({mode:'underground'},{...knobs,mode:'underground',target:'dark',fromFloor:150},true);
+  assert.equal(cave.fromFloor,150);
+  assert.equal(cave.tier,undefined);
+  const candy=guideSettings({mode:'candy',date:'2026-12-22'},{mode:'candy',date:'2026-12-23'},true);
+  assert.equal(candy.date,'2026-12-23');
+});
+
+test('Shiny Dex edits use the new bonus without losing precise points, bans or the original party',()=>{
+  const m=structuredClone(team[0]);
+  const before=statsOf(m);
+  m.shinyBonus=20;
+  assert.ok(statsOf(m).atk>before.atk);
+  assert.equal(tasteChoice(m),'points');
+  assert.deepEqual(m.up,{atk:25,def:3});
+  m.shiny=false;
+  assert.deepEqual(statsOf(m),statsOf({...m,shinyBonus:0}));
+  setTaste(m,'spa');
+  assert.equal(tasteChoice(m),'spa');
+  assert.ok(!('up' in m)&&!('h' in m));
+  const full=statsOf(m);
+  m.tastePct=10;
+  assert.ok(statsOf(m).spa<full.spa);
+  assert.deepEqual(m.ban,['foul-play']);
+  setTaste(m,'');
+  assert.deepEqual(statsOf(m),statsOf({id:248,level:100,rank:3}));
+  assert.equal(team[0].shinyBonus,12);
+  assert.deepEqual(team[0].up,{atk:25,def:3});
+  const neutral={...team[1],tastePct:0,penaltyPct:0,penalty:''};
+  setTaste(neutral,'spe');
+  assert.equal(neutral.tastePct,20);
+  assert.equal(neutral.penalty,'atk');
+  assert.ok(!neutral.up);
+});
 function store(value){
   let raw=value;
   return {
