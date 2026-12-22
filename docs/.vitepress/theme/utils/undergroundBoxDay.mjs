@@ -113,6 +113,102 @@ export function comparePlans(a,b,easy){
     a.visits-b.visits||a.minutes-b.minutes||a.changes-b.changes;
 }
 
+// Same fixed-wave rule as scripts/verify-ug-waves.py. A theme is usable
+// only if it is visible after *every* possible refresh of the previous wave.
+const all=(1<<themes.length)-1;
+const bit=theme=>1<<themes.indexOf(theme);
+const mask=keys=>keys.reduce((m,k)=>m|bit(k),0);
+const size=Array.from({length:all+1},(_,m)=>m.toString(2).split('1').length-1);
+function guaranteedAfter(known,sent,slots){
+  // The first (6 - slots) distinct rolls exhaust all absent themes.
+  // Until then only idle caves are guaranteed to remain visible.
+  return size[sent]>=themes.length-slots ? all^sent : known&~sent;
+}
+
+// Count future visits assuming enough teams. Keep a feasible short route
+// in the beam even when a valuable early single would strand the other trips.
+function visitBound(slots){
+  const memo=new Map();
+  function remaining(known,sent,left){
+    if(!left)return 0;
+    const id=known*100+sent*10+left;
+    if(memo.has(id))return memo.get(id);
+    let min=Infinity;
+    if(sent){
+      const next=sent>=themes.length-slots?themes.length-sent:known-sent;
+      if(next)min=1+remaining(next,1,left-1);
+    }
+    if(sent<known)min=Math.min(min,remaining(known,sent+1,left-1));
+    memo.set(id,min);
+    return min;
+  }
+  return remaining;
+}
+
+function closeWave(s,slots){
+  return {...s,now:s.end,wave:s.wave+1,known:guaranteedAfter(s.known,s.sent,slots),sent:0,
+    trips:s.trips.map(t=>t.claim===undefined?{...t,claim:s.end}:t)};
+}
+
+export function planWaves(initial,rows,{limit,window,width,easy=false}){
+  const slots=initial.bays.length,opening=initial.bays.map(b=>b.theme);
+  const remaining=visitBound(slots);
+  const first={...initial,known:mask(opening),sent:0,end:initial.now,packed:true};
+  // A saved v0.9.2 first dispatch can finish as a single batch. Its
+  // projectedNext is a guess and must never select a subsequent cave.
+  const active=first.trips.filter(t=>t.claim>first.now);
+  if(active.length){
+    first.known=guaranteedAfter(first.known,mask(active.map(t=>t.theme)),slots);
+    first.now=first.end=Math.max(...active.map(t=>t.end));
+    first.trips=first.trips.map(t=>t.claim>initial.now?{...t,claim:first.now}:t);
+  }
+  let best=finish(first),frontier=[first],expanded=0,pruned=0;
+  const rank=(a,b)=>Number(b.feasible)-Number(a.feasible)||(easy?a.bound-b.bound:0)||
+    b.eq-a.eq||a.bound-b.bound||a.end-b.end;
+  for(let n=first.trips.length;n<limit&&frontier.length;n++){
+    const next=new Map();
+    for(const source of frontier){
+      for(const state of source.sent?[source,closeWave(source,slots)]:[source]){
+        const {known,now,wave}=state;
+        for(const [theme,options] of rows){
+          const flag=bit(theme);
+          if(!(known&flag)||state.sent&flag)continue;
+          const sent=state.sent|flag;
+          const bound=wave+1+remaining(size[known],size[sent],limit-n-1);
+          // A later wave is matched by cave name, never by predicted bay.
+          // slot is then only a distinct position for the shared validator.
+          const slot=wave===0?opening.indexOf(theme):size[state.sent];
+          for(const row of options){
+            const end=now+row.minutes;
+            if(end>window||row.order.some(key=>state.used.has(key)))continue;
+            expanded++;
+            const used=new Set([...state.used,...row.order]);
+            const finishAt=Math.max(state.end,end);
+            const id=[...used].sort().join(',')+'|'+[known,sent,now,finishAt,wave].join('/');
+            const eq=state.eq+row.eq;
+            if(next.has(id)&&next.get(id).eq>=eq)continue;
+            next.set(id,{used,known,sent,now,wave,eq,end:finishAt,bound,feasible:Number.isFinite(bound),
+              packed:state.packed&&row.packed,trips:[...state.trips,{...row,slot,wave,start:now,end,conditional:false}]});
+          }
+        }
+      }
+    }
+    const sorted=[...next.values()].sort(rank);
+    frontier=sorted.slice(0,width);
+    const pack=sorted.find(s=>s.packed);
+    const fast=sorted.reduce((a,b)=>!a||b.end<a.end?b:a,null);
+    for(const s of [pack,fast])if(s&&!frontier.includes(s))frontier.push(s);
+    pruned+=sorted.length-frontier.length;
+    for(const state of frontier){
+      const plan=finish(state);
+      if(comparePlans(plan,best,easy)<0)best=plan;
+    }
+  }
+  // Present the opening in the same bay order as the player's inputs.
+  if(!initial.trips.length)best.trips.sort((a,b)=>a.wave-b.wave||a.slot-b.slot);
+  return {...best,expanded,pruned};
+}
+
 // Enumerate dispatch/collection decisions, not just independent trips.
 // The exact mode is restricted by the caller to tiny diagnostic pools.
 export function planDay(initial,rows,{limit,window,seed,width=64,easy=false,greedy=false}){
