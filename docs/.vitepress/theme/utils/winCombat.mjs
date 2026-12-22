@@ -397,12 +397,19 @@ function rotation(model,side){
     return ready;
   };
 }
-// Ordinary chapters use the full party. CandyRun.team() omits fainted members.
-// A trainer exit in these expeditions advances the node without a knockout.
+// Tower.team() and CandyRun.team() return the surviving line-up. The game
+// scales its maximum HP up to six slots before the strict comparison.
 export function boundaryResult(mode,tier,side,enemies){
-  const ratio=team=>team.reduce((s,a)=>s+Math.max(0,a.hp),0)/team.reduce((s,a)=>s+a.mon.max,0);
-  if(!tier&&ratio(mode==='candy'?side.filter(alive):side)>ratio(enemies))return 'victory';
-  return mode==='candy'||mode==='underground'||mode==='tower'?'fled':'defeat';
+  const climb=mode==='tower'||mode==='candy';
+  const ratio=(team,size=team.length)=>{
+    const max=team.reduce((s,a)=>s+a.mon.max,0);
+    const hp=team.reduce((s,a)=>s+Math.max(0,a.hp),0);
+    return hp/(max*Math.max(size,team.length)/Math.max(1,team.length)||1);
+  };
+  if(!tier&&ratio(climb?side.filter(alive):side,climb?db.size:0)>ratio(enemies))return 'victory';
+  // Only an Underground escape advances the simulated route. A normal
+  // wild escape remains a failed attempt with no catch roll.
+  return mode==='underground'?'fled':'defeat';
 }
 function battle(group,model,side,rand,review,rotate){
   const enemies=group.monsters.map(fresh);
