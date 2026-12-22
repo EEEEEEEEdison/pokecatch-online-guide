@@ -165,12 +165,29 @@ const modes={scheduledLimit,shinyTargets,chapterRaids,regions,extraZones,events,
   world:{id:493,hp:wb.hp,power:wb.power,burst:wb.burst,exp:w.RUN_EXP,min:w.MIN_S,max:w.MAX_S,dps:w.DPS,size:w.TEAM,seconds:w.RUN_S,base:w.REF,minHp:w.MIN_HP,catch:w.CATCH,spread:w.SPREAD},
   raid:{bosses:raidBosses,size:r.MINE,lent:r.LENT,legends:r.LEGENDS,level:r.LEVEL,allies:r.ALLIES,catch:r.CATCH,pity:r.PITY,bots:r.BOTS,exclude:[...r.NO_BOSS,...r.NO_SPECIAL],boss:r.BOSS}
 };
+// Unown letters are outside FORMS.LIST. Older builds credit only A for the Shiny Dex.
+function shinyDexForms() {
+  const forms = Object.fromEntries(g.FORMS.LIST.map(f => [f.id, f.base]));
+  const { S } = g.Game;
+  const saved = S.dex;
+  try {
+    for (const id of g.UNOWN.ids) {
+      if (id === 201) continue;
+      S.dex = { [id]: { shiny: 1 } };
+      if (g.Game.shinyGot(201)) forms[id] = 201;
+    }
+  } finally {
+    S.dex = saved;
+  }
+  return forms;
+}
+
 // The Box uses the same form families and shiny completion pools as the game.
 write('box-rules',{
   build:meta.build,version:c.VERSION,
   pools:Object.fromEntries(regions.map(r=>[r.key,g.Game.shinyDexIds(r)])),
   regions:Object.fromEntries(dex.map(({id})=>[id,g.Game.shinyRegion(id)])),
-  forms:Object.fromEntries(g.FORMS.LIST.map(f=>[f.id,f.base])),
+  forms:shinyDexForms(),
   singles:Object.fromEntries(dex.filter(p=>g.Game.singleOf(p.id)).map(({id})=>[id,g.Game.singleOf(id)])),
   taste:{max:c.TASTES.MAX,cap:c.TASTES.CAP,linear:c.TASTES.LIN,dislike:c.TASTES.DIS0,raised:c.TASTES.RAISED}
 });

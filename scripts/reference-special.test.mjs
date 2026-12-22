@@ -666,7 +666,11 @@ test('模拟图鉴深链：只展开目标卡片，并返回原形态 ID', async
     assert.equal(patterns.includes('#66603') && patterns.includes(en ? 'at random' : '随机选一种'), modern);
     location.href = 'https://example.invalid/reference/secrets#col-unown';
     const unown = await renderToString(createSSRApp(component));
-    assert.ok(unown.includes(modern ? (en ? 'Any registered form' : '登记任一形态') : (en ? 'Only Unown A' : '按 A 形态')));
+    assert.ok(unown.includes(modern ? (en ? 'Owning any form' : '持有任一形态') : (en ? 'Only Unown A' : '按 A 形态')));
+    if (modern) {
+      assert.ok(unown.includes(en ? 'once across all letters' : '多个字母只计 1 种'));
+      assert.ok(patterns.includes(en ? 'one Kalos Shiny Dex entry' : '卡洛斯异色图鉴增加 1 种'));
+    }
     assert.ok(unown.includes(en ? 'all 28 forms' : '集齐全部 28 种形态'));
     location.href = 'https://example.invalid/reference/secrets#east-christmas-gifts';
     const gifts = await renderToString(createSSRApp(component));
