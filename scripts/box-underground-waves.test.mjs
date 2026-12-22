@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {example,nodeSolver} from './box-underground-example.mjs';
-import {themes,planWaves} from '../docs/.vitepress/theme/utils/undergroundBoxDay.mjs';
+import {themes,planWaves,waveContext} from '../docs/.vitepress/theme/utils/undergroundBoxDay.mjs';
+import {shortlistRosters} from '../docs/.vitepress/theme/utils/undergroundBoxRosters.mjs';
 import {restoreDispatch,waveGroups,conditions,freshDay} from '../docs/.vitepress/theme/utils/undergroundBoxPage.mjs';
 import daily from '../docs/.vitepress/data/underground-daily-batches.json' with {type:'json'};
 
@@ -70,6 +71,42 @@ test('Box schedules cover every three- and four-bay opening under every whole-wa
       checkPlan(opening,plan);
     }
   }
+});
+
+const fresh=opening=>({bays:opening.map(theme=>({theme})),now:0,trips:[],used:new Set(),eq:0,wave:0});
+const row=(theme,keys,eq,minutes=15)=>({theme,order:keys.split(''),eq,minutes,shards:eq,geodeEq:0,geodes:[]});
+
+test('a low-ranked trio frees two better teams and verification can change the selected start',()=>{
+  const opening=themes.slice(0,4),[a,b,c]=opening;
+  const initial=fresh(opening);
+  const decoys='mnopqr'.split('').map((id,i)=>row(a,'ad'+id,100-i));
+  const reserve=row(a,'ghi',40);
+  const alternatives=[row(a,'xyz',1),reserve,row(b,'abc',90),row(c,'def',85)];
+  const {finalists}=shortlistRosters([...decoys,...alternatives],waveContext(initial).profiles(3),3,6000,true);
+  assert.ok(finalists.includes(reserve));
+  const verified=finalists.map(t=>({...t,fromFloor:1}));
+  verified.push({...reserve,fromFloor:50,eq:45,minutes:35});
+  const map=new Map(opening.map(k=>[k,verified.filter(t=>t.theme===k)]));
+  for(const [window,eq,from] of [[30,215,1],[40,220,50]]){
+    const plan=planWaves(initial,map,{limit:3,width:32,window});
+    assert.equal(plan.eq,eq);
+    assert.equal(plan.trips[0].fromFloor,from);
+    checkPlan(opening,plan);
+  }
+});
+
+test('reuse a profitable cave only after it is guaranteed, or finish in fewer visits',()=>{
+  const opening=themes.slice(0,4),[a,b,c]=opening,d=themes[4],e=themes[5];
+  const map=new Map([[a,[row(a,'abc',100),row(a,'def',99)]],[b,[row(b,'ghi',80)]],
+    [c,[row(c,'jkl',5)]],[d,[row(d,'mno',70)]],[e,[row(e,'pqr',60)]]]);
+  const options={limit:5,window:100,width:32};
+  const income=planWaves(fresh(opening),map,options);
+  assert.equal(income.eq,409);
+  assert.equal(income.visits,3);
+  const easy=planWaves(fresh(opening),map,{...options,easy:true});
+  assert.equal(easy.eq,315);
+  assert.equal(easy.visits,2);
+  for(const plan of [income,easy])checkPlan(opening,plan);
 });
 
 test('opening from the screenshot produces a full verified day and preserves an old first dispatch',async t=>{
