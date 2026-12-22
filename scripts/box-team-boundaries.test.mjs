@@ -72,20 +72,23 @@ test('electric immunity skips active paralysis but consumes damage effect rolls 
   const ids=Object.keys(db.stats).filter(id=>db.stats[id].types.includes('electric')).map(Number);
   assert.equal(ids.length,54);
   assert.deepEqual(new Set(db.immunity.paralysis),new Set(ids));
-  function strike(id,key,tri=.5){
-    const a=unit({id:25,level:10},0,1),b=unit({id,level:100},0,1);
-    a.moves=[key,'thunder-wave'].map(k=>({...db.moves[k],key:k}));
+  function strike(id,key,tri=.5,active=false){
+    const source=key==='tri-attack'?82:25;
+    const a=unit({id:source,level:60},0,1),b=unit({id,level:100},0,1);
+    a.moves=a.moves.filter(m=>m.key===key||active&&m.key==='thunder-wave');
     const opts=choices(a,b,{},false,false),v=fresh(b);
-    const rolls=[...opts.effects.length?[.99]:[],.5,.5,.5,tri,0];
+    const rolls=[...(opts.effects.length?[.99]:[]),.5,.5,.5,tri,0];
     let n=0;
-    hit(fresh(a),v,opts,1,()=>rolls[n++]);
-    return [v.status,n,opts.effects.length];
+    const damage=hit(fresh(a),v,opts,1,()=>rolls[n++]);
+    return [v.status,n,opts.effects.length,damage];
   }
-  assert.deepEqual(strike(25,'tri-attack'),['',5,0]);
-  assert.deepEqual(strike(25,'tri-attack',0),['burn',5,0]);
-  assert.deepEqual(strike(25,'tri-attack',.99),['freeze',5,0]);
-  assert.deepEqual(strike(25,'thunderbolt',0),['',4,0]);
-  assert.deepEqual(strike(7,'tri-attack',.5),['paralysis',6,1]);
+  assert.deepEqual(strike(25,'tri-attack'),['',5,0,5]);
+  assert.deepEqual(strike(25,'tri-attack',0),['burn',5,0,5]);
+  assert.deepEqual(strike(25,'tri-attack',.99),['freeze',5,0,5]);
+  assert.deepEqual(strike(25,'thunderbolt',0),['',4,0,2]);
+  assert.deepEqual(strike(7,'tri-attack',.5),['paralysis',5,0,4]);
+  assert.deepEqual(strike(25,'thunderbolt',0,true),['',4,0,2]);
+  assert.equal(strike(7,'thunderbolt',0,true)[2],1);
 });
 
 test('opening queue gets a ninth pair, or a 201st round with damage',()=>{
