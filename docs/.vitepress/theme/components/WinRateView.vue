@@ -18,7 +18,7 @@ import BoxMoveSettings from './BoxMoveSettings.vue';
 import SimMoves from './SimMoves.vue';
 import {isGenesectDrive} from '../utils/challengeForms.mjs';
 import boxRules from '../../data/box-rules.json';
-import {receiveTeam,guideSettings,setTaste,tasteChoice,tasteText} from '../utils/teamSimulation.mjs';
+import {receiveTeam,guideSettings,setTaste,tasteChoice,tastePercent,setTastePercent,tasteText} from '../utils/teamSimulation.mjs';
 import {effectiveSwitch,partyIssue} from '../utils/boxTeam/party.mjs';
 import BlocReport from './BlocReport.vue';
 import CaptureTime from './CaptureTime.vue';
@@ -140,7 +140,7 @@ const tint=id=>({'--element':meta.types[index[id].types[0]].color});
 const statName=k=>stats.value.find(x=>x[0]===k)?.[1];
 const statLabel=m=>[
   pokeName(m.id),'Lv.'+m.level,'R'+m.rank,m.shiny?'★ +'+m.shinyBonus+'%':'',
-  tasteText(m,statName,t)
+  tasteText(m,statName)
 ].filter(Boolean).join(' ');
 const bossName=b=>{
   if(guided.value&&b.id===incoming.value.request.target&&incoming.value.request.forme)return pokeName(incoming.value.request.forme);
@@ -267,8 +267,8 @@ const configError=computed(()=>{
   if(!Number.isInteger(seed.value)||seed.value<0||seed.value>2147483647)return t('种子须为 0 至 2147483647 的整数。','Enter a whole seed from 0 to 2147483647.');
   if(['elite','league','chroma','mega'].includes(battleMode.value) && party.filter(m=>index[m.id].legendary||index[m.id].mythical).length>1)return t('精英战最多上场 1 只传说或幻之宝可梦。','Choose at most one Legendary or Mythical.');
   if(!roster.value&&party.filter(m=>isMegaPokemon(m.id)).length>1)return t('最多上场 1 只超级进化宝可梦。','Choose at most one Mega Evolution.');
-  if(party.some(m=>m.up&&Object.values(m.up).some(v=>!Number.isFinite(v)||v<=0||v>boxRules.taste.max)))
-    return t('口味点数须大于 0 且不超过 '+boxRules.taste.max+'。','Taste points must be above 0 and at most '+boxRules.taste.max+'.');
+  if(party.some(m=>m.tasteEdits&&Object.values(m.tasteEdits).some(v=>!Number.isFinite(v)||v<0||v>targets.tasteCap)))
+    return t('口味加成须在 0% 至 '+targets.tasteCap+'% 之间。','Enter a taste bonus from 0% to '+targets.tasteCap+'%.');
   if(guided.value&&partyIssue(request.value.mode,party,request.value.encounter))
     return t('当前队伍有重复成员或不能同时出战的形态。','Check for duplicate members or incompatible forms.');
   if(mode.value==='duel' && (!enemies.value.length||!enemies.value.every(validMember)))return t('请添加对手并检查等级和异色加成。','Add an opponent and check levels and shiny bonuses.');
@@ -525,17 +525,21 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
               <select v-model="m.rank" :aria-label="pokeName(m.id)+t('进阶',' rank')"><option v-for="r in 6" :key="r" :value="r-1">R{{ r-1 }}</option></select>
               <label><input v-model="m.shiny" type="checkbox" />{{ t('异色','Shiny') }}</label>
               <select v-if="mode!=='worldboss'" :value="tasteChoice(m)" :aria-label="pokeName(m.id)+t('口味',' taste')" @change="setTaste(m,$event.target.value)">
-                <option v-if="tasteChoice(m)==='points'" value="points">{{ t('口味点数','Taste points') }}</option>
+                <option v-if="tasteChoice(m)==='points'" value="points">{{ t('带入口味','Imported taste') }}</option>
                 <option value="">{{ t('无口味','No taste') }}</option><option v-for="[k,v] in stats" :key="k" :value="k">{{ v }} ↑</option></select>
               <div class="actions"><button :disabled="i===0" :aria-label="t('上移','Move up ')+pokeName(m.id)" @click="move(i,-1)">↑</button><button :disabled="i===team.length-1" :aria-label="t('下移','Move down ')+pokeName(m.id)" @click="move(i,1)">↓</button><button :aria-label="t('移除','Remove ')+pokeName(m.id)" @click="remove(i)">×</button></div>
             </div>
             <div v-if="mode!=='worldboss' && (m.shiny || tasteChoice(m))" class="bonuses">
               <label v-if="m.shiny">{{ t('异色图鉴加成','Shiny Dex bonus') }} +<input type="number" min="0" :max="targets.dexMax" :step="targets.dexMax/targets.dexSteps" v-model.number="m.shinyBonus" :aria-label="pokeName(m.id)+t('异色图鉴加成',' shiny Dex bonus')"/>%</label>
               <template v-if="tasteChoice(m)==='points'">
-                <label v-for="(_,k) in m.up" :key="k">{{ statName(k) }} ↑<input type="number" min="0" :max="boxRules.taste.max" step="any" v-model.number="m.up[k]" :aria-label="pokeName(m.id)+' '+statName(k)+t('口味点数',' taste points')"/>{{ t('点','pts') }}</label>
+                <label v-for="(_,k) in m.up" :key="k">{{ statName(k) }} +
+                  <input type="number" min="0" :max="targets.tasteCap" step="0.01" inputmode="decimal"
+                    :value="tastePercent(m,k)" @input="setTastePercent(m,k,$event.target.value)"
+                    :aria-label="pokeName(m.id)+' '+statName(k)+t('口味加成 (%)',' taste bonus (%)')"/>%
+                </label>
                 <label>{{ t('忌口','Dislike') }}<select v-model="m.h">
                   <option value="">{{ t('无','None') }}</option>
-                  <option v-for="[k,v] in stats.filter(x=>!Object.hasOwn(m.up,x[0]))" :key="k" :value="k">{{ v }} ↓</option>
+                  <option v-for="[k,v] in stats.filter(x=>!Object.hasOwn(m.up,x[0]))" :key="k" :value="k">{{ v }} −{{ boxRules.taste.dislike*100 }}%</option>
                 </select></label>
               </template>
               <template v-else-if="m.taste">
@@ -557,7 +561,7 @@ const capturePercent=v=>v===0?'0%':v<0.000001?'<0.0001%':Number((v*100).toFixed(
           <details class="rules">
             <summary>{{ t('模拟规则与限制','Rules and limitations') }} · v{{ targets.version }}</summary>
             <p>{{ hint }}</p>
-            <p v-if="team.some(m=>tasteChoice(m)==='points')">{{ t('带入的口味按实际点数与忌口计算。改选单项属性会替换成百分比设置。','Imported points and dislikes are used as entered. Selecting a single stat replaces them with percentage settings.') }}</p>
+            <p v-if="team.some(m=>tasteChoice(m)==='points')">{{ t('带入的口味加成最多显示两位小数，未修改的属性按原始精度计算。改选单项属性会替换带入的口味。','Imported taste bonuses show up to two decimal places. Unedited stats keep their full precision. Selecting a single stat replaces the imported taste.') }}</p>
             <p v-if="roster">{{ t('按六项能力总和排序，每组取最强个体。每层检查等级，前 6 只备战，倒下后立即补位。','Rank by total stats and keep the strongest per group. Each floor checks levels. The first six rotate in reserves after a KO.') }}</p>
             <p v-if="!useCollection&&mode!=='worldboss'">{{ t('每只异色宝可梦单独填写游戏显示的加成，范围 0% 至 20%，每档 2%。取消勾选后不计加成。','Enter each shiny Pokémon’s displayed bonus, from 0% to 20% in 2% steps. Unchecking Shiny disables it.') }}</p>
             <p v-if="useCollection">{{ t('按新一轮爬塔计算，自动换人设置、异色加成、口味和禁用招式来自本机 Box。特殊形态与异常状态可能有偏差。','A new climb uses the switch setting, shiny bonuses, tastes and disabled moves from My Box. Special forms and status effects may differ in game.') }}</p>
