@@ -38,7 +38,7 @@ function choices(a,b,weather,night,tower){
     const physical=move.cat==='phys';
     const slope=base*(physical?a.stats.atk/b.stats.def:a.stats.spa/b.stats.spd);
     const score=(slope*move.power+2)*boost*move.accuracy;
-    damage.push({move,eff,stab,slope,physical,score,towerBoost:tower?boost:undefined,mult:boost*db.levelGap**(a.level-b.level)});
+    damage.push({move,eff,stab,slope,physical,score,boost,mult:boost*db.levelGap**(a.level-b.level)});
   }
   const main=damage.reduce((a,b)=>b.score>a.score?b:a);
   // At large level gaps even the best incoming attack can round down to zero.
@@ -186,13 +186,15 @@ function mod(physical,a,b){
   const down=physical?b.status==='sleep':b.status==='freeze';
   return (up?0.75:1)/(down?0.75:1);
 }
+// Adventure.jt applies status multipliers to stats, before adding the flat 2.
+function moveScore(x,a,b){
+  return (x.slope*x.move.power*mod(x.physical,a,b)+2)*x.boost*x.move.accuracy;
+}
 function best(opts,a,b){
   if(!a.status&&!b.status)return opts.main;
   let score=0,selected=opts.main;
   for(const x of opts.damage){
-    const modifier=mod(x.physical,a,b);
-    const s=x.towerBoost===undefined?x.score*modifier:
-      (x.slope*x.move.power*modifier+2)*x.towerBoost*x.move.accuracy;
+    const s=moveScore(x,a,b);
     if(s>score){score=s;selected=x;}
   }
   return selected;
@@ -349,7 +351,7 @@ function groupMove(foe,field){
     const options=foe.mon.options[a.index].incoming;
     for(const x of options.damage){
       if(x.move.typeless)continue;
-      const amount=x.score*mod(x.physical,foe,a);
+      const amount=moveScore(x,foe,a);
       scores.set(x.move.key,(scores.get(x.move.key)??0)+amount);
     }
   }
@@ -361,7 +363,10 @@ function groupMove(foe,field){
 }
 function retaliate(foe,field,group,model,rand){
   if(foe.status==='freeze'||foe.status==='sleep'||foe.status==='paralysis'&&rand()<db.bossStatus.PARA_BLOCK)return;
-  const burst=++foe.rage>=db.rage;
+  // brought is fixed on entry, even after a knockout. Status skips cost no rage.
+  const brought=Math.min(db.size,model.allies.length);
+  foe.rage+=db.rageTeam?db.size/brought:1;
+  const burst=foe.rage>=db.rage-1e-9;
   if(burst)foe.rage=0;
   const raw=group.power/(db.enemyDamage[group.kind]??1);
   const victims=burst?field:[pick(field,rand)];
@@ -461,7 +466,7 @@ function battle(group,model,side,rand,review,rotate){
         if(review&&!a.mon.enemy&&!alive(a))review.finish={cause:status,victim:a.mon.id};
       }
       if(dealt||!rotate&&(a.status==='burn'||a.status==='poison'))calm=0;
-      if(model.boss&&!a.mon.enemy&&dealt&&alive(front[0])){
+      if(model.boss&&model.mode!=='event'&&!a.mon.enemy&&dealt&&alive(front[0])){
         const victims=field.filter(alive);
         if(victims.length)retaliate(front[0],victims,group,model,rand);
       }
@@ -493,7 +498,7 @@ export function fight(model,rand,groups=model.groups,observe){
   let turns=0,stage=0,cleared=0,failure,stop,guardId,levelStop;
   let timing;
   // Seeded battle entry also assigns opponent UIDs before the turn queue.
-  if(model.zone||model.mode==='chapterRaid')rand();
+  if(model.boss&&model.mode!=='roam')rand();
   if(model.mode==='roam'){rand();rand();}
   for(const group of groups){
     if(group.heal){

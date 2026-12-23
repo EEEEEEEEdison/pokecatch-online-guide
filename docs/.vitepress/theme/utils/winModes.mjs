@@ -87,9 +87,13 @@ export function battlePlan(q,variant=0){
     else if(tier)({hp,power}=mode==='chroma'?row.chroma:row.tiers[tier-1]);
     if(forme!==undefined)[hp,power]=deoxys.get(forme)[mode];
     const shiny=mode==='chroma'||mode==='raid'||(mode==='chapterRaid'&&!!(row.shinyOnly||q.shinyFoe));
-    if(!tier&&['worldCatch','chapterRaid','zone'].includes(mode)){
-      const aura=(team.reduce((sum,m)=>sum+(m.shiny?1:Math.max(1,m.level/rules.cap*rules.rank**m.rank)),0)/team.length)**rules.aura;
-      hp*=aura;power*=aura**2;
+    if(!tier&&['worldCatch','chapterRaid','zone','raid'].includes(mode)){
+      // Raid helpers each contribute one, even when ranked. Only HP scales in raids.
+      const raid=mode==='raid',helpers=raid?q.raidAllies?.length??0:0;
+      const total=team.reduce((sum,m)=>sum+(m.shiny?1:Math.max(1,m.level/rules.cap*rules.rank**m.rank)),0);
+      const aura=((total+helpers)/(team.length+helpers))**(raid?data.raid.aura:rules.aura);
+      hp*=aura;
+      if(!raid)power*=aura**2;
     }
     if(!tier&&mode==='zone')plan.catchRate=data.normalCatch;
     if(mode==='chroma'||mode==='mega')plan.catchRate=data.catchRate;
