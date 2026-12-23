@@ -65,6 +65,14 @@ test('中英文静态首屏无过时倒计时，收集工具链接保留语言�
   for (const phrase of ['到期未成交', '巴黎当地午夜', '3 个挂单位置', '18 种常规花纹', '系统报价', '普通登记', '家族容量', '地区联通']) assert.ok(zh.includes(phrase), phrase);
 });
 
+test('系统报价收货失败和重复转经验分开说明，玩家待结算提示重试', async () => {
+  const zh = await render(), en = await render({ lang: 'en-US' });
+  assert.match(zh, /接受系统报价后若无法收货，原宝可梦会保留，手续费退回，异色额度不扣/);
+  assert.match(en, /accept a system offer, you keep your Pokémon and get the fee back without spending a Shiny trade/);
+  assert.match(zh, /重复个体转为家族经验仍算成交。若与玩家交换时显示待结算，请回到交换界面重试/);
+  assert.match(en, /duplicate converted to family XP still counts as a trade\. If a player trade is pending, retry/);
+});
+
 test('整点前后显示共享行情，限时黄金时段不重复，错误时间不显示虚构时刻', async () => {
   const before = await render({ now: golden - 1 });
   assert.match(before, /15:00 UTC · 市场火爆/);
