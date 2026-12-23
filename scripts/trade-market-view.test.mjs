@@ -67,6 +67,8 @@ test('中英文静态首屏无过时倒计时，收集工具链接保留语言�
 
 test('系统报价收货失败和重复转经验分开说明，玩家待结算提示重试', async () => {
   const zh = await render(), en = await render({ lang: 'en-US' });
+  assert.match(zh, /系统异色报价成交后，按收到方的代表物种扣同档 1 次额度/);
+  assert.match(en, /A completed system Shiny trade uses one trade/);
   assert.match(zh, /接受系统报价后若无法收货，原宝可梦会保留，手续费退回，异色额度不扣/);
   assert.match(en, /accept a system offer, you keep your Pokémon and get the fee back without spending a Shiny trade/);
   assert.match(zh, /重复个体转为家族经验仍算成交。若与玩家交换时显示待结算，请回到交换界面重试/);
