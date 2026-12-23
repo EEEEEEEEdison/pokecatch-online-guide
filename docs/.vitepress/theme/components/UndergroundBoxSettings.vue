@@ -38,6 +38,7 @@ const active = computed(() => pending.value?.trips.filter(row => row.claim > pen
 const frozen = computed(() => !!(pending.value || form.resume));
 const needsNew = i => pending.value && collected.value.includes(i);
 const canApply = computed(() => pending.value && collected.value.length && state.value.target &&
+  (form.slots<3 || collected.value.length===active.value.length) &&
   elapsed.value > pending.value.now && elapsed.value < 1440);
 watch([state, pending, preview], () => {
   const {target, context, night} = state.value;
@@ -106,7 +107,7 @@ defineExpose({record});
       <button type="button" @click="restart">{{ t('清空本页排程', 'Reset this plan') }}</button>
     </div>
     <div v-if="pending" class="ug-return">
-      <strong>{{ t('收队后勾选已收回的坑位', 'After collection, check the bays you collected') }}</strong>
+      <strong>{{ form.slots>=3 ? t('整波收齐后，勾选全部坑位并填写新洞窟', 'Collect the whole wave, then check all returned bays and select the new caves') : t('收队后勾选已收回的坑位', 'After collection, check the bays you collected') }}</strong>
       <div class="ug-confirm">
         <label v-for="row in active" :key="row.slot">
           <input type="checkbox" :data-collected="row.slot" :checked="needsNew(row.slot)" @change="toggle(row.slot)">
