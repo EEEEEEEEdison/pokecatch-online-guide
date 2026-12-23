@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {groudon,regionsFor,groudonRequest} from '../docs/.vitepress/theme/utils/primalGroudon.mjs';
+import {groudon,regionsFor,groudonSquads} from '../docs/.vitepress/theme/utils/primalGroudon.mjs';
 import {teamSimulation,guideSettings} from '../docs/.vitepress/theme/utils/teamSimulation.mjs';
 import {challengeStage} from '../docs/.vitepress/theme/utils/winModes.mjs';
 import {simulate} from '../docs/.vitepress/theme/utils/winRate.mjs';
@@ -24,8 +24,15 @@ test('Primal Groudon has seven independent stages, with one continuous team unti
 
 test('Primal Groudon public builds reproduce every published score through the full editor',()=>{
   let count=0;
-  for(const [diff,plans] of Object.entries(groudon.plans))for(const plan of plans)for(const point of plan.points){
-    const request=groudonRequest(diff,plan,point);
+  for(const diff of Object.keys(groudon.plans))for(const plan of groudonSquads(diff,k=>k))for(const build of plan.variants){
+    const request=build.measured;
+    const point={dex:build.monBuilds[0].sd*10,wins:Math.round(build.winRate*10),turns:Math.round(build.avgTurns*1000)};
+    for (const [i,m] of request.team.entries()) {
+      const b=build.monBuilds[i];
+      assert.equal(b.r,m.rank);assert.equal(b.spct,m.shinyBonus);
+      assert.equal(b.t,m.taste?17:0);
+      assert.equal(b.lbl, ['闪+'+m.shinyBonus+'%',m.taste==='atk'?'辣+20%':m.taste?'涩+20%':'','R5'].filter(Boolean).join('·'));
+    }
     const value=teamSimulation(JSON.parse(JSON.stringify({version:1,request})));
     assert.equal(value.screen,'mega');assert.equal(request.target,73831);
     const stage=diff==='chroma'?6:diff==='capture'?0:Number(diff);
@@ -39,5 +46,5 @@ test('Primal Groudon public builds reproduce every published score through the f
     assert.equal(result.catchRate,stage===0||stage===6 ? .01 : 0);
     assert.ok(point.wins>=(result.catchRate?825:20));count++;
   }
-  assert.equal(count,61);
+  assert.equal(count,61+166);
 });
