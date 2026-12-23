@@ -23,6 +23,7 @@ function createModel(input,variant=0){
   // Keep the standalone simulator's existing partial-party diagnostics.
   // A real Underground dispatch from a Box must contain exactly three.
   if(typeof night!=='boolean'||!Array.isArray(team)||!team.length||!team.every(validMember))throw new RangeError('Invalid party');
+  if(input.mode!=='underground'&&team.some(m=>m.source==='loan'))throw new RangeError('Invalid party');
   if(!tower){
     const limit=modeLimit(input.mode);
     const incomplete=input.mode==='underground'&&team.length!==limit&&team.some(m=>m.source!==undefined||m.key!==undefined);
