@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import OfficialMegaRaidTips from './OfficialMegaRaidTips.vue';
 import EliteBoxResult from './EliteBoxResult.vue';
-import PrimalGroudonTeams from './PrimalGroudonTeams.vue';
+import { groudonSquads } from '../utils/primalGroudon.mjs';
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { readSetting, saveSetting } from '../utils/boxTeam/session';
 import { guideTarget } from '../utils/eliteBoxView.mjs';
@@ -25,7 +25,7 @@ import { challengeRegion, DEX_REGIONS, type ChallengeRegionKey, type TeamIconSiz
 import TeamAvatarStrip from './TeamAvatarStrip.vue';
 import { openQuickDex } from '../utils/quickDex';
 import { pokemonSpriteUrl } from '../utils/sprite';
-import { useLocale } from '../utils/i18n';
+import { useLocale, regionZh } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
 import { GEM_FUSE, GEM_FUSE_TOP, GEM_PRICES, NORMAL_ZONE_KNOBS, R5_MILESTONE_MEGA_IDS, RANK_GEM_TIERS } from '../utils/legendChallengeMeta';
 
@@ -114,6 +114,7 @@ interface ChallengeTeam extends QuotaBuild {
 }
 
 interface SquadVariant extends QuotaBuild {
+  measured?: object;
   dexCheck?: { wins: number; trials: number; need: number; saved: number; sourceIdx: number };
   orderIds?: number[];
   capture?: { expectedRuns: number; expectedSteps: number; expectedSeconds: number };
@@ -605,8 +606,6 @@ const BoxTeamPanel = defineAsyncComponent(() => import('./BoxTeamPanel.vue'));
 const EliteBoxSettings = defineAsyncComponent(() => import('./EliteBoxSettings.vue'));
 const EliteTeamSimulation = defineAsyncComponent(() => import('./EliteTeamSimulation.vue'));
 const hasGroudonTeams = computed(() => currentMegaRaid.value?.foeId === 73831);
-const showOriginal = ref(false);
-watch(hasGroudonTeams, () => { showOriginal.value = false; });
 const eliteTarget = computed(() => guideTarget(mode.value,
   currentLeague.value ?? heroBoss.value, selectedDiff.value));
 const entry = ref<{ ready: boolean; night: boolean; context: Record<string, unknown> }>();
@@ -679,7 +678,7 @@ const bucketTeams = computed(() => {
 });
 
 // 有多阵容数据时用阵容列表，否则回退到 top10 列表
-const bucketSquads = computed<ChallengeSquad[]>(() => {
+const archiveSquads = computed<ChallengeSquad[]>(() => {
   const native = currentBucket.value?.squads;
   if (native?.length) return native.map(squad => {
     const allowOrder = eliteFirstClear.value || isDualCapture.value || isNormalCapture.value ||
@@ -707,6 +706,12 @@ const bucketSquads = computed<ChallengeSquad[]>(() => {
   }
   return [...groups.values()];
 });
+
+// Keep archive qualification and per-roster deduplication independent of the new 1,000-trial runs.
+// Apply all roster, member and tier filters once to the combined list.
+const bucketSquads = computed<ChallengeSquad[]>(() => hasGroudonTeams.value
+  ? [...groudonSquads(megaRaidDiff.value, regionZh), ...archiveSquads.value]
+  : archiveSquads.value);
 
 function clearVariantSelection() {
   if (isNormalCapture.value) copiedKey.value = '';
@@ -888,7 +893,7 @@ function compareFirstClearBuilds(a: ChallengeTeam | SquadVariant, b: ChallengeTe
 function lowestFirstClear<T extends ChallengeTeam | SquadVariant>(builds: T[]): T | undefined {
   let lowest: T | undefined;
   for (const build of builds) {
-    if (build.winRate > 0 && (!lowest || compareFirstClearBuilds(build, lowest) < 0)) lowest = build;
+    if (!('measured' in build) && build.winRate > 0 && (!lowest || compareFirstClearBuilds(build, lowest) < 0)) lowest = build;
   }
   return lowest;
 }
@@ -901,7 +906,7 @@ const resolvedSquads = computed<ResolvedSquadRow[]>(() => {
     : compareFirstClearBuilds;
 
   for (const sq of recommendedSquads.value) {
-    const eligible = [...sq.variants].sort(compare)
+    const eligible = (sq.variants[0]?.measured ? sq.variants : [...sq.variants].sort(compare))
       .map(v => displayVariant(v.orderIds ?? sq.ids, v));
     if (!eligible.length) continue;
     const active = eligible.find(v => v.variantIdx === selectedVariantIdx[sq.compKey]) ?? eligible[0];
@@ -914,8 +919,12 @@ const resolvedSquads = computed<ResolvedSquadRow[]>(() => {
     });
   }
 
-  // 每队首档是筛选后的推荐配置。手动切档只改变展示，不改变排名。
-  return rows.sort((a, b) => compare(a.eligibleVariants[0], b.eligibleVariants[0]));
+  // 复用队按实测顺序展示，原榜维持原排序。切档不改变队伍排名。
+  return rows.sort((a, b) => {
+    const x = a.eligibleVariants[0], y = b.eligibleVariants[0];
+    if (x.measured || y.measured) return Number(!!y.measured) - Number(!!x.measured);
+    return compare(x, y);
+  });
 });
 
 // 切换展示档位不改变筛选结果中的最低成本。
@@ -995,7 +1004,9 @@ function turnsSuffix(avgTurns?: number): string {
   return turns ? ` · ${tf('平均 {n} 回合', 'Avg {n} turns', { n: turns })}` : '';
 }
 
-const lowestLabel = computed(() => isCaptureRanked.value || repeatRaid.value
+const lowestLabel = computed(() => hasGroudonTeams.value
+  ? t('原榜最低培养成本', 'Lowest archived training cost')
+  : isCaptureRanked.value || repeatRaid.value
   ? t('当前已验证最低稳刷成本', 'Lowest verified farming cost')
   : t('当前已验证最低首通成本', 'Lowest verified first-clear cost'));
 
@@ -1239,7 +1250,7 @@ const UNIVERSAL_GROUPS = computed(() => [
             >
               <img :src="spriteUrl(raid.foeId)" alt="" width="40" height="40" class="lc-boss-sprite" loading="lazy" />
               <span>{{ t(raid.nameZh, raid.nameEn) }}</span>
-                <span v-if="teamSource === 'public'" class="mega-raid-cost">{{ raid.foeId === 73831 && !showOriginal ? t('核心池配队', 'Core teams') : compactBucketCost(getMegaBucket(raid, megaRaidDiff) ?? undefined) }}</span>
+              <span v-if="teamSource === 'public'" class="mega-raid-cost">{{ compactBucketCost(getMegaBucket(raid, megaRaidDiff) ?? undefined) }}</span>
             </button>
           </div>
         </div>
@@ -1412,7 +1423,7 @@ const UNIVERSAL_GROUPS = computed(() => [
               @click="selectDifficulty(d.key)"
             >
               <span>{{ isEn ? d.en : d.zh }}</span>
-              <span v-if="teamSource === 'public' && !isBoss && d.key !== '0' && (!hasGroudonTeams || showOriginal)" class="tab-detail">
+              <span v-if="teamSource === 'public' && !isBoss && d.key !== '0'" class="tab-detail">
                 {{ compactBucketCost(d.bucket) }}
               </span>
             </button>
@@ -1445,10 +1456,6 @@ const UNIVERSAL_GROUPS = computed(() => [
           </BoxTeamPanel>
 
           <div v-show="teamSource === 'public'" class="lc-public-recommendations">
-          <div v-if="hasGroudonTeams" class="pc-seg primal-switch" role="group" :aria-label="t('大众推荐方案','Public team list')">
-            <button type="button" class="pc-seg-btn" :class="{active:!showOriginal}" :aria-pressed="!showOriginal" @click="showOriginal=false">{{ t('核心池配队','Core teams') }}</button>
-            <button type="button" class="pc-seg-btn" :class="{active:showOriginal}" :aria-pressed="showOriginal" @click="showOriginal=true">{{ t('原榜配队','Original teams') }}</button>
-          </div>
           <section v-if="currentMegaRaid && selectedDiff === '1'" class="lc-repeat">
             <strong v-if="currentMegaRaid.eliteReward">{{ tf('精英 I 首通奖励：{reward}', 'Elite I first-clear reward: {reward}', {
               reward: t(currentMegaRaid.eliteReward.zh, currentMegaRaid.eliteReward.en)
@@ -1456,10 +1463,6 @@ const UNIVERSAL_GROUPS = computed(() => [
             <p>{{ t('普通捕获成功后才能挑战精英 I。精英 I 只需通关一次，不进行捕获。',
               'Catch the normal form to unlock Elite I. Clear it once for the reward. There is no catch attempt in Elite I.') }}</p>
           </section>
-          <template v-if="hasGroudonTeams && !showOriginal">
-            <PrimalGroudonTeams v-if="teamSource === 'public'" :diff="megaRaidDiff" />
-          </template>
-          <template v-else>
           <!-- 无独立精英的特殊形态提示 -->
           <div v-if="isBoss && currentBoss && !currentBoss.hasElite && currentBoss.noEliteReason" class="no-elite-note">
             <span>{{ trNoEliteReason(currentBoss.noEliteReason) }}</span>
@@ -1471,10 +1474,10 @@ const UNIVERSAL_GROUPS = computed(() => [
           <p v-if="isBoss && currentBoss && isDeoxys(currentBoss.foeId) && selectedDiff !== '0'" class="normal-rules elite-note">
             {{ t('四种形态共用代欧奇希斯（#386）的精英入口和通关进度。对手每周自动轮换，不能手动选择。请按游戏中本周的形态查看配队。', 'All four formes share the Deoxys (#386) Elite entry and progress. The opponent rotates weekly and cannot be selected manually. Use the teams for this week’s in-game forme.') }}
           </p>
-          <p v-if="isDualCapture" class="normal-rules elite-note">
+          <p v-if="isDualCapture && !hasGroudonTeams" class="normal-rules elite-note">
             {{ tf('游戏 v{version} · 每队 100 场，胜率表示击败首领的概率。捕获另算。', 'Game v{version} · 100 battles per team. Win rate measures defeating the boss. Catch chance is separate.', { version: currentBucket?.gameVersion }) }}
           </p>
-          <p v-if="isDualCapture && currentBucket?.dexRelease" class="normal-rules elite-note">
+          <p v-if="isDualCapture && !hasGroudonTeams && currentBucket?.dexRelease" class="normal-rules elite-note">
             {{ tf('精英挑战 v{version} · 同一队只列实测达标的最低异色图鉴加成。各地区要求须同时满足。', 'Elite Challenges v{version} · Each team shows only its lowest verified shiny dex bonus. Meet all regional requirements together.', { version: currentBucket.dexRelease }) }}
           </p>
           <p v-if="isDualCapture && currentBucket?.combatOnly === 'roam'" class="normal-rules elite-note">
@@ -1490,7 +1493,7 @@ const UNIVERSAL_GROUPS = computed(() => [
             <summary>{{ tf('异色捕获循环：击败率 ≥80%，每胜捕获率 {p}%', 'Shiny loop: ≥80% win rate, {p}% catch chance per win', { p: shinyCatchRate * 100 }) }}</summary>
             <p class="normal-rules">
               {{ tf('通过精英 V 后即可离线挑战异色首领。从第一次胜利起，每胜投 1 球，捕获率 {p}%。', 'After Elite V, you can challenge the Shiny boss offline. Every win, including the first, gives one throw at a {p}% catch chance.', { p: shinyCatchRate * 100 }) }}
-              {{ tf('配队终验 {n} 局，只列单场击败率 ≥80% 的配置。', 'Only builds with at least an 80% win rate over {n} trials are listed.', { n: currentBucket?.trials ?? 100 }) }}
+              <template v-if="!hasGroudonTeams">{{ tf('配队终验 {n} 局，只列单场击败率 ≥80% 的配置。', 'Only builds with at least an 80% win rate over {n} trials are listed.', { n: currentBucket?.trials ?? 100 }) }}</template>
             </p>
           </details>
           <details v-else-if="isNormalCapture" class="lc-rules">
@@ -1520,7 +1523,7 @@ const UNIVERSAL_GROUPS = computed(() => [
           </p>
           <section v-if="repeatRaid" class="lc-repeat">
             <strong>{{ tf('重复挑战：通关率 ≥{r}%', 'Repeat battles: ≥{r}% clear rate', { r: repeatRaid.minRate }) }}</strong>
-            <p>{{ t('按培养成本排序。平均捕获次数仅供估算。', 'Sorted by training cost. Attempts per catch are estimates.') }}</p>
+            <p v-if="!hasGroudonTeams">{{ t('按培养成本排序。平均捕获次数仅供估算。', 'Sorted by training cost. Attempts per catch are estimates.') }}</p>
           </section>
           <div v-if="isMegaCapture && !bucketSquads.length" class="pc-empty lc-main-empty">
             {{ repeatRaid && (currentBucket?.testedBuilds || repeatRaid.misses.length)
@@ -1531,7 +1534,7 @@ const UNIVERSAL_GROUPS = computed(() => [
             {{ t('本阶暂无配队数据。', 'Team builds are not available for this tier yet.') }}
           </div>
           <template v-else-if="currentBucket">
-            <div v-if="!isBoss && matchedSquads.length" class="league-kpis">
+            <div v-if="!isBoss && lowestVerified" class="league-kpis">
               <span>{{ lowestLabel }} · <strong>{{ minCostSummary }}</strong></span>
             </div>
             <!-- 更多筛选 -->
@@ -1746,6 +1749,7 @@ const UNIVERSAL_GROUPS = computed(() => [
                         :target="eliteTarget"
                         :ids="row.squad.ids"
                         :builds="row.activeVariant.monBuilds"
+                        :measured="row.activeVariant.measured"
                       />
                       <button
                         type="button"
@@ -1827,7 +1831,6 @@ const UNIVERSAL_GROUPS = computed(() => [
                 <button type="button" class="pc-btn pc-btn-sm" @click="clearAllFilters">{{ t('重置筛选', 'Reset Filters') }}</button>
               </div>
 
-          </template>
           </template>
           </div>
         </div>
@@ -1954,7 +1957,6 @@ const UNIVERSAL_GROUPS = computed(() => [
 .lc-wrap .lc-freeze-alert p { margin: 0 0 6px; line-height: 1.55; }
 .lc-sheet { container-type: inline-size; }
 .lc-public-recommendations { display: contents; }
-.primal-switch { margin-top: 6px; flex-wrap: wrap; }
 .lc-sheet > .lc-rules { margin-bottom: 8px; }
 .lc-sheet > .lc-rules[open] { padding-bottom: 8px; border-bottom: 1px dashed var(--keyline); }
 

@@ -163,6 +163,7 @@ export const releases={
     entry('1.0.0','2026-12-14','提供 R0 和 R5 两档核心队伍。','Added core teams for R0 and R5.')
   ],
   'guide/legendary-challenges':[
+    entry('1.7.1','2026-12-23','原始固拉多七个阶段的大众推荐合并为同一份可筛选列表，每个阶段有 39 至 53 队。队员下方恢复进阶、异色加成和口味，同队不同练度在养成档位里切换。','Primal Groudon now has 39–53 teams per stage in a single filterable list. Each member shows rank, Shiny bonus and taste. Switch builds on the same team card.'),
     entry('1.7.0','2026-12-23','原始固拉多的普通捕获、精英 I 至 V 和异色捕获新增核心池配队，可切换图鉴档位、复制或带队去模拟。原榜仍可查看。我的 Box 同步更新借用成员和图鉴加成判定。','Core teams now cover Normal Capture, Elite I–V and Shiny capture for Primal Groudon. Pick a tested Dex level, copy a team or simulate it. Original teams remain available. My Box also uses the new loan and Dex rules.'),
     entry('1.6.0','2026-12-22','四个栏目的「我的 Box」都可查看平均阵亡数、伤害范围和队员表现。捕捉战新增基础捕捉率、4× 单次用时、期望次数和总用时。深度计算更新更及时，旧队伍可重新计算补齐成员统计。','All four My Box categories now show average faints, damage range and individual performance. Capture reports show the base catch rate, time per attempt at 4×, expected attempts and total battle time. Deep searches update more often. Recalculate older teams to see individual stats.'),
     entry('1.5.2','2026-12-22','从「带队去模拟」进入后，可直接调整口味加成百分比，查看胜率变化。','Choose Simulate this team to adjust taste bonuses as percentages and see how the win rate changes.'),
