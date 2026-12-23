@@ -6,6 +6,7 @@ const baseline=(zh,en)=>[{
 }];
 export const releases={
   'sim/tower':[
+    entry('1.1.3','2026-12-23','整盒爬塔按寄养成员已取回计算，仍按地区、等级和同组规则筛选出战与后备。','Full Box climbs include Pokémon after Day Care pickup. Region, level and family rules still apply to the team and reserves.'),
     entry('1.1.2','2026-12-23','按楼层和存活情况重新选出战者，修正超等级后备的补位顺序、开局名单和僵局判断。','Rebuild the lineup as floors change and members faint. Corrected overlevelled reserves, the opening roster and stalemates.'),
     entry('1.1.1','2026-12-22','手动试队时可按百分比调整带入的口味加成。整盒爬塔继续使用导入数据。','Edit imported taste bonuses as percentages in manual teams. Full Box climbs still use the imported values.'),
     entry('1.1.0','2026-12-22','手动试队可对每名队员禁用或恢复已学招式。使用我的 Box 时仍沿用导入配置。','Manual teams can disable or restore learned moves for each member. My Box continues to use its imported settings.'),
@@ -104,6 +105,7 @@ export const releases={
     ...baseline('查看连续挑战的通过层数及糖果奖励。','See floors cleared and candy rewards in a continuous run.')
   ],
   'sim/underground':[
+    entry('1.3.0','2026-12-23','从地下配队带队来模拟时可带入建议借用的宝可梦和假设练度，复算这趟的通过层数。亲密度只影响排程里的奖励。','Replay an Underground trip with the suggested guest and its assumed training level to estimate floors cleared. Friendship affects rewards in the daily plan only.'),
     entry('1.2.3','2026-12-23','修正烧伤和中毒时的招式选择，保留伤害公式中的固定值。','Corrected move choices under burn and poison by keeping the flat part of the damage formula.'),
     entry('1.2.2','2026-12-23','按游戏 0.6.31 更新战斗判定，电属性宝可梦免疫麻痹。','Updated battle rules for game 0.6.31. Electric types are now immune to paralysis.'),
     entry('1.2.1','2026-12-22','单趟模拟可按百分比调整队员的口味加成，双项加成可分别修改。','Edit taste bonuses as percentages for a single dispatch. If a member has two bonuses, adjust them independently.'),
@@ -125,6 +127,7 @@ export const releases={
   ],
 
   'tools/box':[
+    entry('1.3.3','2026-12-23','正在地下通道、培育屋或糖果工厂的自有成员也能参与配队模拟。原有 Box 可以继续使用，重算时会采用新规则。','Team simulations include your own Pokémon after an expedition, Day Care pickup or a Factory run. Keep your current Box and generate a new result.'),
     entry('1.3.2','2026-12-23','新版书签可为地下配队标出出战、团战和其他坑位待命的自有成员。旧 Box 仍可导入。','The updated bookmark flags owned members in battle, raid lineups or other Underground bays. Older Box files still work.'),
     entry('1.3.1','2026-12-23','新版导出书签排除借来的宝可梦，保留寄养及地下派遣成员。导出时队伍有借用成员的旧文件需重新导出。未知图腾任一异色字母均可计入城都图鉴。','The new bookmark excludes loans and keeps your Pokémon in Day Care or on trips. Export again if an older file included borrowed teammates. Any Shiny Unown letter now counts toward Johto.'),
     entry('1.3.0','2026-12-22','手机上可复制完整的导出书签地址。若浏览器拒绝复制，可手动选取，并按安卓步骤在游戏页调用书签。','Copy the full export bookmark address on mobile or select it manually if clipboard access is blocked. Follow the Android steps to run the bookmark on the game page.'),
@@ -135,6 +138,7 @@ export const releases={
     ...baseline('在本机导入和管理 Box，保留个体练度和禁用招式。','Import a Box locally with individual training levels and disabled moves.')
   ],
   'tools/win-rate':[
+    entry('1.5.0','2026-12-23','支持从地下通道带入含建议借员的队伍复算层数。对战塔整盒模拟纳入可从培育屋取回的成员。','Replay Underground teams with a suggested guest. Full Box Tower simulations now include Pokémon you can pick up from Day Care.'),
     entry('1.4.2','2026-12-23','适配 0.6.311 的首领怒气和异常状态选招。带队后增减队员会重新计算胜率和捕获耗时。','Updated boss rage and move selection for 0.6.311. Editing the party size now affects win rates and capture time estimates.'),
     entry('1.4.1','2026-12-23','适配游戏 0.6.31，更新麻痹免疫、对战塔补位、爬层僵局及捕获计时。','Updated paralysis immunity, Tower substitutions, climb stalemates and capture timing for game 0.6.31.'),
     entry('1.4.0','2026-12-22','精英战报与攻略中的「我的 Box」统一统计，新增平均阵亡数。捕捉战将基础捕捉率、4× 单次用时、期望次数和总用时集中展示，模拟器保留「设为对照」。','Elite reports now match My Box in the guide and include average faints. Capture metrics group the base catch rate, time per attempt at 4×, expected attempts and total battle time. You can still set a baseline in the simulator.'),
@@ -146,6 +150,7 @@ export const releases={
     ...baseline('配置队伍与对战条件，比较多次模拟的结果。各玩法的更新记录在对战场景标题旁。','Configure teams and conditions and compare simulation results. Each mode has its own history beside the arena title.')
   ],
   'guide/underground':[
+    entry('1.7.0','2026-12-23','「我的 Box」可开启「推荐好友借位」，选择亲密度后比较借一只和不借的全天收益与回访次数。请在游戏里确认好友能否借出。自有成员按已归队计算，续排保留已派队伍。','In My Box, turn on Suggest a guest and choose a friendship tier to compare daily yield and visits with and without one guest. Check availability in game. Plans assume your own Pokémon have returned and keep trips you already sent.'),
     entry('1.6.3','2026-12-23','我的 Box 续排按实际洞窟匹配坑位，保留已派成员。新版书签会提示出战和编队冲突。','Resumed My Box plans match visible caves to their bays and reserve dispatched members. The updated bookmark flags lineup conflicts.'),
     entry('1.6.2','2026-12-23','恢复 0.6.31 的我的 Box 排程，排除借用成员，保留在途占用。自有队收益和耗时按估算展示。','Restored My Box planning for 0.6.31. Borrowed Pokémon are excluded and active assignments are preserved. Rewards and durations are estimates.'),
     entry('1.6.1','2026-12-22','我的 Box 深度计算在较慢的批次内也会更新已完成场次。排程算好后立即显示，同时在本机保存。','My Box now shows completed trials during slower batches. The daily plan appears as soon as it is ready while it saves locally.'),
@@ -162,6 +167,7 @@ export const releases={
     entry('1.0.0','2026-12-13','按波次查看全天派遣队伍。','View daily expeditions by wave.')
   ],
   'guide/candy-factory':[
+    entry('1.4.6','2026-12-23','「我的 Box」按工厂本趟结束、地下队员已归队计算，新一轮配队不再漏掉临时占用的成员。','My Box builds the next team assuming the current Factory run has ended and Underground members have returned.'),
     entry('1.4.5','2026-12-23','修正我的 Box 队员烧伤或中毒时的选招，重新估算通过层数和收益。','My Box now accounts for corrected move choices under burn and poison when estimating floors and rewards.'),
     entry('1.4.4','2026-12-23','修正我的 Box 在僵局时的停层与领奖估算。说明模拟使用通关卡洛斯联盟后的对手池。','Corrected My Box floors and rewards after stalemates. Teams are tested against the post-Kalos League opponent pool.'),
     entry('1.4.3','2026-12-22','我的 Box 在较慢的批次内也会更新场次，额外的多人同速复核单独显示进度。结果生成后立即显示。','My Box updates trial counts within slower batches and shows separate progress for multi-way speed tie checks. Results appear as soon as they are ready.'),
@@ -177,6 +183,7 @@ export const releases={
     entry('1.0.0','2026-12-14','提供 R0 和 R5 两档核心队伍。','Added core teams for R0 and R5.')
   ],
   'guide/legendary-challenges':[
+    entry('1.7.3','2026-12-23','所有挑战的「我的 Box」配队都纳入导出时在地下通道的自有成员。旧方案需重新生成，选中仍在派遣的成员时请先收队。','My Box now considers your own Pokémon on Underground trips for every challenge. Generate a new team and recall any selected members still away before battling.'),
     entry('1.7.2','2026-12-23','我的 Box 按开战人数计算首领怒气。补充传说超级团体战的持有条件、巴黎周二结束时间和离线补战规则。','My Box now uses starting party size for boss rage. Clarified ownership, the Tuesday cutoff in Paris and offline progress for Legendary Mega Raids.'),
     entry('1.7.1','2026-12-23','原始固拉多七个阶段的大众推荐合并为同一份可筛选列表，每个阶段有 39 至 53 队。队员下方恢复进阶、异色加成和口味，同队不同练度在养成档位里切换。','Primal Groudon now has 39–53 teams per stage in a single filterable list. Each member shows rank, Shiny bonus and taste. Switch builds on the same team card.'),
     entry('1.7.0','2026-12-23','原始固拉多的普通捕获、精英 I 至 V 和异色捕获新增核心池配队，可切换图鉴档位、复制或带队去模拟。原榜仍可查看。我的 Box 同步更新借用成员和图鉴加成判定。','Core teams now cover Normal Capture, Elite I–V and Shiny capture for Primal Groudon. Pick a tested Dex level, copy a team or simulate it. Original teams remain available. My Box also uses the new loan and Dex rules.'),
@@ -192,6 +199,7 @@ export const releases={
     entry('1.0.1','2026-12-18','按捕捉队伍展示已实测的最低异色图鉴要求。','Show the lowest tested shiny Pokédex requirement for each capture team.')
   ],
   'guide/bloc-boss':[
+    entry('1.4.6','2026-12-23','「我的 Box」按地下队员已归队配队。导出时正在派遣的自有成员也能参与首领和口味对应的推荐。','My Box includes returning Underground members when building a team for the selected boss and flavor, even if they were on a trip at export.'),
     entry('1.4.5','2026-12-23','我的 Box 修正攻击全被免疫或缺少伤害招式时的首领伤害估算。','Corrected My Box damage estimates when the boss is immune to all available attacks or a member has no damaging move.'),
     entry('1.4.4','2026-12-23','我的 Box 配队使用新版自有成员和图鉴加成，旧规则下的成绩不会误用。','My Box uses updated ownership and Dex bonuses. Results saved under earlier rules are excluded.'),
     entry('1.4.3','2026-12-22','我的 Box 在较慢的复测批次内也会更新已完成场次。推荐队伍算好后立即显示，同时在本机保存。','My Box now updates the trial count during slower verification batches. Recommended teams appear immediately while results save locally.'),

@@ -1,4 +1,4 @@
-// Own expeditions only. The optional friendship bonus is applied at collection
+// The optional friendship bonus is applied at collection
 // to money, shards and each ordinary item, never to the full geode value.
 // Weights stay in draw order for the offline event parity harness.
 import targets from '../../data/win-targets.json' with {type:'json'};
@@ -49,6 +49,24 @@ const weights={
 export const band=f=>bands.findLastIndex(start=>start<=f);
 export const multiplier=start=>1.2*bonus[start];
 export const geodeValue=geodes=>geodes.reduce((v,n,i)=>v+n*prices[i],0);
+export const friendBonus=points=>points>=80 ? .15 : points>=40 ? .10 : points>=15 ? .06 : points>=1 ? .03 : 0;
+
+// Match collection order, including a draw for every integral quantity. The
+// caller supplies the pre-bonus validated drops and the settlement RNG.
+export function settleFriendLoot(raw,fb,draw){
+  if(!(fb>0&&fb<=.5))return {...raw};
+  const round=n=>{
+    const x=n*(1+fb);
+    return Math.floor(x)+Number(draw()<x%1);
+  };
+  return {...raw,money:round(raw.money),shards:round(raw.shards),
+    items:Object.fromEntries(Object.entries(raw.items).map(([k,n])=>[k,round(n)]))};
+}
+export function withFriendBonus(value,fb){
+  if(!fb)return value;
+  const shards=value.shards*(1+fb);
+  return {...value,shards,eq:shards+value.geodeEq};
+}
 export function poolFor(i,guard,profile){
   const pool=[];
   for(const [key,row] of Object.entries(weights)){
