@@ -128,6 +128,8 @@ function view(ctx, normal = sample(), elite = sample(), chroma = sample(), megaR
     '../utils/domainI18n': { useDomainI18n: () => ({ trCostText: identity, trMove: identity, trTerm: identity }) },
     '../utils/legendChallengeMeta': { R5_MILESTONE_MEGA_IDS: new Set(), GEM_PRICES: [100, 170, 340, 1000, 5000], GEM_FUSE: 3, GEM_FUSE_TOP: 2 },
     '../utils/quickDex': {}, '../utils/sprite': { pokemonSpriteUrl: String },
+    // This harness renders the public archive. The Box panel has its own tests.
+    './EliteBoxResult.vue': {render:()=>null},
     './TeamAvatarStrip.vue': {
       props: ['ids', 'captions'],
       render() { return vue.h('span', { 'data-order': this.ids.join(',') }, this.captions?.join('/')); }
