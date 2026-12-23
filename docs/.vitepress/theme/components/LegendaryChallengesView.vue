@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import OfficialMegaRaidTips from './OfficialMegaRaidTips.vue';
 import EliteBoxResult from './EliteBoxResult.vue';
+import PrimalGroudonTeams from './PrimalGroudonTeams.vue';
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { readSetting, saveSetting } from '../utils/boxTeam/session';
 import { guideTarget } from '../utils/eliteBoxView.mjs';
@@ -603,6 +604,9 @@ const heroBoss = computed(() => currentChapterMegaRaid.value ?? currentMegaRaid.
 const BoxTeamPanel = defineAsyncComponent(() => import('./BoxTeamPanel.vue'));
 const EliteBoxSettings = defineAsyncComponent(() => import('./EliteBoxSettings.vue'));
 const EliteTeamSimulation = defineAsyncComponent(() => import('./EliteTeamSimulation.vue'));
+const hasGroudonTeams = computed(() => currentMegaRaid.value?.foeId === 73831);
+const showOriginal = ref(false);
+watch(hasGroudonTeams, () => { showOriginal.value = false; });
 const eliteTarget = computed(() => guideTarget(mode.value,
   currentLeague.value ?? heroBoss.value, selectedDiff.value));
 const entry = ref<{ ready: boolean; night: boolean; context: Record<string, unknown> }>();
@@ -1235,7 +1239,7 @@ const UNIVERSAL_GROUPS = computed(() => [
             >
               <img :src="spriteUrl(raid.foeId)" alt="" width="40" height="40" class="lc-boss-sprite" loading="lazy" />
               <span>{{ t(raid.nameZh, raid.nameEn) }}</span>
-              <span v-if="teamSource === 'public'" class="mega-raid-cost">{{ compactBucketCost(getMegaBucket(raid, megaRaidDiff) ?? undefined) }}</span>
+                <span v-if="teamSource === 'public'" class="mega-raid-cost">{{ raid.foeId === 73831 && !showOriginal ? t('核心池配队', 'Core teams') : compactBucketCost(getMegaBucket(raid, megaRaidDiff) ?? undefined) }}</span>
             </button>
           </div>
         </div>
@@ -1366,8 +1370,8 @@ const UNIVERSAL_GROUPS = computed(() => [
           <details v-if="isMegaRaid" class="lc-rules mega-raid-rules">
             <summary>{{ t('周二开放条件、配队限制与奖励', 'Tuesday raid requirements, team limits and rewards') }}</summary>
             <p>{{ t(
-              '卡洛斯联盟通关后，每周二（巴黎时间）开放 · 每队限 1 只传说或幻兽、最多 1 只 Mega · 推荐配队的传说与幻兽仅用非闪形态 · 跨区通池 #1–#721（含 Mega）',
-              'Opens on Tuesdays (Paris time) after clearing the Kalos League · Up to 1 Legendary or Mythical Pokémon and 1 Mega per team · Recommended teams use non-Shiny Legendary and Mythical Pokémon · Cross-region pool #1–#721 (including Mega forms)'
+              '卡洛斯联盟通关后，每周二（巴黎时间）开放 · 每队限 1 只传说或幻兽、最多 1 只 Mega · 跨区通池 #1–#721（含 Mega）',
+              'Opens on Tuesdays (Paris time) after clearing the Kalos League · Up to 1 Legendary or Mythical Pokémon and 1 Mega per team · Cross-region pool #1–#721 (including Mega forms)'
             ) }}</p>
             <p>{{ t(
               '普通捕获成功后解锁精英 I。精英 I、II、IV、V 首通可获得对应属性的至尊宝石，精英 III 首通解锁边框。通关精英 V 后解锁异色捕获。超过当前精英阶的星级加成只计 10%。',
@@ -1408,7 +1412,7 @@ const UNIVERSAL_GROUPS = computed(() => [
               @click="selectDifficulty(d.key)"
             >
               <span>{{ isEn ? d.en : d.zh }}</span>
-              <span v-if="teamSource === 'public' && !isBoss && d.key !== '0'" class="tab-detail">
+              <span v-if="teamSource === 'public' && !isBoss && d.key !== '0' && (!hasGroudonTeams || showOriginal)" class="tab-detail">
                 {{ compactBucketCost(d.bucket) }}
               </span>
             </button>
@@ -1441,6 +1445,21 @@ const UNIVERSAL_GROUPS = computed(() => [
           </BoxTeamPanel>
 
           <div v-show="teamSource === 'public'" class="lc-public-recommendations">
+          <div v-if="hasGroudonTeams" class="pc-seg primal-switch" role="group" :aria-label="t('大众推荐方案','Public team list')">
+            <button type="button" class="pc-seg-btn" :class="{active:!showOriginal}" :aria-pressed="!showOriginal" @click="showOriginal=false">{{ t('核心池配队','Core teams') }}</button>
+            <button type="button" class="pc-seg-btn" :class="{active:showOriginal}" :aria-pressed="showOriginal" @click="showOriginal=true">{{ t('原榜配队','Original teams') }}</button>
+          </div>
+          <section v-if="currentMegaRaid && selectedDiff === '1'" class="lc-repeat">
+            <strong v-if="currentMegaRaid.eliteReward">{{ tf('精英 I 首通奖励：{reward}', 'Elite I first-clear reward: {reward}', {
+              reward: t(currentMegaRaid.eliteReward.zh, currentMegaRaid.eliteReward.en)
+            }) }}</strong>
+            <p>{{ t('普通捕获成功后才能挑战精英 I。精英 I 只需通关一次，不进行捕获。',
+              'Catch the normal form to unlock Elite I. Clear it once for the reward. There is no catch attempt in Elite I.') }}</p>
+          </section>
+          <template v-if="hasGroudonTeams && !showOriginal">
+            <PrimalGroudonTeams v-if="teamSource === 'public'" :diff="megaRaidDiff" />
+          </template>
+          <template v-else>
           <!-- 无独立精英的特殊形态提示 -->
           <div v-if="isBoss && currentBoss && !currentBoss.hasElite && currentBoss.noEliteReason" class="no-elite-note">
             <span>{{ trNoEliteReason(currentBoss.noEliteReason) }}</span>
@@ -1495,13 +1514,6 @@ const UNIVERSAL_GROUPS = computed(() => [
             <strong>{{ tf('普通捕获：每胜投 1 球，捕获率为 {p}%。', 'Normal Capture: one throw per win, with a {p}% catch chance.', { p: (repeatRaid?.catchRate ?? 0.01) * 100 }) }}</strong>
             <p>{{ t('捕获失败需重打普通捕获，成功后解锁精英 I。普通捕获使用精英 I 的战斗参数，不计入首通。',
               'Retry Normal Capture after a failed throw. A catch unlocks Elite I. The battle uses Elite I stats but does not count as a first clear.') }}</p>
-          </section>
-          <section v-else-if="currentMegaRaid && selectedDiff === '1'" class="lc-repeat">
-            <strong v-if="currentMegaRaid.eliteReward">{{ tf('精英 I 首通奖励：{reward}', 'Elite I first-clear reward: {reward}', {
-              reward: t(currentMegaRaid.eliteReward.zh, currentMegaRaid.eliteReward.en)
-            }) }}</strong>
-            <p>{{ t('普通捕获成功后才能挑战精英 I。精英 I 只需通关一次，不进行捕获。',
-              'Catch the normal form to unlock Elite I. Clear it once for the reward. There is no catch attempt in Elite I.') }}</p>
           </section>
           <p v-if="isMegaCapture || (isMegaRaid && selectedDiff === '1')" class="normal-rules elite-note">
             {{ t('超过 R1 的星级加成只计 10%，没有阶级光环。', 'Rank bonuses above R1 count at 10%. There is no rank aura.') }}
@@ -1816,6 +1828,7 @@ const UNIVERSAL_GROUPS = computed(() => [
               </div>
 
           </template>
+          </template>
           </div>
         </div>
 
@@ -1941,6 +1954,7 @@ const UNIVERSAL_GROUPS = computed(() => [
 .lc-wrap .lc-freeze-alert p { margin: 0 0 6px; line-height: 1.55; }
 .lc-sheet { container-type: inline-size; }
 .lc-public-recommendations { display: contents; }
+.primal-switch { margin-top: 6px; flex-wrap: wrap; }
 .lc-sheet > .lc-rules { margin-bottom: 8px; }
 .lc-sheet > .lc-rules[open] { padding-bottom: 8px; border-bottom: 1px dashed var(--keyline); }
 
