@@ -45,7 +45,7 @@ test('daily maxima, same-day reservations, refresh strategy and report identity'
   for(const [i,n] of [8,9,10,10].entries()){
     const slots=i+1,q=opening(slots),result=await solver.start(q).result;
     assert.equal(result.status,'complete');
-    assert.equal(result.rules,version+'/under-4/'+rules.build);
+    assert.equal(result.rules,version+'/under-5/'+rules.build);
     assert.equal(result.lootVerified,false);
     assert.equal(result.forecast,slots>=3?'fixed-waves':'conditional-template');
     assert.equal(result.conditional,slots<3);

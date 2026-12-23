@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { useLocale } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
-import { sections, commitWave, tripMembers, waveGroups } from '../utils/undergroundBoxPage.mjs';
+import { sections, commitWave, tripMembers, waveGroups, dispatchNotes } from '../utils/undergroundBoxPage.mjs';
 import { boxMembers } from '../utils/box.mjs';
 import { boxTripRequest } from '../utils/undergroundSimulation.mjs';
 import TeamSimulationLink from './TeamSimulationLink.vue';
@@ -19,6 +19,9 @@ const plan = computed(() => props.report[selected.value]);
 const stock = computed(() => ({ mons: boxMembers(props.box) }));
 const replay = computed(() => ({ night: props.night, seed: props.report.seeds.verify }));
 const now = computed(() => props.resume?.now ?? 0);
+function lineup(trip){
+  return tripMembers(stock.value,trip).map(m=>({...m,notes:dispatchNotes(props.box,trip,m.index,now.value)}));
+}
 const rows = computed(() => sections(plan.value,props.target.themes,now.value));
 const fixed = computed(() => props.report.forecast==='fixed-waves');
 const waves = computed(() => fixed.value ? waveGroups(plan.value) : []);
@@ -112,7 +115,7 @@ function record() {
         <p v-if="type==='current' && !trips.length">{{ t('先收队，再按实际主题续排。','Collect first, then replan with the revealed caves.') }}</p>
         <article v-for="trip in trips" :key="trip.order.join()" :data-trip="trip.slot">
           <header>
-            <b><template v-if="type!=='wave' || wave===0">{{ tf('坑 {n}', 'Bay {n}', {n:trip.slot+1}) }} · </template>{{ label(trip.theme) }} · {{ tf('F{n} 起','From F{n}',{n:trip.fromFloor}) }}</b>
+            <b><template v-if="type!=='wave' || rows.current.includes(trip)">{{ tf('坑 {n}', 'Bay {n}', {n:trip.slot+1}) }} · </template>{{ label(trip.theme) }} · {{ tf('F{n} 起','From F{n}',{n:trip.fromFloor}) }}</b>
             <span v-if="type==='wave'">{{ t('预计结束','Est. finish') }} {{ time(trip.end) }}</span>
             <span v-else class="ug-timing">
               <span>{{ t('派出','Send') }} {{ time(trip.start) }}</span>
@@ -127,13 +130,16 @@ function record() {
             <small>{{ tf('模拟 {n} 场','{n} simulations',{n:trip.trials}) }}</small>
           </div>
           <ol :aria-label="t('编队顺序','Team slots')">
-            <li v-for="(m,i) in tripMembers(stock,trip)" :key="m.index" :data-member="m.index">
+            <li v-for="(m,i) in lineup(trip)" :key="m.index" :data-member="m.index">
               <span class="ug-position">{{ i+1 }}</span>
               <PokemonSlot variant="avatar" size="sm" :id="m.id" :shiny="m.shiny" />
               <div>
                 <b>{{ pokeName(m.id) }}{{ m.shiny?' ★':'' }}</b>
                 <small>Lv.{{ m.level }} · R{{ m.rank }}</small>
                 <strong v-if="m.source==='daycare' && type!=='protected'" class="daycare-pickup">{{ t('组队前从培育屋取回','Collect from Day Care before dispatch') }}</strong>
+                <strong v-for="bay in m.notes.drafts" :key="bay" class="daycare-pickup">{{ tf('若仍在坑 {n} 待命，先移出','If still assigned to bay {n}, remove it first',{n:bay}) }}</strong>
+                <strong v-if="m.notes.road" class="daycare-pickup">{{ t('若仍在出战，派出时需确认离队','Confirm removal if still battling') }}</strong>
+                <strong v-if="m.notes.raid" class="daycare-pickup">{{ t('派出前核对团战队伍','Check the raid lineup before dispatch') }}</strong>
                 <BoxMoveSettings :ban="m.ban" :restore="m.restore" />
               </div>
             </li>
