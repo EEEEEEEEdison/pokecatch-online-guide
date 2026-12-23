@@ -128,6 +128,9 @@ function view(ctx, normal = sample(), elite = sample(), chroma = sample(), megaR
     '../utils/domainI18n': { useDomainI18n: () => ({ trCostText: identity, trMove: identity, trTerm: identity }) },
     '../utils/legendChallengeMeta': { R5_MILESTONE_MEGA_IDS: new Set(), GEM_PRICES: [100, 170, 340, 1000, 5000], GEM_FUSE: 3, GEM_FUSE_TOP: 2 },
     '../utils/quickDex': {}, '../utils/sprite': { pokemonSpriteUrl: String },
+    // This harness renders the public archive. The Box panel has its own tests.
+    './EliteBoxResult.vue': {render:()=>null},
+    './PrimalGroudonTeams.vue': {props:['diff'],render(){return vue.h('span',{'data-groudon':this.diff});}},
     './TeamAvatarStrip.vue': {
       props: ['ids', 'captions'],
       render() { return vue.h('span', { 'data-order': this.ids.join(',') }, this.captions?.join('/')); }
@@ -887,6 +890,9 @@ test('Groudon v1.0.1 exposes only the minimum measured bonus across orders, rank
   const {vm,location,html}=view(ctx,sample(),sample(),sample(),raids,{captureUnion,dexRelease,bosses:read('legend-challenges').bosses});
   location.search='?mode=mega-raid&boss=73831&diff=chroma';
   vm.selectChallengeFromUrl();await vue.nextTick();
+  assert.match(await html(),/data-groudon="chroma"/);
+  vm.showOriginal=true;await vue.nextTick();
+  assert.doesNotMatch(await html(),/data-groudon=/);
   const current=()=>vm.resolvedSquads.find(v=>v.squad.compKey===compKey);
   const active=()=>current().activeVariant;
   assert.equal(current().eligibleVariants.length,1);
