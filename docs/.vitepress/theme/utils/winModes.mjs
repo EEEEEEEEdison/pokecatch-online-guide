@@ -100,6 +100,8 @@ export function battlePlan(q,variant=0){
     if(mode==='roam')plan.catchRate=q.masterBall?1:data.roamCatch;
     if(mode==='raid')plan.catchRate=data.raid.catch;
     if(mode==='worldCatch')plan.catchRate=data.world.catch;
+    // Legacy legends have a visual aura but no node weather modifier.
+    if(mode==='event')plan.weather='clear';
     Object.assign(plan,{zone,boss:true,weatherDamage:row.damage,counter:row.counter,burst:row.burst});
     plan.groups.push({kind:wild?'wild':'static',power,team:[{
       id:forme??(tier?row.eliteId:row.id),rank:tier,level:row.level||100,shiny,hpPower:hp??power

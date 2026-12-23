@@ -48,3 +48,14 @@ test('Bloc falls back to neutral scoring or the actual status move',()=>{
     assert.deepEqual(prepare(q).runTimed(490003).damage,[damage]);
   }
 });
+
+test('legacy static events split one ordinary attack and have no rage meter',()=>{
+  const team=[248,94,212,47,442,130].map(id=>defaultMember(id));
+  for(const [size,seed,win,steps] of [[1,348600,false,4],[3,348700,false,13],[5,348801,true,23],[6,348900,true,22]]){
+    const model=prepare({mode:'event',target:146,team:team.slice(0,size),night:false});
+    assert.equal(model.foes[0].boss,false);
+    let actual;
+    const r=fight(model,randomStream(seed),model.groups,(_,result)=>{actual=result.steps;});
+    assert.deepEqual([r.win,actual],[win,steps]);
+  }
+});

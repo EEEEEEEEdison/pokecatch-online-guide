@@ -62,7 +62,8 @@ function prepareGroup(group,model,offset,matchups){
     const scale=boss?(1+db.perAlly*(db.size-1))*m.hpPower:multiplier;
     const mon=unit(m,0,zone?1:db.hpBoost,scale,true);
     mon.index=offset+i;
-    mon.boss=boss;
+    // A legacy event has six static slots but no rageMax or boss status rules.
+    mon.boss=boss&&model.mode!=='event';
     mon.elite=tier;
     const matchup=a=>{
       const out=choices(a,mon,weather,q.night,model.tower),incoming=choices(mon,a,weather,q.night,model.tower);
@@ -211,7 +212,7 @@ function finisher(opts,a,v,scale){
   }
   return selected;
 }
-function hit(a,v,opts,scale,rand,forced,review,onStatus){
+function hit(a,v,opts,scale,rand,forced,review,onStatus,spread=false){
   let attack=forced??finisher(opts,a,v,scale);
   if(!attack){
     attack=best(opts,a,v);
@@ -225,11 +226,12 @@ function hit(a,v,opts,scale,rand,forced,review,onStatus){
     }
   }
   const {move,slope,mult,physical}=attack;
-  if(!a.miss&&rand()>move.accuracy){
+  if((spread||!a.miss)&&rand()>move.accuracy){
     if(review&&!a.mon.enemy)review.misses++;
-    a.miss=true;return 0;
+    if(!spread)a.miss=true;
+    return 0;
   }
-  a.miss=false;
+  if(!spread)a.miss=false;
   const hits=move.hits;
   let count=Array.isArray(hits)?hits.length:hits||1;
   if(hits==='2-5'){
@@ -255,7 +257,7 @@ function hit(a,v,opts,scale,rand,forced,review,onStatus){
   // The in-game damage meter credits the full last hit, including overkill.
   a.damage+=amount;
   v.hp-=amount;
-  if(!forced&&v.hp>0){
+  if((!forced||spread)&&v.hp>0){
     if(v.status==='freeze'&&move.type==='fire')unlock(v);
     const effect=move.effect==='tri'?['burn','paralysis','freeze'][Math.floor(rand()*3)]:move.effect;
     if(effect&&rand()<move.chance*statusChance(v,effect)&&available(v,effect))inflict(v,effect,a,rand);
@@ -361,6 +363,22 @@ function groupMove(foe,field){
   }
   return choice;
 }
+// Legacy static events use Adventure.xr, not a rage burst. One group
+// choice splits the attack over live targets with independent accuracy rolls.
+function eventAttack(foe,field,power,rand,review){
+  const options=foe.mon.options;
+  const effect=options[field[0].index].incoming.effects.some(m=>available(field[0],m.effect));
+  if(effect&&rand()<db.statusChance)return;
+  const key=groupMove(foe,field);
+  if(!key)return;
+  let dealt=0;
+  for(const v of field){
+    const opts=options[v.index].incoming,x=opts.damage.find(x=>x.move.key===key);
+    if(x)dealt+=hit(foe,v,opts,power/field.length,rand,x,review,undefined,true);
+    else rand(); // the accuracy check precedes immunity
+  }
+  return dealt;
+}
 function retaliate(foe,field,group,model,rand){
   if(foe.status==='freeze'||foe.status==='sleep'||foe.status==='paralysis'&&rand()<db.bossStatus.PARA_BLOCK)return;
   // brought is fixed on entry, even after a knockout. Status skips cost no rage.
@@ -451,8 +469,12 @@ function battle(group,model,side,rand,review,rotate){
       let dealt=0;
       if(!skipped){
         if(a.mon.enemy){
-          const v=pick(field,rand);
-          dealt=hit(a,v,a.mon.options[v.index].incoming,group.power,rand,undefined,review,onStatus);
+          const spread=model.mode==='event'&&field.length>1?eventAttack(a,field,group.power,rand,review):undefined;
+          if(spread!==undefined)dealt=spread;
+          else{
+            const v=pick(field,rand);
+            dealt=hit(a,v,a.mon.options[v.index].incoming,group.power,rand,undefined,review,onStatus);
+          }
         }else{
           const v=target(a,front,rand);
           dealt=hit(a,v,v.mon.options[a.index].out,1,rand,undefined,review,onStatus);
@@ -466,7 +488,7 @@ function battle(group,model,side,rand,review,rotate){
         if(review&&!a.mon.enemy&&!alive(a))review.finish={cause:status,victim:a.mon.id};
       }
       if(dealt||!rotate&&(a.status==='burn'||a.status==='poison'))calm=0;
-      if(model.boss&&model.mode!=='event'&&!a.mon.enemy&&dealt&&alive(front[0])){
+      if(!a.mon.enemy&&dealt&&front[0].mon.boss&&alive(front[0])){
         const victims=field.filter(alive);
         if(victims.length)retaliate(front[0],victims,group,model,rand);
       }
