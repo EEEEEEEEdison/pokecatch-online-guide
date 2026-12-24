@@ -363,7 +363,7 @@ const farmedMegaHelp = computed(() => t( '关闭后排除 29 只概率刷取的�
       <p v-if="viewMode === 'maxpush'" class="pc-meta">{{ t('按单队平均通关层排序。全异色 Lv.100 R5，口味与地区图鉴加成满级。不计跨队每日出场限制。', 'Ranked by average last floor cleared. All Shiny Lv.100 R5 with maxed taste and regional bonuses. Ignores daily limits across teams.') }}</p>
     </div>
 
-    <p v-if="viewMode !== 'pool'" class="pc-meta">
+    <p v-if="viewMode === 'maxpush'" class="pc-meta">
       {{ t('带队模拟按当前规则重跑所选队伍的单趟战斗，共 1,000 场。', 'Replay the selected team for a single trip under current rules, using 1,000 simulations.') }}
     </p>
     <!-- 视图一：四槽日常派队 -->
@@ -591,6 +591,10 @@ const farmedMegaHelp = computed(() => t( '关闭后排除 29 只概率刷取的�
 
 <style scoped>
 .ug-wrap {
+  --ug-tone:#125883;
+  --ug-good:#096957;
+  --ug-wash:color-mix(in srgb,var(--ug-tone) 7%,var(--pc-surface));
+  --ug-border:color-mix(in srgb,var(--ug-tone) 19%,var(--pc-surface));
   container: underground / inline-size;
   min-width: 0;
   font-size: 14px;
@@ -598,12 +602,32 @@ const farmedMegaHelp = computed(() => t( '关闭后排除 29 只概率刷取的�
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+.dark .ug-wrap { --ug-tone:#8ad8ff; --ug-good:#78e6c6; }
+.ug-public {
+  --ink:#125883;
+  --accent:var(--ug-tone);
+  --tint:var(--ug-wash);
+  --stamp:#0b3e60;
+  --keyline:var(--ug-border);
+  --vp-c-brand-1:var(--ug-tone);
+  --vp-c-brand-3:#125883;
+  --vp-c-brand-soft:var(--ug-wash);
+}
+.ug-wrap :deep(.box-team-panel) { margin-bottom:12px; }
+.ug-wrap :deep(.panel-head) { gap:10px; }
+.ug-wrap :deep(.inventory strong) { font-size:15px; padding:7px 12px; }
+.ug-wrap :deep(.source button:focus-visible) { outline:3px solid var(--ug-tone); outline-offset:3px; }
 .ug-public :is(button,summary,select):focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
 .ug-rules-fold { margin-top:16px; }
 .ug-wrap p { margin: 8px 0; line-height: 1.6; }
 .ug-wrap .pc-meta, .ug-aim, .ug-results, .ug-tc-head span, .ug-mon-head { font-size: 13px; color: var(--vp-c-text-2); }
-.ug-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-block: 10px 16px; }
+.ug-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-block: 10px 16px; border-radius:10px; padding:4px; background:var(--ug-wash); border:1px solid var(--ug-border); }
 .ug-modes .pc-seg-btn { white-space: normal; height: auto; min-height: 42px; padding: 6px; }
+.ug-modes .pc-seg-btn.active { color:var(--ug-tone);background:var(--pc-surface);box-shadow:0 1px 5px #112c4c1c, inset 0 -3px var(--ug-tone);border-radius:7px; }
+@container underground (max-width:480px){
+  .ug-modes { margin:8px 0 12px; gap:2px; }
+  .ug-modes .pc-seg-btn { padding:5px 3px; font-size:13px; line-height:1.35; text-wrap:balance; }
+}
 .ug-target { scroll-margin-top: 160px; margin-bottom: 14px; }
 .ug-theme-title-row, .ug-theme-types, .ug-filter-switches, .ug-tc-head, .ug-tc-head > div,
 .ug-mon-head, .ug-results, .ug-mon-main, .ug-mon-types {

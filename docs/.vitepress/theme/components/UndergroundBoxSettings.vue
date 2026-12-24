@@ -87,9 +87,10 @@ defineExpose({record});
 <template>
   <div ref="root" class="ug-settings">
     <div v-if="!frozen" class="ug-start">
-      <strong>{{ form.slots>=3?t('选好首屏洞窟，一次排完全天','Choose opening caves to plan the day'):t('按坑位选择当前洞窟','Select the cave in each bay') }}</strong>
-      <span v-if="box.underground" data-ug="progress">{{ tf('已导入 {n} 坑 · 最高起层 F{f}',form.slots===1?'Imported 1 bay · Highest start F{f}':'Imported {n} bays · Highest start F{f}',{n:form.slots,f:state.levels.at(-1)}) }}</span>
+      <strong>{{ t('按坑位选当前洞窟','Match the caves to your bays') }}</strong>
+      <span v-if="box.underground" data-ug="progress">{{ tf('{n} 坑 · 最高起层 F{f}',form.slots===1?'1 bay · Highest start F{f}':'{n} bays · Highest start F{f}',{n:form.slots,f:state.levels.at(-1)}) }}</span>
     </div>
+    <p v-if="!frozen && !box.underground" class="ug-legacy">{{ t('旧 Box 没有地下进度。补选坑位和起层即可继续。','This Box lacks expedition settings. Choose your bays and starting floor to continue.') }}</p>
     <div v-if="!frozen && (!box.underground || side === undefined)" class="ug-row">
       <label v-if="!box.underground">{{ t('已开坑位', 'Open bays') }}
         <select v-model.number="form.slots" data-ug="slots">
@@ -138,7 +139,9 @@ defineExpose({record});
     <div v-if="!pending" class="ug-borrow" :class="{ enabled:form.borrowEnabled }">
       <button type="button" role="switch" data-ug="borrow" :aria-checked="form.borrowEnabled" @click="form.borrowEnabled=!form.borrowEnabled">
         <span class="ug-track" aria-hidden="true"></span>{{ t('推荐好友借位','Suggest a guest') }}
+        <span class="ug-state">{{ form.borrowEnabled ? t('开','On') : t('关','Off') }}</span>
       </button>
+      <small v-if="!form.borrowEnabled">{{ form.resume ? t('保留已派队伍，不再新增借员。','Keep dispatched teams and add no new guests.') : t('只派自有成员。开启后可比较借 1 只的全天收益。','Own teams only. Enable to compare one guest for the day.') }}</small>
       <small v-if="form.borrowEnabled && state.borrowBlocked" data-ug="borrow-blocked" role="status">{{ t('关都或神奥尚未合流，地下只能派自有成员。合流后重新导入 Box 再试借位。','While Kanto or Sinnoh is separate, only your own Pokémon can go underground. Reimport your Box after merging to try a guest.') }}</small>
       <template v-else-if="form.borrowEnabled">
         <label>{{ t('亲密度','Friendship') }}
@@ -156,7 +159,7 @@ defineExpose({record});
       <template v-else>
         <div class="ug-count">
           <strong>{{ tf('可用 {n} / {total} 只','{n} of {total} available',{n:preview.available,total:preview.total}) }}</strong>
-          <span v-if="form.slots" class="ug-cap">{{ tf('按全天 {n} 趟规划，不扣今日已派次数','Plans all {n} daily trips, ignoring trips already sent today',{n:state.maxTrips}) }}</span>
+          <span v-if="form.slots" class="ug-cap">{{ tf('全天上限 {n} 趟 · 不扣今天已派次数','Up to {n} daily trips · Ignores trips already sent',{n:state.maxTrips}) }}</span>
           <span v-if="preview.excluded.REGION" data-exclusion="REGION">{{ t('地区不符','Wrong region') }} {{ preview.excluded.REGION }}</span>
         </div>
         <p v-if="away || box.factoryIndices || !state.imported" class="ug-assumption">
@@ -187,10 +190,22 @@ defineExpose({record});
 </template>
 
 <style scoped>
-.ug-settings { scroll-margin-top: 120px; font-size: 14px; line-height: 1.55; }
+.ug-settings { --vp-c-brand-1:var(--tone); --vp-c-brand-soft:var(--wash); scroll-margin-top: 120px; font-size: 14px; line-height: 1.55; }
 .ug-record, .ug-row, .ug-confirm, .ug-start { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: 9px 0; }
 .ug-record, .ug-start { justify-content: space-between; }
 .ug-start { margin-top:0; gap:3px 12px; }
+.ug-start strong {font-size:17px;}
+.ug-settings .ug-legacy {font-size:14px;color:var(--tone);font-weight:600;}
+.ug-settings .ug-borrow {margin-top:16px;border-top:1px solid var(--line);padding-top:10px;}
+.ug-settings .ug-borrow small {flex:1 1 300px;}
+.ug-borrow.enabled small {flex-basis:100%;}
+.ug-state {font-size:13px;font-weight:650;color:var(--vp-c-text-2);}
+.enabled .ug-state {color:var(--tone);}
+.ug-settings .ug-count strong {color:var(--ug-good);}
+.ug-settings .ug-check {font-size:13px;margin-top:8px;}
+.ug-settings .ug-record button {min-height:40px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;}
+.ug-row label:has([data-ug=link]) {max-width:100%;}
+.ug-settings [data-ug=resume] {scroll-margin-top:120px;}
 .ug-start span { font-size:13px; color:var(--vp-c-text-2); }
 .ug-settings :is(select,button,input):focus-visible { outline:3px solid var(--tone); outline-offset:2px; }
 .ug-settings p { color: var(--vp-c-text-2); margin: 6px 0; }
