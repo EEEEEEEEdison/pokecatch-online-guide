@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createRenderer,nextTick,ref} from 'vue';
+import rules from '../docs/.vitepress/data/box-rules.json' with {type:'json'};
 import {example,nodeSolver} from './box-underground-example.mjs';
 import {createRecommendationSolver} from '../docs/.vitepress/theme/utils/boxTeam/recommendations.mjs';
 import {keepReport} from '../docs/.vitepress/theme/utils/boxTeam/session.js';
@@ -210,4 +211,27 @@ test('the persisted lookup ignores single-loan results while preserving the orig
     assert.equal(!!run.report.value?.legacy,input===q);
     assert.equal(!!run.report.value?.grouped,!!input.loans);
   }
+});
+
+test('ten identical regular gifts retain separate sources, fallback, reservations and cache identity',
+  {skip:rules.version==='0.6.313'},async t=>{
+  const q=input(20,4),run=fixture(t,[pick(90125)]),base=await run(q);
+  const full=tier(q,4),r=await run(full);
+  assert.equal(r.borrow.assumedFriends,30);
+  for(const mode of modes){
+    const plan=r[mode];verify(q,plan);
+    assert.equal(plan.count,10);assert.equal(r.borrow[mode].sourceCount,10);
+    assert(plan.trips.every(trip=>trip.loan.id===90125&&!trip.loan.shiny&&trip.fb===.15));
+    assert.deepEqual(r.borrow.fallback[mode],base[mode]);
+  }
+  assert((await run(full)).cached);
+  const resume=commitWave(r.easy,q.target.themes,q.revision,0),n=resume.trips.length;
+  const next=await run({...full,resume});assert(!next.cached);
+  assert.equal(next.borrow.easy.held,n);assert.equal(next.borrow.easy.used,10-n);
+  verify(q,next.easy);
+  const off=await run({...q,resume});
+  assert.deepEqual(off.easy.trips.filter(t=>t.loan).map(t=>t.order),resume.trips.map(t=>t.order));
+  const changed=structuredClone(full);changed.box.mons[0].level--;
+  assert(!(await run(changed)).cached);
+  assert(!(await run({...changed,revision:13})).cached);
 });

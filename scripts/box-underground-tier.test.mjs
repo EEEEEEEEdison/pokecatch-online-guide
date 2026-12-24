@@ -55,7 +55,7 @@ test('five tiers compare full days independently with a stable no-loan baseline 
   for(const [tier,bonus] of [0,.03,.06,.10,.15].entries()){
     const progress=[],r=await s.start(withTier(q,tier),x=>progress.push(x)).result;
     assert.equal(r.borrow.bonus,bonus);assert.equal(r.borrow.tier,tier);assert.equal(r.cached,false);
-    assert.equal(r.borrow.search.pool,1622);assert.equal(r.borrow.income.used,1);
+    assert.equal(r.borrow.search.pool,loanPool().length);assert.equal(r.borrow.income.used,1);
     const picked=r.borrow.search.candidates;
     assert.equal(picked.length,3);assert.equal(new Set(picked.map(m=>m.id)).size,3);
     assert(progress.some(v=>v.phase==='borrow'&&v.done===picked.length));
