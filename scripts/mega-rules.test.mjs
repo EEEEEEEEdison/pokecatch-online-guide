@@ -28,9 +28,12 @@ test('主包必须命中完整 SHA-256，版本号和构建号分别核对', () 
   const v31 = { version: '0.6.31', build: '3414d6b575', sha256: 'b82d7dc96753ce27c48ac7cf2aa835ca52eeb3adaf22f505b231b7c0f81ebb4a' };
   const v311 = { version: '0.6.311', build: '3d4b31f6fd', sha256: '6a18c941ea91839108b61f8265e666a5a07daf7dd65d783c345e4c0da5f42d57' };
   const v313 = { version: '0.6.313', build: '9e78ef7b17', sha256: 'ed54d3cde596c9e0a5de48061fb86935bd22705a10fcb1f356622d1901241d35' };
-  const current = [old, latest, v26, v26b, v27, v29, v292, v31, v311, v313].find(ref => ref.build === g.BUILD);
+  const v313b = { ...v313, sha256: 'a96e0042545ac8c59bfdeeff892e53608acd6b16f5d583c1a91e30823ef021b5' };
+  const modern = [v26, v26b, v27, v29, v292, v31, v311, v313, v313b];
+  const digest = verifyReferenceBuild(app).sha256;
+  const current = [old, latest, ...modern].find(ref => ref.build === g.BUILD && ref.sha256 === digest);
   const other = current === latest ? old : latest;
-  assert.equal(target, [v26, v26b, v27, v29, v292, v31, v311, v313].includes(current));
+  assert.equal(target, modern.includes(current));
   assert.equal(separate, current !== old);
   const { version, build } = current;
   assert.deepEqual(verifyReferenceBuild(app), current);
