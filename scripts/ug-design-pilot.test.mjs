@@ -11,7 +11,8 @@ import * as simulation from '../docs/.vitepress/theme/utils/undergroundSimulatio
 import * as box from '../docs/.vitepress/theme/utils/box.mjs';
 import * as themes from '../docs/.vitepress/theme/utils/undergroundThemes.mjs';
 import * as projection from '../docs/.vitepress/theme/utils/undergroundProjection.mjs';
-import * as alternatives from '../docs/.vitepress/theme/utils/undergroundAlternatives.mjs';
+import measured from '../docs/.vitepress/data/underground-daily-alternatives.json' with {type:'json'};
+import training from '../docs/.vitepress/data/underground-daily-loadouts.json' with {type:'json'};
 
 // Exercise the actual setup with Vue model bindings, without a DOM, a game engine or a solver.
 const components=new URL('../docs/.vitepress/theme/components/',import.meta.url);
@@ -24,7 +25,7 @@ function compile(name){
   const {code}=transformSync(content,{format:'cjs',loader:'ts'});
   const imports={vue,'../utils/undergroundThemes.mjs':themes,'../utils/box.mjs':box,
     '../utils/undergroundBoxPage.mjs':dispatch,'../utils/undergroundSimulation.mjs':simulation,
-    '../utils/undergroundProjection.mjs':projection,'../utils/undergroundAlternatives.mjs':alternatives,
+    '../utils/undergroundProjection.mjs':projection,
     '../utils/i18n':{useLocale:()=>locale},'../utils/domainI18n':{useDomainI18n:()=>({trUgTheme:k=>k})}};
   const mod={exports:{}};
   new Function('module','require',code)(mod,id=>id.endsWith('.json')?
@@ -39,8 +40,9 @@ async function mount(component,props={}){
   return page;
 }
 
-test('all 15 cave openings keep both published schedules and their team orders',async()=>{
+test('all 15 cave openings keep both published schedules, training and trip estimates',async()=>{
   const page=await mount(daily);
+  const stat={'辣':'atk','涩':'spa','酸':'def','苦':'spd','甜':'spe'};
   for(const [key,profile] of Object.entries(page.data.profiles)){
     assert.equal(profile.routes.length,15);
     for(const route of profile.routes){
@@ -57,6 +59,17 @@ test('all 15 cave openings keep both published schedules and their team orders',
         assert.deepEqual(request.team.map(m=>m.id),team.ids.map(Math.abs));
         assert.ok(request.autoSwitch&&request.team.every(m=>!m.ban.length));
         assert.equal(request.fromFloor,team.fromFloor);
+        for(const m of request.team){
+          const member=training.members[m.id];
+          assert.equal(m.shiny,member.shiny);
+          assert.equal(m.taste,stat[member.flavor]);
+          assert.equal(m.penalty,stat[member.hate]);
+          assert.equal(m.tastePct,20);
+        }
+        const row=measured.teams[team.id];
+        assert.deepEqual(page.trip(team),key==='allRobust'
+          ? {floor:row.floor,minutes:row.min,value:row.eq}
+          : {floor:team.holdout.meanFloor,minutes:team.holdout.meanMin,value:team.holdout.meanEq});
       }
     }
   }

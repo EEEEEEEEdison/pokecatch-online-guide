@@ -385,7 +385,7 @@ test('双语攻略按当前构建展示保底、捕获和官方推荐，不推�
   const file = new URL('../docs/.vitepress/theme/components/MegaGuideView.vue', import.meta.url);
   const require = createRequire(file);
   const guide = plain(await buildMegaGuide({ write: false }));
-  const components = ['MegaAttemptCost', 'MegaFormResult', 'MegaGuideView', 'CasinoGuideView', 'SupremeGeodeGuide'].map(name => {
+  const components = ['MegaAttemptCost', 'MegaFormResult', 'SupremeGeodeGuide', 'MegaGuideView', 'CasinoGuideView'].map(name => {
     const source = new URL('./' + name + '.vue', file);
     const { descriptor, errors } = parse(readFileSync(source, 'utf8'), { filename: source.pathname });
     assert.deepEqual(errors, []);
@@ -451,14 +451,15 @@ test('双语攻略按当前构建展示保底、捕获和官方推荐，不推�
     assert.equal(lookup.match(/aria-haspopup="dialog"/g).length, 50);
     for (const id of ['sec-lookup', 'sec-stone-finder', 'sec-stone-list']) assert.ok(lookup.includes('id="' + id + '"'));
     assert.ok(lookup.includes('id="sec-stone-hints"'));
-    assert.ok(lookup.includes('/guide/underground#sec-geode-shop'));
+    assert.ok(lookup.includes(en ? 'Open Supreme Geodes · Floors' : '开启至尊晶洞 · 查看楼层'));
+    assert.ok(!(lookup + rulesPage).includes('/guide/underground#sec-geode-shop'));
     assert.ok(lookup.includes('/reference/casino#sec-coin-pusher'));
     const casino = await render('rules', en, '', 'CasinoGuideView');
-    const underground = await render('rules', en, '', 'SupremeGeodeGuide');
+    const geodes = await render('rules', en, 'sec-geode-shop');
     assert.ok(casino.includes('id="sec-coin-pusher"'));
     assert.ok(casino.includes((target ? 33670 : 33330).toLocaleString('en-US')));
-    assert.ok(underground.includes('id="sec-geode-shop"'));
-    for (const { band } of guide.mechanics.geode4Bands) assert.ok(underground.includes(band));
+    assert.ok(geodes.includes('id="sec-geode-shop"'));
+    for (const { band } of guide.mechanics.geode4Bands) assert.ok(geodes.includes(band));
     assert.equal(lookup.match(/data-stone="/g).length, 42);
     for (const stone of guide.stones) {
       assert.ok(lookup.includes('data-stone="' + stone.key + '"'));
