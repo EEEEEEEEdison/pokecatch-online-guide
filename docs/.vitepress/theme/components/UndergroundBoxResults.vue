@@ -6,7 +6,8 @@ import { sections, commitWave, tripMembers, waveGroups, dispatchNotes } from '..
 import { boxMembers } from '../utils/box.mjs';
 import { boxTripRequest } from '../utils/undergroundSimulation.mjs';
 import TeamSimulationLink from './TeamSimulationLink.vue';
-import data from '../../data/underground-full.json';
+import { caveNames, caveTypes } from '../utils/undergroundThemes.mjs';
+import UndergroundTypes from './UndergroundTypes.vue';
 import PokemonSlot from './PokemonSlot.vue';
 import BoxMoveSettings from './BoxMoveSettings.vue';
 
@@ -50,7 +51,7 @@ function showWave(wave){
   heading.focus({preventScroll:true});
   heading.scrollIntoView({block:'start'});
 }
-const label = id => trUgTheme(data.themes.find(t => t.key === id).shortZh);
+const label = id => trUgTheme(caveNames[id]);
 const num = v => v.toFixed(2);
 const minutes = v => tf('{n} 分钟','{n} min',{n:v.toFixed(1)});
 const time = v => '+'+Math.ceil(v);
@@ -173,7 +174,10 @@ function record() {
           : t('本次未排出新队伍。','No new teams were scheduled.') }}</p>
         <article v-for="trip in trips" :key="trip.order.join()" :data-trip="trip.slot">
           <header>
-            <b><template v-if="type!=='wave' || rows.current.includes(trip)">{{ tf('坑 {n}', 'Bay {n}', {n:trip.slot+1}) }} · </template>{{ label(trip.theme) }} · {{ tf('F{n} 起','From F{n}',{n:trip.fromFloor}) }}</b>
+            <div class="ug-cave-title">
+              <b><template v-if="type!=='wave' || rows.current.includes(trip)">{{ tf('坑 {n}', 'Bay {n}', {n:trip.slot+1}) }} · </template>{{ label(trip.theme) }} · {{ tf('F{n} 起','From F{n}',{n:trip.fromFloor}) }}</b>
+              <span><UndergroundTypes :types="caveTypes[trip.theme]" /></span>
+            </div>
             <span v-if="type==='wave'">{{ t('预计结束','Est. finish') }} {{ time(trip.end) }}</span>
             <span v-else class="ug-timing">
               <span>{{ t('派出','Send') }} {{ time(trip.start) }}</span>
@@ -226,6 +230,8 @@ function record() {
 .ug-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 .ug-choices button { display:grid; text-align:start; gap:3px; padding:10px 14px; border:1px solid var(--keyline); border-radius:8px; font-size:13px; background:var(--vp-c-bg); color:var(--vp-c-text-1); }
 .ug-line b, header b { font-size:15px; }
+.ug-cave-title, .ug-cave-title span { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+.ug-cave-title { column-gap:9px; }
 .ug-value strong { font-size:21px; letter-spacing:-.02em; margin-inline-end:4px; }
 .ug-choices button[aria-pressed=true] { background:var(--tint); border-color:var(--accent); box-shadow:inset 0 -3px var(--accent); }
 .ug-choices button:hover { border-color:var(--accent); }
