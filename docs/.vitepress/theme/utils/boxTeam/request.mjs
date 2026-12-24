@@ -1,4 +1,5 @@
 import {loanMembers,loanIssue,resolveLoanDay} from './loans.mjs';
+import {withBans} from './openMoves.mjs';
 import {parseBox,boxMembers} from '../box.mjs';
 import {available,modeLimit,sameBuild,tastePenalty} from '../winModes.mjs';
 import {challengeRegion,validChallenge} from '../eliteBoxTarget.mjs';
@@ -7,7 +8,7 @@ import data from '../../../data/win-targets.json' with {type:'json'};
 import rules from '../../../data/box-rules.json' with {type:'json'};
 import {beingOf,boxModes,editMoves,effectiveSwitch,partyIssue} from './party.mjs';
 
-export const version='box-team-6/'+db.version+'/'+db.build;
+export const version='box-team-7-open/'+db.version+'/'+db.build;
 export const tripLimit=slots=>[0,8,9,10,10][slots];
 export function inventory(revision,input){
   if(!(Number.isSafeInteger(revision)&&revision>=0)&&
@@ -190,7 +191,7 @@ export function capacity(scope){
     shortfall:Math.max(0,required-available)};
 }
 
-export function orderedTeam(scope,{order,changes=[],theme,fromFloor}){
+export function orderedTeam(scope,{order,changes=[],bans,theme,fromFloor}){
   const {mode,target,stock,night}=scope;
   const invalid=reason=>({status:'invalid',reason});
   if(!stock)return scope;
@@ -206,9 +207,18 @@ export function orderedTeam(scope,{order,changes=[],theme,fromFloor}){
     if(reason&&reason!=='UNKNOWN_REGION')return {status:'unavailable',reason,key};
   }
   if(scope.status==='pending')return {status:'pending',missing:scope.missing};
-  const team=baseline.slice(),edited=new Set();
+  let team=baseline.slice();
+  const edited=new Set();
   if(!Array.isArray(changes))return invalid('INVALID_MOVE');
-  for(const change of changes){
+  if(bans!==undefined){
+    try{team=withBans(baseline,bans);}
+    catch(e){if(e instanceof RangeError)return invalid(e.message);throw e;}
+    changes=team.flatMap((m,i)=>{
+      if(m.source==='loan')return [];
+      const before=baseline[i].ban,disable=m.ban.filter(k=>!before.includes(k)),restore=before.filter(k=>!m.ban.includes(k));
+      return disable.length||restore.length?[{key:m.key,disable,restore}]:[];
+    });
+  }else for(const change of changes){
     const i=order.indexOf(change?.key);
     if(i<0||edited.has(i))return invalid('INVALID_MOVE');
     if(team[i].source==='loan')return invalid('LOAN_MOVES_LOCKED');

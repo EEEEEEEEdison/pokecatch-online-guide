@@ -132,9 +132,15 @@ export function simulateBatch(input,onProgress){
   const climb=model.floors?climbGroups(model):null;
   prepareGroups(model);
   const batch={seed,n:runs,wins:0,exits:0,damage:0,turns:0,counts:{}};
-  // Keep batch.damage numeric for pilot ranking. The separate speed-tie
-  // comparison uses outcome traces, never the selected plan's member stats.
-  if(mode==='elite'&&!input.tieRule)batch.party=partyTotals(input.team.length);
+  // Opt in for paired evaluation. Keep normal batches and the legacy
+  // tie-rule outcome vector unchanged. Seeds are absolute, not block IDs.
+  if(input.perSeed===true)batch.trials=[];
+  // Speed-tie replays only need outcomes. Rank actual teams on complete
+  // victories, separately from all-attempt turns and capture timing.
+  if(mode==='elite'&&!input.tieRule){
+    batch.party=partyTotals(input.team.length);
+    batch.winTurns=0;
+  }
   if(mode==='elite'&&model.catchRate)batch.catchRate=model.catchRate;
   // Bloc is timed and Underground always fields one per side. Neither
   // can encounter a three-way speed tie. Only paired replays need traces.
@@ -145,7 +151,8 @@ export function simulateBatch(input,onProgress){
   for(let j=0;j<runs;j++){
     const result=runTrial(model,seed,j,climb);
     const value=climb?input.fromFloor-1+result.stage:result.stage;
-    if(model.turnTrial?.multi){
+    const multiTie=!!model.turnTrial?.multi;
+    if(multiTie){
       batch.multiTieRuns=(batch.multiTieRuns??0)+1;
       model.turnTrial.multi=false;
     }
@@ -155,8 +162,14 @@ export function simulateBatch(input,onProgress){
     batch.exits+=result.exits??0;
     batch.turns+=result.turns;
     recordSteps(batch,result);
-    if(batch.party)batch.damage+=recordParty(batch.party,result);
-    else for(const d of result.damage)batch.damage+=d;
+    let damage=0;
+    if(batch.party){
+      damage=recordParty(batch.party,result);
+      if(result.win)batch.winTurns+=result.turns;
+    }else for(const d of result.damage)damage+=d;
+    batch.damage+=damage;
+    if(batch.trials)batch.trials.push({seed:seed+j,win:result.win,stage:value,damage,turns:result.turns,
+      exits:result.exits??0,multiTie,...result.steps!==undefined&&{steps:result.steps}});
     // Keep trial indices and RNG streams intact even on long climbs. The
     // final trial is credited by the complete batch message only.
     if(onProgress&&j+1<runs&&(j+1)%5===0)onProgress(j+1);
@@ -178,7 +191,7 @@ export function simulate(input,progress=()=>{}){
   const route=model.mode==='chapter'||model.mode==='league'?routeReport(model):null;
   const bloc=model.mode==='bloc'?blocReport(model.steps):null;
   // Route draws and battle rolls are independent. Replay a trial with the same two streams.
-  let done=0,exits=0;
+  let done=0,exits=0,winTurns=0;
   for(let i=0;i<variants;i++){
     const current=i?prepare(input,i):model;
     const record=route?.register(current.groups);
@@ -186,8 +199,10 @@ export function simulate(input,progress=()=>{}){
       const observe=record&&((group,outcome,review)=>record(j,group,outcome,review));
       const result=runTrial(current,seed,j,climb,observe);
       exits+=result.exits??0;
-      if(result.win)stats.wins++;
-      else if(result.levelStop)stats.levelStops++;
+      if(result.win){
+        stats.wins++;
+        winTurns+=result.turns;
+      }else if(result.levelStop)stats.levelStops++;
       else{
         const key=result.failure;
         stats.failures[key]=(stats.failures[key]??0)+1;
@@ -222,7 +237,7 @@ export function simulate(input,progress=()=>{}){
   return {...stats,n,rate,exits,depth,underground,scheduled,route:route?.result(),bloc:bloc?.result(n),
     ...(stats.steps!==undefined&&{avgSteps:stats.steps/n}),
     avgDamage:stats.total/n,avgStage:stats.stage/n,avgCleared:stats.cleared/n,
-    ...(challenge&&{avgFainted:averageFainted(stats.alive,n)}),
+    ...(challenge&&{avgFainted:averageFainted(stats.alive,n),winTurns,avgWinTurns:stats.wins?winTurns/stats.wins:null}),
     ...captureRates(rate,model.catchRate),interval:interval(stats.wins,n),avgTurns:stats.turns/n,
     enemies:model.foes.map(m=>m.id)};
 }

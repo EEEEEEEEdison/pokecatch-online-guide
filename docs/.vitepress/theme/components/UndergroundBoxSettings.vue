@@ -26,7 +26,7 @@ const form = reactive({ borrowEnabled:false, borrowTier:0, ...(saved?.form ?? ne
 const state = computed(() => {
   const {borrowEnabled,borrowTier,...dispatch} = form;
   const next = conditions({ ...dispatch, night: night.value }, props.box);
-  if (borrowEnabled) next.context.borrowTier = borrowTier;
+  if (borrowEnabled && !next.borrowBlocked) next.context.borrowTier = borrowTier;
   return next;
 });
 const stock = computed(() => inventory(props.revision, props.box));
@@ -35,7 +35,7 @@ const preview = computed(() => {
   if (own.issue==='members' || own.issue==='groups') {
     // The owned-only preview misses both committed guests and potential new ones.
     if (form.resume?.trips.some(trip=>trip.loan)) return {...own, issue:null};
-    if (form.borrowEnabled && own.groups >= 2) return {...own, issue:null, needsGuest:true};
+    if (state.value.context.borrowTier!==undefined && own.groups >= 2) return {...own, issue:null, needsGuest:true};
   }
   return own;
 });
@@ -145,13 +145,14 @@ defineExpose({record});
       <button type="button" role="switch" data-ug="borrow" :aria-checked="form.borrowEnabled" @click="form.borrowEnabled=!form.borrowEnabled">
         <span class="ug-track" aria-hidden="true"></span>{{ t('推荐好友借位','Suggest a guest') }}
       </button>
-      <template v-if="form.borrowEnabled">
+      <small v-if="form.borrowEnabled && state.borrowBlocked" data-ug="borrow-blocked" role="status">{{ t('关都或神奥尚未合流，地下只能派自有成员。合流后重新导入 Box 再试借位。','While Kanto or Sinnoh is separate, only your own Pokémon can go underground. Reimport your Box after merging to try a guest.') }}</small>
+      <template v-else-if="form.borrowEnabled">
         <label>{{ t('亲密度','Friendship') }}
           <select v-model.number="form.borrowTier" data-ug="tier">
             <option v-for="([zh,en,pct],i) in tiers" :key="i" :value="i">{{ t(zh,en) }} · {{ t('战利品','Loot') }} +{{ pct }}%</option>
           </select>
         </label>
-        <small>{{ t('自动比较不借和借 1 只的全天收益。即使加成为 0%，借员也可能帮你多打几层。','Compare the whole day with and without one guest. Even at 0%, a guest can help clear more floors.') }}</small>
+        <small>{{ t('比较不借和新借 1 只的全天收益。即使加成为 0%，借员也可能帮你多打几层。这里不读取好友名单。','Compare the day with and without one new guest. Even at 0%, a guest can help clear more floors. This tool does not read your friends list.') }}</small>
       </template>
     </div>
     <div v-if="!frozen" class="ug-check" role="status" data-ug="eligibility"
@@ -171,7 +172,7 @@ defineExpose({record});
           <template v-else-if="!state.imported">{{ t('旧书签未记录工厂占用，按工厂已结束模拟。','Older bookmarks omit Factory assignments. This assumes the run has ended.') }}</template>
         </p>
         <p v-if="preview.needsGuest">{{ t('自有成员无法单独成队，将尝试借 1 只补位。','Your Box alone cannot form a trio. The search will try to fill the last slot with a guest.') }}</p>
-        <p v-else-if="form.borrowEnabled && (preview.issue==='members' || preview.issue==='groups')">{{ t('每队最多借 1 只，还需要 2 只可同队的自有成员。','Each trio needs two compatible Pokémon from your Box and can include one guest.') }}</p>
+        <p v-else-if="state.context.borrowTier!==undefined && (preview.issue==='members' || preview.issue==='groups')">{{ t('每队最多借 1 只，还需要 2 只可同队的自有成员。','Each trio needs two compatible Pokémon from your Box and can include one guest.') }}</p>
         <p v-else-if="preview.issue==='members'">{{ tf('每趟需要 3 只，还差 {n} 只才能出发。','Each trip needs 3 members. You need {n} more to dispatch.',{n:3-preview.available}) }}</p>
         <p v-else-if="preview.issue==='groups'">{{ tf('同队需要 3 个不同组，目前只有 {n} 组。同形态同色的重复个体算一组，Mega 和原始形态合计限 1 只。请补充可同队的成员后重新导入。','Your members cover {n} of the 3 groups needed. Copies of the same form and color count as one group. Mega and Primal forms share one slot. Add compatible members and reimport.',{n:preview.groups}) }}</p>
         <template v-if="preview.issue==='members' || preview.issue==='groups'">
@@ -179,7 +180,7 @@ defineExpose({record});
           <p v-else-if="preview.excluded.REGION">{{ t('其他尚未合流地区的成员无法派往神奥。请核对连接状态，合流后重新导出并导入。','Members in another unmerged region cannot go to Sinnoh. Check the link and export and reimport after merging.') }}</p>
           <p v-if="!form.borrowEnabled && preview.issue==='members' && preview.available===preview.total">{{ t('补齐可同队的成员后，请重新导出并导入 Box。','Add eligible members, then export and reimport your Box.') }}</p>
         </template>
-        <p v-if="!form.borrowEnabled && preview.possible && preview.shortfall" data-ug="short">{{ tf('按人数最多可派 {n} 趟，派满还差 {gap} 只。可尝试生成部分计划。','By headcount, up to {n} of {max} trips are possible. You need {gap} more for a full day. Try generating a partial plan.',{n:preview.tripUpperBound,max:state.maxTrips,gap:preview.shortfall}) }}</p>
+        <p v-if="state.context.borrowTier===undefined && preview.possible && preview.shortfall" data-ug="short">{{ tf('按人数最多可派 {n} 趟，派满还差 {gap} 只。可尝试生成部分计划。','By headcount, up to {n} of {max} trips are possible. You need {gap} more for a full day. Try generating a partial plan.',{n:preview.tripUpperBound,max:state.maxTrips,gap:preview.shortfall}) }}</p>
       </template>
     </div>
     <button v-if="pending" class="apply" type="button" data-ug="apply" :disabled="!canApply" @click="applyVisit">

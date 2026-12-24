@@ -1,4 +1,5 @@
 import {boxMembers} from './box.mjs';
+import {withBans,restores} from './boxTeam/openMoves.mjs';
 import {capacity} from './boxTeam/request.mjs';
 import {loanMembers} from './boxTeam/loans.mjs';
 import {editMoves,partyIssue} from './boxTeam/party.mjs';
@@ -80,7 +81,7 @@ export function dispatchMembers(box,trip){
     }
     const index=Number(key.split(':')[1]),member=owned[index];
     if(!member||key!==revision+':'+index)throw new RangeError('UNKNOWN_MEMBER');
-    const final=change?editMoves(member,change):member;
+    const final=change&&!trip.bans?editMoves(member,change):member;
     if(!final)throw new RangeError('INVALID_MOVE');
     return {...final,key,index,restore:change?.restore??[]};
   });
@@ -88,7 +89,8 @@ export function dispatchMembers(box,trip){
   // without requiring the lender to still appear in the current offers.
   const issue=guest&&partyIssue('underground',team);
   if(issue)throw new RangeError(issue);
-  return team;
+  if(!trip.bans)return team;
+  return withBans(team,trip.bans).map((m,i)=>m.source==='loan'?m:{...m,restore:restores(team[i],m.ban)});
 }
 export function guestValue(value,loan,hypothesis){
   if(!loan)return value;
