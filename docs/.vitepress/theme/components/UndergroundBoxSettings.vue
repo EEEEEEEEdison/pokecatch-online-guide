@@ -1,8 +1,7 @@
 <script setup>
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { useLocale } from '../utils/i18n';
-import { useDomainI18n } from '../utils/domainI18n';
-import data from '../../data/underground-full.json';
+import UndergroundCaveSelect from './UndergroundCaveSelect.vue';
 import { freshDay, conditions, starts, afterVisit, dispatchPreview, restoreDispatch } from '../utils/undergroundBoxPage.mjs';
 import { sideForSimulation, useBoxClock } from '../utils/boxTeam/simulation.mjs';
 import { inventory } from '../utils/boxTeam/request.mjs';
@@ -10,7 +9,6 @@ import { inventory } from '../utils/boxTeam/request.mjs';
 const props = defineProps(['box', 'revision', 'saved']);
 const emit = defineEmits(['change','remember']);
 const { t, tf } = useLocale();
-const { trUgTheme } = useDomainI18n();
 const saved = props.saved?.revision === props.revision ? restoreDispatch(props.saved) : null;
 const { night } = useBoxClock();
 const side = computed(() => sideForSimulation(props.box, 'sinnoh'));
@@ -131,13 +129,9 @@ defineExpose({record});
       </label>
     </div>
     <div class="ug-row caves">
-      <label v-for="i in form.slots" :key="i">{{ tf('坑 {i}', 'Bay {i}', {i}) }}
-        {{ needsNew(i-1) ? t('· 新主题', '· new cave') : '' }}
-        <select v-model="form.themes[i-1]" :data-cave="i-1" :disabled="frozen && !needsNew(i-1)">
-          <option value="" disabled>{{ t('选当前洞窟', 'Current cave') }}</option>
-          <option v-for="th in data.themes" :key="th.key" :value="th.key">{{ trUgTheme(th.shortZh) }}</option>
-        </select>
-      </label>
+      <UndergroundCaveSelect v-for="i in form.slots" :key="i" :bay="i-1" v-model="form.themes[i-1]"
+        :label="tf('坑 {i}', 'Bay {i}', {i}) + (needsNew(i-1) ? t(' · 新主题', ' · new cave') : '')"
+        :disabled="frozen && !needsNew(i-1)" />
     </div>
     <p v-if="state.duplicate" role="alert">{{ t('当前洞窟不能重复，请核对坑位。', 'Current caves must be distinct. Check the bays.') }}</p>
     <p v-if="state.mismatch" role="alert">{{ t('坑数与扩格记录不一致，请重新导入。', 'Bay count and expansions conflict. Please reimport.') }}</p>
@@ -205,13 +199,10 @@ defineExpose({record});
 input[type=checkbox] { appearance: auto; width: 16px; height: 16px; flex: none; accent-color: var(--vp-c-brand-1); }
 .ug-row { align-items: end; }
 .ug-row label, .ug-return > label { display: grid; gap: 4px; min-width: 0; }
-.caves label { flex: 1 1 158px; }
 .caves:empty { display:none; }
 @container (min-width:310px) and (max-width:460px) {
   .ug-row.caves { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-  .caves select { padding-inline:5px; }
 }
-.caves select { min-width: 0; width: 100%; }
 .ug-borrow, .ug-borrow button, .ug-borrow label { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; }
 .ug-borrow { margin-top:10px; gap:4px 22px; }
 .ug-borrow button { min-height:38px; color:inherit; cursor:pointer; }
