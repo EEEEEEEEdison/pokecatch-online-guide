@@ -125,7 +125,13 @@ function record() {
         {{ tf('不借预计全天 {n} 碎片等值','Without borrowing, expect {n} in daily shard value',{n:num(choice.baseline.eq)}) }}
         <span v-if="borrowChanges"> · {{ borrowChanges }}</span>
       </p>
-      <small>{{ t('假设借员满级满进阶、无口味、招式全开，图鉴加成按你的 Box 计算。需已通过神奥和借员所属地区联盟，并确认好友能借出。','Assumes max level and rank, no taste, all moves enabled and your Pokédex bonus. Clear the Leagues in Sinnoh and the guest’s region, then check availability in game.') }}</small>
+      <p>{{ t('需已通过神奥和借员所属地区联盟。派出前，在游戏里确认好友已挂出对应形态和颜色，且今天仍可借。','Clear the Leagues in Sinnoh and the guest’s region. Before dispatch, check that a friend offers this form and color and you can still borrow it today.') }}</p>
+      <small>{{ t('假设借员满级满进阶、无口味、招式全开，图鉴加成按你的 Box 计算。','Assumes max level and rank, no taste, all moves enabled and your Pokédex bonus.') }}</small>
+      <details class="ug-loan-rules">
+        <summary>{{ t('找不到这只借员？','Can’t find this guest?') }}</summary>
+        <p>{{ t('从 0.6.312 起，每天从同一好友最多借 3 只。空位可立即补，替换或撤下要等到巴黎时间午夜。跨日收队也可能用掉今天的名额。','From 0.6.312, you can borrow up to 3 Pokémon per friend per day. Empty slots fill immediately. Replacements and removals take effect at midnight in Paris. Collecting an overnight trip can use today’s allowance.') }}</p>
+        <p>{{ t('从 0.6.313 起，好友已挂出的成员去地下或寄养后仍可借。加好友后的 24 小时限制只管删除好友，借用无需等待。','From 0.6.313, listed Pokémon stay available when their owner sends them underground or to Day Care. The 24-hour wait applies only to removing friends.') }}</p>
+      </details>
     </div>
     <p v-else-if="borrowTier!==undefined && !borrow" class="ug-warning" role="status">{{ t('本次没有借位对照数据，无法判断借位收益。','Loan comparison unavailable. This result cannot show how much borrowing would help.') }}</p>
     <p v-else class="ug-gap">{{ comparison }}</p>
@@ -235,6 +241,8 @@ function record() {
 .ug-advice strong span { display:inline-block; margin-inline-start:5px; }
 .ug-advice .ug-line span { color:var(--tone); font-weight:650; font-size:13px; }
 .ug-advice p { margin:3px 0; font-size:13px; }
+.ug-loan-rules { margin-top:6px; }
+.ug-loan-rules summary { cursor:pointer; padding-top:6px; color:var(--accent); font-size:13px; }
 .ug-guest { border-radius:6px; background:var(--tint); padding:5px; }
 .ug-loan-tag { display:inline-block; margin-inline-end:6px; border-radius:4px; padding:1px 5px; font-weight:700; color:white; background:#125883; }
 .ug-schedule { margin-top:12px; }

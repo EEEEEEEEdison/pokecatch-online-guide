@@ -80,6 +80,22 @@ test('a guest can complete two owned groups but cannot replace two members or by
   assert.equal(same.events.change.target,null);same.stop();
 });
 
+test('a split link cannot offer a guest to complete a pair, and still allows owned trios',async()=>{
+  for(const region of ['sinnoh','kanto','johto',null])for(const size of [2,3]){
+    const q=example(size,1);q.box.linkTo=region;
+    q.box.mons.forEach(m=>m.away=region==='sinnoh');
+    const a=settings(q);a.form.themes[0]='dark';a.form.borrowEnabled=true;await vue.nextTick();
+    const blocked=region==='sinnoh'||region==='kanto';
+    assert.equal(!!a.events.change.target,!blocked||size===3);
+    assert.equal(a.events.change.context.borrowTier,blocked?undefined:0);a.stop();
+  }
+  const q=example(3,1);delete q.box.linkTo;q.box.mons[0].away=true;
+  const a=settings(q);Object.assign(a.form,{themes:['dark'],borrowEnabled:true,borrowTier:4,link:'sinnoh'});
+  await vue.nextTick();assert.equal(a.events.change.target,null);assert.equal(a.events.change.context.borrowTier,undefined);
+  a.form.link='other';await vue.nextTick();assert.ok(a.events.change.target);assert.equal(a.events.change.context.borrowTier,4);
+  a.stop();
+});
+
 const offer={owner:'X',key:'g',id:72481,rank:5,level:100,shiny:true,points:80,up:{},h:'',ban:[],
   regionOk:true,usedToday:false,away:false};
 function fixture(){
@@ -101,6 +117,8 @@ const render=(q,plan='income',en=false)=>renderer.renderToString(vue.createSSRAp
 test('per-plan comparisons preserve trade-offs and show only the actual guest, never a Box conflict',async()=>{
   const q=fixture(),zh=await render(q),en=await render(q,'easy',true);
   assert.match(zh,/建议借.*P72481/);assert.match(zh,/神奥和借员所属地区联盟/);
+  assert.match(zh,/同一好友.*3 只/);assert.match(zh,/巴黎时间午夜/);
+  assert.match(en,/3 Pokémon per friend/);assert.match(en,/midnight in Paris/);
   assert.match(zh,/全天 20.00/);assert.match(zh,/真碎片 \+3.00/);
   assert.match(en,/26.00 in daily shard value/);assert.match(en,/-2.00 daily shard value.*1 fewer visit/);
   assert.match(en,/Sinnoh and the guest’s region/);assert.match(en,/212\/72481\/445/);
@@ -119,6 +137,7 @@ test('missing baseline, a reserved loan and no new gain remain distinct',async()
   for(const plan of [income,easy])plan.trips[0].protected=true;
   borrow.income=borrow.easy={used:0,baseline:{...income},delta:{eq:0,visits:0}};
   const held=await render(q);assert.match(held,/已借/);assert.match(held,/未找到更好的借位/);
+  assert.doesNotMatch(held,/巴黎时间午夜/);
   assert.doesNotMatch(held,/建议借|不含好友加成/);
   borrow.status='budget-exhausted';
   const limited=await render(q);assert.match(limited,/借位比较未完成/);

@@ -5,6 +5,8 @@ import {withBase} from 'vitepress';
 import {useLocale} from '../utils/i18n';
 import {useBox} from '../utils/useBox';
 import {useBoxRecommendations} from '../utils/boxTeam/useBoxRecommendations';
+import {borrowView} from '../utils/boxTeam/borrowProgress.mjs';
+import {poolLimit} from '../utils/boxTeam/blockPool.mjs';
 import TeamSimulationLink from './TeamSimulationLink.vue';
 import {boxSimulation} from '../utils/boxTeam/simulationLink.mjs';
 import BoxTieNotice from './BoxTieNotice.vue';
@@ -26,9 +28,14 @@ const {box,error,revision}=useBox();
 const memoryOnly=storageWarning();
 const boxPath=computed(()=>withBase(localePath('/tools/box')));
 const quality=ref('quick'),group=useId();
+// Scheduling is local to this page. Changing it must not invalidate a plan
+// or become part of a persisted recommendation request.
+const workerLimit=ref('auto'),maxWorkers=ref(1);
+const workerChoices=computed(()=>[1,2,4,6,8].filter(n=>n<=maxWorkers.value));
 rememberFields(props.mode,{quality});
 const sourceKey=props.mode+'/source';
 onMounted(()=>{
+  if(props.mode==='underground')maxWorkers.value=poolLimit(8);
   if(box.value&&readSetting(sourceKey)==='box')emit('update:source','box');
 });
 watch(()=>props.source,value=>saveSetting(sourceKey,value));
@@ -60,6 +67,7 @@ const phases={
   verify:['独立复测','Verifying teams'],ties:['复核多人同速','Checking multi-way speed ties']
 };
 const phase=computed(()=>t(...(phases[progress.value?.phase]??['正在计算','Computing'])));
+const borrow=computed(()=>borrowView(progress.value,t));
 const fields={
   unlocked:['关卡解锁','unlock status'],night:['昼夜','time of day'],eliteBest:['最高已过难度','highest tier cleared'],
   linkTo:['未合流地区','linked region'],windowOpen:['开放时段','availability window'],
@@ -147,6 +155,17 @@ const notice=computed(()=>{
           :report="hasResult ? report : null" />
         <div class="setup">
           <slot name="settings" :box="box" :revision="revision" />
+          <details v-if="mode==='underground'" class="worker-options">
+            <summary>{{ t('高级设置','Advanced settings') }} · {{ t('计算线程','Workers') }} {{ workerLimit==='auto'?t('自动','Auto'):workerLimit }}</summary>
+            <label>
+              {{ t('计算线程上限','Worker limit') }}
+              <select v-model="workerLimit" :disabled="!!progress">
+                <option value="auto">{{ t('自动','Auto') }} ({{ Math.min(2,maxWorkers) }})</option>
+                <option v-for="n in workerChoices" :key="n" :value="n">{{ n }}</option>
+              </select>
+            </label>
+            <p>{{ t('更多线程会占用更多处理器和内存。边玩边算建议选自动，切到后台会降至单线程。','More workers use more CPU and memory. Use Auto while playing. Background tabs drop to one worker.') }}</p>
+          </details>
           <div class="actions">
             <div class="quality" role="radiogroup" :aria-label="t('搜索深度','Search depth')">
               <label v-for="([key,zh,en,n],index) in levels" :key="key">
@@ -155,12 +174,25 @@ const notice=computed(()=>{
                 <small>{{ t(n.toLocaleString('en-US')+' 场',n.toLocaleString('en-US')+' trials') }}</small>
               </label>
             </div>
-            <button type="button" class="run" :disabled="!progress&&!target" @click="progress?cancel():generate()">
+            <button type="button" class="run" :disabled="!progress&&!target" @click="progress?cancel():generate(workerLimit)">
               <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path :d="progress?'M4 4h12v12H4z':'M5 2l13 8-13 8z'"/></svg>
               {{ progress?t('取消计算','Cancel'):hasResult?t('重新计算','Recalculate'):t('生成推荐','Generate teams') }}
             </button>
           </div>
-          <div v-if="progress" class="progress">
+          <div v-if="borrow" class="progress borrow-progress">
+            <div class="borrow-stage">
+              <strong role="status">{{ borrow.title }}</strong>
+              <span v-if="borrow.total" class="borrow-steps" aria-hidden="true">
+                <i v-for="n in borrow.total" :key="n" :class="{done:n<=borrow.done,current:n===borrow.done+1}"></i>
+              </span>
+            </div>
+            <div class="borrow-local">
+              <span role="status">{{ borrow.step ?? phase }}</span>
+              <span v-if="borrow.detail">{{ borrow.detail }}</span>
+            </div>
+            <progress v-if="borrow.meter" :aria-label="borrow.title+' · '+borrow.meter" :value="progress.done" :max="progress.total"></progress>
+          </div>
+          <div v-else-if="progress" class="progress">
             <span role="status">{{ phase }}</span>
             <template v-if="progress.total">
               <progress :aria-label="phase" :value="progress.done" :max="progress.total"></progress>
@@ -225,6 +257,12 @@ const notice=computed(()=>{
 .restored {color:var(--tone);font-size:13px;margin-bottom:8px}
 .setup :deep(select) {border-radius:6px;color:var(--vp-c-text-1);background-color:var(--surface);border-color:var(--pc-border-strong)}
 .setup :deep(select:focus-visible) {outline:2px solid var(--tone);outline-offset:2px}
+.worker-options {font-size:13px;color:var(--vp-c-text-2)}
+.worker-options summary {width:fit-content;padding:4px 0;color:var(--tone);font-weight:650;cursor:pointer}
+.worker-options label {display:flex;align-items:center;gap:12px;margin:6px 0;color:var(--vp-c-text-1)}
+.worker-options select {appearance:auto;min-height:38px;padding:6px 10px;border:1px solid var(--line);font:inherit}
+.worker-options p {margin:0;line-height:1.55}
+.worker-options summary:focus-visible {outline:2px solid var(--tone);outline-offset:2px}
 .actions {display:grid;grid-template-columns:minmax(0,1fr) minmax(155px,23%);align-items:stretch;gap:14px}
 .quality {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .quality label {
@@ -244,6 +282,15 @@ const notice=computed(()=>{
 .source button:focus-visible,.inventory a:focus-visible,.run:focus-visible,.quality label:has(:focus-visible) {outline:3px solid var(--tone);outline-offset:3px}
 .progress,.message {border-radius:6px;background:var(--wash);padding:10px 12px;color:var(--tone)}
 .progress progress {min-width:70px;flex:1 1 96px;accent-color:var(--tone)}
+.borrow-progress {display:grid;gap:5px}
+.borrow-stage,.borrow-local {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 8px}
+.borrow-stage strong {font-size:15px}
+.borrow-steps {display:flex;gap:4px}
+.borrow-steps i {width:16px;height:6px;border-radius:3px;background:color-mix(in srgb,var(--tone) 18%,transparent)}
+.borrow-steps .done {background:var(--tone)}
+.borrow-steps .current {box-shadow:inset 0 0 0 1.5px var(--tone);background:var(--surface)}
+.borrow-local {font-size:13px;color:var(--vp-c-text-1)}
+.borrow-progress progress {width:100%;height:10px}
 .output {
   --accent:var(--tone);--tint:var(--wash);--ink:#125883;
   --keyline:color-mix(in srgb,var(--tone) 25%,var(--surface));
@@ -256,6 +303,7 @@ const notice=computed(()=>{
   .quality label {flex-direction:column;gap:0;padding-block:6px}
 }
 @container(max-width:580px){
+  .borrow-steps i {width:10px}
   .source,.inventory {width:100%}
   .source button {flex:1;white-space:nowrap;padding-inline:4px;font-size:13px;gap:5px}
   .inventory {justify-content:space-between}

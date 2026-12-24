@@ -1,5 +1,6 @@
 import targets from '../../data/win-targets.json' with {type:'json'};
 import {tripLimit,requestContext,capacity} from './boxTeam/request.mjs';
+import {loanIssue} from './boxTeam/loans.mjs';
 import {dispatchMembers} from './undergroundBoxLoans.mjs';
 
 export const starts=targets.underground.starts;
@@ -26,8 +27,12 @@ export function conditions(form,box){
     ...(slots>=3?{undergroundPlan:'fixed-waves-v3'}:{}),
     ...(!imported&&link?{linkTo:link==='sinnoh'?'sinnoh':null}:{}),
     ...(form.released?{factoryRunning:false}:{}),...(resume?{undergroundResume:resume}:{})};
+  // Like the solver's hypothetical guest, assume the Leagues are cleared.
+  // A known link can still put every copy on the wrong side of Sinnoh.
+  const destination=box.linkTo===undefined?context.linkTo:box.linkTo;
+  const borrowBlocked=loanIssue({regionOk:true},context,destination)==='REGION';
   return {target:ready?{slots,maxTrips,starts:levels,themes:visible}:null,
-    context,night,levels,maxTrips,duplicate,mismatch,imported,link};
+    context,night,levels,maxTrips,duplicate,mismatch,imported,link,borrowBlocked};
 }
 
 // Count the shared admission decisions once per member. While the player is
