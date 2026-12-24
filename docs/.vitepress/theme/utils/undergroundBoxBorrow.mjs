@@ -1,4 +1,4 @@
-import {sourceDemand} from './undergroundBoxLoans.mjs';
+import {assumedFriends,sourceDemand} from './undergroundBoxLoans.mjs';
 import {capacity,requestContext} from './boxTeam/request.mjs';
 import {shortlistLoans} from './undergroundBoxCandidates.mjs';
 import {comparePlans} from './undergroundBoxDay.mjs';
@@ -74,7 +74,7 @@ export async function compareBorrow({scope,initial,context,templates,tier,qualit
     if(groups.length)progress({phase:'borrow',done:groups.length,total:groups.length,jobId:job.id,computed,reused});
   }
   const {income,easy}=best;
-  const borrow={tier,bonus,income:comparison(baseline.income,income),easy:comparison(baseline.easy,easy),
+  const borrow={tier,bonus,assumedFriends,income:comparison(baseline.income,income),easy:comparison(baseline.easy,easy),
     baselineStatus:baseline.status,search:trace};
   if(!income){
     const failure=exhausted?{...baseline,status:'not-found',reason:'BUDGET_EXHAUSTED'}:baseline;

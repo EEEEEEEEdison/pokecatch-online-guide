@@ -97,15 +97,22 @@ test('all 24 allocations of two pairs and two repeatable forms agree with the ti
   }
 });
 
-test('one template can cover ten trips through four sources, with fresh identities after resume',async t=>{
-  const q=input(20,4),run=fixture(t),day=await run(tier(q,0));
+test('one template can cover ten trips through ten of thirty friends, with fresh identities after resume',async t=>{
+  const q=input(20,4),run=fixture(t,[pick(74451)]),day=await run(tier(q,0));
+  assert.equal(day.borrow.assumedFriends,30);
   assert.equal(day.status,'complete');assert(day.borrowing.assumed);assert.equal(day.pool.templates,1);
   assert.equal(day.pool.loans,undefined);
   for(const mode of modes){
     const plan=day[mode],b=day.borrow[mode];verify(q,plan);
     assert.deepEqual([plan.count,b.used,b.minFriends],[10,10,4]);
-    assert.deepEqual(b.sources.map(s=>s.total),[3,3,3,1]);
-    assert(plan.trips.every(t=>t.loan.id===149&&!t.loan.shiny&&t.fb===0));
+    assert.equal(b.sourceCount,10);assert(b.sources.every(s=>s.assumed&&s.total===1));
+    assert.equal(new Set(plan.trips.map(t=>t.loan.owner)).size,10);
+    assert.equal(new Set(plan.trips.map(t=>t.loan.key)).size,10);
+    for(const trip of plan.trips){
+      const {owner,key,...m}=trip.loan;
+      assert.deepEqual(m,{...pick(74451),regionOk:true,usedToday:false,away:false});
+      assert.equal(trip.fb,0);
+    }
     assert.equal(day.borrow.fallback[mode].count,6);
   }
   const resume=commitWave(day.easy,q.target.themes,q.revision,0),sent=resume.trips.length;
@@ -114,8 +121,8 @@ test('one template can cover ten trips through four sources, with fresh identiti
   for(const mode of modes){
     const b=next.borrow[mode],plan=next[mode];verify(q,plan);
     assert.equal(b.held,sent);assert.equal(b.used,10-sent);assert.equal(b.total,10);
-    assert(b.sources.every(s=>s.assumed&&s.total<=3));
-    assert.equal(b.minFriends,Math.ceil(sent/3)+Math.ceil((10-sent)/3));
+    assert(b.sources.every(s=>s.assumed&&s.total===1));assert.equal(b.sourceCount,10);
+    assert.equal(b.minFriends,sent+Math.ceil((10-sent)/3));
     assert.deepEqual(plan.trips.slice(0,sent).map(t=>t.order),resume.trips.map(t=>t.order));
     assert(plan.trips.every(t=>t.fb===(t.protected?0:.15)));
     assert(next.borrow.fallback[mode].trips.every(t=>t.protected||!t.loan));
@@ -123,6 +130,17 @@ test('one template can cover ten trips through four sources, with fresh identiti
   assert((await run(tier({...q,resume},4))).cached);
   const off=await run({...q,resume});assert.deepEqual(off.easy,next.borrow.fallback.easy);
   assert(!off.borrow);
+});
+
+test('a full supply does not force any loans if the owned day pays more',async t=>{
+  const q=input(6,4),run=fixture(t,[pick(74451)],(_cave,_own,id)=>id?1:120);
+  const base=await run(q),day=await run(tier(q,4));
+  assert.equal(day.borrow.assumedFriends,30);
+  assert.equal(day.borrow.status,'no-improvement');
+  for(const mode of modes){
+    assert.deepEqual(day[mode],base[mode]);assert.equal(day.borrow[mode].sourceCount,0);
+    assert.equal(day.borrow[mode].used,0);assert.deepEqual(day.borrow[mode].sources,[]);
+  }
 });
 
 test('real cards share daily credits with a refreshed prefix, including after collection',async t=>{
@@ -168,6 +186,7 @@ test('a held legacy template consumes one individual, not every copy of that for
   assert.deepEqual(again.income.trips[0].order,a.order);
   assert.equal(again.borrow.income.held,1);assert.equal(again.borrow.income.used,1);
   verify(q,again.income);assert.equal(again.borrow.income.minFriends,1);
+  assert.equal(again.borrow.income.sourceCount,2);
   const changed=await run({...tier(q,4),resume});
   assert.equal(changed.borrow.income.minFriends,2);
   const locked=await run(tier({...q,box:{...q.box,linkTo:'kanto'}},4));
@@ -185,7 +204,10 @@ test('the persisted lookup ignores single-loan results while preserving the orig
   for(const input of [tier(q,0),{...q,loans:[card('A','a')]},q]){
     const {box,mode,revision,...settings}=input;
     await keepReport(mode,JSON.stringify([revision,settings]),{revision,status:'partial',legacy:true});
+    if(input!==q)await keepReport(mode,JSON.stringify([revision,settings,'borrow-multi-2']),
+      {revision,status:'partial',grouped:true});
     req.value=input;await nextTick();await new Promise(r=>setImmediate(r));
     assert.equal(!!run.report.value?.legacy,input===q);
+    assert.equal(!!run.report.value?.grouped,!!input.loans);
   }
 });

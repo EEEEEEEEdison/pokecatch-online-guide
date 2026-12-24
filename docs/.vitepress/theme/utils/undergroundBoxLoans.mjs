@@ -46,6 +46,7 @@ export function prefixScope(scope,trips){
   return {...scope,loanByKey,byKey};
 }
 const dailyLimit=3;
+export const assumedFriends=30;
 export function sourceDemand(trips){
   const groups=new Map();
   let held=0,used=0;
@@ -57,7 +58,15 @@ export function sourceDemand(trips){
     if(t.protected){group.held++;held++;}else{group.used++;used++;}
     group.total++;
   }
-  return {held,used,total:held+used,minFriends:groups.size,sources:[...groups.values()]};
+  // Quota alone gives a lower bound, independent of the illustrative
+  // one-source-per-trip assignment. Preserve all prior reservations.
+  const sources=[...groups.values()],total=held+used;
+  const tier=trips.find(t=>t.loan&&!t.protected)?.borrowTier;
+  const reserved=sources.filter(g=>g.held);
+  const spare=reserved.reduce((n,g)=>n+(g.assumed&&trips.every(t=>
+    !t.protected||t.loan?.owner!==g.owner||t.borrowTier===tier)?dailyLimit-g.held:0),0);
+  const minFriends=reserved.length+Math.ceil(Math.max(0,used-spare)/dailyLimit);
+  return {held,used,total,minFriends,sourceCount:sources.length,sources};
 }
 
 // A refreshed listing can contain three new cards even after an earlier
@@ -78,24 +87,17 @@ export function overQuota(scope,trips){
 
 // Anonymous providers are assigned only to selected rows. Neither combat
 // nor the search tree is multiplied by provider permutations.
-function allocator(trips,tier){
-  const taken=reservations({},trips);
-  // Reuse free credits on a matching assumed tier, including a legacy
-  // dispatch. A real lender or a different tier is never inferred eligible.
-  const available=[...taken.keys()].filter(owner=>trips.every(t=>t.loan?.owner!==owner||t.borrowTier===tier));
-  let i=1;
+function allocator(trips){
+  const held=new Set(trips.filter(t=>t.loan).map(t=>t.loan.owner));
+  // At most ten departures. Skip any held sources and assign a fresh
+  // friend only after a guest wins a slot, even for identical templates.
+  let next=1;
   return ()=>{
-    let owner=available.find(id=>taken.get(id).size<dailyLimit);
-    if(!owner){
-      do{owner='assumed_'+i++;}while(taken.has(owner));
-      taken.set(owner,new Set());available.push(owner);
+    while(next<=assumedFriends){
+      const id=next++,owner='assumed_'+id;
+      if(!held.has(owner))return {owner,key:'guest_'+id};
     }
-    const keys=taken.get(owner);
-    let j=1;
-    while(keys.has('copy_'+j))j++;
-    const key='copy_'+j;
-    keys.add(key);
-    return {owner,key};
+    throw new RangeError('LOAN_QUOTA');
   };
 }
 export function dispatchPool(scope,initial,day,templates=false){
@@ -177,7 +179,7 @@ export function guestValue(value,loan,hypothesis){
   return (f,s)=>withFriendBonus(value(f,s),fb);
 }
 export function dispatchDetails(scope,plan,context={},hypothesis){
-  const allocate=hypothesis&&allocator(plan.trips.filter(t=>t.protected),hypothesis.tier);
+  const allocate=hypothesis&&allocator(plan.trips.filter(t=>t.protected));
   const road=new Set(context.roadKeys??[]);
   const credited=new Set(context.creditedOwners??[]),returns=new Map();
   // Collection awards at most one point per source per Paris day. A later

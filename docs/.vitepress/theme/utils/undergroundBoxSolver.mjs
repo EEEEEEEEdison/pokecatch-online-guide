@@ -144,7 +144,7 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
     if(tier===undefined&&reports.has(baseKey))return cached(baseKey);
     const templates=tier===undefined?null:loanPool();
     if(job.cancelled)return cancelled();
-    const tierKey=templates&&JSON.stringify(['borrow-multi-2',rules,tier,baseKey,templates]);
+    const tierKey=templates&&JSON.stringify(['borrow-friends-30',rules,tier,baseKey,templates]);
     if(tierKey&&reports.has(tierKey))return cached(tierKey);
     const base=reports.has(baseKey)?cached(baseKey):await solveOne(scope);
     if(job.cancelled)return cancelled();
