@@ -183,6 +183,7 @@ export const releases={
     entry('1.0.0','2026-12-14','提供 R0 和 R5 两档核心队伍。','Added core teams for R0 and R5.')
   ],
   'guide/legendary-challenges':[
+    entry('1.7.4','2026-12-24','异色捕获新增 5 档低图鉴大众推荐，胡帕 3 档、原始固拉多 2 档，每只异色成员的图鉴加成均不超过 10%。「不含刷取 Mega」现在逐档检查非传说 Mega 所需颜色的进化石能否保证获得。','Shiny capture adds five low-Dex builds, three for Hoopa and two for Primal Groudon. Each Shiny member needs at most a 10% Dex bonus. No RNG Mega now checks each build for guaranteed stones of the right color for every non-Legendary Mega.'),
     entry('1.7.3','2026-12-23','所有挑战的「我的 Box」配队都纳入导出时在地下通道的自有成员。旧方案需重新生成，选中仍在派遣的成员时请先收队。','My Box now considers your own Pokémon on Underground trips for every challenge. Generate a new team and recall any selected members still away before battling.'),
     entry('1.7.2','2026-12-23','我的 Box 按开战人数计算首领怒气。补充传说超级团体战的持有条件、巴黎周二结束时间和离线补战规则。','My Box now uses starting party size for boss rage. Clarified ownership, the Tuesday cutoff in Paris and offline progress for Legendary Mega Raids.'),
     entry('1.7.1','2026-12-23','原始固拉多七个阶段的大众推荐合并为同一份可筛选列表，每个阶段有 39 至 53 队。队员下方恢复进阶、异色加成和口味，同队不同练度在养成档位里切换。','Primal Groudon now has 39–53 teams per stage in a single filterable list. Each member shows rank, Shiny bonus and taste. Switch builds on the same team card.'),
