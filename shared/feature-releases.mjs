@@ -5,6 +5,9 @@ const baseline=(zh,en)=>[{
   ...entry('1.0.0','2026-12-21',zh,en),baseline:true
 }];
 export const releases={
+  'tools/elite-earnings':[
+    entry('1.0.0','2026-12-24','用我的 Box 检测 74 个精英目标的 370 个阶位，查看能连续推进到哪一阶、推荐编队和奖励记录。支持暂停和续算。','Check all 370 tiers across 74 Elite targets with My Box. See consecutive clears, suggested teams and recorded rewards. Pause and resume your scan.')
+  ],
   'sim/tower':[
     entry('1.1.3','2026-12-23','整盒爬塔按寄养成员已取回计算，仍按地区、等级和同组规则筛选出战与后备。','Full Box climbs include Pokémon after Day Care pickup. Region, level and family rules still apply to the team and reserves.'),
     entry('1.1.2','2026-12-23','按楼层和存活情况重新选出战者，修正超等级后备的补位顺序、开局名单和僵局判断。','Rebuild the lineup as floors change and members faint. Corrected overlevelled reserves, the opening roster and stalemates.'),
@@ -131,6 +134,7 @@ export const releases={
   ],
 
   'tools/box':[
+    entry('1.6.0','2026-12-24','更新一次书签并重新导入，即可同步普通与异色图鉴、精英通关和奖励记录。旧 Box 仍可配队。','Update the bookmark and import a fresh export to sync both Pokédex views, Elite clears and rewards. Older Box files still work for team planning.'),
     entry('1.5.0','2026-12-24','新版书签会保存普通图鉴的头像状态。从「我的 Box」可直接打开交换异色和图鉴大全。','The updated bookmark saves Pokédex portrait states. Open Shiny Trades or the Pokédex directly from My Box.'),
     entry('1.4.0','2026-12-24','四种玩法配队时，自有成员从全部招式开启开始评选。原有禁招仅用于提示需要调整的设置，导入的 Box 保持原样。','Team recommendations in all four modes start with all moves enabled for your own Pokémon. Imported restrictions help identify changes to make. Your saved Box stays intact.'),
     entry('1.3.3','2026-12-23','正在地下通道、培育屋或糖果工厂的自有成员也能参与配队模拟。原有 Box 可以继续使用，重算时会采用新规则。','Team simulations include your own Pokémon after an expedition, Day Care pickup or a Factory run. Keep your current Box and generate a new result.'),
@@ -194,6 +198,7 @@ export const releases={
     entry('1.0.0','2026-12-14','提供 R0 和 R5 两档核心队伍。','Added core teams for R0 and R5.')
   ],
   'guide/legendary-challenges':[
+    entry('1.8.1','2026-12-24','更正联盟首通奖励说明。每阶均可自选传说宝石，V 阶另得边框。','Corrected League rewards. Each tier grants a choice of Legendary Gem on first clear. Tier V also grants a border.'),
     entry('1.8.0','2026-12-24','「我的 Box」从全开招式起算，先看击败率，同率时优先选择胜场平均回合更少的队伍。战报分列全场与胜场平均回合。','My Box starts with all moves enabled and ranks teams by win rate. Ties favor fewer rounds per win. The report shows separate averages for all attempts and wins.'),
     entry('1.7.4','2026-12-24','异色捕获新增 5 档低图鉴大众推荐，胡帕 3 档、原始固拉多 2 档，每只异色成员的图鉴加成均不超过 10%。「不含刷取 Mega」现在逐档检查非传说 Mega 所需颜色的进化石能否保证获得。','Shiny capture adds five low-Dex builds, three for Hoopa and two for Primal Groudon. Each Shiny member needs at most a 10% Dex bonus. No RNG Mega now checks each build for guaranteed stones of the right color for every non-Legendary Mega.'),
     entry('1.7.3','2026-12-23','所有挑战的「我的 Box」配队都纳入导出时在地下通道的自有成员。旧方案需重新生成，选中仍在派遣的成员时请先收队。','My Box now considers your own Pokémon on Underground trips for every challenge. Generate a new team and recall any selected members still away before battling.'),
@@ -311,6 +316,7 @@ export const releases={
     ...baseline('查看超级进化条件和可用形态。','Check Mega Evolution requirements and available forms.')
   ],
   'reference/pokedex':[
+    entry('1.3.0','2026-12-24','可切换手动标记和我的 Box，分别查看普通与异色图鉴。Box 自动统计当前持有的基础种类、历史异色登记和地区加成。','Switch between manual marks and My Box in the normal and Shiny Pokédex. My Box tracks current species ownership, past Shiny registrations and regional bonuses.'),
     entry('1.2.0','2026-12-24','导入新版书签生成的 Box 后，头像按游戏图鉴显示彩色、灰色或剪影。手动标记和统计保持不变。','Import a Box from the new bookmark to see color, gray or silhouetted portraits as in the game. Manual marks and totals stay unchanged.'),
     entry('1.1.2','2026-12-24','按 0.6.313 复核图鉴登记规则。代欧奇希斯和盖诺赛克特本体的异色捕获仍从首次获胜起每胜投一球。','Checked Dex registration rules for 0.6.313. Shiny encounters with Deoxys and base Genesect still grant a throw on every win, including the first.'),
     entry('1.1.1','2026-12-23','说明未知图腾各字母和彩粉蝶各花纹的登记与图鉴计数方式。','Clarified how Unown letters and Vivillon patterns count toward Pokédex completion.'),
