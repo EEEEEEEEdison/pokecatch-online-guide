@@ -6,6 +6,7 @@ const baseline=(zh,en)=>[{
 }];
 export const releases={
   'tools/elite-earnings':[
+    entry('1.1.0','2026-12-24','新增异色捕捉，按图鉴登记情况筛选目标。全扫后可单独复核一关，选择快速、标准或深度计算，并设置计算线程上限。','Check Shiny catches and filter by Pokédex registration. After a scan, review one battle on Quick, Standard or Deep and set a worker limit.'),
     entry('1.0.0','2026-12-24','用我的 Box 检测 74 个精英目标的 370 个阶位，查看能连续推进到哪一阶、推荐编队和奖励记录。支持暂停和续算。','Check all 370 tiers across 74 Elite targets with My Box. See consecutive clears, suggested teams and recorded rewards. Pause and resume your scan.')
   ],
   'sim/tower':[
@@ -161,6 +162,7 @@ export const releases={
     ...baseline('配置队伍与对战条件，比较多次模拟的结果。各玩法的更新记录在对战场景标题旁。','Configure teams and conditions and compare simulation results. Each mode has its own history beside the arena title.')
   ],
   'guide/underground':[
+    entry('1.10.0','2026-12-24','毕业队伍直接显示起始层、预计到达层数、耗时和碎片等值。保留两套日程，移除自选队员、缺员替补和单洞冲层筛选。按自己持有的宝可梦配队请用「我的 Box」。','See the start floor, estimated final floor, time and shard value for each endgame team. Both daily schedules remain. Use My Box for your own roster. Manual teams, substitutes and the single-cave push filter have been removed.'),
     entry('1.9.0','2026-12-24','选洞和查看队伍时可直接看属性。远古洞窟为龙、格斗、妖精。「我的 Box」计算时可以切到站内其他页面，返回后查看进度或结果。切到后台保留所选线程上限，刷新会中止未完成的计算。','Cave and team selections now show types. Ancient Cavern features Dragon, Fighting and Fairy. Leave My Box for another page on this site and return to check progress or results. Background tabs keep your worker limit. Reloading stops unfinished runs.'),
     entry('1.8.1','2026-12-24','加快「我的 Box」地下配队计算。搜索范围、复测场数和线程设置保持不变。','My Box now plans Underground teams faster with the same search scope, trial counts and worker settings.'),
     entry('1.8.0','2026-12-24','「我的 Box」可在高级设置中选择计算线程上限。初筛、试招和复测支持并行，比较借员时复用相同战斗并显示分轮进度。自有队员从全开招式起算，借位前会提示地区限制。','Choose a worker limit in Advanced settings. My Box runs screening, move trials and verification in parallel, reuses matching battles across guest comparisons and shows progress by round. Owned moves start enabled. The planner flags region restrictions before borrowing.'),
@@ -217,6 +219,7 @@ export const releases={
     entry('1.0.1','2026-12-18','按捕捉队伍展示已实测的最低异色图鉴要求。','Show the lowest tested shiny Pokédex requirement for each capture team.')
   ],
   'guide/bloc-boss':[
+    entry('1.5.1','2026-12-24','「我的 Box」队员口味按实际属性加成显示，满值为 +20%。','My Box now shows actual stat bonuses from flavors, up to +20%.'),
     entry('1.5.0','2026-12-24','「我的 Box」先开启自有成员的全部招式，再按所选首领和口味评估队伍，列出最终禁招和需要恢复的招式。','My Box enables all moves before evaluating your team for the chosen boss and flavor. The result shows which moves to disable or restore.'),
     entry('1.4.6','2026-12-23','「我的 Box」按地下队员已归队配队。导出时正在派遣的自有成员也能参与首领和口味对应的推荐。','My Box includes returning Underground members when building a team for the selected boss and flavor, even if they were on a trip at export.'),
     entry('1.4.5','2026-12-23','我的 Box 修正攻击全被免疫或缺少伤害招式时的首领伤害估算。','Corrected My Box damage estimates when the boss is immune to all available attacks or a member has no damaging move.'),
@@ -310,6 +313,7 @@ export const releases={
     ...baseline('查询传说与幻之宝可梦的获取条件。','Look up requirements for legendary and mythical Pokémon.')
   ],
   'reference/mega':[
+    entry('1.1.0','2026-12-24','在超级进化资料中直接查阅地下晶洞、楼层和兑换规则，旧晶洞链接会跳到新位置。','Find Underground geodes, floor tables and exchange rules in the Mega Evolution reference. Old geode links take you to the new section.'),
     entry('1.0.3','2026-12-24','按 0.6.313 复核超级进化和进化石规则，更新机制说明的版本标记。','Verified Mega Evolution and Mega Stone rules against 0.6.313 and updated the version shown.'),
     entry('1.0.2','2026-12-23','补充章节团战的借用、颜色与进化石保底规则，说明每日团战的 Mega 和传说名额由全队共用。','Clarified Chapter Raid loans, Shiny rolls and stone guarantees. Daily raids share Mega and Legendary limits across the whole team.'),
     entry('1.0.1','2026-12-22','手机上收起次要筛选，同时显示当前条件和形态编号。','Secondary filters collapse on phones while active conditions and form numbers remain visible.'),
@@ -324,6 +328,7 @@ export const releases={
     ...baseline('检索宝可梦并查看个体资料。','Search the Pokédex and inspect Pokémon details.')
   ],
   'reference/secrets':[
+    entry('1.1.2','2026-12-24','口味效果改用属性百分比说明，两项加成合计上限为 +20%。','Flavor effects now use stat percentages. The two boosts share a +20% cap.'),
     entry('1.1.1','2026-12-23','更新未知图腾和彩粉蝶的形态登记与地区异色图鉴规则。','Updated form registration and regional Shiny Dex rules for Unown and Vivillon.'),
     entry('1.1.0','2026-12-22','可组合检索谜题，优先显示直接匹配的解法。','Combine search terms and see directly matching puzzle solutions first.'),
     ...baseline('查看谜题条件和解法。','Check puzzle requirements and solutions.')
