@@ -515,7 +515,7 @@ function battle(group,model,side,rand,review,rotate){
     if(turns>=limit||calm>=db.stall){
       const ruling=boundaryResult(model.mode,model.tier,side,enemies);
       if(review)review.finish={cause:turns>=limit?'limit':'stall'};
-      if(ruling==='fled')return {turns,exited:true,knockouts:enemies.filter(m=>!alive(m)).length};
+      if(ruling==='fled')return {turns,steps:steps+1,exited:true,knockouts:enemies.filter(m=>!alive(m)).length};
       // The limit check takes its own step. Ranked timeouts reset the zone
       // immediately, unlike a static wipe followed by zoneLoop.
       return {turns,loss:ruling==='defeat'?front[0]:null,steps:steps+1,directDefeat:!!model.tier&&ruling==='defeat'};
@@ -572,6 +572,7 @@ function battle(group,model,side,rand,review,rotate){
         if(!alive(front[0]))return {turns,steps};
         if(!alive(field[0])){
           field=selectTeam(side,front,max,field,model);
+          if(field.length)steps++; // Adventure.step emits send before the next action
           if(field.length)model.order?.(field,front);
         }
         continue;
@@ -591,6 +592,7 @@ function battle(group,model,side,rand,review,rotate){
             if(pending>=0)queue[pending]=null;
           }
           field=next;
+          if(field.length&&model.mode==='underground')steps++;
           if(field.length)model.order?.(field,front);
         }
       }
@@ -604,6 +606,7 @@ export function fight(model,rand,groups=model.groups,observe){
   if(db.battle&&!model.condition.tieRule)model.turnTrial??={native:true};
   const road=model.mode==='underground'&&db.battle?[...side]:null;
   const dispatch=road&&[...side];
+  const under=road&&model.condition.underTiming?{underSteps:0,aliveAfter:[],lastClearSteps:0}:null;
   const rotate=model.tower&&rotation(model,side);
   let exits=0,bossExits=0;
   let turns=0,stage=0,cleared=0,failure,stop,guardId,levelStop;
@@ -657,6 +660,17 @@ export function fight(model,rand,groups=model.groups,observe){
       missedActions:{},allyCrits:0,foeCrits:0,misses:0
     };
     const result=battle(group,model,lineup,rand,review,rotate);
+    if(under){
+      // A normal camp belongs to the floor just cleared. Both camps
+      // before a guard belong to the guard's own floor.
+      under.underSteps+=result.steps+(group.guard?group.camps:0);
+      if(group.end&&!result.loss){
+        if(group.campAfter)under.underSteps++;
+        under.lastClearSteps=under.underSteps;
+        under.aliveAfter.push(group.campAfter?side.length:
+          side.reduce((n,m)=>n+Number(Math.round(m.hp/m.mon.max*100)>0),0));
+      }
+    }
     // The endgame badge enables a coin check after a trainer victory,
     // consuming a roll even when the configured chance is zero.
     if(road&&!result.loss&&!result.exited&&model.condition.casino!==false&&rand()<db.battle.trainerChance)rand();
@@ -679,6 +693,6 @@ export function fight(model,rand,groups=model.groups,observe){
     cleared+=result.knockouts??group.team.length;
     if(group.end)stage++;
   }
-  return {...timing,win:failure==null&&!levelStop,levelStop,ready:rotate?side.map(m=>!!m.ready):undefined,
+  return {...timing,...under,win:failure==null&&!levelStop,levelStop,ready:rotate?side.map(m=>!!m.ready):undefined,
     exits,...(rotate?{bossExits}:{}),turns,damage:side.map(a=>a.damage),alive:side.map(alive),stage,cleared,failure,stop,guardId};
 }
