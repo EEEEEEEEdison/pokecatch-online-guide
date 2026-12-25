@@ -72,6 +72,16 @@ const references = [
     version: '0.6.32', build: 'd26d21e3d6',
     sha256: 'a209244c0ee7265284ae49e44d7bfd1a301a923fc2432ec23890ff89291ccbf5',
     features: features29
+  },
+  {
+    version: '0.6.32', build: 'd26d21e3d6',
+    sha256: '84d26a2ecc717f1928f64b7470f8b66652a7e8346cae6fb7f8c07fb768cbfe40',
+    features: features29
+  },
+  {
+    version: '0.6.33', build: '85caf67db8',
+    sha256: 'b88fc5fa8a885616082db9fe458ee8b8216ec60a9ee9bbd3775764d9929c3dad',
+    features: features29
   }
 ];
 

@@ -23,11 +23,16 @@ const v313 = { version: '0.6.313', build: '9e78ef7b17', sha256: 'ed54d3cde596c9e
 const v313b = { ...v313, sha256: 'a96e0042545ac8c59bfdeeff892e53608acd6b16f5d583c1a91e30823ef021b5' };
 const v32 = { version: '0.6.32', build: 'd26d21e3d6', sha256: 'a209244c0ee7265284ae49e44d7bfd1a301a923fc2432ec23890ff89291ccbf5' };
 
-test('both 0.6.313 bundles retain their identity under the same Build', () => {
-  assert.notEqual(v313.sha256, v313b.sha256);
-  assert.deepEqual(referenceFeatures(v313b), referenceFeatures(v313));
-  assert.throws(() => referenceFeatures({ ...v313b, sha256: v313b.sha256.slice(0, 10) }), /Unknown reference/);
-});
+const v32b = { ...v32, sha256: '84d26a2ecc717f1928f64b7470f8b66652a7e8346cae6fb7f8c07fb768cbfe40' };
+const v33 = { version: '0.6.33', build: '85caf67db8', sha256: 'b88fc5fa8a885616082db9fe458ee8b8216ec60a9ee9bbd3775764d9929c3dad' };
+for (const [first, second] of [[v313, v313b], [v32, v32b]]) {
+  test(`both ${first.version} bundles retain their identity under the same Build`, () => {
+    assert.notEqual(first.sha256, second.sha256);
+    assert.deepEqual(referenceFeatures(second), referenceFeatures(first));
+    assert.throws(() => referenceFeatures({ ...second, sha256: second.sha256.slice(0, 10) }), /Unknown reference/);
+    assert.throws(() => referenceFeatures({ ...second, build: v311.build }), /Unknown reference/);
+  });
+}
 const target = {
   version: '0.6.29', build: '921f27e475',
   sha256: '3e8639af06550ec5b03af6c80d4e9af0a927f6b4a508e0dd8b318085b6e6d713'
@@ -46,6 +51,8 @@ test('player listings use SHINY_ASK in 0.6.27 and market ticks in 0.6.29', () =>
   assert.deepEqual(referenceFeatures(v292), referenceFeatures(target));
   assert.deepEqual(referenceFeatures(v31), referenceFeatures(target));
   assert.deepEqual(referenceFeatures(v313), referenceFeatures(v311));
+  assert.deepEqual(referenceFeatures(v33), referenceFeatures(v32b));
+  assert.throws(() => referenceFeatures({ ...v33, sha256: v32b.sha256 }), /Unknown reference build/);
   assert.deepEqual(referenceFeatures(v32), referenceFeatures(v313));
   assert.throws(() => referenceFeatures({ ...v32, build: v313.build }), /Unknown reference build/);
   assert.throws(() => referenceFeatures({ ...v313, build: v311.build }), /Unknown reference build/);
@@ -73,7 +80,7 @@ test('offline bundle must match the engine, manifest and full digest', { skip: !
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   const expected = { version: g.CONFIG.VERSION, build: manifest.build, sha256 };
   assert.equal(g.BUILD, manifest.build);
-  const candidates = [v26a, v26b, v27, target, v292, v31, v311, v313, v313b, v32].filter(entry => entry.build === manifest.build);
+  const candidates = [v26a, v26b, v27, target, v292, v31, v311, v313, v313b, v32, v32b, v33].filter(entry => entry.build === manifest.build);
   const known = candidates.find(entry => entry.sha256 === sha256);
   if (candidates.length) assert.deepEqual(expected, known);
   const verified = verifyReferenceBuild(bytes, { ...manifest, version: g.CONFIG.VERSION });
