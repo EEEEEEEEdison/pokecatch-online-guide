@@ -80,6 +80,12 @@ export function battlePlan(q,variant=0){
   const ranked=['elite','league','mega','chroma'].includes(mode);
   check(int(tier,ranked?1:0,ranked||mode==='zone'&&row.tiers?5:0));
   const plan={mode,tier,weather:row.weather||'clear',groups:[],catchRate:0,condition:q};
+  // The zone or node owns its night flag. Sandboxed trips, events and
+  // towers have no ambient clock. A roaming encounter is on the road.
+  if(rules.battle?.scopedNight){
+    const local=['zone','elite','mega','chroma','chapterRaid','worldCatch','event','raid','tower','candy','underground'].includes(mode);
+    plan.night=local?!!row.night:q.night;
+  }
   if(['zone','elite','mega','chroma','roam','chapterRaid','event','worldCatch','raid'].includes(mode)){
     const wild=['chapterRaid','roam'].includes(mode);
     const zone=!wild&&!['event','raid'].includes(mode);
@@ -122,8 +128,8 @@ export function battlePlan(q,variant=0){
   }else if(mode==='chapter'){
     const routes=rules.chapterRoutes[target];
     plan.variants=routes.length;
-    for(const [kind,heal,power,opponents] of routes[variant]){
-      plan.groups.push({kind,heal,power,region:row.region,slots:kind==='gym'&&data.gyms.find(g=>g.id===target)?.double?2:undefined,team:opponents.map(([id,level,hp,shiny])=>({id,level,hp,shiny:!!shiny}))});
+    for(const [kind,heal,power,opponents,conditions] of routes[variant]){
+      plan.groups.push({...conditions,kind,heal,power,region:row.region,slots:kind==='gym'&&data.gyms.find(g=>g.id===target)?.double?2:undefined,team:opponents.map(([id,level,hp,shiny])=>({id,level,hp,shiny:!!shiny}))});
     }
   }else if(climbing.includes(mode)){
     const {fromFloor,toFloor}=q;
@@ -143,7 +149,9 @@ export function battlePlan(q,variant=0){
     plan.timed=true;
   }else if(mode==='duel'){
     check(Array.isArray(q.enemies)&&int(q.enemies.length,1,6)&&q.enemies.every(validMember));
-    plan.groups.push({kind:'trainer',slots:1,team:q.enemies});
+    const slots=q.slots??1;
+    check(int(slots,1,Math.min(3,q.enemies.length)));
+    plan.groups.push({kind:'trainer',slots,team:q.enemies});
   }
   return plan;
 }

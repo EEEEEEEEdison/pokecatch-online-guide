@@ -146,7 +146,7 @@ export function simulateBatch(input,onProgress,formation){
   // Bloc is timed and Underground always fields one per side. Neither
   // can encounter a three-way speed tie. Only paired replays need traces.
   if(mode==='elite'||mode==='candy'){
-    model.turnTrial={binary:input.tieRule==='binary',multi:false};
+    model.turnTrial={native:input.tieRule==='native'||(!!db.battle&&!input.tieRule),binary:input.tieRule==='binary',multi:false};
     if(input.tieRule)batch.outcomes=[];
   }
   for(let j=0;j<runs;j++){
