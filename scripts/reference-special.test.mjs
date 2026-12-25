@@ -27,7 +27,7 @@ const src = readFileSync(new URL('../../cache/app.js', import.meta.url), 'utf8')
 const reference = verifyReferenceBuild(src);
 const { version, build, sha256 } = reference;
 const { shinySystemOffers, shinyPlayerOffers, tradeMarket, separateNormalCapture } = referenceFeatures(reference);
-const correctedHelp = ['725f2cd2bb', '921f27e475', '34d9d7d808', '3414d6b575', '3d4b31f6fd', '9e78ef7b17', 'd26d21e3d6'].includes(build);
+const correctedHelp = ['725f2cd2bb', '921f27e475', '34d9d7d808', '3414d6b575', '3d4b31f6fd', '9e78ef7b17', 'd26d21e3d6', '85caf67db8'].includes(build);
 const legacyBoard = shinySystemOffers && !tradeMarket;
 const legacyListing = shinyPlayerOffers && !tradeMarket;
 const source = { sourceVersion: version, build, sha256 };
@@ -116,7 +116,7 @@ test('交换规则只接受目标构建，逐项核对 WORLD_TRADE 和历史版�
   if (tradeMarket) {
     assert.equal('SHINY_ASK' in c, false);
     assert.deepEqual([c.PER_SPECIES, c.PER_MAX, c.LIFE, c.LIFE_MAX], [5, 10, 90, 240]);
-    assert.deepEqual([c.SHINY_MIN, c.SHINY_LIFE, c.SHINY_ACCEPT], [3, 180, 0.1]);
+    assert.deepEqual([structuredClone(c.SHINY_MIN), c.SHINY_LIFE, c.SHINY_ACCEPT], [build === '85caf67db8' ? [3, 3, 3, 12] : 3, 180, 0.1]);
     const mood = structuredClone(c.SHINY_MOOD);
     mood[1][2] += 1;
     for (const [key, value] of [['SHINY_ASK', [0.4, 0.1]], ['SHINY_MOOD', mood]]) {
@@ -164,10 +164,10 @@ function fragment(pattern, label) {
 test('愿望上限：245 两色合计 5 个，后续构建普通和异色各 5 个', () => {
   const game = { S: g.Game.reset(), save() {} };
   const [body, store, config, toggleName, notify] = fragment(
-    /[\w$]+=\(\)=>Array\.isArray\(([\w$]+)\.S\.tradeWish\).{1,180}?([\w$]+)\.WORLD_TRADE\?\.WISH_MAX\|\|5;function ([\w$]+)\(.{1,350}?a\.Sfx\.error\?\.\(\),([\w$]+)\(e\(.{1,250}?return \1\.save\(\),!0\}/g, '愿望');
+    /[\w$]+=\(\)=>Array\.isArray\(([\w$]+)\.S\.tradeWish\).{1,180}?([\w$]+)\.WORLD_TRADE\?\.WISH_MAX\|\|5;function ([\w$]+)\(.{1,350}?[at]\.Sfx\.error\?\.\(\),([\w$]+)\(e\(.{1,250}?return \1\.save\(\),!0\}/g, '愿望');
   const toggle = new Script(`const ${body}; ${toggleName}(id, shiny)`);
   const wish = (id, shiny) => toggle.runInNewContext({
-    id, shiny, [store]: game, [config]: g.CONFIG, a: { Sfx: {} }, e() {}, [notify]() {}
+    id, shiny, [store]: game, [config]: g.CONFIG, a: { Sfx: {} }, t: { Sfx: {} }, e() {}, [notify]() {}
   }, { timeout: 1000 });
   if (worldTrade.formWishes) {
     for (const id of [666, 66603, 66615]) assert.equal(wish(id, false), true);
@@ -294,9 +294,9 @@ if (worldTrade.separateBoards) test('同一分钟两侧报价独立，联通后�
   assert.equal(linked.find(row => row.id === 'world-29960016-w47903')?.give_id, 47903);
   assert.ok(linked.some(row => row.reg === 'kalos'));
   assert.ok([...to, ...from, ...linked].every(row => !raidOnly.includes(row.give_id) && !raidOnly.includes(row.want_id)));
-  const [exclude, pickerName] = fragment(/([\w$]+)=\w+=>a\.FORMS\?\.baseOf\?\.\(\w+\)===666.{1,150}?\.vivillonAll\(\)\.includes\(\w+\)/g, '团战花纹');
+  const [exclude, pickerName] = fragment(/([\w$]+)=\w+=>[at]\.FORMS\?\.baseOf\?\.\(\w+\)===666.{1,150}?\.vivillonAll\(\)\.includes\(\w+\)/g, '团战花纹');
   const picker = new Script(`const ${exclude}; ids.filter(${pickerName})`);
-  assert.deepEqual([...picker.runInNewContext({ a: g, ids: [...worldForms, ...raidOnly] }, { timeout: 1000 })], raidOnly);
+  assert.deepEqual([...picker.runInNewContext({ a: g, t: g, ids: [...worldForms, ...raidOnly] }, { timeout: 1000 })], raidOnly);
   const [, filter] = fragment(/!([\w$]+)\((\w+)\.id\)&&\(!\w+\|\|([\w$]+)\.normalCaught\(\2\.id\)&&\3\.shinyTradeOk\(\2\.id\)\)/g, '愿望筛选');
   assert.equal(filter, pickerName);
   fragment(/board\(\{regs:[\w$]+\(\),view:[\w$]+\(\),ok:(\w+)=>.{1,120}?&&[\w$]+\(\1\),mine:/g, '分侧报价');
@@ -434,26 +434,26 @@ test('未知图腾：旧档单一形态的城都图鉴判定与 28 种收集分�
     assert.equal(!!g.Game.dexAny(201), id === 201 || modern, String(id));
     assert.equal(!!state.dex[201], id === 201);
   }
-  assert.match(src, /unown:\{region:"johto",hint:"Capture les 28 formes de Zarbi\.",prog:\(\)=>\w+\(a.UNOWN.ids\)/);
+  assert.match(src, /unown:\{region:"johto",hint:"Capture les 28 formes de Zarbi\.",prog:\(\)=>\w+\([at]\.UNOWN\.ids\)/);
 });
 
 test('冬日异色蛋：日历开放上限和卡洛斯家族归属', () => {
   const { FIRST, LAST, UPTO, TO } = g.CONFIG.NOEL;
-  assert.deepEqual([FIRST, LAST, UPTO, TO], [6, 25, build === 'd26d21e3d6' ? 25 : 24, '2027-01-01T00:00:00+01:00']);
+  assert.deepEqual([FIRST, LAST, UPTO, TO], [6, 25, ['d26d21e3d6', '85caf67db8'].includes(build) ? 25 : 24, '2027-01-01T00:00:00+01:00']);
   for (const [base, evo] of [[698, 699], [712, 713]]) {
     assert.equal(g.Game.regionOfDex(base), 'kalos');
     assert.equal(g.Game.candyFamily(evo), base);
   }
-  assert.equal(src.includes('winter eggs can give the ||Amaura and Bergmite|| families'), modern);
+  assert.equal(src.includes('winter eggs can give the ||Amaura and Bergmite|| families'), modern && build !== '85caf67db8');
 });
 
 if (modern) test('冬日蛋：未联通时排除卡洛斯，按已送出和已持有的家族筛选', async () => {
   // Use a synthetic day file, never request a gift or access a real save.
-  const [families, regionsKey, provider, haveKey] = fragment(/([\w$]+)=\(\)=>a\.STORY\.REGIONS\.filter\(.{1,140}?([\w$]+)\(\)\.groupOf\(.{1,60}?,([\w$]+)=\(\)=>\[\.\.\.new Set\(.{1,220}?candyFamily\(.{1,80}?filter\(Number\.isFinite\)\)\]/g, '冬日蛋地区与家族');
+  const [families, regionsKey, provider, haveKey] = fragment(/([\w$]+)=\(\)=>[at]\.STORY\.REGIONS\.filter\(.{1,140}?([\w$]+)\(\)\.groupOf\(.{1,60}?,([\w$]+)=\(\)=>\[\.\.\.new Set\(.{1,220}?candyFamily\(.{1,80}?filter\(Number\.isFinite\)\)\]/g, '冬日蛋地区与家族');
   const eligible = new Script(`const ${families}; [${regionsKey}(),${haveKey}()]`);
   const story = { REGIONS: [{ key: 'kalos', dex: [650, 721] }], regionUnlocked: () => true };
   const game = { S: {}, groupOf: () => 'to', ownedMons: () => [], tradingMons: () => [{ id: 699, shiny: true }], candyFamily: g.Game.candyFamily };
-  const regions = () => eligible.runInNewContext({ a: { STORY: story, FORMS: g.FORMS }, [provider]: () => game }, { timeout: 1000 });
+  const regions = () => eligible.runInNewContext({ [build === '85caf67db8' ? 't' : 'a']: { STORY: story, FORMS: g.FORMS }, [provider]: () => game }, { timeout: 1000 });
   assert.deepEqual([...regions()[0]], []);
   game.groupOf = () => 'all';
   const [regs, have] = regions();
@@ -486,7 +486,7 @@ test('代欧奇希斯普通优先、UTC 周一轮换、分形态捕获记录', (
   }
   assert.equal(special.deoxysWeek(g.Game.time()).id, g.LegendZones.eliteFoe(zone));
   state.elite = { 386: { t: 5, cxf: { 38601: { won: true }, 38602: { won: true, caught: true } } } };
-  assert.deepEqual([...zone.forms].map(id => g.LegendZones.chromaStage(386, id)), ['34d9d7d808', '3414d6b575', '3d4b31f6fd', '9e78ef7b17', 'd26d21e3d6'].includes(build) ? [2, 2, 3, 2] : [1, 2, 3, 1]);
+  assert.deepEqual([...zone.forms].map(id => g.LegendZones.chromaStage(386, id)), ['34d9d7d808', '3414d6b575', '3d4b31f6fd', '9e78ef7b17', 'd26d21e3d6', '85caf67db8'].includes(build) ? [2, 2, 3, 2] : [1, 2, 3, 1]);
 });
 
 test('盖诺赛克特卡带对应阶数，缺任一捕获条件不能挑战', () => {
