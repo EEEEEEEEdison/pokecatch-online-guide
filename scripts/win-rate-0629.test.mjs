@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 import {verifyReferenceBuild} from './reference-build.mjs';
 import {fight} from '../docs/.vitepress/theme/utils/winCombat.mjs';
@@ -16,10 +17,26 @@ const party=(rank=0,bonus=null)=>[248,94,212,47,442,130].map(id=>({
 }));
 const config=(mode,target,extra={})=>({mode,target,team:party(),night:false,date:day,seed:630000,runs:100,...extra});
 
-test('Build, inherited moves, multi-hit power and opponent data match the 0.6.32 snapshot',()=>{
+const snapshots={
+  '0.6.32':{build:'d26d21e3d6',sha256:'a209244c0ee7265284ae49e44d7bfd1a301a923fc2432ec23890ff89291ccbf5'},
+  '0.6.33':{build:'85caf67db8',sha256:'b88fc5fa8a885616082db9fe458ee8b8216ec60a9ee9bbd3775764d9929c3dad'}
+};
+const snapshot=snapshots[db.version];
+test('Build, inherited moves, multi-hit power and opponent data match the pinned snapshot',()=>{
+  assert.ok(snapshot,'Missing combat regression baseline for '+db.version);
+  assert.equal(db.sha256,snapshot.sha256);
   for(const data of [targets,db,refs]){
-    assert.equal(data.version,'0.6.32');
-    assert.equal(data.build,'d26d21e3d6');
+    assert.equal(data.version,db.version);
+    assert.equal(data.build,snapshot.build);
+  }
+  const updated=db.version==='0.6.33';
+  assert.deepEqual([73031,73081].map(id=>db.stats[id].base.atk),updated?[147,140]:[105,100]);
+  assert.equal(db.moves['oblivion-wing'].power,updated?150:80);
+  if(updated){
+    assert.equal(db.battle.jointSwitch,true);
+    assert.equal(db.battle.scopedNight,true);
+    assert.equal(db.moves['hyperspace-fury'].power,105);
+    assert.deepEqual(targets.extraZones.find(x=>x.id===73821).damage,{water:1.1,fire:.9,grass:.75});
   }
   assert.deepEqual([db.rageTeam,targets.raid.aura],[true,1]);
   assert.equal(Object.keys(db.stats).length,910);
@@ -162,13 +179,62 @@ test('Local engine replay matches wins and every party member’s damage meter o
   skip:!existsSync(app)&&'requires the local game cache'
 },async t=>{
   const identity=verifyReferenceBuild(readFileSync(app),targets);
-  // Compare the actual 0.6.32 generation bytes with the local replay engine.
-  assert.equal(db.sha256,'a209244c0ee7265284ae49e44d7bfd1a301a923fc2432ec23890ff89291ccbf5');
+  assert.equal(db.sha256,snapshot.sha256);
   assert.equal(identity.sha256,db.sha256);
   const {createEngine,setChapterRaidTrialProfile}=await import('../../sim/core/engine.mjs');
-  const engine=await createEngine({autoUpdate:false});
+  const engine=await createEngine({autoUpdate:false,cacheDir:fileURLToPath(new URL('.',app))});
   const {g}=engine;
   g.Game.load();
+  if(db.version==='0.6.33'){
+    const tower=[248,94,212,47,442,130,445,149].map(id=>defaultMember(id));
+    const cases=[
+      ['underground','flooded',23007,1,400,[12,26,25].map(id=>defaultMember(id,70))],
+      ['tower','normal',82722013,51,80,tower],
+      ['candy','fire',1270077,1,2,[{...defaultMember(64602),rank:5}]]
+    ];
+    for(const [mode,target,seed,fromFloor,toFloor,team] of cases){
+      await t.test(mode+' matches every native attack and cleared floor on seed '+seed,async()=>{
+        const date='2026-12-21',ug=mode==='underground';
+        const q=config(mode,target,{team,seed,fromFloor,toFloor,date,autoSwitch:true,runs:1});
+        const {Game:G,Adventure:A}=g,{step,startTower}=A,{setDice}=G;
+        const expected=[],actual=[],ids=new Map();
+        let sandbox=false;
+        // Dispatch draws the route first. The site starts a separate stream at sandbox entry.
+        if(ug)G.setDice=x=>{
+          if(!sandbox){engine.setSeed(seed^0x80000000);sandbox=true}
+          return setDice(x);
+        };
+        else A.startTower=(...args)=>{
+          G.S.autoSwitch=true;
+          // Start at the first trainer's name, after the world map is initialized.
+          if(mode==='tower'){A.ensure();engine.setSeed(seed)}
+          return startTower(...args);
+        };
+        A.step=()=>{
+          const before=A.state.battle;
+          const events=step(),battle=A.state.battle??before;
+          if(battle)for(const m of [...G.teamMons(),...battle.enemies])ids.set(m.uid,m.id);
+          for(const e of events)if(e.type==='attack')expected.push([ids.get(e.uid),ids.get(e.target),e.move.key,e.damage??0]);
+          return events;
+        };
+        try{
+          const env={time:date+'T12:00:00Z',daytime:'day',weather:ug?'storm':'clear',
+            allowXp:false,allowCapture:false,shinyDex:0,badges:'all'};
+          const req={mode,team,fromFloor,env,...(ug?{theme:target}:{type:target,date,maxFloors:toFloor})};
+          const native=await engine.runOnce(req,seed,false);
+          const model=prepare(q);
+          model.trace=(a,b,m,n)=>actual.push([a.mon.id,b.mon.id,m.key,n]);
+          const result=fight(model,randomStream(ug?seed^0x80000000:seed));
+          assert.ok(expected.length>0);
+          assert.deepEqual(actual,expected);
+          assert.equal(fromFloor-1+result.stage,native.maxFloorCleared);
+          if(ug)assert.deepEqual([native.steps,native.maxFloorCleared,result.turns],[207,49,96]);
+        }finally{
+          A.startTower=startTower;A.step=step;G.setDice=setDice;
+        }
+      });
+    }
+  }
   await t.test('Pokéblock damage, stage, KO move and rewards match the offline weekday and weekend plans',async()=>{
     const team=[534,71501,620,68,286,214,106,448,297,57].map(id=>({...defaultMember(id),rank:2}));
     await engine.runOnce({mode:'bloc',team,taste:'atk',target:143,env:{
