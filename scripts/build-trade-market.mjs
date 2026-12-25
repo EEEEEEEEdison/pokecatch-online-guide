@@ -18,7 +18,9 @@ export function buildTradeMarket(g) {
       !['moodLevel', 'mood', 'speed', 'score', 'monScore', 'delayMin'].every(k => typeof g.WorldTrade?.[k] === 'function')) {
     throw new Error('Unsupported trade market rules');
   }
-  const keys = ['9e78ef7b17', 'd26d21e3d6'].includes(build) ? [...fields, 'SHINY_NEW'] : fields;
+  const separateScores = build === '85caf67db8';
+  const keys = separateScores ? [...fields, 'SHINY_NEW', 'SHINY_DAILY', 'SHINY_DEMAND', 'SHINY_LAST', 'SHINY_OFFERS']
+    : ['9e78ef7b17', 'd26d21e3d6'].includes(build) ? [...fields, 'SHINY_NEW'] : fields;
   const rules = Object.fromEntries(keys.map(k => {
     if (world[k] == null) throw new Error(`Missing WORLD_TRADE.${k}`);
     return [k, structuredClone(world[k])];
@@ -44,6 +46,14 @@ export function buildTradeMarket(g) {
   }
   return {
     ...source, rules, species,
+    ...separateScores && {
+      lastRegion: WorldTrade.lastReg(),
+      shinyScores: species.map(([id]) => {
+        const score = WorldTrade.shinyScore(id);
+        if (!Number.isFinite(score) || score <= 0) throw new Error('Invalid WorldTrade.shinyScore: ' + id);
+        return [id, score];
+      })
+    },
     noShiny: [...CONFIG.ONLINE_TRADE.NO_SHINY], quest: [...CONFIG.ONLINE_TRADE.QUEST],
     noRequest: species.filter(([id, , , base]) => base === 666 && id !== 666 && !patterns.has(id)).map(([id]) => id)
   };

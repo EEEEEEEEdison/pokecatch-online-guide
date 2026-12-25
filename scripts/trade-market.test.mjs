@@ -37,6 +37,52 @@ test('0.6.32 市场快照与 0.6.313、0.6.311 历史快照分开验证', async 
   }
 });
 
+test('0.6.33 分开验证普通和异色评分，以及分档的首次等待和保底', async () => {
+  const { marketSnapshot, tradeInfoFor } = await import('./reference-special.mjs');
+  const { shinyPosting033 } = await import('./reference-trade.mjs');
+  const next = marketSnapshot('85caf67db8');
+  const { worldTrade } = tradeInfoFor('0.6.33', next.build, next.sha256);
+  assert.deepEqual(next.species, marketSnapshot('d26d21e3d6').species);
+  assert.equal(next.shinyScores.length, 769);
+  assert.deepEqual(next.shinyScores.map(([id]) => id), next.species.map(([id]) => id));
+  assert.equal(next.lastRegion, 'kalos');
+  assert.deepEqual([worldTrade.offers, worldTrade.shinyOffers], [3, 1]);
+  assert.deepEqual(next.rules.SHINY_NEW, [[0, .05]]);
+  assert.equal(next.rules.SHINY_DAILY, 0);
+  assert.equal(next.rules.SHINY_LAST, 2);
+  assert.deepEqual(next.rules.SHINY_DEMAND, [.45, .8, 1.5]);
+  assert.deepEqual(next.rules.SHINY_SLOW, [3, 3, 3, 12]);
+  assert.deepEqual(next.rules.SHINY_MIN, [3, 3, 3, 12]);
+  assert.deepEqual(next.rules.SHINY_TICK, [0, 20, 8, 12]);
+  assert.deepEqual(next.rules.SHINY_TARGET, [180, 180, 90, 120]);
+  const post = giveFactor => shinyPosting033(next, { giveId: 1, wantId: 1, giveFactor, wantFactor: 1, jitterRoll: .5 });
+  for (const [rank, floor] of next.rules.SHINY_DEMAND.entries()) {
+    assert.equal(post(floor).rank, rank + 1);
+    assert.equal(post(floor - 1e-9).rank, rank);
+  }
+  assert.equal(post(.44).delayMin, null);
+  assert.equal(post(4).firstMinutes, 12);
+  assert.throws(() => post(NaN), /Invalid Shiny/);
+});
+
+test('同一 Build 的第二份原版脚本沿用市场规则，保留各自的来源', async () => {
+  const { marketSnapshot, tradeInfoFor, checkTradeSource } = await import('./reference-special.mjs');
+  for (const [build, sha256] of [
+    ['9e78ef7b17', 'a96e0042545ac8c59bfdeeff892e53608acd6b16f5d583c1a91e30823ef021b5'],
+    ['d26d21e3d6', '84d26a2ecc717f1928f64b7470f8b66652a7e8346cae6fb7f8c07fb768cbfe40']
+  ]) {
+    const snapshot = marketSnapshot(build);
+    const verified = tradeInfoFor(snapshot.version, build, sha256).worldTrade;
+    const published = tradeInfoFor(snapshot.version, build).worldTrade;
+    assert.notEqual(snapshot.sha256, sha256);
+    assert.equal(snapshot.sha256, published.sha256);
+    assert.deepEqual(verified, { ...published, sha256 });
+    for (const invalid of [{ build: '3d4b31f6fd' }, { sourceVersion: '0.6.311' }, { sha256: sha256.slice(0, 10) }]) {
+      assert.throws(() => checkTradeSource({ ...verified, ...invalid }), /指纹/);
+    }
+  }
+});
+
 test('原版小时样本与四档配置：相同时间不受本地时区影响', () => {
   assert.deepEqual(TRADE_MARKET_TIERS.map(t => [t.key, t.weight, t.acceptMultiplier, t.speedMultiplier]), [
     ['quiet', .15, .3, .6], ['normal', .6, 1, 1], ['busy', .2, 2, 1.6], ['rush', .05, 3, 2.5]

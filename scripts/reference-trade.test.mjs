@@ -40,7 +40,10 @@ if (features.tradeMarket) {
     assert.deepEqual(buildTradeMarket(g), data);
     assert.equal(data.version, ref.version);
     assert.equal(data.build, ref.build);
-    assert.equal(data.sha256, ref.sha256);
+    const published = tradeInfoFor(ref.version, ref.build).worldTrade;
+    const verified = tradeInfoFor(ref.version, ref.build, ref.sha256).worldTrade;
+    assert.equal(data.sha256, published.sha256);
+    assert.deepEqual(verified, { ...published, sha256: ref.sha256 });
     assert.deepEqual(JSON.parse(JSON.stringify(g.CONFIG.WORLD_TRADE)), { ON: true, ...data.rules, ...marketBoardRules });
     const market = { ...legacy27, shinyAccept: marketBoardRules.SHINY_ACCEPT, shinyLife: data.rules.SHINY_LIFE };
     assert.throws(() => shinySystemRate(market, 0, 1), /构建/);
