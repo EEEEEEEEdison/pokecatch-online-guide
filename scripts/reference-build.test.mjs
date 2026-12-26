@@ -25,6 +25,20 @@ const v32 = { version: '0.6.32', build: 'd26d21e3d6', sha256: 'a209244c0ee726528
 
 const v32b = { ...v32, sha256: '84d26a2ecc717f1928f64b7470f8b66652a7e8346cae6fb7f8c07fb768cbfe40' };
 const v33 = { version: '0.6.33', build: '85caf67db8', sha256: 'b88fc5fa8a885616082db9fe458ee8b8216ec60a9ee9bbd3775764d9929c3dad' };
+const v331 = { version: '0.6.331', build: '3590dc75ba', sha256: 'b8edcb91214f91a62c02ff50515eb1cf3e59629691310c64c46f9fdcbf5aab4e' };
+const v332 = { version: '0.6.332', build: 'e2057e16bb', sha256: '6c8ff59690b3d37b59ad5ceb15d233ccaf3992e8e46c1346df2325d122954367' };
+
+test('0.6.33 and both hotfixes have distinct source identities', () => {
+  for (const ref of [v33, v331, v332]) {
+    assert.deepEqual(referenceFeatures(ref), referenceFeatures(v32));
+    for (const other of [v32, v32b, v33, v331, v332]) {
+      if (ref === other) continue;
+      for (const key of ['version', 'build', 'sha256']) {
+        assert.throws(() => referenceFeatures({ ...ref, [key]: other[key] }), /Unknown reference build/);
+      }
+    }
+  }
+});
 for (const [first, second] of [[v313, v313b], [v32, v32b]]) {
   test(`both ${first.version} bundles retain their identity under the same Build`, () => {
     assert.notEqual(first.sha256, second.sha256);
@@ -80,7 +94,7 @@ test('offline bundle must match the engine, manifest and full digest', { skip: !
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   const expected = { version: g.CONFIG.VERSION, build: manifest.build, sha256 };
   assert.equal(g.BUILD, manifest.build);
-  const candidates = [v26a, v26b, v27, target, v292, v31, v311, v313, v313b, v32, v32b, v33].filter(entry => entry.build === manifest.build);
+  const candidates = [v26a, v26b, v27, target, v292, v31, v311, v313, v313b, v32, v32b, v33, v331, v332].filter(entry => entry.build === manifest.build);
   const known = candidates.find(entry => entry.sha256 === sha256);
   if (candidates.length) assert.deepEqual(expected, known);
   const verified = verifyReferenceBuild(bytes, { ...manifest, version: g.CONFIG.VERSION });
