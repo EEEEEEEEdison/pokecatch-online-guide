@@ -13,15 +13,19 @@ export function auditedBuild({version,build,sha256},table){
     (build==='d26d21e3d6'&&version==='0.6.32'&&
       sha256==='a209244c0ee7265284ae49e44d7bfd1a301a923fc2432ec23890ff89291ccbf5')||
     (build==='85caf67db8'&&version==='0.6.33'&&
-      sha256==='b88fc5fa8a885616082db9fe458ee8b8216ec60a9ee9bbd3775764d9929c3dad');
+      sha256==='b88fc5fa8a885616082db9fe458ee8b8216ec60a9ee9bbd3775764d9929c3dad')||
+    (build==='e2057e16bb'&&version==='0.6.332'&&
+      sha256==='6c8ff59690b3d37b59ad5ceb15d233ccaf3992e8e46c1346df2325d122954367');
 }
 const supported=auditedBuild(rules,targets);
 
-// 0.6.33 LEGEND_PITY uses failed throws on the actual form, never battles.
+const hasLegendPity=rules.version==='0.6.33'||rules.version==='0.6.332';
+
+// LEGEND_PITY uses failed throws on the actual form, never battles.
 // Unboosted normal static bosses only. Start at zero without an explicit count.
 // E[k] = 1 + (1 - p[k]) E[k+1], with a geometric tail at the cap.
 function throwsToCatch(mode,p,misses){
-  if(mode!=='zone'||rules.version!=='0.6.33')return 1/p;
+  if(mode!=='zone'||!hasLegendPity)return 1/p;
   if(!Number.isSafeInteger(misses)||misses<0)throw new RangeError('Invalid failed throw count');
   const cap=.6,step=.001,from=250;
   let mean=1/cap;
@@ -71,7 +75,7 @@ export function captureClock(condition,stats,{speed=1,misses=0}={}){
   if(mode==='chapterRaid')return {...out,status:'no-throw'};
   if(!(catchRate>0&&catchRate<=1))return {...out,status:'no-probability'};
   const expectedThrows=throwsToCatch(mode,catchRate,misses);
-  const nextRate=mode==='zone'&&rules.version==='0.6.33'?
+  const nextRate=mode==='zone'&&hasLegendPity?
     Math.min(.6,catchRate+Math.max(0,misses-249)*.001):catchRate;
   const ball={...out,catchChance:rate*nextRate,expectedThrows,expectedRuns:rate?expectedThrows/rate:null};
   if(!rate)return {...ball,status:'zero-wins'};

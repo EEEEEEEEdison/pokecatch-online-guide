@@ -14,6 +14,21 @@ test('reject changed engines and mixed target snapshots',()=>{
   }
   assert.equal(auditedBuild(rules,{...targets,build:'d26d21e3d6'}),false);
 });
+test('admit the audited 0.6.332 clock only with matching build, digest and targets',()=>{
+  const version='0.6.332',build='e2057e16bb';
+  const source={version,build,sha256:'6c8ff59690b3d37b59ad5ceb15d233ccaf3992e8e46c1346df2325d122954367'};
+  assert(auditedBuild(source,{version,build}));
+  assert(!auditedBuild({...source,sha256:source.sha256.slice(0,-1)+'8'},source));
+  assert(!auditedBuild(source,{version:'0.6.33',build:'85caf67db8'}));
+  assert(!auditedBuild(source,{version,build:'85caf67db8'}));
+  assert(!auditedBuild({...source,version:'0.6.33'},{version:'0.6.33',build}));
+  const darkrai=captureClock({...q,target:491},stats,{speed:4,misses:250});
+  assert.equal(darkrai.gate,'new');
+  close(darkrai.catchChance,stats.rate*(3/255+.001));
+  close(darkrai.battleSeconds,8*1.12);
+  const shiny=captureClock({...q,target:491,encounter:'chroma'},{...stats,catchRate:.01},{misses:838});
+  close(shiny.catchChance,stats.rate*.01);
+});
 test('normal static encounter counts actual throws and sums survival through the 60% tail',()=>{
   for(const [misses,p] of [[0,3/255],[249,3/255],[250,3/255+.001],[251,3/255+.002],
     [837,3/255+.588],[838,.6],[2000,.6]]){
