@@ -182,6 +182,7 @@ export const releases={
     ...baseline('配置队伍与对战条件，比较多次模拟的结果。各玩法的更新记录在对战场景标题旁。','Configure teams and conditions and compare simulation results. Each mode has its own history beside the arena title.')
   ],
   'guide/underground':[
+    entry('1.12.1','2026-12-26','大众推荐恢复洞窟属性卡和原来的队伍卡。选齐四洞后，比较「自由借位」和「全自有」，确认后再查看第一波。已记录的派遣进度可以继续使用。','Public teams use the original cave type cards and team cards again. Pick four caves, compare Loans allowed with Own only, then confirm to see the first wave. You can resume your saved dispatch progress.'),
     entry('1.12.0','2026-12-26','选出当前四个洞窟，按五波完成十趟派遣。培养和毕业回收都可比较自由借位与全自有，进度保存在本机。我的 Box 会复核借员和闲置成员的替换收益。排程已修正借员倒下后的过墙耗时。','Choose the four open caves and follow five waves of two trips. Compare optional loans with your own teams for training or recycling. Progress is saved on this device. My Box checks swaps with guests and unused teammates. Schedules now account for wall timing after a guest faints.'),
     entry('1.11.1','2026-12-26','我的 Box 按 0.6.332 的战斗和掉落规则重新估算派遣，借员沿用借入方的图鉴加成。','My Box uses 0.6.332 battle and loot rules for expeditions. Guests use the borrowing trainer’s Dex bonus.'),
     entry('1.11.0','2026-12-25','我的 Box 可在十趟中分别借用十只相同形态的宝可梦，按 30 位假设好友计算，每趟最多借一只。推荐按图标和数量汇总，仍可查看不借方案。','My Box can plan up to ten trips with one guest each, including identical forms from different friends. Plans assume 30 friends. Icons and counts summarize the guests, and you can still view your own teams.'),
