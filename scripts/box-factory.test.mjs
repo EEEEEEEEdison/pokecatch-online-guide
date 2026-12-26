@@ -9,7 +9,7 @@ import {boxSimulation} from '../docs/.vitepress/theme/utils/boxTeam/simulationLi
 import {teamSimulation} from '../docs/.vitepress/theme/utils/teamSimulation.mjs';
 import {prepare,simulate,simulateBatch} from '../docs/.vitepress/theme/utils/winRate.mjs';
 import {receipts} from '../docs/.vitepress/theme/utils/candyBoxRewards.mjs';
-import {profileRows,proposals,variants} from '../docs/.vitepress/theme/utils/candyBoxSearch.mjs';
+import {openingSlots,profileRows,proposals,variants} from '../docs/.vitepress/theme/utils/candyBoxSearch.mjs';
 import guide from '../docs/.vitepress/data/candy-guide.json' with {type:'json'};
 import db from '../docs/.vitepress/data/win-rules.json' with {type:'json'};
 import rules from '../docs/.vitepress/data/box-rules.json' with {type:'json'};
@@ -108,6 +108,17 @@ test('a Box without either public team still returns a legal ordered squad and b
   assert.deepEqual([depth.mean,scheduled.rare,scheduled.xl,scheduled.big,exits],
     [p.selected.mean,p.selected.rare,p.selected.xl,p.selected.big,0]);
   assert.equal(p.selected.outcomes.reduce((n,x)=>n+x.count,0),100);
+});
+
+test('factory doubles preview uses the actual joint switch rating and keeps reserve order',()=>{
+  // Chrome 159, original 0.6.33, first battle seed 92010001 after the trainer name.
+  const team=[462,130,103,74481,289,82].map((id,i)=>({key:i+1,id,level:[100,100,97,100,94,96][i],
+    rank:0,shiny:false,taste:'',ban:id===103?['leaf-storm']:[]}));
+  const slots=(date,autoSwitch)=>openingSlots(team,{date,autoSwitch,night:false,target:'water'}).double;
+  assert.deepEqual(slots('2026-12-25',true),{field:[2,3],bench:[1,4,5,6]});
+  assert.deepEqual(slots('2026-12-30',true),{field:[2,5],bench:[1,3,4,6]});
+  for(const date of ['2026-12-25','2026-12-30'])
+    assert.deepEqual(slots(date,false),{field:[1,2],bench:[3,4,5,6]});
 });
 
 test('48 and 49 share a receipt, 50 claims once, joined batches reject reused trials',()=>{
