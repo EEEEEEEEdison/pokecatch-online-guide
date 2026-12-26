@@ -90,6 +90,7 @@ defineExpose({record});
       <span v-if="box.underground" data-ug="progress">{{ tf('{n} 坑 · 最高起层 F{f}',form.slots===1?'1 bay · Highest start F{f}':'{n} bays · Highest start F{f}',{n:form.slots,f:state.levels.at(-1)}) }}</span>
     </div>
     <p v-if="!frozen && !box.underground" class="ug-legacy">{{ t('旧 Box 没有地下进度。补选坑位和起层即可继续。','This Box lacks expedition settings. Choose your bays and starting floor to continue.') }}</p>
+    <p v-else-if="!frozen && box.underground.top===undefined && state.levels.at(-1)<starts.at(-1)" class="ug-legacy">{{ t('若游戏中可选更高起层，请到「我的 Box」更新书签，从游戏重新导出并导入。','If the game allows a higher start, update the bookmark in My Box and import a fresh export from the game.') }}</p>
     <div v-if="!frozen && (!box.underground || side === undefined)" class="ug-row">
       <label v-if="!box.underground">{{ t('已开坑位', 'Open bays') }}
         <select v-model.number="form.slots" data-ug="slots">

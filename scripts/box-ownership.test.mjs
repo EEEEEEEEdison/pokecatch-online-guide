@@ -102,7 +102,8 @@ test('settings and trips survive a rules update, reports require the same build,
   await keepReport(mode,'a',report);
   const current=row.scope;
   assert.deepEqual(JSON.parse(current),['plans-1',version,revision,reportAlgorithm(mode)]);
-  row.scope=JSON.stringify(['plans-1',version,revision,'under-previous']);
+  // The old depth rule ignored top on migrated saves, even under the same build.
+  row.scope=JSON.stringify(['plans-1',version,revision,'under-7']);
   assert.equal(await storedReport(mode,'a'),undefined);
   row.scope=current;
   open();

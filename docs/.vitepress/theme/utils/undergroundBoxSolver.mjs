@@ -1,5 +1,5 @@
 import {boxKey,parseBox} from './box.mjs';
-import {version,requestContext,borrowKey} from './boxTeam/request.mjs';
+import {version,requestContext,borrowKey,reportAlgorithm} from './boxTeam/request.mjs';
 import {loanContext,prefixScope,dispatchPool,dispatchDetails,dispatchTeam,loanOf,guestValue} from './undergroundBoxLoans.mjs';
 import {createUndergroundSamples} from './undergroundBoxSamples.mjs';
 import {budgets,ranges} from './boxTeam/statistics.mjs';
@@ -9,7 +9,7 @@ import {lootModel,lootVersion} from './undergroundBoxLoot.mjs';
 import {candidateRows,loanSwaps,reserveSwaps,moveTrials,searchLimits} from './undergroundBoxCandidates.mjs';
 import {tierBonus,compareBorrow,defaultLoanPool,difference} from './undergroundBoxBorrow.mjs';
 
-const rules=version+'/under-7/'+lootVersion;
+const rules=version+'/'+reportAlgorithm('underground')+'/'+lootVersion;
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
 const identity=t=>JSON.stringify([t.theme,t.fromFloor,t.order]);
 const candidate=({theme,fromFloor,order,changes=[]})=>({theme,fromFloor,order,changes});
