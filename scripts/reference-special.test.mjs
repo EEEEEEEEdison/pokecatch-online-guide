@@ -27,7 +27,8 @@ const src = readFileSync(new URL('../../cache/app.js', import.meta.url), 'utf8')
 const reference = verifyReferenceBuild(src);
 const { version, build, sha256 } = reference;
 const { shinySystemOffers, shinyPlayerOffers, tradeMarket, separateNormalCapture } = referenceFeatures(reference);
-const correctedHelp = ['725f2cd2bb', '921f27e475', '34d9d7d808', '3414d6b575', '3d4b31f6fd', '9e78ef7b17', 'd26d21e3d6', '85caf67db8'].includes(build);
+const series33 = ['85caf67db8', '3590dc75ba', 'e2057e16bb'].includes(build);
+const correctedHelp = ['725f2cd2bb', '921f27e475', '34d9d7d808', '3414d6b575', '3d4b31f6fd', '9e78ef7b17', 'd26d21e3d6', '85caf67db8', '3590dc75ba', 'e2057e16bb'].includes(build);
 const legacyBoard = shinySystemOffers && !tradeMarket;
 const legacyListing = shinyPlayerOffers && !tradeMarket;
 const source = { sourceVersion: version, build, sha256 };
@@ -106,17 +107,45 @@ test('市场构建不沿用旧挂单参数、系统报价和图鉴插值说明',
   assert.throws(() => tradeInfoFor('0.6.29', '725f2cd2bb'), /构建/);
 });
 
+test('市场快照按构建隔离，省略构建也不能接受其他版本的摘要', () => {
+  for (const [version, build, offers] of [
+    ['0.6.32', 'd26d21e3d6', undefined], ['0.6.33', '85caf67db8', 1],
+    ['0.6.331', '3590dc75ba', 3], ['0.6.332', 'e2057e16bb', 3]
+  ]) {
+    const snap = special.marketSnapshot(build);
+    assert.deepEqual([snap.version, snap.build, snap.rules.SHINY_OFFERS], [version, build, offers]);
+    assert.ok(referenceFeatures(snap).tradeMarket);
+    const { worldTrade } = tradeInfoFor(version, undefined, snap.sha256);
+    assert.deepEqual([worldTrade.build, worldTrade.sha256, worldTrade.shinyOffers], [build, snap.sha256, offers]);
+    assert.throws(() => tradeInfoFor(version, undefined, snap.sha256.slice(0, 10)), /指纹/);
+    assert.throws(() => tradeInfoFor(version, build, special.marketSnapshot('9e78ef7b17').sha256), /指纹/);
+  }
+  const alternate = '84d26a2ecc717f1928f64b7470f8b66652a7e8346cae6fb7f8c07fb768cbfe40';
+  assert.equal(tradeInfoFor('0.6.32', 'd26d21e3d6', alternate).worldTrade.sha256, alternate);
+  assert.notEqual(special.marketSnapshot('d26d21e3d6').sha256, alternate);
+  assert.throws(() => tradeInfoFor('0.6.332', 'e2057e16bb', alternate), /指纹/);
+});
+
 test('交换规则只接受目标构建，逐项核对 WORLD_TRADE 和历史版本', () => {
   assert.equal(g.CONFIG.VERSION, version);
   for (const [key, value] of Object.entries(source)) assert.equal(worldTrade[key], value, key);
   assert.equal(manifest.build, build);
   assert.throws(() => special.validateTradeEngine({ CONFIG: { VERSION: '0.6.246' } }), /版本/);
   special.validateTradeEngine(g, build);
+  special.validateTradeEngine(g);
+  assert.throws(() => special.validateTradeEngine(g, 'other'), /构建/);
   const c = g.CONFIG.WORLD_TRADE;
+  if (['3590dc75ba', 'e2057e16bb'].includes(build)) {
+    assert.deepEqual([c.SHINY_WAIT, c.SHINY_LAST_HALF, c.SHINY_OFFERS], [1.5, 18, 3]);
+    for (const key of ['SHINY_WAIT', 'SHINY_LAST_HALF', 'SHINY_OFFERS']) {
+      const CONFIG = { ...g.CONFIG, WORLD_TRADE: { ...c, [key]: c[key] + 1 } };
+      assert.throws(() => special.validateTradeEngine({ CONFIG }, build), new RegExp(key));
+    }
+  }
   if (tradeMarket) {
     assert.equal('SHINY_ASK' in c, false);
     assert.deepEqual([c.PER_SPECIES, c.PER_MAX, c.LIFE, c.LIFE_MAX], [5, 10, 90, 240]);
-    assert.deepEqual([structuredClone(c.SHINY_MIN), c.SHINY_LIFE, c.SHINY_ACCEPT], [build === '85caf67db8' ? [3, 3, 3, 12] : 3, 180, 0.1]);
+    assert.deepEqual([structuredClone(c.SHINY_MIN), c.SHINY_LIFE, c.SHINY_ACCEPT], [series33 ? [3, 3, 3, 12] : 3, 180, 0.1]);
     const mood = structuredClone(c.SHINY_MOOD);
     mood[1][2] += 1;
     for (const [key, value] of [['SHINY_ASK', [0.4, 0.1]], ['SHINY_MOOD', mood]]) {
@@ -439,21 +468,21 @@ test('未知图腾：旧档单一形态的城都图鉴判定与 28 种收集分�
 
 test('冬日异色蛋：日历开放上限和卡洛斯家族归属', () => {
   const { FIRST, LAST, UPTO, TO } = g.CONFIG.NOEL;
-  assert.deepEqual([FIRST, LAST, UPTO, TO], [6, 25, ['d26d21e3d6', '85caf67db8'].includes(build) ? 25 : 24, '2027-01-01T00:00:00+01:00']);
+  assert.deepEqual([FIRST, LAST, UPTO, TO], [6, 25, ['d26d21e3d6', '85caf67db8', '3590dc75ba', 'e2057e16bb'].includes(build) ? 25 : 24, '2027-01-01T00:00:00+01:00']);
   for (const [base, evo] of [[698, 699], [712, 713]]) {
     assert.equal(g.Game.regionOfDex(base), 'kalos');
     assert.equal(g.Game.candyFamily(evo), base);
   }
-  assert.equal(src.includes('winter eggs can give the ||Amaura and Bergmite|| families'), modern && build !== '85caf67db8');
+  assert.equal(src.includes('winter eggs can give the ||Amaura and Bergmite|| families'), modern && !series33);
 });
 
 if (modern) test('冬日蛋：未联通时排除卡洛斯，按已送出和已持有的家族筛选', async () => {
   // Use a synthetic day file, never request a gift or access a real save.
-  const [families, regionsKey, provider, haveKey] = fragment(/([\w$]+)=\(\)=>[at]\.STORY\.REGIONS\.filter\(.{1,140}?([\w$]+)\(\)\.groupOf\(.{1,60}?,([\w$]+)=\(\)=>\[\.\.\.new Set\(.{1,220}?candyFamily\(.{1,80}?filter\(Number\.isFinite\)\)\]/g, '冬日蛋地区与家族');
+  const [families, regionsKey, scope, provider, haveKey] = fragment(/([\w$]+)=\(\)=>([at])\.STORY\.REGIONS\.filter\(.{1,140}?([\w$]+)\(\)\.groupOf\(.{1,60}?,([\w$]+)=\(\)=>\[\.\.\.new Set\(.{1,220}?candyFamily\(.{1,80}?filter\(Number\.isFinite\)\)\]/g, '冬日蛋地区与家族');
   const eligible = new Script(`const ${families}; [${regionsKey}(),${haveKey}()]`);
   const story = { REGIONS: [{ key: 'kalos', dex: [650, 721] }], regionUnlocked: () => true };
   const game = { S: {}, groupOf: () => 'to', ownedMons: () => [], tradingMons: () => [{ id: 699, shiny: true }], candyFamily: g.Game.candyFamily };
-  const regions = () => eligible.runInNewContext({ [build === '85caf67db8' ? 't' : 'a']: { STORY: story, FORMS: g.FORMS }, [provider]: () => game }, { timeout: 1000 });
+  const regions = () => eligible.runInNewContext({ [scope]: { STORY: story, FORMS: g.FORMS }, [provider]: () => game }, { timeout: 1000 });
   assert.deepEqual([...regions()[0]], []);
   game.groupOf = () => 'all';
   const [regs, have] = regions();
@@ -486,7 +515,7 @@ test('代欧奇希斯普通优先、UTC 周一轮换、分形态捕获记录', (
   }
   assert.equal(special.deoxysWeek(g.Game.time()).id, g.LegendZones.eliteFoe(zone));
   state.elite = { 386: { t: 5, cxf: { 38601: { won: true }, 38602: { won: true, caught: true } } } };
-  assert.deepEqual([...zone.forms].map(id => g.LegendZones.chromaStage(386, id)), ['34d9d7d808', '3414d6b575', '3d4b31f6fd', '9e78ef7b17', 'd26d21e3d6', '85caf67db8'].includes(build) ? [2, 2, 3, 2] : [1, 2, 3, 1]);
+  assert.deepEqual([...zone.forms].map(id => g.LegendZones.chromaStage(386, id)), ['34d9d7d808', '3414d6b575', '3d4b31f6fd', '9e78ef7b17', 'd26d21e3d6', '85caf67db8', '3590dc75ba', 'e2057e16bb'].includes(build) ? [2, 2, 3, 2] : [1, 2, 3, 1]);
 });
 
 test('盖诺赛克特卡带对应阶数，缺任一捕获条件不能挑战', () => {

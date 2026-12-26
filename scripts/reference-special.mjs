@@ -4,8 +4,10 @@ import market292 from '../shared/trade-market-0292.json' with { type: 'json' };
 import market31 from '../shared/trade-market-031.json' with { type: 'json' };
 import market311 from '../shared/trade-market-0311.json' with { type: 'json' };
 import market313 from '../shared/trade-market-0313.json' with { type: 'json' };
+import market32 from '../shared/trade-market-032.json' with { type: 'json' };
 import market33 from './reference-trade-033.json' with { type: 'json' };
-import marketData from '../shared/trade-market-data.json' with { type: 'json' };
+import market331 from '../shared/trade-market-0331.json' with { type: 'json' };
+import market332 from '../shared/trade-market-data.json' with { type: 'json' };
 import { marketBoardRules, playerOfferRules, shinyPlayerSteps } from './reference-trade.mjs';
 export { shinySystemRate, shinyAskPool, shinyPlayerEstimate } from './reference-trade.mjs';
 
@@ -104,13 +106,23 @@ const trade033 = {
   sha256: 'b88fc5fa8a885616082db9fe458ee8b8216ec60a9ee9bbd3775764d9929c3dad',
   shinyMin: market33.rules.SHINY_MIN, shinyOffers: market33.rules.SHINY_OFFERS
 };
-const markets = [trade029, trade0292, trade031, trade0311, trade0313, trade032, trade033];
+const trade0331 = {
+  ...trade029, sourceVersion: '0.6.331', build: '3590dc75ba',
+  sha256: 'b8edcb91214f91a62c02ff50515eb1cf3e59629691310c64c46f9fdcbf5aab4e',
+  shinyMin: market331.rules.SHINY_MIN, shinyOffers: market331.rules.SHINY_OFFERS
+};
+const trade0332 = {
+  ...trade029, sourceVersion: '0.6.332', build: 'e2057e16bb',
+  sha256: '6c8ff59690b3d37b59ad5ceb15d233ccaf3992e8e46c1346df2325d122954367',
+  shinyMin: market332.rules.SHINY_MIN, shinyOffers: market332.rules.SHINY_OFFERS
+};
+const markets = [trade029, trade0292, trade031, trade0311, trade0313, trade032, trade033, trade0331, trade0332];
 // These bundles have identical markets. Build-only lookups keep the published snapshot's source.
 const alternateMarkets = new Map([
   { ...trade0313, sha256: 'a96e0042545ac8c59bfdeeff892e53608acd6b16f5d583c1a91e30823ef021b5' },
   { ...trade032, sha256: '84d26a2ecc717f1928f64b7470f8b66652a7e8346cae6fb7f8c07fb768cbfe40' }
 ].map(market => [market.sha256, market]));
-const snapshots = new Map([previousMarket, market292, market31, market311, market313, marketData, market33].map(data => [data.build, data]));
+const snapshots = new Map([previousMarket, market292, market31, market311, market313, market32, market33, market331, market332].map(data => [data.build, data]));
 export const marketSnapshot = build => snapshots.get(build);
 
 export function hasGuideFixes({ gameVersion, build }) {
@@ -277,7 +289,7 @@ export function tradeInfoFor(version, build, sha256) {
   // Version-only callers keep the first verified snapshot (026a for 0.6.26).
   const info = [...tradeByBuild.values()].find(entry => entry.worldTrade.sourceVersion === version);
   if (!info) throw new Error(`世界训练家交换：请核对游戏版本 ${version}。`);
-  if (build === undefined) return info;
+  if (build === undefined) build = info.worldTrade.build;
   const exact = tradeByBuild.get(build);
   if (exact?.worldTrade.sourceVersion !== version) {
     throw new Error(`世界训练家交换：版本 ${version} 与构建 ${build} 不匹配。`);
@@ -322,7 +334,8 @@ function sameSetting(value, actual) {
     : actual === value;
 }
 
-export function validateTradeEngine(g, build) {
+export function validateTradeEngine(g, build = g.BUILD) {
+  if (g.BUILD !== undefined && build !== g.BUILD) throw new Error('世界训练家交换：原版构建不匹配。');
   const { worldTrade } = tradeInfoFor(g.CONFIG?.VERSION, build);
   const marketData = marketSnapshot(worldTrade.build);
   if (worldTrade.tradeMarket && (marketData?.version !== worldTrade.sourceVersion ||
