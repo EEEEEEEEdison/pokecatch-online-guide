@@ -161,7 +161,7 @@ write('box-rules',{
   singles:Object.fromEntries(dex.filter(p=>g.Game.singleOf(p.id)).map(({id})=>[id,g.Game.singleOf(id)])),
   taste:{max:c.TASTES.MAX,cap:c.TASTES.CAP,linear:c.TASTES.LIN,dislike:c.TASTES.DIS0,raised:c.TASTES.RAISED}
 });
-write('win-targets', { version:c.VERSION, build:meta.build, zones, gyms, ...modes });
+write('win-targets', { ...identity, zones, gyms, ...modes });
 write('win-rules', {
   ...identity,...combat,chapterRoutes
 });

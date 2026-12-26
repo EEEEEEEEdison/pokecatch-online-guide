@@ -18,7 +18,7 @@ export function combatRules(g){
     // 0.6.32 and 0.6.33 use the host sort. Keep old generated files
     // readable as historical snapshots with their legacy approximations.
     battle:{scopedNight:typeof g.WEATHER.nightHere==='function',
-      jointSwitch:c.VERSION==='0.6.33',trainerChance:c.COINS.trainerChance},
+      jointSwitch:['0.6.33','0.6.332'].includes(c.VERSION),trainerChance:c.COINS.trainerChance},
     signature:c.SIGNATURE_POWER,
     stats,moves,immunity,levelGap:c.LEVEL_GAP,enemyDamage:c.ENEMY_DAMAGE,shinyFoe:c.SHINY_STAT_BONUS,
     gymScale:c.GYM_HP_MULT,gymExp:c.GYM_TEAM_EXP,double:c.DOUBLE_CHANCE,triple:c.TRIPLE,hitOdds:c.MULTI_HIT_ODDS,

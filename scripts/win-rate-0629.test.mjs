@@ -19,7 +19,8 @@ const config=(mode,target,extra={})=>({mode,target,team:party(),night:false,date
 
 const snapshots={
   '0.6.32':{build:'d26d21e3d6',sha256:'a209244c0ee7265284ae49e44d7bfd1a301a923fc2432ec23890ff89291ccbf5'},
-  '0.6.33':{build:'85caf67db8',sha256:'b88fc5fa8a885616082db9fe458ee8b8216ec60a9ee9bbd3775764d9929c3dad'}
+  '0.6.33':{build:'85caf67db8',sha256:'b88fc5fa8a885616082db9fe458ee8b8216ec60a9ee9bbd3775764d9929c3dad'},
+  '0.6.332':{build:'e2057e16bb',sha256:'6c8ff59690b3d37b59ad5ceb15d233ccaf3992e8e46c1346df2325d122954367'}
 };
 const snapshot=snapshots[db.version];
 test('Build, inherited moves, multi-hit power and opponent data match the pinned snapshot',()=>{
@@ -28,8 +29,9 @@ test('Build, inherited moves, multi-hit power and opponent data match the pinned
   for(const data of [targets,db,refs]){
     assert.equal(data.version,db.version);
     assert.equal(data.build,snapshot.build);
+    if(db.version==='0.6.332')assert.equal(data.sha256,snapshot.sha256);
   }
-  const updated=db.version==='0.6.33';
+  const updated=['0.6.33','0.6.332'].includes(db.version);
   assert.deepEqual([73031,73081].map(id=>db.stats[id].base.atk),updated?[147,140]:[105,100]);
   assert.equal(db.moves['oblivion-wing'].power,updated?150:80);
   if(updated){
@@ -185,17 +187,31 @@ test('Local engine replay matches wins and every party member’s damage meter o
   const engine=await createEngine({autoUpdate:false,cacheDir:fileURLToPath(new URL('.',app))});
   const {g}=engine;
   g.Game.load();
-  if(db.version==='0.6.33'){
+  await t.test('every level and inherited move matches the active engine, including old bans',()=>{
+    const dex=Object.values(g.Game.DEX);
+    assert.equal(dex.length,910);
+    for(const p of dex)assert.deepEqual(db.stats[p.id].learn,Array.from(p.learnAll,([l,k])=>[l,k]),String(p.id));
+    for(const level of [27,28,68,69,100])for(const ban of [[],['hypnosis'],['dark-void']]){
+      const m={...defaultMember(491,level),ban};
+      const keys=Array.from(g.Game.learnOf(m)).filter(([l,k])=>l<=level&&!g.CONFIG.MOVE_BLACKLIST.includes(k)&&g.MOVES[k]).map(x=>x[1]);
+      const model=prepare(config('duel',491,{team:[m],enemies:[m]}));
+      assert.deepEqual(model.allies[0].moves.map(x=>x.key),keys);
+      assert.deepEqual(model.groups[0].monsters[0].moves.map(x=>x.key),keys);
+    }
+  });
+  if(['0.6.33','0.6.332'].includes(db.version)){
     const tower=[248,94,212,47,442,130,445,149].map(id=>defaultMember(id));
     const cases=[
       ['underground','flooded',23007,1,400,[12,26,25].map(id=>defaultMember(id,70))],
       ['tower','normal',82722013,51,80,tower],
-      ['candy','fire',1270077,1,2,[{...defaultMember(64602),rank:5}]]
+      ['candy','fire',1270077,1,2,[{...defaultMember(64602),rank:5}]],
+      // Water Factory, floor 66. Exeggutor, Kingdra and Qwilfish have 231 speed.
+      ['candy','water',109030103,1,120,[103,462,289,74481,130].map(id=>({...defaultMember(id),rank:5})),'2027-02-20',false]
     ];
-    for(const [mode,target,seed,fromFloor,toFloor,team] of cases){
+    for(const [mode,target,seed,fromFloor,toFloor,team,date='2026-12-21',autoSwitch=true] of cases){
       await t.test(mode+' matches every native attack and cleared floor on seed '+seed,async()=>{
-        const date='2026-12-21',ug=mode==='underground';
-        const q=config(mode,target,{team,seed,fromFloor,toFloor,date,autoSwitch:true,runs:1});
+        const ug=mode==='underground';
+        const q=config(mode,target,{team,seed,fromFloor,toFloor,date,autoSwitch,runs:1});
         const {Game:G,Adventure:A}=g,{step,startTower}=A,{setDice}=G;
         const expected=[],actual=[],ids=new Map();
         let sandbox=false;
@@ -205,7 +221,7 @@ test('Local engine replay matches wins and every party member’s damage meter o
           return setDice(x);
         };
         else A.startTower=(...args)=>{
-          G.S.autoSwitch=true;
+          G.S.autoSwitch=autoSwitch;
           // Start at the first trainer's name, after the world map is initialized.
           if(mode==='tower'){A.ensure();engine.setSeed(seed)}
           return startTower(...args);
@@ -228,6 +244,10 @@ test('Local engine replay matches wins and every party member’s damage meter o
           assert.ok(expected.length>0);
           assert.deepEqual(actual,expected);
           assert.equal(fromFloor-1+result.stage,native.maxFloorCleared);
+          if(mode==='candy'&&target==='water'){
+            assert.equal(model.turnTrial.multi,true);
+            assert.equal(result.stage,78);
+          }
           if(ug)assert.deepEqual([native.steps,native.maxFloorCleared,result.turns],[207,49,96]);
         }finally{
           A.startTower=startTower;A.step=step;G.setDice=setDice;
