@@ -8,7 +8,12 @@ import data from '../../../data/win-targets.json' with {type:'json'};
 import rules from '../../../data/box-rules.json' with {type:'json'};
 import {beingOf,boxModes,editMoves,effectiveSwitch,partyIssue} from './party.mjs';
 
-export const version='box-team-7-open/'+db.version+'/'+db.build;
+// Multiple game bundles can share both the version and the Build.
+export const version='box-team-7-open/'+db.sha256+'/'+db.version+'/'+db.build;
+// Bump only the affected persisted results when selection or scoring changes.
+// All three earnings stores use the Elite solver and its winning-turn ranking.
+const algorithms={underground:'under-7',bloc:'bloc-2',candy:'candy-1',elite:'elite-win-turns-1'};
+export const reportAlgorithm=mode=>algorithms[mode.startsWith('elite-earnings')?'elite':mode];
 export const tripLimit=slots=>[0,8,9,10,10][slots];
 export function inventory(revision,input){
   if(!(Number.isSafeInteger(revision)&&revision>=0)&&
