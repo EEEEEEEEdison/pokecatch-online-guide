@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue';
 import { withBase } from 'vitepress';
 import ugData from '../../data/underground-full.json';
 import UndergroundTypes from './UndergroundTypes.vue';
@@ -13,6 +13,9 @@ import UndergroundBoxPlanner from './UndergroundBoxPlanner.vue';
 import TeamSimulationLink from './TeamSimulationLink.vue';
 import { pushTripRequest } from '../utils/undergroundSimulation.mjs';
 import UndergroundTripStats from './UndergroundTripStats.vue';
+
+const previewDay = import.meta.env.VITE_UG_PREVIEW === '1';
+const UndergroundPublicDay = previewDay ? defineAsyncComponent(() => import('./UndergroundPublicDay.vue')) : null;
 
 const { t, tf, pokeName, localePath } = useLocale();
 const { trFlavor, trUgTheme } = useDomainI18n();
@@ -63,6 +66,8 @@ function formatDuration(min: number) {
   <div class="ug-wrap">
     <UndergroundBoxPlanner v-model:source="source" />
     <div v-show="source === 'public'" class="ug-public">
+      <UndergroundPublicDay v-if="previewDay" />
+      <template v-else>
       <div class="pc-seg ug-modes" role="group" :aria-label="t('派队目标', 'Dispatch goal')">
         <button v-for="mode in guideModes" :key="mode.key" type="button" class="pc-seg-btn"
           :aria-pressed="viewMode === mode.key" :class="{ active: viewMode === mode.key }" @click="viewMode = mode.key">
@@ -145,6 +150,7 @@ function formatDuration(min: number) {
           </details>
         </article>
       </div>
+      </template>
     </div>
   </div>
 </template>
