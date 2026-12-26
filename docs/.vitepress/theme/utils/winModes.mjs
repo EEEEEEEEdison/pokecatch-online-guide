@@ -55,6 +55,15 @@ const deoxys=new Map([
   [38603,{zone:[6.16,1.152], elite:[6*1.13,1.51],chroma:[6*1.13*0.9,1.51]}]
 ]);
 
+// The zone or node owns its night flag. Sandboxed trips, events and
+// towers have no ambient clock. A roaming encounter is on the road.
+export function battleEnvironment(mode,row,night){
+  const fixed=!!rules.battle?.scopedNight&&
+    ['zone','elite','mega','chroma','chapterRaid','worldCatch','event','raid','tower','candy','underground'].includes(mode);
+  // Legacy events only have a visual aura.
+  return {fixed,night:fixed?!!row.night:night,weather:mode==='event'?'clear':row.weather||'clear'};
+}
+
 export function battlePlan(q,variant=0){
   const {target,team}=q;
   let {mode}=q;
@@ -79,13 +88,9 @@ export function battlePlan(q,variant=0){
   if(mode==='mega')tier=1;
   const ranked=['elite','league','mega','chroma'].includes(mode);
   check(int(tier,ranked?1:0,ranked||mode==='zone'&&row.tiers?5:0));
-  const plan={mode,tier,weather:row.weather||'clear',groups:[],catchRate:0,condition:q};
-  // The zone or node owns its night flag. Sandboxed trips, events and
-  // towers have no ambient clock. A roaming encounter is on the road.
-  if(rules.battle?.scopedNight){
-    const local=['zone','elite','mega','chroma','chapterRaid','worldCatch','event','raid','tower','candy','underground'].includes(mode);
-    plan.night=local?!!row.night:q.night;
-  }
+  const {weather,night}=battleEnvironment(mode,row,q.night);
+  const plan={mode,tier,weather,groups:[],catchRate:0,condition:q};
+  if(rules.battle?.scopedNight)plan.night=night;
   if(['zone','elite','mega','chroma','roam','chapterRaid','event','worldCatch','raid'].includes(mode)){
     const wild=['chapterRaid','roam'].includes(mode);
     const zone=!wild&&!['event','raid'].includes(mode);
@@ -107,8 +112,6 @@ export function battlePlan(q,variant=0){
     if(mode==='roam')plan.catchRate=q.masterBall?1:data.roamCatch;
     if(mode==='raid')plan.catchRate=data.raid.catch;
     if(mode==='worldCatch')plan.catchRate=data.world.catch;
-    // Legacy legends have a visual aura but no node weather modifier.
-    if(mode==='event')plan.weather='clear';
     Object.assign(plan,{zone,boss:true,weatherDamage:row.damage,counter:row.counter,burst:row.burst});
     plan.groups.push({kind:wild?'wild':'static',power,team:[{
       id:forme??(tier?row.eliteId:row.id),rank:tier,level:row.level||100,shiny,hpPower:hp??power
