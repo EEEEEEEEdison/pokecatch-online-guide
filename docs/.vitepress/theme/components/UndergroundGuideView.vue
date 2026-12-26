@@ -5,7 +5,7 @@ import { undergroundGuideMode } from '../utils/pageContext';
 import { useLocale } from '../utils/i18n';
 import UndergroundBoxPlanner from './UndergroundBoxPlanner.vue';
 
-const UndergroundPublicDay = defineAsyncComponent(() => import('./UndergroundPublicDay.vue'));
+const UndergroundDailyBatches = defineAsyncComponent(() => import('./UndergroundDailyBatches.vue'));
 const { localePath } = useLocale();
 const source = ref<'public' | 'box'>('public');
 onMounted(() => {
@@ -20,7 +20,7 @@ onMounted(() => {
   <div class="ug-wrap">
     <UndergroundBoxPlanner v-model:source="source" />
     <div v-show="source === 'public'" class="ug-public">
-      <UndergroundPublicDay />
+      <UndergroundDailyBatches />
     </div>
   </div>
 </template>

@@ -1,17 +1,18 @@
 <template>
-  <svg viewBox="0 0 156 54" aria-hidden="true" shape-rendering="crispEdges">
-    <path fill="#183551" d="M0 54v-8h8v-5h8V30h8V19h8v-5h18V9h10V3h29v6h14v7h11v6h8v11h9v7h15v8h10v6z"/>
-    <path fill="#32688a" d="M0 49h12v-6h9V31h8v-9h9v-4h14v-5h11V7h23v5h14v7h10v6H93v-6H56v6H40v9h-8v10h-7v5z"/>
-    <path fill="#59a4b9" d="M24 38V28h8v-8h12v4h-8v7h-8v7zM57 13h7V7h17v4H68v5H57z"/>
-    <path fill="#0a213c" d="M47 54V30h9V20h36v10h8v24z"/>
-    <path fill="#ba6034" d="M51 52V24h7v28zm39 0V24h7v28zM46 18h56v9H46z"/>
-    <path fill="#f6b153" d="M46 18h56v4H46zm5 11h4v18h-4zm39 0h4v18h-4z"/>
-    <path fill="#e68136" d="M60 26h4v5h3v8h-10v-8h3z"/>
-    <path fill="#ffe285" d="M59 32h6v5h-6z"/>
-    <path stroke="#7f969f" stroke-width="3" d="M54 53l16-11m24 11L78 42M58 49h32m-25-4h18"/>
-    <path fill="#04c3bd" d="M26 51V38h5v-6h4v6h4v13zm12-2v-6h4v-8h6v9h-4v5zm62 1V36h5v-9h5v6h4v17zm15-1V39h4v-7h5v12h-4v5z"/>
-    <path fill="#9bfff0" d="M31 33h4v12h-4zm11 3h3v7h-3zm63-9h4v15h-4zm14 6h3v7h-3z"/>
-    <path fill="#44779a" d="M9 54v-4h8v-4h12v4h12v-3h8v7zm87 0v-3h10v-4h11v3h11v-5h8v4h7v5z"/>
-    <path fill="#ffdb64" d="M15 22h3v4h4v3h-4v4h-3v-4h-4v-3h4zm108-9h3v4h4v3h-4v4h-3v-4h-4v-3h4z"/>
+  <svg viewBox="0 0 360 112" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
+    <path fill="#29517c" d="M0 112 83 63 139 76 220 23 293 39 360 8V112Z"/>
+    <path fill="#17395b" d="M0 112 90 84 167 91 257 51 310 81 360 64V112ZM33 0H360V38L327 20 308 34 301 8 268 13 246 6 214 27 195 17 158 24 171 8 119 17Z"/>
+    <path fill="#0c213e" d="M0 112 87 99 104 88 164 93 231 78 271 96 360 71V112ZM258 0H360V72L339 35 324 49 318 17 305 4 282 25 291 5Z"/>
+    <path fill="#86e6f4" d="M205 86 215 36 238 16 245 42 224 95Z"/>
+    <path fill="#44b7d9" d="M205 86 227 48 238 16 245 42 224 95Z"/>
+    <path fill="#2569af" d="M227 48 245 42 224 95 212 92Z"/>
+    <path fill="#acc4ff" d="M229 97 257 58 279 51 274 74 246 102Z"/>
+    <path fill="#817deb" d="M229 97 262 71 279 51 274 74 246 102Z"/>
+    <path fill="#5549ad" d="M262 71 274 74 246 102 239 99Z"/>
+    <path fill="#68e2cb" d="M202 97 170 69 168 48 192 61 214 94Z"/>
+    <path fill="#197f98" d="M202 97 170 69 183 71 214 94Z"/>
+    <path fill="#34acb8" d="M183 71 168 48 192 61 214 94Z"/>
+    <path fill="#0a1c35" d="M67 112 112 99 154 101 181 85 231 94 269 88 320 97 360 52V112Z"/>
+    <path fill="#ffdc87" d="m155 24 2 7 6 2-6 2-2 7-2-7-6-2 6-2ZM264 31l2 5 5 2-5 2-2 5-2-5-5-2 5-2ZM298 68h4v4h-4zM132 68h4v4h-4zM198 33h3v3h-3z"/>
   </svg>
 </template>
