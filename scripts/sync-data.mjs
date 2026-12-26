@@ -159,11 +159,11 @@ if (meta.build !== dexReference.build || meta.gameVersion !== dexReference.versi
   throw new Error(`Extracted data ${meta.gameVersion}/${meta.build} does not match cached engine ${g.CONFIG.VERSION}/${eng.manifest.build} or its appUrl`);
 }
 checkTradeSource({ ...dexReference, sourceVersion: dexReference.version });
-validateTradeEngine(g, dexReference.build);
+validateTradeEngine(g, dexReference.build, dexReference.sha256);
 const { worldTrade } = tradeInfoFor(dexReference.version, dexReference.build, dexReference.sha256);
 // The home page and the market share one separately published snapshot. Never
 // overwrite it during reference sync, including when generating historical builds.
-if (referenceFeatures(dexReference).tradeMarket && !isDeepStrictEqual(buildTradeMarket(g), marketSnapshot(dexReference.build))) {
+if (referenceFeatures(dexReference).tradeMarket && !isDeepStrictEqual(buildTradeMarket(g, dexReference.sha256), marketSnapshot(dexReference.build, dexReference.sha256))) {
   throw new Error('交易市场：当前引擎的规则或候选数据与共享快照不符，请重新核验。');
 }
 const typesRaw = readJson('raw/types.json');

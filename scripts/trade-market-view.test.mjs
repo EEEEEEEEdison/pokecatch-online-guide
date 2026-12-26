@@ -56,8 +56,8 @@ test('中英文静态首屏无过时倒计时，收集工具链接保留语言�
   assert.match(en, /Market rules preview 0\.6\.332 · e2057e16bb/);
   assert.match(zh, /6%、13%、80%.*0\.9%、0\.9%、12%.*整单成交率/);
   assert.match(en, /6%, 13% or 80%.*0\.9%, 0\.9% or 12%.*entire listing/);
-  assert.match(zh, /5% 的机会保留原奖励.*取消神秘状态/);
-  assert.match(en, /5% chance to stay.*removes mystery status/);
+  assert.match(zh, /15% 的机会保留原奖励.*取消神秘状态/);
+  assert.match(en, /15% chance to stay.*removes mystery status/);
   assert.match(zh, /同时挂 3 笔异色.*0\.45、0\.8、2\.5.*18 个整天.*20、8、12 分钟.*第 120 分钟/s);
   assert.match(en, /All three can be Shiny.*0\.45, 0\.8 and 2\.5.*18 full days.*20, 8 or 12 minutes.*minute 120/s);
   assert.match(zh, /收货时若原目标.*再选一次.*需求和计时/);

@@ -7,6 +7,7 @@ import market313 from '../shared/trade-market-0313.json' with { type: 'json' };
 import market32 from '../shared/trade-market-032.json' with { type: 'json' };
 import market33 from './reference-trade-033.json' with { type: 'json' };
 import market331 from '../shared/trade-market-0331.json' with { type: 'json' };
+import market332Before from '../shared/trade-market-0332-before.json' with { type: 'json' };
 import market332 from '../shared/trade-market-data.json' with { type: 'json' };
 import { marketBoardRules, playerOfferRules, shinyPlayerSteps } from './reference-trade.mjs';
 export { shinySystemRate, shinyAskPool, shinyPlayerEstimate } from './reference-trade.mjs';
@@ -113,17 +114,24 @@ const trade0331 = {
 };
 const trade0332 = {
   ...trade029, sourceVersion: '0.6.332', build: 'e2057e16bb',
-  sha256: '6c8ff59690b3d37b59ad5ceb15d233ccaf3992e8e46c1346df2325d122954367',
+  sha256: 'c66a5bfb2905558a9461b7262ca97c0689b6693031aa5c8d346c11de140b5734',
   shinyMin: market332.rules.SHINY_MIN, shinyOffers: market332.rules.SHINY_OFFERS
 };
 const markets = [trade029, trade0292, trade031, trade0311, trade0313, trade032, trade033, trade0331, trade0332];
-// These bundles have identical markets. Build-only lookups keep the published snapshot's source.
+// A build alone selects the published snapshot. The first .332 had a distinct SHINY_NEW.
+const trade0332Before = { ...trade0332, sha256: '6c8ff59690b3d37b59ad5ceb15d233ccaf3992e8e46c1346df2325d122954367' };
 const alternateMarkets = new Map([
+  trade0332Before,
   { ...trade0313, sha256: 'a96e0042545ac8c59bfdeeff892e53608acd6b16f5d583c1a91e30823ef021b5' },
   { ...trade032, sha256: '84d26a2ecc717f1928f64b7470f8b66652a7e8346cae6fb7f8c07fb768cbfe40' }
 ].map(market => [market.sha256, market]));
 const snapshots = new Map([previousMarket, market292, market31, market311, market313, market32, market33, market331, market332].map(data => [data.build, data]));
-export const marketSnapshot = build => snapshots.get(build);
+export function marketSource(version, build, sha256) {
+  const { worldTrade } = tradeInfoFor(version, build, sha256);
+  return worldTrade === trade0332Before ? worldTrade : tradeByBuild.get(worldTrade.build).worldTrade;
+}
+export const marketSnapshot = (build, sha256) =>
+  build === trade0332Before.build && sha256 === trade0332Before.sha256 ? market332Before : snapshots.get(build);
 
 export function hasGuideFixes({ gameVersion, build }) {
   return [trade027, ...markets].some(r => r.sourceVersion === gameVersion && r.build === build);
@@ -334,10 +342,10 @@ function sameSetting(value, actual) {
     : actual === value;
 }
 
-export function validateTradeEngine(g, build = g.BUILD) {
+export function validateTradeEngine(g, build = g.BUILD, sha256) {
   if (g.BUILD !== undefined && build !== g.BUILD) throw new Error('世界训练家交换：原版构建不匹配。');
-  const { worldTrade } = tradeInfoFor(g.CONFIG?.VERSION, build);
-  const marketData = marketSnapshot(worldTrade.build);
+  const worldTrade = marketSource(g.CONFIG?.VERSION, build, sha256);
+  const marketData = marketSnapshot(worldTrade.build, sha256);
   if (worldTrade.tradeMarket && (marketData?.version !== worldTrade.sourceVersion ||
       marketData.build !== worldTrade.build || marketData.sha256 !== worldTrade.sha256)) {
     throw new Error('交易市场：共享快照与交换规则来源不符。');

@@ -39,7 +39,8 @@ test('0.6.33 and both hotfixes have distinct source identities', () => {
     }
   }
 });
-for (const [first, second] of [[v313, v313b], [v32, v32b]]) {
+const v332b = { ...v332, sha256: 'c66a5bfb2905558a9461b7262ca97c0689b6693031aa5c8d346c11de140b5734' };
+for (const [first, second] of [[v313, v313b], [v32, v32b], [v332, v332b]]) {
   test(`both ${first.version} bundles retain their identity under the same Build`, () => {
     assert.notEqual(first.sha256, second.sha256);
     assert.deepEqual(referenceFeatures(second), referenceFeatures(first));
@@ -94,7 +95,7 @@ test('offline bundle must match the engine, manifest and full digest', { skip: !
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   const expected = { version: g.CONFIG.VERSION, build: manifest.build, sha256 };
   assert.equal(g.BUILD, manifest.build);
-  const candidates = [v26a, v26b, v27, target, v292, v31, v311, v313, v313b, v32, v32b, v33, v331, v332].filter(entry => entry.build === manifest.build);
+  const candidates = [v26a, v26b, v27, target, v292, v31, v311, v313, v313b, v32, v32b, v33, v331, v332, v332b].filter(entry => entry.build === manifest.build);
   const known = candidates.find(entry => entry.sha256 === sha256);
   if (candidates.length) assert.deepEqual(expected, known);
   const verified = verifyReferenceBuild(bytes, { ...manifest, version: g.CONFIG.VERSION });

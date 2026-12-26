@@ -124,6 +124,13 @@ test('市场快照按构建隔离，省略构建也不能接受其他版本的�
   assert.equal(tradeInfoFor('0.6.32', 'd26d21e3d6', alternate).worldTrade.sha256, alternate);
   assert.notEqual(special.marketSnapshot('d26d21e3d6').sha256, alternate);
   assert.throws(() => tradeInfoFor('0.6.332', 'e2057e16bb', alternate), /指纹/);
+  const original = '6c8ff59690b3d37b59ad5ceb15d233ccaf3992e8e46c1346df2325d122954367';
+  const prior = special.marketSnapshot('e2057e16bb', original);
+  const current = special.marketSnapshot('e2057e16bb');
+  assert.equal(tradeInfoFor('0.6.332', prior.build, original).worldTrade.sha256, prior.sha256);
+  assert.deepEqual(prior.rules.SHINY_NEW, [[0, .05]]);
+  assert.deepEqual(current.rules.SHINY_NEW, [[0, .15]]);
+  assert.deepEqual({ ...prior, sha256: current.sha256, rules: { ...prior.rules, SHINY_NEW: [[0, .15]] } }, current);
 });
 
 test('交换规则只接受目标构建，逐项核对 WORLD_TRADE 和历史版本', () => {

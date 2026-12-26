@@ -72,13 +72,13 @@ test('0.6.332 按独立异色价格分档，三笔共用总上限，不能误用
   assert.deepEqual([TRADE_MARKET_VERSION, TRADE_MARKET_BUILD], ['0.6.332', 'e2057e16bb']);
   const snapshot = current;
   const { rules, sha256, lastRegion, lastRegionSince } = snapshot;
-  assert.equal(sha256, '6c8ff59690b3d37b59ad5ceb15d233ccaf3992e8e46c1346df2325d122954367');
+  assert.equal(sha256, 'c66a5bfb2905558a9461b7262ca97c0689b6693031aa5c8d346c11de140b5734');
   assert.equal(rules.SHINY_OFFERS, 3);
   assert.deepEqual(snapshot.species, published32.species);
   assert.deepEqual(rules.SHINY_DEMAND, [.45, .8, 2.5]);
   assert.deepEqual([rules.SHINY_WAIT, rules.SHINY_LAST, rules.SHINY_LAST_HALF], [1.5, 3, 18]);
   assert.deepEqual([lastRegion, lastRegionSince], ['kalos', '2026-12-07']);
-  assert.deepEqual(rules.SHINY_NEW, [[0, .05]]);
+  assert.deepEqual(rules.SHINY_NEW, [[0, .15]]);
   assert.equal(rules.SHINY_DAILY, 0);
   assert.throws(() => shinyPosting033(snapshot, {}), /0\.6\.33 only/);
   assert.equal(offer(2, 3).demand.rank, 1);

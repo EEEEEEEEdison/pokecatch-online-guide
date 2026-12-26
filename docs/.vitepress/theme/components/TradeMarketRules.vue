@@ -69,7 +69,7 @@ const { t } = useLocale();
     </details>
     <details>
       <summary>{{ t('为什么系统会改给已登记的异色？', 'Why might the system offer an already registered Shiny?') }}</summary>
-      <p>{{ t('系统生成可满足的异色请求时，未登记的本体或神秘异色有 5% 的机会保留原奖励，与登记率无关。未保留时取消神秘状态，改给同档已登记普通和异色的其他本体。没有合适替代时，这条报价不会出现。', 'For a matchable request, a new base species or Mystery Shiny has a 5% chance to stay, regardless of Dex coverage. A miss removes mystery status and substitutes another species in the tier registered in both colors. Without a substitute, the offer is dropped.') }}</p>
+      <p>{{ t('系统生成可满足的异色请求时，未登记的本体或神秘异色有 15% 的机会保留原奖励，与登记率无关。未保留时取消神秘状态，改给同档已登记普通和异色的其他本体。没有合适替代时，这条报价不会出现。', 'For a matchable request, a new base species or Mystery Shiny has a 15% chance to stay, regardless of Dex coverage. A miss removes mystery status and substitutes another species in the tier registered in both colors. Without a substitute, the offer is dropped.') }}</p>
       <p>{{ t('愿望、同种换形态和已走重复分支的报价跳过这次判定。系统没有每日必出新异色的保证。', 'Wishes, form swaps and offers already on the duplicate branch skip this roll. There is no daily guarantee of a new Shiny.') }}</p>
     </details>
     <details>

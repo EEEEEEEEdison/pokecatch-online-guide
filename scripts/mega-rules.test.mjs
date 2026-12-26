@@ -33,7 +33,8 @@ test('主包必须命中完整 SHA-256，版本号和构建号分别核对', () 
   const v32b = { ...v32, sha256: '84d26a2ecc717f1928f64b7470f8b66652a7e8346cae6fb7f8c07fb768cbfe40' };
   const v33 = { version: '0.6.33', build: '85caf67db8', sha256: 'b88fc5fa8a885616082db9fe458ee8b8216ec60a9ee9bbd3775764d9929c3dad' };
   const v332 = { version: '0.6.332', build: 'e2057e16bb', sha256: '6c8ff59690b3d37b59ad5ceb15d233ccaf3992e8e46c1346df2325d122954367' };
-  const modern = [v26, v26b, v27, v29, v292, v31, v311, v313, v313b, v32, v32b, v33, v332];
+  const v332b = { ...v332, sha256: 'c66a5bfb2905558a9461b7262ca97c0689b6693031aa5c8d346c11de140b5734' };
+  const modern = [v26, v26b, v27, v29, v292, v31, v311, v313, v313b, v32, v32b, v33, v332, v332b];
   const digest = verifyReferenceBuild(app).sha256;
   const current = [old, latest, ...modern].find(ref => ref.build === g.BUILD && ref.sha256 === digest);
   const other = current === latest ? old : latest;

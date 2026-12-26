@@ -34,6 +34,8 @@ if (referenceFeatures(ref).tradeMarket) {
   const v32 = ref.build === 'd26d21e3d6';
   const v32b = ref.sha256 === '84d26a2ecc717f1928f64b7470f8b66652a7e8346cae6fb7f8c07fb768cbfe40';
   const v332 = ref.build === 'e2057e16bb';
+  const hotfix = ref.sha256 === 'c66a5bfb2905558a9461b7262ca97c0689b6693031aa5c8d346c11de140b5734';
+  const keepRate = hotfix ? .15 : .05;
   const v33 = ref.build === '85caf67db8' || v332;
   const v313 = ref.build === '9e78ef7b17' || v32 || v33;
   const firstRate = v313 ? [0, .06, .13, .8] : [0, .07, .17, .8];
@@ -41,7 +43,19 @@ if (referenceFeatures(ref).tradeMarket) {
   const v311 = ref.build === '3d4b31f6fd';
   const v31 = ref.build === '3414d6b575';
   const current = ref.build === '34d9d7d808';
-  const player = new Script(v332 ? `
+  const player = new Script(hotfix ? `
+    const ${part('i=(d,Le)=>(Array.isArray(d)?d[Le??2]:d)||0,it=', 'const C=(d="")=>`<i class="ot-wish-ic')}
+    const ${part('U=[5,20],be=()=>', ',X=(d,Le)=>d==null?')};
+    const ${part('de=d=>S.regionOfDex(d),o=()=>', ',Dt=d=>!!t.CONFIG.SOLO')};
+    const ${part('At=()=>!!S.S.link;let wt=null;', ',xe=d=>{const Le=Math.max(0,Math.ceil')};
+    const ${part('Tt=d=>Math.round(S.tradeFee(d)/2)', ',Ve=(d,Le)=>')};
+    ${part('function aa(d){const Le=new Set([...S.S.mons','const Ca=()=>`pokecatch-trades-sp-')}
+    ${part('function Ct(d,Le){const Ut=new Set(aa(d))','let ha=null;function is()')}
+    ${part('function ca(d){re(d);const Le=S.putInMon','async function Re(){const d=S.S.tradeOut')}
+    ${part('const $n=d=>{d?.paid>0&&(', ',Ws=d=>{d.fee>0&&(')};
+    ${part('async function wn(d=S.S.tradeOut)', 'let Ln=!1;async function Zn')}
+    ({ post:xt, check:lt, settle:Aa, withdraw:wn, demand:b, available:_, full:pe,
+       fee:Tt, wish:O, mystery:Ct, boardMystery:We, roll:Pe, sameSide:we })` : v332 ? `
     const ${part('i=(d,Le)=>(Array.isArray(d)?d[Le??2]:d)||0,it=', 'const C=(d="")=>`<i class="ot-wish-ic')}
     const ${part('U=[5,20],xe=()=>', ',X=(d,Le)=>d==null?')};
     const ${part('ue=d=>S.regionOfDex(d),o=()=>', ',Dt=d=>!!t.CONFIG.SOLO')};
@@ -146,7 +160,9 @@ if (referenceFeatures(ref).tradeMarket) {
     ${part('async function Fn(t=E.S.tradeOut)', 'let lo=!1;async function Un')}
     ({ post:Ia, check:Ta, settle:Ka, withdraw:Fn, demand:pe, available:ve, full:Xe,
        fee:Ha, wish:me, mystery:Vt, boardMystery:_e, roll:ie, sameSide:ta })`);
-  const day = new Script(v332 ? `
+  const day = new Script(hotfix ? `
+    ${part('const K=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris"}).format(new Date);function Te()', ',Nt=($e,we)=>{const xe=$e===666&&')};
+    ({ day:Dt, tier:Xt, caps:Te, shinyLeft:ka, countShiny:At, gotNew:wt })` : v332 ? `
     ${part('const K=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris"}).format(new Date);function Te()', ',Nt=($e,we)=>{const be=$e===666&&')};
     ({ day:Dt, tier:Xt, caps:Te, shinyLeft:ka, countShiny:At, gotNew:bt })` : v33 ? `
     ${part('const L=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris"}).format(new Date);function pe()', ',ba=(qe,_e)=>{const dt=qe===666&&')};
@@ -214,7 +230,7 @@ if (referenceFeatures(ref).tradeMarket) {
     });
     if (v332) Object.assign(env, {
       S: game, t: env.a, dt: g.CONFIG, zt: () => ({ ...trades, shinyDemand: demand }), Ot: () => null,
-      Qt: 0, H: { shiny: false }, Ro: env.mo, N: String, Fe: noop, q: noop, ge: noop, Ms: noop,
+      [hotfix ? 'ta' : 'Qt']: 0, H: { shiny: false }, Ro: env.mo, N: String, Fe: noop, [hotfix ? 'F' : 'q']: noop, ge: noop, Ms: noop,
       hn: noop, ns: () => false, No: noop, pn: env.Gn, W: () => [], is: env.Kt
     });
     else if (v33) Object.assign(env, {
@@ -443,7 +459,11 @@ if (referenceFeatures(ref).tradeMarket) {
 
   // The original generator is evaluated with controlled RNG draws. No hourly
   // seed implementation is copied; mood comes from the isolated engine.
-  const generator = new Script(v332 ? `
+  const generator = new Script(hotfix ? `
+    ${part('const O=($e,we)=>{const xe=new Float64Array($e.length)', 'function X($e){const we=a().SHINY_MOOD')}
+    ${part('function q($e,we,xe,ve,Xe){const me=r(),W=a()', 'function H($e,we,xe){const{batches:ve}')}
+    const pool=ce(['kanto'],()=>true,'all');
+    ({pool, data:b(pool), keep:be, make:q(time,pool,mine,()=>.5,out)})` : v332 ? `
     ${part('const O=($e,we)=>{const be=new Float64Array($e.length)', 'function X($e){const we=a().SHINY_MOOD')}
     ${part('function F($e,we,be,ve,Ye){const me=r(),W=a()', 'function H($e,we,be){const{batches:ve}')}
     const pool=ce(['kanto'],()=>true,'all');
@@ -487,8 +507,8 @@ if (referenceFeatures(ref).tradeMarket) {
       a: {}, l: () => game, s: () => config, V: id => id, X: id => id, [current ? 'le' : 'ie']: () => 1, [current ? 'Nn' : 'zn']: Date, pe: mine,
       [current ? 'te' : 'ae']: m => wt.mood(m * minute), time: start / minute, mine, out, [current ? 'ce' : 'le']: () => ({}), b: key => key,
       ya: drawsFor,
-      ...v332 && { t: {}, r: () => game, a: () => config, j: id => id, q: id => id, i: id => id, m: () => false,
-        re: () => 1, qn: Date, fe: mine, X: m => wt.mood(m * minute), J: () => ({}), lt: key => key, Oe: drawsFor },
+      ...v332 && { t: {}, r: () => game, a: () => config, j: id => id, [hotfix ? 'F' : 'q']: id => id, i: id => id, m: () => false,
+        re: () => 1, qn: Date, fe: mine, X: m => wt.mood(m * minute), J: () => ({}), lt: key => key, [hotfix ? 'Pe' : 'Oe']: drawsFor },
       ...v33 && !v332 && { t: {}, r: () => game, a: () => config, B: id => id, _: id => id, zt: id => id, g: () => false,
         Ge: () => 1, _n: Date, S: mine, q: m => wt.mood(m * minute), J: () => ({}), Se: key => key, nt: drawsFor },
       ...v313 && !v33 && { r: () => game, t: () => config, Y: id => id, H: id => id, re: () => 1,
@@ -544,9 +564,9 @@ if (referenceFeatures(ref).tradeMarket) {
 
   if (v313) test('系统按本版新异色保留参数重选，可能取消神秘，愿望与主判定分开', () => {
     const { keep, data } = board();
-    for (const [ratio, expected] of v33 ? [[0,.05], [.5,.05], [1,.05]] : [[0, 1], [.15, 1], [.225, .725], [.3, .45], [.4, .34], [.5, .23],
+    for (const [ratio, expected] of v33 ? [[0,keepRate], [.5,keepRate], [1,keepRate]] : [[0, 1], [.15, 1], [.225, .725], [.3, .45], [.4, .34], [.5, .23],
       [.6, .195], [.7, .16], [.8, .195], [.9, .23], [1, .23]]) near(keep(ratio), expected);
-    near(data.newKeep[2], v33 ? .05 : .195);
+    near(data.newKeep[2], v33 ? keepRate : .195);
     for (const mystery of [false, true]) {
       assert.equal(board({ mystery, newRoll: data.newKeep[2] - .001 }).offer.give_id, mystery ? 0 : 5);
       const duplicate = board({ mystery, newRoll: data.newKeep[2] }).offer;

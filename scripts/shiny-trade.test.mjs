@@ -84,7 +84,9 @@ test('one branch, no other-region credit, timed items and forms', () => {
   assert.deepEqual(target(265,'hoenn',[266]).added, [265,268,269]);
   assert.deepEqual(target(133,'kanto').added, [133,134]);
   assert.deepEqual(target(133,'johto',[196]).added, [197]);
-  assert.equal(target(133,'johto',[196]).steps[1].via.en, 'Soothe Bell · Night');
+  const via = target(133,'johto',[196]).steps[1].via;
+  assert.equal(via.en, 'Soothe Bell · Night');
+  assert.equal(via.zh, '安抚之铃 · 夜晚');
   assert.deepEqual(target(664,'kalos').added, [664,665,666]);
   assert.deepEqual(readShinies('[66603,66615,666,20101,70031,610,442,151,999999]'), new Set([666,201,3]));
   assert.equal(readShinies('{').size,0);

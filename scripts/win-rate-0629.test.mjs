@@ -20,7 +20,7 @@ const config=(mode,target,extra={})=>({mode,target,team:party(),night:false,date
 const snapshots={
   '0.6.32':{build:'d26d21e3d6',sha256:'a209244c0ee7265284ae49e44d7bfd1a301a923fc2432ec23890ff89291ccbf5'},
   '0.6.33':{build:'85caf67db8',sha256:'b88fc5fa8a885616082db9fe458ee8b8216ec60a9ee9bbd3775764d9929c3dad'},
-  '0.6.332':{build:'e2057e16bb',sha256:'6c8ff59690b3d37b59ad5ceb15d233ccaf3992e8e46c1346df2325d122954367'}
+  '0.6.332':{build:'e2057e16bb',sha256:'c66a5bfb2905558a9461b7262ca97c0689b6693031aa5c8d346c11de140b5734'}
 };
 const snapshot=snapshots[db.version];
 test('Build, inherited moves, multi-hit power and opponent data match the pinned snapshot',()=>{

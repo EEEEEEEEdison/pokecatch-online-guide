@@ -11,8 +11,8 @@ function condition(edge, arrival) {
   const day = dayItems.has(edge.id);
   const night = nightItems.has(edge.id);
   const level = /^Lv\.(\d+)/.exec(edge.cond);
-  const zh = edge.cond.replace(/^道具：/, '') + (day ? ' · 白天' : night ? ' · 夜晚' : '');
-  const en = edge.condEn.replace(/^Item: /, '') + (day ? ' · Day' : night ? ' · Night' : '');
+  const zh = edge.cond.replace(/^道具：/, '').replace(/ · (白天|夜晚)$/, '') + (day ? ' · 白天' : night ? ' · 夜晚' : '');
+  const en = edge.condEn.replace(/^Item: /, '').replace(/ · (Daytime|Nighttime)$/, '') + (day ? ' · Day' : night ? ' · Night' : '');
   return { zh, en, extra: Number(!level) + Number(zh.includes(' · ')), level: level ? Number(level[1]) : 0 };
 }
 

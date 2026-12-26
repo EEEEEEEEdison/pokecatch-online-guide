@@ -15,7 +15,8 @@ export function auditedBuild({version,build,sha256},table){
     (build==='85caf67db8'&&version==='0.6.33'&&
       sha256==='b88fc5fa8a885616082db9fe458ee8b8216ec60a9ee9bbd3775764d9929c3dad')||
     (build==='e2057e16bb'&&version==='0.6.332'&&
-      sha256==='6c8ff59690b3d37b59ad5ceb15d233ccaf3992e8e46c1346df2325d122954367');
+      ['6c8ff59690b3d37b59ad5ceb15d233ccaf3992e8e46c1346df2325d122954367',
+       'c66a5bfb2905558a9461b7262ca97c0689b6693031aa5c8d346c11de140b5734'].includes(sha256));
 }
 const supported=auditedBuild(rules,targets);
 
