@@ -42,16 +42,17 @@ test('four choices for every opening, including leading zeroes, one loan at most
   assert.equal(data.weights.salvage[4],0);
 });
 test('preview is marked with its original build and uses held-out absolute floors',()=>{
-  assert.deepEqual([data.version,data.build,data.runs],['0.6.33','85caf67db8',1024]);
+  assert.deepEqual([data.version,data.build,data.runs],['0.6.332','e2057e16bb',1024]);
   const day=data.days['growth/A/0123'];
   assert.equal(day.loans,8);
-  close(day.eq,94741.40386084464);
+  close(day.eq,94643.4574042158);
   const first=data.trips[day.trips[0]];
-  assert.equal(first.floor.toFixed(1),'362.5');
+  assert.equal(first.floor.toFixed(1),'353.6');
+  close(day.waves[0],146.9824088541665);
   assert.equal(first.guest,2);
   const recycled=data.days['salvage/C/1345'];
   assert.equal(data.trips[recycled.trips[8]].fromFloor,100);
-  assert.deepEqual([recycled.lateStart,recycled.late],[7,3]);
+  assert.deepEqual([recycled.lateStart,recycled.late],[1,13]);
 });
 test('simulator receives the exact start, order, colors, bonuses and taste without individual identities',()=>{
   for(const t of Object.values(data.trips)){

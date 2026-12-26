@@ -166,7 +166,7 @@ onUnmounted(()=>{
 
       <div v-if="!day" class="intro">
         <strong>{{ t('五波，每波派两队','Five waves, two teams at a time') }}</strong>
-        <p>{{ t('巴黎时间 08:00 出发，每波按派出顺序收齐，再看下一波。末波须在 20:00 前派出，午夜前收齐。','Start at 08:00 Paris time. Collect both teams in order before the next wave. Send the last pair before 20:00 and collect before midnight.') }}</p>
+        <p>{{ t('建议巴黎时间 08:00 开始，每波两队都结束后按派出顺序收齐，尽快续派。20:00 后仍可派遣，跨午夜收队会影响次日借位。','Start around 08:00 Paris time. Once both teams finish, collect in dispatch order and send the next pair promptly. You can still dispatch after 20:00. Collecting after midnight affects next-day loans.') }}</p>
         <p>{{ t('六区合流 · Lv.100 R5 · 各区异色图鉴 +20% · 招式全开','Six regions merged · Lv.100 R5 · +20% regional Shiny bonus · All moves enabled') }}</p>
       </div>
       <template v-else>
@@ -211,7 +211,7 @@ onUnmounted(()=>{
             <p>{{ t('按 30 位好友可借估计，每趟最多一只，每位每天最多三只。同名也要不同个体。借员用你的图鉴，80 点亲密度只给该趟真碎片加 15%，晶洞不变。','Assumes 30 friends, one guest per trip and up to three per friend daily. Each copy must be distinct. Guests use your Pokédex. At 80 friendship only that trip’s shards get +15%. Geodes stay unchanged.') }}</p>
             <div class="guests"><span v-for="[code,n] in guests" :key="code">{{ code>0?t('异色','Shiny'):t('普通色','Regular') }} {{ pokeName(Math.abs(code)) }} × {{ n }}</span></div>
           </template>
-          <p>{{ tf('巴黎 08:00 开始的 {n} 组中，末派未赶上 20:00 有 {x} 组，未在午夜前收齐有 {y} 组。','Across {n} starts at 08:00 Paris time, {x} missed the 20:00 dispatch target and {y} ran past midnight.',{n:data.runs,x:day.lateStart,y:day.late}) }}</p>
+          <p>{{ tf('按巴黎 08:00 开始、收齐即续派模拟 {n} 次，{x} 次在 20:00 或之后派出末波，{y} 次跨日收队。','In {n} simulations starting at 08:00 Paris time with immediate redispatch, {x} sent the last pair at or after 20:00 and {y} collected after midnight.',{n:data.runs,x:day.lateStart,y:day.late}) }}</p>
         </details>
 
         <div ref="waveHead" class="wave-head" tabindex="-1">
@@ -225,7 +225,7 @@ onUnmounted(()=>{
               <b>{{ i<current?t('已收','Done'):time((progress?forecast:reference).times[i].at) }}</b>
             </button>
           </div>
-          <p>{{ progress?t('按当前进度估时','Estimated from progress'):t('按巴黎 08:00 起算','Plan starts at 08:00 Paris time') }} · {{ t('末派须早于 20:00，午夜前收齐','Dispatch before 20:00, collect before midnight') }}</p>
+          <p>{{ progress?t('按当前进度估时','Estimated from progress'):t('按巴黎 08:00 起算','Plan starts at 08:00 Paris time') }} · {{ t('建议 20:00 前派出末波，午夜前收齐','Aim to dispatch by 20:00 and collect before midnight') }}</p>
           <div v-if="forecast && (forecast.lateStart||forecast.overnight)" class="notice" role="status">
             {{ tf('按当前时间预计末派 {start}，收齐 {end}。','At this pace, last dispatch at {start}, final collection at {end}.',{start:time(forecast.times[4].at),end:time(forecast.times[4].end)}) }}
             <b v-if="forecast.lateStart">{{ t('末派可能过晚。','Last dispatch may be too late.') }}</b>
