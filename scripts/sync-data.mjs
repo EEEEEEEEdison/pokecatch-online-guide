@@ -1398,10 +1398,14 @@ const DROP_ITEM_NOTE_EN = {
   'sachet': ' (Ch.87 drop, 10%, or ₽500,000 in shop)',
   'whipped-dream': ' (Ch.86 drop, 10%, or ₽500,000 in shop)'
 };
+const formatItemEvolution = (e, isEn) => {
+  const item = isEn ? itemEnMap[e.item] || tEn(e.item) : e.itemNameZh || tZh(e.item);
+  const note = (isEn ? DROP_ITEM_NOTE_EN : DROP_ITEM_NOTE)[e.item] || '';
+  const when = g.CONFIG.TIME_EVOLUTIONS[e.toId];
+  return (isEn ? 'Item: ' : '道具：') + item + note + (when ? ' · ' + formatWhen(when, isEn) : '');
+};
 const formatEvoCond = (e) => {
-  const dropNote = e.item && DROP_ITEM_NOTE[e.item] ? DROP_ITEM_NOTE[e.item] : '';
-  if (e.itemNameZh) return `道具：${e.itemNameZh}${dropNote}`;
-  if (e.item) return `道具：${tZh(e.item)}${dropNote}`;
+  if (e.itemNameZh || e.item) return formatItemEvolution(e, false);
   if (e.party) return `队伍携带${pokeNameById(e.party)}时升级`;
   if (e.level) {
     const conditions = [`Lv.${e.level}`];
@@ -1414,8 +1418,7 @@ const formatEvoCond = (e) => {
   return '特殊条件';
 };
 const formatEvoCondEn = (e) => {
-  const dropNote = e.item && DROP_ITEM_NOTE_EN[e.item] ? DROP_ITEM_NOTE_EN[e.item] : '';
-  if (e.item) return `Item: ${itemEnMap[e.item] || tEn(e.item)}${dropNote}`;
+  if (e.item) return formatItemEvolution(e, true);
   if (e.party) return `Level up with ${pokeNameEnById(e.party)} in party`;
   if (e.level) {
     const conditions = [`Lv.${e.level}`];
