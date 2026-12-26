@@ -1,5 +1,5 @@
 import {loanMembers,loanIssue,resolveLoanDay} from './loans.mjs';
-import {withBans} from './openMoves.mjs';
+import {restores,withBans} from './openMoves.mjs';
 import {parseBox,boxMembers} from '../box.mjs';
 import {available,modeLimit,sameBuild,tastePenalty} from '../winModes.mjs';
 import {challengeRegion,validChallenge} from '../eliteBoxTarget.mjs';
@@ -220,7 +220,7 @@ export function orderedTeam(scope,{order,changes=[],bans,theme,fromFloor}){
     catch(e){if(e instanceof RangeError)return invalid(e.message);throw e;}
     changes=team.flatMap((m,i)=>{
       if(m.source==='loan')return [];
-      const before=baseline[i].ban,disable=m.ban.filter(k=>!before.includes(k)),restore=before.filter(k=>!m.ban.includes(k));
+      const before=baseline[i].ban,disable=m.ban.filter(k=>!before.includes(k)),restore=restores(baseline[i],m.ban);
       return disable.length||restore.length?[{key:m.key,disable,restore}]:[];
     });
   }else for(const change of changes){
