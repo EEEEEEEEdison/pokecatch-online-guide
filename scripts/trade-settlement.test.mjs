@@ -33,14 +33,27 @@ if (referenceFeatures(ref).tradeMarket) {
   // Pinned builds use different local names for these functions.
   const v32 = ref.build === 'd26d21e3d6';
   const v32b = ref.sha256 === '84d26a2ecc717f1928f64b7470f8b66652a7e8346cae6fb7f8c07fb768cbfe40';
-  const v33 = ref.build === '85caf67db8';
+  const v332 = ref.build === 'e2057e16bb';
+  const v33 = ref.build === '85caf67db8' || v332;
   const v313 = ref.build === '9e78ef7b17' || v32 || v33;
   const firstRate = v313 ? [0, .06, .13, .8] : [0, .07, .17, .8];
   const floorRate = v313 ? [0, .009, .009, .12] : [0, .012, .012, .12];
   const v311 = ref.build === '3d4b31f6fd';
   const v31 = ref.build === '3414d6b575';
   const current = ref.build === '34d9d7d808';
-  const player = new Script(v33 ? `
+  const player = new Script(v332 ? `
+    const ${part('i=(d,Le)=>(Array.isArray(d)?d[Le??2]:d)||0,it=', 'const C=(d="")=>`<i class="ot-wish-ic')}
+    const ${part('U=[5,20],xe=()=>', ',X=(d,Le)=>d==null?')};
+    const ${part('ue=d=>S.regionOfDex(d),o=()=>', ',Dt=d=>!!t.CONFIG.SOLO')};
+    const ${part('At=()=>!!S.S.link;let bt=null;', ',be=d=>{const Le=Math.max(0,Math.ceil')};
+    const ${part('Tt=d=>Math.round(S.tradeFee(d)/2)', ',Ve=(d,Le)=>')};
+    ${part('function ta(d){const Le=new Set([...S.S.mons','const Ca=()=>`pokecatch-trades-sp-')}
+    ${part('function Ct(d,Le){const Ut=new Set(ta(d))','let ha=null;function is()')}
+    ${part('function ca(d){re(d);const Le=S.putInMon','async function Re(){const d=S.S.tradeOut')}
+    ${part('const $n=d=>{d?.paid>0&&(', ',Ws=d=>{d.fee>0&&(')};
+    ${part('async function wn(d=S.S.tradeOut)', 'let Ln=!1;async function Zn')}
+    ({ post:xt, check:lt, settle:Aa, withdraw:wn, demand:b, available:_, full:pe,
+       fee:Tt, wish:O, mystery:Ct, boardMystery:We, roll:Oe, sameSide:we })` : v33 ? `
     const ${part('i=(d,Ae)=>(Array.isArray(d)?d[Ae??2]:d)||0,nt=', 'const A=(d="")=>`<i class="ot-wish-ic')}
     const ${part('q=[5,20],fe=()=>', ',ae=(d,Ae)=>d==null?')};
     const ${part('pe=d=>x.regionOfDex(d),o=()=>', ',qt=d=>!!t.CONFIG.SOLO')};
@@ -133,7 +146,9 @@ if (referenceFeatures(ref).tradeMarket) {
     ${part('async function Fn(t=E.S.tradeOut)', 'let lo=!1;async function Un')}
     ({ post:Ia, check:Ta, settle:Ka, withdraw:Fn, demand:pe, available:ve, full:Xe,
        fee:Ha, wish:me, mystery:Vt, boardMystery:_e, roll:ie, sameSide:ta })`);
-  const day = new Script(v33 ? `
+  const day = new Script(v332 ? `
+    ${part('const K=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris"}).format(new Date);function Te()', ',Nt=($e,we)=>{const be=$e===666&&')};
+    ({ day:Dt, tier:Xt, caps:Te, shinyLeft:ka, countShiny:At, gotNew:bt })` : v33 ? `
     ${part('const L=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris"}).format(new Date);function pe()', ',ba=(qe,_e)=>{const dt=qe===666&&')};
     ({ day:o, tier:W, caps:pe, shinyLeft:Pe, countShiny:qt, gotNew:Qt })` : v32 ? `
     ${part('const L=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris"}).format(new Date);function ge()',
@@ -197,20 +212,25 @@ if (referenceFeatures(ref).tradeMarket) {
       D: String, G: noop, Be: noop, re: noop, St: () => true, [v32b ? 'Cn' : 'Rn']: noop, Hs: noop,
       [v32b ? 'Yn' : 'Vn']: env.Gn, Oo: noop, tt: env.Ms, $e: () => [], ms: env.Kt
     });
-    if (v33) Object.assign(env, {
+    if (v332) Object.assign(env, {
+      S: game, t: env.a, dt: g.CONFIG, zt: () => ({ ...trades, shinyDemand: demand }), Ot: () => null,
+      Qt: 0, H: { shiny: false }, Ro: env.mo, N: String, Fe: noop, q: noop, ge: noop, Ms: noop,
+      hn: noop, ns: () => false, No: noop, pn: env.Gn, W: () => [], is: env.Kt
+    });
+    else if (v33) Object.assign(env, {
       x: game, t: env.a, Qe: g.CONFIG, zt: () => ({ ...trades, shinyDemand: demand }), Lt: () => null,
       ta: 0, Y: { shiny: false }, Fo: env.mo, D: String, je: noop, _: noop, Oe: noop, Os: noop,
       gn: noop, Ga: env.Ms, Ao: noop, fn: env.Gn, K: () => [], is: env.Kt
     });
     const api = player.runInNewContext(env, { timeout: 1000 });
-    function post(want = 4, shiny = true) {
-      const mon = { id: 1, uid: 101, level: 30, shiny, reg: 'kanto' };
+    function post(want = 4, shiny = true, id = 1) {
+      const mon = { id, uid: 101, level: 30, shiny, reg: 'kanto' };
       const offer = { mon, want, slot: 2, reg: mon.reg, paid: api.fee(mon) };
       (state.worldOuts ||= []).push(offer);
       api.post(offer);
       return offer;
     }
-    return { ...api, ...daily, post, state, game, now, events, returned, refunds, unspent, tab: env.Y };
+    return { ...api, ...daily, post, state, game, now, events, returned, refunds, unspent, tab: v332 ? env.H : env.Y };
   }
 
   if (!v33) test('原版需求只看浮动前的基础分钟数；玩家报价不再按图鉴比例插值', () => {
@@ -388,7 +408,17 @@ if (referenceFeatures(ref).tradeMarket) {
     f.state.adv.badges = ['Maître Johto', 'Maître Sinnoh', 'Maître Kalos'];
     assert.deepEqual([...f.caps()], [5, 2, 1]);
     const t = f.post();
-    if (v33) {
+    if (v332) {
+      const three = fixture();
+      three.tab.shiny = true;
+      for (const [give, want] of [[1, 4], [10, 25], [11, 12]]) {
+        assert.equal(three.full(), false);
+        assert.ok(three.available(give) > 0);
+        three.post(want, true, give);
+      }
+      assert.equal(three.full(), true);
+      assert.equal(three.available(1), 0);
+    } else if (v33) {
       f.tab.shiny = true;
       assert.equal(f.full(), true);
       f.tab.shiny = false;
@@ -413,7 +443,11 @@ if (referenceFeatures(ref).tradeMarket) {
 
   // The original generator is evaluated with controlled RNG draws. No hourly
   // seed implementation is copied; mood comes from the isolated engine.
-  const generator = new Script(v33 ? `
+  const generator = new Script(v332 ? `
+    ${part('const O=($e,we)=>{const be=new Float64Array($e.length)', 'function X($e){const we=a().SHINY_MOOD')}
+    ${part('function F($e,we,be,ve,Ye){const me=r(),W=a()', 'function H($e,we,be){const{batches:ve}')}
+    const pool=ce(['kanto'],()=>true,'all');
+    ({pool, data:b(pool), keep:xe, make:F(time,pool,mine,()=>.5,out)})` : v33 ? `
     ${part('const et=(qe,_e)=>{const dt=new Float64Array(qe.length)', 'function q(qe){const _e=a().SHINY_MOOD')}
     ${part('function ae(qe,_e,dt,Fe,Ie){const $e=r(),Te=a()', 'function Oe(qe,_e,dt){const{batches:Fe}')}
     const pool=A(['kanto'],()=>true,'all');
@@ -453,7 +487,9 @@ if (referenceFeatures(ref).tradeMarket) {
       a: {}, l: () => game, s: () => config, V: id => id, X: id => id, [current ? 'le' : 'ie']: () => 1, [current ? 'Nn' : 'zn']: Date, pe: mine,
       [current ? 'te' : 'ae']: m => wt.mood(m * minute), time: start / minute, mine, out, [current ? 'ce' : 'le']: () => ({}), b: key => key,
       ya: drawsFor,
-      ...v33 && { t: {}, r: () => game, a: () => config, B: id => id, _: id => id, zt: id => id, g: () => false,
+      ...v332 && { t: {}, r: () => game, a: () => config, j: id => id, q: id => id, i: id => id, m: () => false,
+        re: () => 1, qn: Date, fe: mine, X: m => wt.mood(m * minute), J: () => ({}), lt: key => key, Oe: drawsFor },
+      ...v33 && !v332 && { t: {}, r: () => game, a: () => config, B: id => id, _: id => id, zt: id => id, g: () => false,
         Ge: () => 1, _n: Date, S: mine, q: m => wt.mood(m * minute), J: () => ({}), Se: key => key, nt: drawsFor },
       ...v313 && !v33 && { r: () => game, t: () => config, Y: id => id, H: id => id, re: () => 1,
         jn: Date, L: mine, Se: m => wt.mood(m * minute), le: () => ({}), y: key => key, Ke: drawsFor },
@@ -542,10 +578,12 @@ if (referenceFeatures(ref).tradeMarket) {
     const f = fixture();
     assert.equal(g.WORLD_POP[1], 2.01);
     near(wt.score(1), 2.087553138389535);
-    for (const [target, rank] of v33 ? [[704, 0], [653, 1], [7, 2], [4, 3]] : [[3, 0], [2, 1], [5, 2], [4, 3]]) {
+    const pairs = v332 ? [[1, 0, 2], [3, 1, 2], [7, 2], [4, 3]]
+      : v33 ? [[704, 0], [653, 1], [7, 2], [4, 3]] : [[3, 0], [2, 1], [5, 2], [4, 3]];
+    for (const [target, rank, id = 1] of pairs) {
       for (const level of [1, 30, 100]) {
-        const mon = { id: 1, shiny: true, level };
-        assert.equal(wt.tier(target), wt.tier(1));
+        const mon = { id, shiny: true, level };
+        assert.equal(wt.tier(target), wt.tier(id));
         assert.equal(f.demand(mon, target), rank);
       }
     }
@@ -578,19 +616,31 @@ if (referenceFeatures(ref).tradeMarket) {
     }
   });
 
-  if (v33) test('独立异色评分与原版挂单逐单对照，覆盖四档、浮动和跨小时', async () => {
+  if (!v332) test('历史快照与原版挂单逐单对照，覆盖四档、浮动和跨小时', async () => {
     const data = marketSnapshot(ref.build);
-    const { getTradeMarket } = await import('../shared/trade-market.mjs');
+    const { getTradeMarket, getTradeDemand } = await import('../shared/trade-market.mjs');
+    // Through .32 the original used regular prices and a scalar wait multiplier.
+    function legacyPosting(wantId, jitterRoll) {
+      const { rules } = data;
+      const { rank, delayMin } = getTradeDemand({ giveId: 1, wantId, shiny: false, level: 30 });
+      const wait = rank ? Math.max(rules.SHINY_MIN, delayMin * rules.SHINY_SLOW) : 0;
+      return {
+        rank, firstMinutes: wait * (1 + (jitterRoll * 2 - 1) * rules.JITTER),
+        interval: rules.SHINY_TICK[rank], target: rules.SHINY_TARGET[rank], sure: !!rules.SHINY_SURE[rank],
+        first: rules.SHINY_TICK_FIRST[rank], floor: rules.SHINY_TICK_P[rank]
+      };
+    }
     for (const postedAtMs of [start - 3600000, start, start + 3600000, start + 7200000]) {
       assert.equal(getTradeMarket(postedAtMs).speedMultiplier, wt.speed(postedAtMs));
       assert.equal(getTradeMarket(postedAtMs).acceptMultiplier, wt.mood(postedAtMs));
       for (const jitterRoll of [0, .5, .99999]) {
         const f = fixture({ ms: postedAtMs, roll: jitterRoll });
-        for (const wantId of [704, 653, 7, 4]) {
+        for (const wantId of v33 ? [704, 653, 7, 4] : [2, 3, 4, 5]) {
           const t = f.post(wantId);
-          const plan = shinyPosting033(data, { giveId: 1, wantId, jitterRoll,
+          const plan = v33 ? shinyPosting033(data, { giveId: 1, wantId, jitterRoll,
             giveFactor: wt.monScore(t.mon) / wt.score(1),
-            wantFactor: wt.monScore({ id: wantId, level: 30, ivs: null }) / wt.score(wantId) });
+            wantFactor: wt.monScore({ id: wantId, level: 30, ivs: null }) / wt.score(wantId) })
+            : legacyPosting(wantId, jitterRoll);
           assert.deepEqual([plan.rank, plan.firstMinutes, plan.interval, plan.first, plan.floor, plan.target, plan.sure],
             [t.dem, t.t0, t.tx, t.tf, t.tp, t.tt, t.sure]);
           assert.equal(t.expires, postedAtMs + 180 * minute);
@@ -618,16 +668,16 @@ if (referenceFeatures(ref).tradeMarket) {
       assert.equal(market.speedMultiplier, wt.speed(postedAtMs));
       for (const jitterRoll of [0, .5, .99999]) {
         const f = fixture({ ms: postedAtMs, roll: jitterRoll });
-        for (const wantId of [2, 3, 4, 5]) {
-          const t = f.post(wantId);
-          const plan = getTradeOfferStages({ giveId: 1, wantId, postedAtMs, jitterRoll, level: 30 });
+        for (const [giveId, wantId] of [[2, 1], [2, 3], [1, 7], [1, 4]]) {
+          const t = f.post(wantId, true, giveId);
+          const plan = getTradeOfferStages({ giveId, wantId, postedAtMs, jitterRoll, level: 30 });
+          assert.equal(plan.demand.delayMin, wt.delayMin(t.mon, wantId));
           assert.equal(plan.demand.rank, t.dem);
           assert.equal(plan.expiresAtMs, t.expires);
-          // Older builds share the timetable, but use their own verified thresholds.
           const match = plan.stages.find(p => {
             if (p.guaranteed) return true;
             const threshold = Math.max(floorRate[t.dem], firstRate[t.dem] * .82 ** p.index) * (p.afterTarget ? .25 : 1);
-            if (v313) near(p.threshold, threshold);
+            near(p.threshold, threshold);
             return f.roll(t.id + ':' + p.index) < threshold;
           });
           f.check(t, t.expires);

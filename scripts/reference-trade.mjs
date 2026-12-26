@@ -58,6 +58,7 @@ const pct = p => `${Number((p * 100).toFixed(2))}%`;
 // 0.6.33 uses a separate Shiny price list. Supply the actual same-level
 // monScore / score factors to preserve the original rounding at boundaries.
 export function shinyPosting033(snapshot, { giveId, wantId, giveFactor, wantFactor, jitterRoll }) {
+  if (snapshot.build !== '85caf67db8') throw new Error('0.6.33 only. Use getTradeOfferStages for current listings.');
   const { rules, shinyScores } = snapshot;
   const scores = new Map(shinyScores);
   const ratio = scores.get(giveId) / scores.get(wantId) * giveFactor / wantFactor;

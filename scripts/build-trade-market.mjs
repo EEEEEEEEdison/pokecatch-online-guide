@@ -18,9 +18,11 @@ export function buildTradeMarket(g) {
       !['moodLevel', 'mood', 'speed', 'score', 'monScore', 'delayMin'].every(k => typeof g.WorldTrade?.[k] === 'function')) {
     throw new Error('Unsupported trade market rules');
   }
-  const separateScores = build === '85caf67db8';
+  const decaying = build === 'e2057e16bb';
+  const separateScores = decaying || build === '85caf67db8';
   const keys = separateScores ? [...fields, 'SHINY_NEW', 'SHINY_DAILY', 'SHINY_DEMAND', 'SHINY_LAST', 'SHINY_OFFERS']
     : ['9e78ef7b17', 'd26d21e3d6'].includes(build) ? [...fields, 'SHINY_NEW'] : fields;
+  if (decaying) keys.push('SHINY_WAIT', 'SHINY_LAST_HALF');
   const rules = Object.fromEntries(keys.map(k => {
     if (world[k] == null) throw new Error(`Missing WORLD_TRADE.${k}`);
     return [k, structuredClone(world[k])];
@@ -44,11 +46,30 @@ export function buildTradeMarket(g) {
   if (!ids.size || ids.size !== species.length || species.some(([, , , base]) => !ids.has(base))) {
     throw new Error('Incomplete trade species');
   }
+  // shinyScore includes today's bonus. Keep the original unboosted prices so
+  // builds on different days produce the same snapshot.
+  const lastRegion = separateScores && WorldTrade.lastReg();
+  const since = decaying && g.STORY.REGIONS.find(r => r.key === lastRegion)?.since;
+  if (decaying && (!Number.isFinite(Date.parse(since)) || !g.WORLD_SHINY)) {
+    throw new Error('Missing Shiny prices or region date');
+  }
   return {
     ...source, rules, species,
     ...separateScores && {
-      lastRegion: WorldTrade.lastReg(),
-      shinyScores: species.map(([id]) => {
+      lastRegion,
+      ...decaying && {
+        lastRegionSince: since,
+        lastRegionIds: species.filter(([id]) => WorldTrade.isLast(id)).map(([id]) => id)
+      },
+      shinyScores: species.map(([id, , , base]) => {
+        if (decaying) {
+          const i = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'.indexOf(g.WORLD_SHINY[base - 1] ?? '-');
+          const price = i < 0 ? 1 : Math.exp(i / 61 * 3.6 - 1.8);
+          if (price * (WorldTrade.isLast(id) ? WorldTrade.shinyLast() : 1) !== WorldTrade.shinyScore(id)) {
+            throw new Error('Shiny price mismatch: ' + id);
+          }
+          return [id, price];
+        }
         const score = WorldTrade.shinyScore(id);
         if (!Number.isFinite(score) || score <= 0) throw new Error('Invalid WorldTrade.shinyScore: ' + id);
         return [id, score];

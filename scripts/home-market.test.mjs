@@ -44,10 +44,18 @@ test('0.6.33 snapshot supplies the current hour, next 24 slots and one-off golde
   assert.equal(midnight.rush.startsAtMs, Date.parse('2026-12-20T13:00Z'));
 });
 
+test('0.6.332 uses the verified current snapshot and crosses midnight without repeating the golden hour', () => {
+  const { current, future } = at('2026-12-19T15:59:59.999Z');
+  assert.deepEqual([current.version, current.build, current.isGolden], ['0.6.332', 'e2057e16bb', true]);
+  assert.equal(future.length, 24);
+  assert.ok(future.every((s, i) => !s.isGolden && s.startsAtMs === current.endsAtMs + i * HOUR));
+});
+
 test('reject unknown and mixed releases even when slots match the claimed release', () => {
   const now = Date.parse('2026-12-26T00:00Z');
   for (const [version, build] of [
     ['0.6.33', 'd26d21e3d6'], ['0.6.32', '85caf67db8'],
+    ['0.6.332', '85caf67db8'], ['0.6.33', 'e2057e16bb'],
     ['unknown', '85caf67db8'], ['0.6.33', 'unknown']
   ]) {
     const provider = { ...market033, TRADE_MARKET_VERSION: version, TRADE_MARKET_BUILD: build,
@@ -152,7 +160,7 @@ if (process.env.HOME_MARKET_CACHE || process.env.HOME_MARKET_ENGINE) {
     const manifest = JSON.parse(readFileSync(join(cacheDir, 'manifest.json'), 'utf8'));
     const { verifyReferenceBuild } = await import('./reference-build.mjs');
     const ref = verifyReferenceBuild(readFileSync(join(cacheDir, 'app.js')), manifest);
-    assert.ok(['3d4b31f6fd', '9e78ef7b17', 'd26d21e3d6', '85caf67db8'].includes(ref.build));
+    assert.ok(['3d4b31f6fd', '9e78ef7b17', 'd26d21e3d6', '85caf67db8', 'e2057e16bb'].includes(ref.build));
     const provider = ref.build === '85caf67db8' ? market033 : source;
     assert.equal(manifest.build, ref.build);
     assert.equal(manifest.appUrl, `https://pokecatch-online.app/bundle/app.${ref.sha256.slice(0, 10)}.js`);

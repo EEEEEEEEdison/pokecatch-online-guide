@@ -3,7 +3,8 @@ export const HOUR = 3_600_000;
 // The shared market snapshot rolls out separately from the site's game data.
 const verifiedMarkets = [
   ['0.6.32', 'd26d21e3d6'],
-  ['0.6.33', '85caf67db8']
+  ['0.6.33', '85caf67db8'],
+  ['0.6.332', 'e2057e16bb']
 ];
 
 // Only expose forecasts from a verified release. Invalid or stale hours never become normal markets.
