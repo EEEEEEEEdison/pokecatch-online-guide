@@ -20,6 +20,7 @@ const config=(mode,target,extra={})=>({mode,target,team:party(),night:false,date
 const snapshots={
   '0.6.32':{build:'d26d21e3d6',sha256:'a209244c0ee7265284ae49e44d7bfd1a301a923fc2432ec23890ff89291ccbf5'},
   '0.6.33':{build:'85caf67db8',sha256:'b88fc5fa8a885616082db9fe458ee8b8216ec60a9ee9bbd3775764d9929c3dad'},
+  '0.6.341':{build:'2211e63b0a',sha256:'69ed3ef6022f3442df2b899b8e1384fe3d2a2f35f79162f29a229f4ecad91bb2'},
   '0.6.332':{build:'e2057e16bb',sha256:'c66a5bfb2905558a9461b7262ca97c0689b6693031aa5c8d346c11de140b5734'}
 };
 const snapshot=snapshots[db.version];
@@ -29,9 +30,9 @@ test('Build, inherited moves, multi-hit power and opponent data match the pinned
   for(const data of [targets,db,refs]){
     assert.equal(data.version,db.version);
     assert.equal(data.build,snapshot.build);
-    if(db.version==='0.6.332')assert.equal(data.sha256,snapshot.sha256);
+    if(['0.6.332','0.6.341'].includes(db.version))assert.equal(data.sha256,snapshot.sha256);
   }
-  const updated=['0.6.33','0.6.332'].includes(db.version);
+  const updated=['0.6.33','0.6.332','0.6.341'].includes(db.version);
   assert.deepEqual([73031,73081].map(id=>db.stats[id].base.atk),updated?[147,140]:[105,100]);
   assert.equal(db.moves['oblivion-wing'].power,updated?150:80);
   if(updated){
@@ -199,7 +200,7 @@ test('Local engine replay matches wins and every party member’s damage meter o
       assert.deepEqual(model.groups[0].monsters[0].moves.map(x=>x.key),keys);
     }
   });
-  if(['0.6.33','0.6.332'].includes(db.version)){
+  if(['0.6.33','0.6.332','0.6.341'].includes(db.version)){
     const tower=[248,94,212,47,442,130,445,149].map(id=>defaultMember(id));
     const cases=[
       ['underground','flooded',23007,1,400,[12,26,25].map(id=>defaultMember(id,70))],
