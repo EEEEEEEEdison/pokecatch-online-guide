@@ -116,13 +116,10 @@ function confirmStart() {
   save({day:now.value.day,revision:data.revision,id:keyFor(arm.value),wave:0,sent:null,mismatch:false});
   focus(routeTop);
 }
-function changeProgress(patch) {
+function setWave(wave) {
   refresh();
   if (issue.value) return;
-  save({...progress.value,...patch});
-}
-function setWave(wave) {
-  changeProgress({wave,sent:null,mismatch:false});
+  save({...progress.value,wave,sent:null,mismatch:false});
   viewWave(Math.min(wave,4));
 }
 let interval;
@@ -242,17 +239,12 @@ onUnmounted(()=>{
             {{ tf('第 {n} 波','Wave {n}',{n:tab+1}) }} ·
             {{ tab<current?t('已收齐','Collected'):showingCurrent?(sent?t('已派出','Dispatched'):t('现在派','Dispatch now')):t('预览','Preview') }}
           </h3>
-          <span class="ud-count" v-if="tab>=current">{{ t('预计收齐','Est. return') }} {{ time(forecast.times[tab].end) }} · {{ t('巴黎时间','Paris time') }}</span>
         </div>
         <p class="ud-rule">{{ t('本波四洞','Check caves') }} · {{ visibleAt(plan,tab).map(cave).join(' / ') }}</p>
-        <p class="ud-warning" v-if="progress.mismatch" role="alert">
-          {{ t('洞窟不符，已暂停。请核对刷新后的四洞，确认上一波都已收回。','Caves do not match. Check the four caves and both previous collections before resuming.') }}
-        </p>
-        <template v-else-if="showingCurrent">
+        <template v-if="showingCurrent">
           <p><strong>{{ t('按编号编队 · 自动首发与替换 · 招式全开','Use numbered slots · Automatic lead and switching · All moves enabled') }}</strong></p>
           <p class="ud-warning">{{ t('两队都结束后按派出顺序收齐，再派下一波。','Wait for both teams, collect in dispatch order, then send the next wave.') }}</p>
           <p v-if="forecast.lateStart || forecast.overnight" class="ud-warning" role="status">
-            {{ tf('按巴黎时间预计 {start} 末派，{end} 收齐。','Paris time · Last dispatch {start}, final collection {end}.',{start:time(forecast.times[4].at),end:time(forecast.times[4].end)}) }}
             {{ forecast.overnight?t('收队可能跨日，影响次日借位。','Overnight collection may affect loans tomorrow.'):t('20:00 后仍可派遣，注意午夜前收齐。','You can dispatch after 20:00. Collect before midnight.') }}
           </p>
         </template>
@@ -282,19 +274,14 @@ onUnmounted(()=>{
         <div class="ud-actions">
           <button v-if="current===5" disabled>{{ t('今日 10 趟已全部记录','All ten trips recorded') }}</button>
           <button v-else-if="!showingCurrent" class="ud-primary" @click="viewWave(current)">{{ t('回当前波','Current wave') }}</button>
-          <button v-else-if="progress.mismatch" class="ud-primary" @click="changeProgress({mismatch:false})">{{ t('四洞已核对，恢复记录','Caves checked, resume') }}</button>
-          <template v-else>
-            <button class="ud-primary" @click="setWave(current+1)">
-              {{ current===4?t('本波领完，完成今日 10 趟','Wave collected · Finish all ten trips'):t('本波全部领完，查看下一波','Wave collected · Show next wave') }}
-            </button>
-            <button v-if="!sent" @click="changeProgress({sent:clock().minute})">{{ t('记录派出时间','Record dispatch time') }}</button>
-            <button v-if="!sent" @click="changeProgress({mismatch:true})">{{ t('洞名不符','Cave mismatch') }}</button>
-          </template>
+          <button v-else class="ud-primary" @click="setWave(current+1)">
+            {{ current===4?t('本波领完，完成今日 10 趟','Wave collected · Finish all ten trips'):t('本波全部领完，查看下一波','Wave collected · Show next wave') }}
+          </button>
         </div>
       </div>
       <div class="ud-actions ud-utilities">
         <button v-if="current && !sent" @click="setWave(current-1)">{{ t('撤销上一波记录','Undo last wave record') }}</button>
-        <button v-if="!current && !sent && !progress.mismatch" @click="clearRecord">{{ t('修改全天方案','Change daily plan') }}</button>
+        <button v-if="!current && !sent" @click="clearRecord">{{ t('修改全天方案','Change daily plan') }}</button>
         <button v-if="!confirmReset" @click="confirmReset=true">{{ t('清除本页记录','Clear this page’s record') }}</button>
       </div>
       <div v-if="confirmReset" class="ud-reset">
