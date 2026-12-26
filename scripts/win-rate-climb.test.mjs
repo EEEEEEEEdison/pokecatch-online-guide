@@ -14,6 +14,55 @@ const floodedTeam=[[598,4,8],[64601,1,0],[103,5,12]].map(([id,rank,shinyBonus])=
 const climb={mode:'underground',target:'flooded',date:'2026-12-21',seed:1260000,runs:100,night:false,team:[solo],fromFloor:1};
 const current=data.version==='0.6.33';
 
+test('Tower traces include a reserve promoted after the floor opened',()=>{
+  const team=[248,94,212,47,442,130,445,149].map(id=>defaultMember(id));
+  const q={mode:'tower',target:'normal',date:'2026-12-21',night:false,fromFloor:51,toFloor:80,autoSwitch:true,team};
+  const seed=89102002,model=prepare({...q,seed});
+  const actions=[],orders=[],opening=[];
+  model.entry=(_field,_front,ready)=>opening.push(ready.map(a=>a.mon.id));
+  model.order=field=>orders.push([actions.length,field.map(a=>a.mon.id)]);
+  model.trace=(a,b,move,n)=>actions.push([a.mon.id,b.mon.id,move.key,n]);
+  const result=fight(model,randomStream(seed));
+  assert.deepEqual(result,fight(prepare({...q,seed}),randomStream(seed)));
+  assert(actions.some(([id])=>id===442));
+  if(current){
+    // In both native runtimes the replacement enters F54 mid-battle.
+    assert.deepEqual(opening[3],[248,445,149,130,94,212]);
+    assert.deepEqual(orders.slice(15,17),[[83,[442]],[89,[149]]]);
+    assert.deepEqual(actions.slice(83,89),[
+      [344,442,'earthquake',70],[442,344,'poltergeist',228],
+      [344,442,'earthquake',77],[442,344,'poltergeist',218],
+      [344,442,'earthquake',65],[442,344,'poltergeist',213]
+    ]);
+    assert(actions.some(([id,,move])=>id===468&&move==='aura-sphere'));
+    assert.deepEqual([actions.length,result.stage,result.turns],[129,4,68]);
+  }
+});
+
+test('Tower keeps bans when changing the lead and when replenishing the six',()=>{
+  const team=[248,94,212,47,442,130,445,149].map(id=>defaultMember(id));
+  const q={mode:'tower',target:'normal',date:'2026-12-21',night:false,fromFloor:51,toFloor:80,team};
+  function play(autoSwitch){
+    const seed=94100000,model=prepare({...q,seed,autoSwitch}),actions=[],leads=[];
+    model.entry=field=>leads.push(field[0].mon.id);
+    model.trace=(a,b,move)=>actions.push([a.mon.id,move.key]);
+    fight(model,randomStream(seed));
+    return {leads,actions};
+  }
+  const enabled=play(true),disabled=play(false);
+  assert.deepEqual([enabled.leads[0],disabled.leads[0]],[212,248]);
+  for(const id of [212,442]){
+    const first=enabled.actions.find(([actor])=>actor===id);
+    assert.ok(first);
+    team.find(m=>m.id===id).ban=[first[1]];
+  }
+  const restricted=play(true);
+  for(const m of team.filter(m=>m.ban)){
+    assert(restricted.actions.some(([id])=>id===m.id));
+    assert(!restricted.actions.some(([id,key])=>id===m.id&&m.ban.includes(key)));
+  }
+});
+
 test('Tower cancels a pending action when a switched ally returns in the same round',()=>{
   // The 0.6.32 re-entries on 55/56 change with the new two-opponent rating.
   const team=[248,94,212,47,442,130,445,149].map(id=>defaultMember(id));

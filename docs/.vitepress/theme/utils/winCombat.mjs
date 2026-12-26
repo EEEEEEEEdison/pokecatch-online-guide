@@ -496,7 +496,7 @@ export function boundaryResult(mode,tier,side,enemies){
 function battle(group,model,side,rand,review,rotate){
   const single=model.undergroundBatch;
   const enemies=group.monsters.map(fresh);
-  if(model.trace)for(const m of [...side,...enemies])m.trace=model.trace;
+  if(model.trace)for(const m of enemies)m.trace=model.trace;
   const max=group.kind==='static'||model.boss?db.size:group.slots??(
     group.kind==='trainer'&&enemies.length>=3&&db.triple.REGIONS.includes(group.region)&&rand()<db.triple.CHANCE?3:
     group.kind==='trainer'&&enemies.length>=2&&rand()<db.double?2:1);
@@ -603,6 +603,8 @@ function battle(group,model,side,rand,review,rotate){
 }
 export function fight(model,rand,groups=model.groups,observe){
   const side=model.allies.map(fresh);
+  // Tower rotation can bring in a reserve after the floor has opened.
+  if(model.trace)for(const m of side)m.trace=model.trace;
   if(db.battle&&!model.condition.tieRule)model.turnTrial??={native:true};
   const road=model.mode==='underground'&&db.battle?[...side]:null;
   const dispatch=road&&[...side];
