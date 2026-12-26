@@ -129,10 +129,31 @@ test('single legal restoration earns more on separate paired seeds, uncertain ed
   const before=structuredClone(m);
   const {recommendation:p}=await s.start({...q,metric:'xl'}).result;
   assert.deepEqual(p.changes,[{key:'11:0',restore:['leaf-storm']}]);
-  // Browser game receipts for the same paired seeds. The VM's extra tie
-  // comparisons give 13.55 XL instead of the browser's 14.65.
   assert.deepEqual([p.baseline.first,p.baseline.n],[23001,100]);
-  assert.deepEqual([p.baseline.xl,p.adjusted.xl,p.delta.xl],[0,14.65,14.65]);
+  assert.equal(p.baseline.xl,0);
+  assert.equal(p.delta.xl,p.adjusted.xl);
+  const input={...p.condition,team:p.team,seed:23001,runs:100,perSeed:true};
+  assert.deepEqual([...input.team[0].ban].sort(),before.ban.filter(k=>k!=='leaf-storm').sort());
+  const incoming=prepare(input).foes;
+  // 0.6.33. The first changed attack is Kingler's hit at action three.
+  // Samurott's new attack changes the five-floor payouts on this seed panel.
+  assert.deepEqual([1,14].map(i=>[incoming[i].id,incoming[i].options[0].incoming.main.move.key]),
+    [[99,'hammer-arm'],[503,'megahorn']]);
+  // Native queues depend on the JS engine. Check the worker against the same
+  // runtime, then replay the Chrome 159 order explicitly, even on Node 22.
+  const local=simulateBatch(input);
+  assert.deepEqual(p.adjusted.counts,local.counts);
+  const paid=r=>r.outcomes.map(x=>[x.last,x.rare,x.xl,x.big,x.count]);
+  const browser=simulateBatch({...input,tieRule:'linear'});
+  const browserPaid=receipts(summarize(input,[browser]));
+  assert.deepEqual(paid(browserPaid),[[0,0,0,0,22],[5,0,8,0,27],[10,5,17,0,24],[15,5,27,0,20],[20,10,38,0,7]]);
+  assert.equal(browserPaid.xl,14.30);
+  assert.equal(browser.trials[9].stage,2); // 23010 misses the first payout
+  if(process.versions.v8.startsWith('12.4.')){
+    assert.equal(local.trials[9].stage,7);
+    assert.deepEqual(paid(p.adjusted),[[0,0,0,0,24],[5,0,8,0,29],[10,5,17,0,24],[15,5,27,0,17],[20,10,38,0,6]]);
+    assert.equal(p.adjusted.xl,13.27);
+  }
   assert(p.delta.xl>p.margin.xl);
   assert.equal(p.baseline.first,p.adjusted.first);
   assert(p.screen.baseline.last<p.baseline.first);
