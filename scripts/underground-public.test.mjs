@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import data from '../docs/.vitepress/data/underground-public-preview.json' with {type:'json'};
+import data from '../docs/.vitepress/data/underground-public.json' with {type:'json'};
 import {clock,restore,timing,tripRequest,visibleAt} from '../docs/.vitepress/theme/utils/undergroundPublic.mjs';
 import {teamSimulation} from '../docs/.vitepress/theme/utils/teamSimulation.mjs';
 
@@ -41,7 +41,7 @@ test('four choices for every opening, including leading zeroes, one loan at most
   assert.equal(Object.keys(data.days).length,60);
   assert.equal(data.weights.salvage[4],0);
 });
-test('preview is marked with its original build and uses held-out absolute floors',()=>{
+test('published schedules identify the verified build and use held-out absolute floors',()=>{
   assert.deepEqual([data.version,data.build,data.runs],['0.6.332','e2057e16bb',1024]);
   const day=data.days['growth/A/0123'];
   assert.equal(day.loans,8);

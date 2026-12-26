@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
-import data from '../../data/underground-public-preview.json';
+import data from '../../data/underground-public.json';
 import { useLocale } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
 import { caves, clock, restore, storageKey, timing, tripRequest, visibleAt } from '../utils/undergroundPublic.mjs';
@@ -131,7 +131,7 @@ onUnmounted(()=>{
 
 <template>
   <section class="route" :aria-label="t('四坑全天排班','Four-bay schedule')">
-    <div class="origin">{{ t('排班预览','Schedule preview') }} · {{ t('游戏','Game') }} {{ data.version }} · {{ tf('每队 {n} 场独立留验均值','Averages from {n} independent trials per team',{n:number(data.runs)}) }}</div>
+    <div class="origin">{{ t('游戏','Game') }} {{ data.version }} · {{ tf('每队模拟 {n} 场的平均值','Averages from {n} simulations per team',{n:number(data.runs)}) }}</div>
     <p v-if="unsaved" role="alert">{{ t('本机无法保存进度，请自行记下波次。','Progress cannot be saved here. Note your wave before leaving.') }}</p>
     <div v-if="issue" class="notice" role="alert">
       <strong>{{ issue==='expired'?t('巴黎已过午夜，旧排班已停用。','A new Paris day has started. The old schedule is closed.'):t('保存的进度与当前排班不符，已暂停。','Saved progress does not match this schedule. Dispatch paused.') }}</strong>
