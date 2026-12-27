@@ -269,7 +269,13 @@ onUnmounted(()=>{
             <span v-if="p.risk" class="ud-risk">{{ t('部分排程可能跨日，已扣除迟收波次。','Some runs cross midnight. Late waves excluded.') }}</span>
           </button>
         </div>
-        <p v-if="mask" class="ud-rule">{{ t('按巴黎 08:00 出发估算午夜前可收奖励，借位按 80 点亲密度计算。','Estimates count waves collected by midnight from an 08:00 Paris start. Loans assume 80 friendship.') }}</p>
+        <p v-if="mask" class="ud-rule" data-loan-rewards>
+          {{ t('按巴黎 08:00 出发，计入午夜前可收的奖励。','Estimates count rewards claimed before midnight from an 08:00 Paris start.') }}
+          <template v-if="!goal.candy && goal.stones.length===1 && goal.stones[0]===4">{{ t('亲密度不增加至尊掉落。借员可以帮助队伍挑战更高层。','Friendship does not boost Supreme drops. Guests can help by clearing more high floors.') }}</template>
+          <template v-else-if="goal.candy && goal.stones.every(i=>i===4)">{{ t('借位趟按 80 点亲密度计算，神奇糖果 +15%，晶洞不加成。','At 80 friendship, trips with a guest earn 15% more Rare Candy. Geodes are unaffected.') }}</template>
+          <template v-else-if="goal.candy">{{ t('借位趟按 80 点亲密度计算，直接掉落的碎片和神奇糖果 +15%，晶洞不加成。','At 80 friendship, trips with a guest earn 15% more shard drops and Rare Candy. Geodes are unaffected.') }}</template>
+          <template v-else>{{ t('借位趟按 80 点亲密度计算，直接掉落的碎片 +15%，晶洞不加成。','At 80 friendship, trips with a guest earn 15% more shard drops. Geodes are unaffected.') }}</template>
+        </p>
         <button class="ud-primary" type="button" :disabled="!day" @click="confirmStart">
           {{ !mask?t('至少选择一项奖励','Choose a reward'):day?t('查看第 1 波怎么派 →','Show wave 1 →'):tf('还需选 {n} 个洞窟',screen.length===3?'Pick 1 more cave':'Pick {n} more caves',{n:4-screen.length}) }}
         </button>

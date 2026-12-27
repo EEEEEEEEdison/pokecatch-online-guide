@@ -155,12 +155,14 @@ defineExpose({record});
           </div>
           <div v-if="form.borrowEnabled" class="ug-borrow">
             <small v-if="state.borrowBlocked" data-ug="borrow-blocked" role="status">{{ t('关都或神奥尚未合流，地下只能派自有成员。合流后重新导入 Box 再试借位。','While Kanto or Sinnoh is separate, only your own Pokémon can go underground. Reimport your Box after merging to try a guest.') }}</small>
+            <small v-else-if="!form.goal.candy && form.goal.stones.length===1 && form.goal.stones[0]===4" data-ug="supreme-only">{{ t('亲密度不增加至尊掉落。借员可以帮助队伍挑战更高层。','Friendship does not boost Supreme drops. Guests can help the team reach higher floors.') }}</small>
             <template v-else>
               <label>{{ t('亲密度','Friendship') }}
                 <select v-model.number="form.borrowTier" data-ug="tier">
-                  <option v-for="([zh,en,pct],i) in tiers" :key="i" :value="i">{{ t(zh,en) }} · {{ t('战利品','Loot') }} +{{ pct }}%</option>
+                  <option v-for="([zh,en,pct],i) in tiers" :key="i" :value="i">{{ t(zh,en) }} · +{{ pct }}%</option>
                 </select>
               </label>
+              <small>{{ t('亲密度加成适用于直接掉落的碎片和神奇糖果，不影响晶洞。','Friendship boosts shard drops and Rare Candy. Geodes are unaffected.') }}</small>
             </template>
           </div>
         </div>
