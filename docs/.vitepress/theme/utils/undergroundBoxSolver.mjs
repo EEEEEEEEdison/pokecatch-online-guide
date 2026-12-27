@@ -12,6 +12,19 @@ import {lootModel,lootVersion} from './undergroundBoxLoot.mjs';
 import {candidateRows,loanSwaps,reserveSwaps,moveTrials,searchLimits,partnerRanks,partnerRows,pairDraft} from './undergroundBoxCandidates.mjs';
 import {tierBonus,compareBorrow,defaultLoanPool,difference} from './undergroundBoxBorrow.mjs';
 
+// Preserve the exact 10/30/100 seed prefixes used by all grades and
+// challenges. Adjacent seeds within a prefix need only one worker message.
+function screenRanges(grade,seeds){
+  let seed=seeds.screen;
+  const parts=[];
+  for(const end of [budgets.quick.screen,budgets.standard.screen,budgets.deep.screen]){
+    parts.push({seed,runs:seeds.screen+end-seed});
+    seed=seeds.screen+end;
+    if(end===budgets[grade].screen)break;
+  }
+  return parts;
+}
+
 const rules=version+'/'+reportAlgorithm('underground')+'/'+lootVersion;
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
 const identity=t=>JSON.stringify([t.theme,t.fromFloor,t.order]);
@@ -92,7 +105,7 @@ function otherStarts(starts,from,quality){
 }
 
 export function createUndergroundSolver({workerFactory,events=globalThis.window,loanPool=defaultLoanPool}={}){
-  const samples=createUndergroundSamples(workerFactory);
+  const samples=createUndergroundSamples(workerFactory,{admitted:true});
   let active,snapshot,previous,disposed=false,serial=0;
   const reports=new Map();
   function cancel(){
@@ -223,7 +236,7 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
     const draft=left>0?candidateRows(available,left,scope.target.starts,topics,quality,!!hypothesis&&left>1):{rows:[],coverage:{}};
     if(draft.provedEmpty&&!initial.trips.length)return fail('impossible','NO_LEGAL_TEAM',{pool,coverage:draft.coverage});
     let computed=0,reused=0,lastYield=performance.now();
-    const parts=ranges(quality,'screen',seeds),verify=ranges(quality,'verify',seeds);
+    const parts=screenRanges(quality,seeds),verify=ranges(quality,'verify',seeds);
     // Schedule in formation order. Complete a phase before ranking it so
     // equal scores and conditional move decisions never depend on arrival.
     async function scan(entries,blocks){
@@ -426,7 +439,7 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
       const joint=!!hypothesis;
       const nominations=new Map();
       const key=e=>identity(e.row);
-      const panel=(entries,grade)=>scan(entries,ranges(grade,'screen',seeds));
+      const panel=(entries,grade)=>scan(entries,screenRanges(grade,seeds));
       const rated=e=>({...e.row,...score(e),changes:[]});
       const within=t=>t.minutes+initial.now<=windowMinutes;
       const entriesFor=grade=>quality===grade?eligible.slice():
@@ -633,7 +646,7 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
     async function challengePairs(ranks){
       const entries=admit(pairDraft(ranks,topics,Math.max(...scope.target.starts),left));
       if(!entries.length)return;
-      const failure=await scan(entries,ranges('quick','screen',seeds));
+      const failure=await scan(entries,screenRanges('quick',seeds));
       if(failure)return failure;
       const scored=entries.map(e=>({...e.row,...score(e),entry:e})).filter(t=>t.minutes<=windowMinutes)
         .sort((a,b)=>b.eq-a.eq||a.minutes-b.minutes);

@@ -45,8 +45,12 @@ test('only a contested screen gets extra blocks, and promotion still needs the f
     });
     const result=await run('quick');
     assert(result.coverage.contested<result.coverage.screened);
-    assert(seen.some(v=>v.target==='flooded'&&v.seed===13021));
-    assert(!seen.some(v=>v.target==='dark'&&v.seed===13021));
+    // Test the contested seeds, regardless of worker packet boundaries.
+    const covered=(cave,seed)=>seen.some(v=>v.target===cave&&v.seed<=seed&&seed<v.seed+v.n);
+    for(let seed=13011;seed<=13030;seed++){
+      assert(covered('flooded',seed));
+      assert(!covered('dark',seed));
+    }
     assert(seen.some(v=>v.target==='flooded'&&v.seed===23001&&v.n===100));
     check(result,final===190?'flooded':'volcanic',100);
     assert.equal((await run('quick')).computed,0);
