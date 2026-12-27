@@ -283,6 +283,63 @@ export function reserveSwaps(scope,{order,theme,fromFloor},idle,quality){
   return rows;
 }
 
+// Actual and neutral scores are two ways to nominate a partner. Retain
+// the physical key throughout. Neither view supplies any combat stats.
+export function partnerRanks(owners,guests){
+  function rank(list){
+    const actual=list.map(rate);
+    const neutral=actual.map(a=>a.m.h||Object.keys(a.m.up).length?
+      {...rate({...a.m,up:{},h:''}),m:a.m}:a);
+    const cache=new Map();
+    return theme=>{
+      if(!cache.has(theme)){
+        const sorted=rows=>rows.slice().sort((a,b)=>b.scores[theme]-a.scores[theme]).map(r=>r.m);
+        cache.set(theme,[sorted(actual),sorted(neutral)]);
+      }
+      return cache.get(theme);
+    };
+  }
+  return {owners:rank(owners),guests:rank(guests)};
+}
+
+// Protect each incumbent trio separately. A globally popular reserve
+// must not consume the nominations for every other pair of owners.
+export function partnerRows(scope,plan,ranks,quality){
+  const depth={quick:1,standard:2,deep:3}[quality];
+  const used=new Set(plan.trips.flatMap(t=>t.order));
+  const rows=[];
+  for(const trip of plan.trips){
+    const {order,theme,fromFloor}=trip;
+    const team=order.map(k=>scope.stock.byKey.get(k)??scope.loanByKey.get(k));
+    const guest=team.findIndex(m=>m.source==='loan');
+    function propose(slot,lists,idle){
+      const seen=new Set();
+      for(const sorted of lists){
+        const nominations=new Set();
+        for(const m of sorted){
+          if(m.key===order[slot]||idle&&used.has(m.key))continue;
+          // Owned copies compete for different physical slots. For a
+          // borrowed template prefer distinct forms within each ranking.
+          const id=idle?m.key:m.id;
+          if(nominations.has(id))continue;
+          if(!legal(team.map((x,i)=>slot===i?m:x)))continue;
+          nominations.add(id);
+          if(!seen.has(m.key)){
+            seen.add(m.key);
+            rows.push({trip,row:{order:order.map((k,i)=>slot===i?m.key:k),theme,fromFloor}});
+          }
+          if(nominations.size===depth)break;
+        }
+      }
+    }
+    for(let i=0;i<3;i++){
+      if(i!==guest)propose(i,ranks.owners(theme),true);
+      if(i===guest||guest<0)propose(i,ranks.guests(theme),false);
+    }
+  }
+  return rows;
+}
+
 export function moveTrials(team,limit){
   const restore=[],disable=[];
   for(const m of team){
