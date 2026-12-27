@@ -262,11 +262,14 @@ test('the persisted lookup ignores single-loan results while preserving the orig
       {revision,status:'partial',beforeSwaps:true});
     if(input.context.borrowTier!==undefined)await keepReport(mode,JSON.stringify([revision,settings,'borrow-friends-30-swap-2']),
       {revision,status:'partial',beforeTastes:true});
+    if(input.context.borrowTier!==undefined)await keepReport(mode,JSON.stringify([revision,settings,'borrow-friends-30-taste-1']),
+      {revision,status:'partial',beforeGoals:true});
     req.value=input;await nextTick();await new Promise(r=>setImmediate(r));
     assert.equal(!!run.report.value?.legacy,input===q);
     assert.equal(!!run.report.value?.grouped,!!input.loans);
     assert(!run.report.value?.beforeSwaps);
     assert(!run.report.value?.beforeTastes);
+    assert(!run.report.value?.beforeGoals);
   }
 });
 
