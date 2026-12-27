@@ -29,7 +29,8 @@ function choices(a,b,weather,night,tower,fixedScale){
   if(a.transform&&b.id!==a.id)a=a.transform(b.id);
   const damage=[],effects=[];
   const base=(2*a.level/5+2)/50;
-  for(const move of [...a.moves,fallback]){
+  for(let i=0;i<=a.moves.length;i++){
+    const move=i===a.moves.length?fallback:a.moves[i];
     if(move===fallback&&damage.length)break;
     const eff=move.typeless?1:factor(move.type,b.types);
     if(!eff)continue;
@@ -55,12 +56,24 @@ function choices(a,b,weather,night,tower,fixedScale){
   let finishers;
   if(fixedScale!==undefined){
     finishers=damage.slice().sort((x,y)=>y.move.accuracy-x.move.accuracy||y.move.power-x.move.power);
+    let kept=0,threshold=-Infinity;
     for(const x of finishers){
       const power=x.move.hits==='2-5'?2*x.move.perHit:x.move.power;
-      x.minimum=Math.round(Math.max(1,Math.floor((x.slope*power+2)*x.mult*0.85))*fixedScale);
+      const minimum=Math.round(Math.max(1,Math.floor((x.slope*power+2)*x.mult*0.85))*fixedScale);
+      // An earlier move covers every HP value this one could finish.
+      if(minimum<=threshold)continue;
+      x.minimum=threshold=minimum;
+      finishers[kept++]=x;
     }
+    finishers.length=kept;
   }
   return {damage,effects,main,turns,finishers};
+}
+// Ranks 0..5, levels up to 100 and six-digit IDs fit exactly in this key.
+// Floors with fractional stat multipliers keep their full value.
+function opponentKey(m){
+  return m.statMult===1||m.statMult===2
+    ?((m.statMult*101+m.level)*6+m.rank)*1000000+m.id:[m.id,m.level,m.rank,m.statMult].join('/');
 }
 function prepareGroup(group,model,offset,matchups){
   const {allies,tier,zone,boss,condition:q}=model;
@@ -70,11 +83,7 @@ function prepareGroup(group,model,offset,matchups){
   group.power=(gym?db.gymDamage:db.enemyDamage[group.kind])*power;
   group.offset=offset;
   group.monsters=group.team.map((m,i)=>{
-    // Underground's common case has no extra floor multiplier. Pack the
-    // six ranks, level and six-digit ID exactly, retaining the full string
-    // key for other scales. Guards below the overlevel cap use 2.
-    const key=matchups&&(model.undergroundBatch&&(m.statMult===1||m.statMult===2)
-      ?((m.statMult*101+m.level)*6+m.rank)*1000000+m.id:[m.id,m.level,m.rank,m.statMult].join('/'));
+    const key=matchups&&opponentKey(m);
     const cached=matchups?.get(key);
     if(cached)return model.undergroundBatch||cached.index===offset+i?cached:{...cached,index:offset+i};
     const scale=boss?(1+db.perAlly*(db.size-1))*m.hpPower:multiplier;
@@ -158,7 +167,14 @@ export function climbGroups(model,formation){
   return function* (trial){
     let offset=0;
     for(const group of fixed??model.floors(trial)){
-      if(!group.monsters)prepareGroup(group,model,offset,matchups);
+      // The underground generator yields exactly one trainer per encounter.
+      // Keep offsets on the encounter, never on the shared opponent.
+      const known=model.undergroundBatch&&matchups.get(opponentKey(group.team[0]));
+      if(known){
+        group.power=db.enemyDamage.trainer;
+        group.offset=offset;
+        group.monsters=[known];
+      }else if(!group.monsters)prepareGroup(group,model,offset,matchups);
       offset+=group.team.length;
       yield group;
     }
@@ -245,7 +261,9 @@ function best(opts,a,b){
 }
 function finisher(opts,a,v,scale){
   if(opts.finishers&&!a.status&&!v.status){
-    for(const x of opts.finishers)if(x.minimum>=v.hp)return x;
+    const list=opts.finishers;
+    if(list[list.length-1].minimum<v.hp)return;
+    for(let i=0;i<list.length;i++)if(list[i].minimum>=v.hp)return list[i];
     return;
   }
   let selected;
@@ -374,17 +392,20 @@ export function matchupRating(options,multiple){
   }
   return Math.log2(out/incoming)-(weak>=4?1.5:weak>=2?0.5:0);
 }
+function strongest(side,options){
+  let best,score=-Infinity;
+  for(const member of side){
+    if(!alive(member))continue;
+    const value=options[member.index].value;
+    if(value>score){best=member;score=value;}
+  }
+  return best;
+}
 function selectTeam(side,enemies,slots,current,model){
   // Underground always brings one fighter against one opponent. The
   // dispatch shuffles side before each encounter. Keep that order on ties.
   if(model.undergroundBatch){
-    const options=enemies[0].mon.options;
-    let best,score=-Infinity;
-    for(const member of side){
-      if(!alive(member))continue;
-      const value=options[member.index].value;
-      if(value>score){best=member;score=value;}
-    }
+    const best=strongest(side,enemies[0].mon.options);
     return best?[best]:[];
   }
   const {tower}=model;
@@ -511,6 +532,45 @@ export function boundaryResult(mode,tier,side,enemies){
   // Only an Underground escape advances the simulated route. A normal
   // wild escape remains a failed attempt with no catch roll.
   return mode==='underground'?'fled':'defeat';
+}
+// Box dispatches have one active ally and one enemy. Keep the same rolls
+// and status handling as battle(), without constructing a queue per turn.
+function undergroundDuel(group,model,side,rand){
+  const foe=fresh(group.monsters[0],0),options=foe.mon.options;
+  let ally=strongest(side,options),turns=0,steps=1,calm=0;
+  while(ally){
+    if(turns>=db.rounds+1||calm>=db.stall){
+      const ruling=boundaryResult(model.mode,model.tier,side,[foe]);
+      if(ruling==='fled')return {turns,steps:steps+1,exited:true,knockouts:0};
+      return {turns,steps:steps+1,loss:null,directDefeat:false};
+    }
+    if(turns>0)calm++;
+    turns++;
+    const actor=ally,diff=speed(actor)-speed(foe);
+    const enemyFirst=diff<0||diff===0&&rand()<0.5;
+    for(let i=0;i<2;i++){
+      const incoming=enemyFirst===(i===0);
+      // A replacement does not inherit the fainted member's pending move.
+      if(!incoming&&actor!==ally)break;
+      const a=incoming?foe:actor;
+      steps++;
+      let dealt=0;
+      if(!skippedBy(a,rand)){
+        rand(); // Enemy target or friendly targeting jitter, even for one target.
+        const pair=options[ally.index];
+        dealt=incoming?hit(foe,ally,pair.incoming,group.power,rand):hit(ally,foe,pair.out,1,rand);
+      }
+      if(a.status&&alive(a)&&(incoming?alive(ally)||side.some(alive):alive(foe)))residual(a);
+      if(dealt||a.status==='burn'||a.status==='poison')calm=0;
+      if(!alive(foe))return {turns,steps};
+      if(!alive(ally)){
+        ally=strongest(side,options);
+        if(!ally)return {turns,loss:foe,steps};
+        steps++;
+      }
+    }
+  }
+  return {turns,loss:foe,steps};
 }
 function battle(group,model,side,rand,review,rotate){
   const single=model.undergroundBatch;
@@ -682,7 +742,9 @@ export function fight(model,rand,groups=model.groups,observe){
     };
     if(observe&&model.undergroundBatch&&group.monsters[0].index!==group.offset)
       group.monsters[0]={...group.monsters[0],index:group.offset};
-    const result=battle(group,model,lineup,rand,review,rotate);
+    const result=model.undergroundBatch&&!review&&!model.entry&&!model.order&&!model.trace
+      ?undergroundDuel(group,model,lineup,rand)
+      :battle(group,model,lineup,rand,review,rotate);
     if(under){
       // A normal camp belongs to the floor just cleared. Both camps
       // before a guard belong to the guard's own floor.
