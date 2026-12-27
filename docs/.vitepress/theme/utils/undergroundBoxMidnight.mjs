@@ -45,7 +45,7 @@ export function projectVisits(plan,now,remaining){
   const deadline=now+remaining;
   const groups=Map.groupBy(open,t=>t.claim);
   const visits=[...groups.keys()].sort((a,b)=>a-b);
-  const clocks=new Map(),times=new Map(),scheduled=[],prompt=[];
+  const clocks=new Map(),times=new Map(),scheduled=[];
   let complete=0,minutes=now,previous;
   const estimates=new Map();
   open.forEach((t,i)=>{
@@ -57,17 +57,15 @@ export function projectVisits(plan,now,remaining){
     for(const t of trips){
       const start=clocks.get(t.start);
       const samples=estimates.get(t);
-      const ends=new Float64Array(n);
       let startSum=0,endSum=0;
       for(let j=0;j<n;j++){
         const begin=start?start[j]:t.start;
         const sampled=samples?begin+samples.lengths[j]:t.end;
         const end=t.protected?Math.max(sampled,Math.min(now+1,t.end)):sampled;
         startSum+=begin;endSum+=end;
-        ends[j]=end;
         release[j]=Math.max(release[j],end,previous?previous[j]:0);
       }
-      times.set(t,{start:start?startSum/n:t.start,end:endSum/n,ends});
+      times.set(t,{start:start?startSum/n:t.start,end:endSum/n});
     }
     minutes=release.reduce((s,v)=>s+v,0)/n;
     clocks.set(claim,release);
@@ -75,21 +73,16 @@ export function projectVisits(plan,now,remaining){
     for(const t of trips){
       const samples=estimates.get(t),time=times.get(t);
       time.claim=minutes;
-      const batch={},early={};
-      let picked=0,ready=0;
+      const batch={};
+      let picked=0;
       for(let j=0;j<n;j++){
         const f=samples?.floors[j];
         if(release[j]<deadline){
           picked++;
           if(samples)batch[f]=(batch[f]??0)+1;
         }
-        if(time.ends[j]<deadline){
-          ready++;
-          if(samples)early[f]=(early[f]??0)+1;
-        }
       }
       scheduled.push({t,counts:batch,n:picked});
-      prompt.push({t,counts:early,n:ready});
     }
   }
   if(previous)for(const v of previous)complete+=Number(v<deadline);
@@ -98,7 +91,7 @@ export function projectVisits(plan,now,remaining){
     const {start,end,claim}=times.get(t);
     return {...t,start:t.protected?t.start:start,end:Math.max(end,start),claim:Math.max(claim,end)};
   });
-  return {scheduled,prompt,n,complete,minutes,trips,total:open.length};
+  return {scheduled,n,complete,minutes,trips,total:open.length};
 }
 
 // A time-limited nomination only. Compare its verified plan again with

@@ -1,7 +1,7 @@
-import {evaluate,mixedPlans,tripCandy} from './undergroundGoals.mjs';
+import {evaluate,tripCandy} from './undergroundGoals.mjs';
 import {withFriendBonus,lootModel} from './undergroundBoxLoot.mjs';
-import {comparison,difference} from './undergroundBoxBorrow.mjs';
 import {projectVisits} from './undergroundBoxMidnight.mjs';
+import {rewardAxes} from './undergroundBoxSteps.mjs';
 
 export const allStones=Object.freeze([0,1,2,3,4]);
 export function normalizeGoal(goal){
@@ -13,30 +13,6 @@ export function normalizeGoal(goal){
 }
 export const defaultGoal=g=>g.stones.length===5&&!g.candy;
 const sum=(items,get)=>items.reduce((n,t)=>n+get(t),0);
-const modes=['income','easy'];
-
-// A visit may bundle several finished trips. Keep the dispatches fixed in
-// both projections. Picking up a faster team early does not unlock a new wave.
-export function collectionsBefore(plan,now,deadline){
-  const {trips,goalTotals}=plan;
-  const blank=()=>({count:0,candy:0,scores:goalTotals?goalTotals.scores.map(()=>0):[0]});
-  const scheduled=blank(),prompt=blank();
-  function add(out,row){
-    out.count++;
-    out.candy+=row.candy;
-    row.scores.forEach((v,j)=>{out.scores[j]+=v;});
-  }
-  let total=0,i=0;
-  for(const t of trips){
-    if(goalTotals&&!t.terminal)continue;
-    const row=goalTotals?goalTotals.byTrip[i++]:{candy:0,scores:[t.eq]};
-    if(t.protected&&t.claim<=now)continue;
-    total++;
-    if(t.claim<deadline)add(scheduled,row);
-    if(t.end<deadline)add(prompt,row);
-  }
-  return {total,scheduled,prompt};
-}
 
 // The roster and wave searches use a single additive utility. Each pass
 // nominates whole schedules. Only their verified outcomes enter the final
@@ -73,8 +49,8 @@ export function goalModel(goal,profile){
       shards:sum(priced,t=>t.shards),geodes:allStones.map(i=>sum(priced,t=>t.geodes[i]))
     },goal.stones):null;
     const scores=gems?.scores??[],errors=scores.map(()=>0);
-    let candy=0,candyError=0;
-    const byTrip=[];
+    let candy=0;
+    let guestContributes=false;
     for(const t of priced){
       const n=t.trials,hist=Object.entries(t.terminal).map(([f,k])=>[endpoint(t,f),k]);
       // Marginal histograms have no cross-trip or cross-plan covariance.
@@ -84,20 +60,21 @@ export function goalModel(goal,profile){
         const ss=sum(hist,([x,k])=>k*(get(x)-mean)**2);
         return [mean,Math.sqrt(ss/(n*(n-1)))];
       }
-      const [mean,se]=estimate(x=>x.candy);
-      candy+=mean;candyError+=se;
-      byTrip.push({candy:mean,scores:scores.map((_,i)=>{
+      const mean=sum(hist,([x,k])=>x.candy*k)/n;
+      candy+=mean;
+      if(t.loan&&!t.protected&&mean>0)guestContributes=true;
+      scores.forEach((_,i)=>{
         const [score,error]=estimate(x=>x.scores[i]);
         errors[i]+=error;
-        return score;
-      })});
+        if(t.loan&&!t.protected&&score>0)guestContributes=true;
+      });
     }
-    return {...restored(plan),trips,goalTotals:{gems,scores,candy,candyError,errors,byTrip,excluded:trips.length-priced.length}};
+    return {...restored(plan),trips,goalTotals:{scores,candy,errors,guestContributes,excluded:trips.length-priced.length}};
   }
   // Credit only the floors which finish before the deadline. Late samples
   // contribute zero, including the loot correlated with those longer runs.
   function project(plan,now,remaining){
-    const {n,complete,minutes,trips,scheduled,prompt,total}=projectVisits(plan,now,remaining);
+    const {n,complete,minutes,trips,scheduled,total}=projectVisits(plan,now,remaining);
     function paid(items){
       let count=0;
       const included=items.map(({t,n:picked,counts})=>{
@@ -120,8 +97,7 @@ export function goalModel(goal,profile){
       return {...totals,count,shards,geodeEq,eq};
     }
     const day=paid(scheduled);
-    const early=scheduled.some((t,i)=>t.n!==prompt[i].n)?paid(prompt):day;
-    return {now,remaining,total,minutes,complete,n,scheduled:day,prompt:early,trips};
+    return {now,remaining,total,minutes,complete,n,scheduled:day,trips};
   }
   return {quote,price,project};
 }
@@ -141,77 +117,56 @@ function stoneWinners(rows){
   }
   return rows;
 }
-export function chooseGoal(goal,plans,easy=false){
+export function chooseGoal(goal,plans,easy=false,focus='balanced'){
   let rows=[...new Map(plans.map(p=>[key(p),p])).values()];
   if(easy){
     const count=Math.max(...rows.map(p=>p.count));
     const visits=Math.min(...rows.filter(p=>p.count===count).map(p=>p.visits));
     rows=rows.filter(p=>p.count===count&&p.visits===visits);
   }
-  rows.sort((a,b)=>guest(a)-guest(b)||b.count-a.count||a.visits-b.visits||a.minutes-b.minutes);
+  rows.sort((a,b)=>b.count-a.count||guest(a)-guest(b)||a.visits-b.visits||a.minutes-b.minutes);
   const sugar=p=>totals(p).candy;
-  const candy=peak(rows,sugar);
-  if(!goal.candy)return {plan:stoneWinners(rows)[0]};
-  if(!goal.stones.length)return {plan:candy};
-  const mixed=mixedPlans(rows.map((p,id)=>({id,...totals(p)})),(a,b)=>({
-    candy:2*(a.candyError+b.candyError),stones:a.errors.map((_,i)=>margin(a,b,i))
-  }));
-  const choices=Object.fromEntries(mixed.alternatives.map(({focus,id})=>[focus,rows[id]]));
-  return {plan:rows[mixed.id],choices,gemMax:mixed.bestStone,candyMax:mixed.bestCandy};
+  if(!goal.candy)return stoneWinners(rows)[0];
+  if(!goal.stones.length)return peak(rows,sugar);
+  // Always account for both rewards. Only the requested ordering wins.
+  if(focus==='stones')return peak(stoneWinners(rows),sugar);
+  const bestCandy=sugar(peak(rows,sugar));
+  if(focus==='candy')return stoneWinners(rows.filter(p=>sugar(p)===bestCandy))[0];
+  const stone=p=>totals(p).scores[0];
+  const bestStone=stone(peak(rows,stone));
+  const retention=p=>Math.min(bestCandy?sugar(p)/bestCandy:1,bestStone?stone(p)/bestStone:1);
+  const best=retention(peak(rows,retention));
+  return peak(stoneWinners(rows.filter(p=>retention(p)===best)),sugar);
 }
 
-// Keep the two owned recommendations independent even when a loan wins
-// one objective. Borrowing is optional, including when all rewards are zero.
-export async function optimizeGoals(goal,profile,borrow,run,job,{focus,preview,clock}={}){
+export async function optimizeGoals(goal,profile,run,job,{focus,clock,maxTrips}){
   const model=goalModel(goal,profile),pool=[],passes=[];
-  const axes=goal.stones.length===5?['equivalent']:[...goal.stones].reverse();
-  const mixed=goal.candy&&axes.length>0;
-  const order=axes.map((tier,i)=>({name:'stone-'+tier,utility:x=>x.scores[i]}));
-  if(goal.candy)order.unshift({name:'candy',utility:x=>x.candy});
-  // Changing execution priority must never change tie breaks, duplicate
-  // resolution or the normalizers for the final compromise nomination.
-  const rank=new Map(order.map(({name},i)=>[name,i]));
-  if(mixed&&focus==='stones')order.unshift(order.splice(1,1)[0]);
-  const choose=(easy=false,own=false)=>chooseGoal(goal,pool.map(x=>x.plan).filter(p=>!own||!guest(p)),easy);
-  let computed=0,reused=0,last,loanSummary;
+  const order=rewardAxes(goal,focus);
+  const stoneAxes=rewardAxes({...goal,candy:false});
+  let computed=0,reused=0,last;
   async function search(name,utility){
-    const axis={name,index:passes.length+1,count:axes.length+Number(goal.candy)};
-    const show=mixed&&preview&&axis.index===1;
+    const axis={name};
     const report=await run({axis,value:model.quote(utility),utility,
-      collect:(result,hypothesis,primary=true)=>{
-        for(const mode of primary?modes:['income']){
-          const plan=model.price(result[mode],name);
-          if(hypothesis){
-            // A zero-value guest must not win merely by filling another
-            // departure. Protected trips belong to every continuation.
-            const priced=plan.trips.filter(t=>t.terminal);
-            if(!priced.some((t,i)=>{
-              const x=plan.goalTotals.byTrip[i];
-              return t.loan&&!t.protected&&(x.candy>0||x.scores.some(v=>v>0));
-            }))continue;
-          }
-          pool.push({result,plan,rank:rank.get(name)??order.length});
+      collect:(result,hypothesis,choices=[result.income,result.easy])=>{
+        for(const choice of choices){
+          const plan=model.price(choice,name);
+          if(hypothesis&&guest(plan)&&!plan.goalTotals.guestContributes)continue;
+          pool.push({result,plan});
         }
-        // This is after dispatchDetails and checkDay, including the paired
-        // move checks. The owned day is usable while the loan search runs.
-        if(primary&&show&&borrow&&!hypothesis&&pool.length)preview(assemble(),axis);
       }});
     computed+=report.computed??0;reused+=report.reused??0;
     passes.push({name,computed:report.computed,reused:report.reused,status:report.status});
     last=report;
-    if(rank.get(name)===rank.size-1||name==='mixed')loanSummary=report.borrow;
     if(job.cancelled||!['complete','partial','not-found'].includes(report.status))return report;
-    // A real balance comparison requires both extremes. Don't use a guessed
-    // conversion rate or drop lower stone tiers to obtain it earlier.
-    const both=focus==='balanced'&&axis.index===2&&name!=='mixed';
-    if(mixed&&preview&&(show||both)&&pool.length)preview(assemble(report.borrow),axis);
   }
-  for(const {name,utility} of order){
+  for(const name of order){
+    const i=stoneAxes.indexOf(name);
+    const utility=name==='candy'?x=>x.candy:x=>x.scores[i];
     const error=await search(name,utility);
     if(error)return error;
   }
-  if(!pool.length)return {...last,computed,reused};
-  pool.sort((a,b)=>a.rank-b.rank);
+  if(!pool.length)return last.income?{status:'not-found',reason:'NO_BORROW_GAIN',computed,reused}:
+    {...last,computed,reused};
   function updateClock(){
     if(!clock)return;
     const remaining=clock.left();
@@ -223,36 +178,25 @@ export async function optimizeGoals(goal,profile,borrow,run,job,{focus,preview,c
     }
   }
   updateClock();
-  const first=choose();
-  // An additional normalized nomination can expose a compromise lineup
-  // absent from either extreme. The final selection uses minimum retention.
-  const full=clock?chooseGoal(goal,pool.map(({plan:{today,...p}})=>p)):first;
-  // A deadline can mask the trade-off between the two extremes. Preserve
-  // the independent compromise nomination even when both look late.
-  if((full.gemMax>0&&full.candyMax>0&&(clock||Object.keys(full.choices).length))||
-      (first.gemMax>0&&first.candyMax>0&&Object.keys(first.choices).length)){
-    const error=await search('mixed',x=>x.candy/(first.candyMax||full.candyMax)+x.scores[0]/(first.gemMax||full.gemMax));
-    if(error)return error;
-  }
-  function pair(own){
-    const income=choose(false,own),easy=choose(true,own);
-    return {income:income.plan,easy:easy.plan,preferences:{income:income.choices,easy:easy.choices}};
-  }
-  return assemble(loanSummary);
-  function assemble(loanReport){
-    updateClock();
-    const selected=pair(false),{income,easy}=selected;
-    const source=pool.find(x=>x.plan===income).result;
-    const output={...source,...selected,score:'selected-goals',goal,passes,computed,reused,
-      conditional:income.conditional||easy.conditional,difference:difference(income,easy)};
-    if(loanReport){
-      const fallback=pool.some(x=>!guest(x.plan))?pair(true):undefined;
-      const detail={...loanReport,fallback};
-      for(const mode of modes)detail[mode]=comparison(fallback?.[mode],selected[mode]);
-      detail.status=detail.income.used||detail.easy.used?'recommended':
-        loanReport.status==='budget-exhausted'?'budget-exhausted':'no-improvement';
-      output.borrow=detail;
+  if(goal.candy&&goal.stones.length&&(focus??'balanced')==='balanced'){
+    // Only a balanced search needs the two scales. If every wave is
+    // late, use the full slate to normalize this internal nomination.
+    const reference=get=>Math.max(...pool.map(x=>get(totals(x.plan))))||
+      Math.max(...pool.map(x=>get(x.plan.goalTotals)));
+    const candy=reference(x=>x.candy),stone=reference(x=>x.scores[0]);
+    if(candy>0&&stone>0){
+      const error=await search('mixed',x=>x.candy/candy+x.scores[0]/stone);
+      if(error)return error;
+      updateClock();
     }
-    return output;
   }
+  const plans=pool.map(x=>x.plan);
+  const income=chooseGoal(goal,plans,false,focus),easy=chooseGoal(goal,plans,true,focus);
+  const source=pool.find(x=>x.plan===income).result;
+  // A re-ordered or deadline-limited candidate can have a different
+  // length than the primary nomination for the same reward axis.
+  const missingTrips=maxTrips-income.count;
+  return {...source,income,easy,score:'selected-goals',goal,passes,computed,reused,missingTrips,
+    status:missingTrips?'partial':'complete',reason:missingTrips?source.reason??'BUDGET_EXHAUSTED':null,
+    conditional:income.conditional||easy.conditional};
 }

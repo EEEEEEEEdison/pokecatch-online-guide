@@ -1,17 +1,17 @@
 import {boxKey,parseBox} from './box.mjs';
 import {version,requestContext,borrowKey,reportAlgorithm} from './boxTeam/request.mjs';
 import {normalizeGoal,defaultGoal,optimizeGoals,goalModel} from './undergroundBoxGoals.mjs';
+import {startSteps,advanceSteps,endSteps} from './undergroundBoxSteps.mjs';
 import {deadlineWeight} from './undergroundBoxMidnight.mjs';
 import {loanContext,prefixScope,dispatchPool,dispatchDetails,dispatchTeam,loanOf,guestValue} from './undergroundBoxLoans.mjs';
 import {createUndergroundSamples} from './undergroundBoxSamples.mjs';
-import {recommendationReport} from './boxTeam/openMoves.mjs';
 import {budgets,ranges} from './boxTeam/statistics.mjs';
 import {themes,initialState,planDay,planWaves,waveContext,balancedRoster,checkDay,comparePlans,earlierWaves} from './undergroundBoxDay.mjs';
 import {bestRoster,resources,shortlistRosters,waveFrontier} from './undergroundBoxRosters.mjs';
 import {competingPairs,recheckPair} from './undergroundBoxUncertainty.mjs';
 import {lootModel,lootVersion} from './undergroundBoxLoot.mjs';
 import {candidateRows,loanSwaps,reserveSwaps,moveTrials,searchLimits,partnerRanks,partnerRows,pairDraft} from './undergroundBoxCandidates.mjs';
-import {tierBonus,compareBorrow,defaultLoanPool,difference} from './undergroundBoxBorrow.mjs';
+import {tierBonus,withGuests,defaultLoanPool,loanUsage} from './undergroundBoxBorrow.mjs';
 
 // Preserve the exact 10/30/100 seed prefixes used by all grades and
 // challenges. Adjacent seeds within a prefix need only one worker message.
@@ -134,7 +134,7 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
       .finally(()=>{if(active===job){active=null;samples.release();}});
     return {jobId:job.id,result,cancel:()=>{if(active===job)cancel();}};
   }
-  async function run(input,emit,job){
+  async function run(input,notify,job){
     const tier=input.context?.borrowTier;
     if(tier!==undefined){
       if(!Number.isInteger(tier)||tier<0||tier>=tierBonus.length||input.loans!==undefined||input.context.useLoans===false)
@@ -177,12 +177,14 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
       throw error;
     }
     if(initial.now>windowMinutes||initial.trips.some(t=>t.end>windowMinutes))return fail('invalid','INVALID_WINDOW');
+    const focus=goal.candy&&goal.stones.length?(input.undergroundFocus??'balanced'):'balanced';
+    if(!['balanced','candy','stones'].includes(focus))return fail('invalid','INVALID_GOAL');
     const stamp=JSON.stringify([rules,revision,box,scope.loans,day]);
     if(stamp!==snapshot){samples.clear();reports.clear();snapshot=stamp;previous=undefined;}
     // The calendar date belongs in the persisted request. Within that day
     // a fresh explicit start must compare against the actual remaining time.
     const clock=expires===undefined?null:{now:initial.now,left:leftToday,model:goalModel(goal,profile)};
-    const baseKey=JSON.stringify([quality,seeds,themeSeed,input.target,input.context,input.night,profile,minGain,windowMinutes,resume,cap,goal,clock&&Math.floor(Date.now()/1000)]);
+    const baseKey=JSON.stringify([quality,seeds,themeSeed,input.target,input.context,input.night,profile,minGain,windowMinutes,resume,cap,goal,focus,clock&&Math.floor(Date.now()/1000)]);
     const cached=key=>{
       const saved=structuredClone(reports.get(key).report);
       return {...saved,cached:true,computed:0,reused:saved.computed+saved.reused};
@@ -195,48 +197,67 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
     // Box keys are local to this exact import. Never carry a position
     // across imports, even if the species and colour happen to match.
     const signature=JSON.stringify([themeSeed,input.target,input.context,input.night,profile,minGain,
-      windowMinutes,resume,cap,goal,tier,templates]);
+      windowMinutes,resume,cap,goal,focus,tier,templates]);
     const prior=previous?.signature===signature?previous.rows:null;
     const saved=new Map();
-    // Spend the additional screen once per owned / joint search, on
-    // the highest selected stone (or candy alone), not on every axis.
-    const priority=!goal.stones.length?'candy':goal.stones.length===5?'stone-equivalent':'stone-'+goal.stones.at(-1);
-    async function search(policy){
-      const progress=policy?event=>emit({...event,axis:policy.axis}):emit;
-      const anchor=policy?{}:(reports.get(baseKey)?.anchor??{});
-      // The next objective starts with owned teams again. Reset the loan
-      // counter before its first shortlist event, including warm-cache runs.
-      if(policy&&tier!==undefined)progress({phase:'borrow',done:0,total:0,jobId:job.id});
-      const solveOne=(scope,hypothesis)=>schedule({input,progress,job,scope,initial,day,box,revision,quality,seeds,
-        minGain,windowMinutes,themeSeed,profile,cap,hypothesis,policy,anchor,prior,saved,priority,clock});
-      const base=!policy&&reports.has(baseKey)?cached(baseKey):await solveOne(scope);
-      if(job.cancelled)return cancelled();
-      if(!policy&&base.income&&!base.cached)record(reports,baseKey,{report:structuredClone(base),anchor},8);
-      if(tier===undefined||(!base.income&&!['impossible','not-found'].includes(base.status)))return base;
-      return compareBorrow({scope,initial,context:input.context,templates,tier,quality,baseline:base,seedPlans:anchor.plans,
-        solve:solveOne,progress,job,clock:policy?null:clock});
+    // A worker can still have a final report after the smaller page cache
+    // has evicted it. Keep its actual completed/skipped phases with the hit.
+    let ledger=startSteps({goal,undergroundFocus:focus,context:{borrowTier:tier}});
+    function emit(event){
+      ledger=advanceSteps(ledger,event);
+      notify(event);
     }
-    const preview=(report,axis)=>{
-      if(job.cancelled||report.forecast!=='fixed-waves'||report.conditional||
-        [report.income,report.easy].some(p=>p.count!==scope.target.maxTrips))return;
-      // Detach before resolving the final move states. Neither the candidate
-      // pool nor a saved report may contain an intermediate display object.
-      const provisional=recommendationReport({...input,mode:'underground'},structuredClone(report));
-      emit({phase:'plan',axis,jobId:job.id,provisional});
-    };
-    const result=defaultGoal(goal)?await search():await optimizeGoals(goal,profile,tier!==undefined,search,job,
-      {focus:input.undergroundFocus,preview,clock});
+    let hypothesis,loanSearch;
+    if(tier!==undefined&&initial.trips.length<scope.target.maxTrips){
+      emit({phase:'borrow',jobId:job.id});
+      if(job.cancelled)return cancelled();
+      const pool=withGuests(scope,initial,input.context,templates,quality);
+      if(pool.status!=='ready')return pool;
+      scope=pool.pool;
+      loanSearch=pool.search;
+      if(loanSearch.shortlisted)hypothesis={tier,bonus:tierBonus[tier]};
+    }
+    const priority=focus==='candy'||!goal.stones.length?'candy':
+      goal.stones.length===5?'stone-equivalent':'stone-'+goal.stones.at(-1);
+    function search(policy){
+      const progress=policy?event=>emit({...event,axis:policy.axis}):emit;
+      return schedule({input,progress,job,scope,initial,day,box,revision,quality,seeds,
+        minGain,windowMinutes,themeSeed,profile,cap,hypothesis,policy,prior,saved,priority,clock});
+    }
+    const result=defaultGoal(goal)?await search():await optimizeGoals(goal,profile,search,job,{focus,clock,maxTrips:scope.target.maxTrips});
+    if(!job.cancelled&&result.income)emit({phase:'finalize',jobId:job.id});
     if(job.cancelled)return cancelled();
-    if(result.income&&saved.size)previous={signature,rows:saved};
-    if(result.income&&(tierKey||!defaultGoal(goal)))record(reports,tierKey??baseKey,{report:structuredClone(result)},8);
+    if(result.income){
+      if(loanSearch)result.borrow=loanUsage(tier,loanSearch,result.income,result.easy);
+      // Retain the two final itineraries and their floor distributions.
+      // Margins and whole-day price breakdowns are ranking inputs only.
+      for(const plan of new Set([result.income,result.easy])){
+        if(plan.goalTotals){
+          const {scores,candy,excluded}=plan.goalTotals;
+          plan.goalTotals=plan.today?{excluded}:{scores,candy,excluded};
+        }
+        if(plan.today){
+          const {remaining,scheduled:{scores,candy,eq}}=plan.today;
+          plan.today={remaining,scheduled:{scores,candy,eq}};
+        }
+      }
+      result.focus=focus;
+      if(saved.size)previous={signature,rows:saved};
+      const report=structuredClone(result);
+      report.undergroundSteps=endSteps(ledger,'done');
+      record(reports,tierKey??baseKey,{report},8);
+    }
     return result;
   }
-  async function schedule({input,progress,job,scope,initial,day,box,revision,quality,seeds,
-    minGain,windowMinutes,themeSeed,profile,cap,hypothesis,policy,anchor,prior,saved,priority,clock}){
+  async function schedule({input,progress:notify,job,scope,initial,day,box,revision,quality,seeds,
+    minGain,windowMinutes,themeSeed,profile,cap,hypothesis,policy,prior,saved,priority,clock}){
+    let stage=0;
+    const progress=event=>notify({...event,stage});
     const {available,borrowing,pool,limits}=dispatchPool(scope,initial,day,!!hypothesis);
     if(!pool.possible)return fail('impossible','NO_LEGAL_TEAM',{pool,borrowing});
     if(cap===0)return fail('not-found','BUDGET_EXHAUSTED',{pool,checked:0});
     const left=pool.tripUpperBound-initial.trips.length;
+    if(left>0)progress({phase:'profile',jobId:job.id});
     const active=initial.bays.filter(b=>b.job!=null).length;
     const fixed=initial.bays.length>=3&&initial.bays.every(b=>!b.conditional)&&
       (!active||initial.trips.every(t=>t.wave===0&&t.claim>initial.now));
@@ -245,7 +266,18 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
     const options={limit:pool.tripUpperBound,width:searchLimits[quality].width,window:windowMinutes,seed:themeSeed,fixed,waves};
     const value=policy?.value??lootModel(profile);
     const topics=left===1&&initial.bays.length===1&&initial.bays[0].job==null?[initial.bays[0].theme]:themes;
+    // A single slate must still admit zero loans. Pairing guests first
+    // can consume every owner before their strongest trio is generated.
+    const owners=hypothesis?available.filter(m=>m.source!=='loan'):[];
+    const ownLimit=Math.min(left,Math.floor(owners.length/3));
     const draft=left>0?candidateRows(available,left,scope.target.starts,topics,quality,!!hypothesis&&left>1):{rows:[],coverage:{}};
+    const own=ownLimit?candidateRows(owners,ownLimit,scope.target.starts,topics,quality):null;
+    if(own){
+      const unique=new Map(draft.rows.map(t=>[identity(t),t]));
+      for(const t of own.rows)if(!unique.has(identity(t)))unique.set(identity(t),t);
+      draft.rows=[...unique.values()];
+      draft.provedEmpty&&=own.provedEmpty;
+    }
     if(draft.provedEmpty&&!initial.trips.length)return fail('impossible','NO_LEGAL_TEAM',{pool,coverage:draft.coverage});
     let computed=0,reused=0,lastYield=performance.now();
     const parts=screenRanges(quality,seeds),verify=ranges(quality,'verify',seeds);
@@ -256,7 +288,7 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
       const report=await samples.scan(revision,inputs,blocks,p=>{
         if(performance.now()-lastYield<24&&p.done<p.total)return;
         lastYield=performance.now();
-        progress({phase:'shortlist',computed:computed+p.computed,reused:reused+p.reused,
+        progress({phase:'shortlist',done:p.done,total:p.total,computed:computed+p.computed,reused:reused+p.reused,
           peak:p.peak,active:p.active,limit:p.limit,jobId:job.id});
       });
       if(job.cancelled||report.status==='cancelled')return cancelled();
@@ -285,22 +317,45 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
     if(failure)return failure;
     const rows=eligible.map(entry=>({...entry.row,...score(entry),changes:[],
       ...clock&&{terminal:entry.stats.counts,trials:entry.stats.n}}));
-    progress({phase:'plan',rows:rows.length,computed,reused,jobId:job.id});
+    if(left>0)progress({phase:'plan',rows:rows.length,computed,reused,jobId:job.id});
     await tick();
     if(job.cancelled)return cancelled();
-    const shortlist=waves&&left>0?shortlistRosters(rows.filter(t=>t.minutes+waves.first.now<=windowMinutes),
-      waves.profiles(left),left,options.width*200,quality==='deep'):null;
-    // Incomplete inventories or restricted budgets may have no full packing.
-    const preliminary=shortlist?.finalists.length?null:solve(initial,rows,options);
-    // Keep the existing edit and verification budget for the original picks.
-    // Time alternatives compete in complete waves before extra verification.
-    let finalists=preliminary?selectedRows(preliminary):shortlist.anchors;
+    // The bounded wave search can miss a complete disjoint packing.
+    // Keep the packed rows of *this* draft when the shortlist is empty.
+    function nominateDraft(pool,count,limits,packed){
+      const shortlist=waves&&count>0?shortlistRosters(pool.filter(t=>t.minutes+waves.first.now<=windowMinutes),
+        waves.profiles(count),count,limits.width*200,quality==='deep'):null;
+      if(shortlist?.finalists.length)return {shortlist,picks:shortlist.anchors};
+      const preliminary=solve(initial,pool,limits);
+      let picks=selectedRows(preliminary);
+      if(waves&&preliminary.income.count<limits.limit&&packed>=count){
+        const backup=solve(initial,pool.filter(t=>t.packed),limits);
+        if(backup.income.count>preliminary.income.count)picks=selectedRows(backup);
+      }
+      return {shortlist,preliminary,picks};
+    }
+    const {shortlist,preliminary,picks}=nominateDraft(rows,left,options,draft.coverage.packed);
+    let finalists=picks;
     const candidates=[];
-    // A capped roster search can miss a feasible day even with a complete
-    // disjoint packing in the screen. Verify that packing as a fallback too.
-    if(waves&&preliminary&&preliminary.income.count<options.limit&&draft.coverage.packed>=left){
-      const backup=solve(initial,rows.filter(t=>t.packed),options);
-      if(backup.income.count>preliminary.income.count)finalists=selectedRows(backup);
+    // Protect disjoint owned nominations from guest crowding. They share
+    // the same edits, verification batches, day clock and final selection.
+    const jointFinalists=finalists.length;
+    let ownedShortlist,ownRows,ownedKeys;
+    const ownOptions={...options,limit:initial.trips.length+ownLimit};
+    if(own){
+      // Keep the order of the no-loan draft. Filtering the combined list
+      // changes its tie order and can consume the node budget before a
+      // feasible owned packing is reached. Reuse the same screened rows.
+      const scored=new Map(rows.map(t=>[identity(t),t]));
+      ownRows=own.rows.flatMap(t=>{
+        const row=scored.get(identity(t));
+        return row?[{...row,packed:t.packed}]:[];
+      });
+      const nomination=nominateDraft(ownRows,ownLimit,ownOptions,own.coverage.packed);
+      ownedShortlist=nomination.shortlist;
+      const nominees=nomination.picks;
+      ownedKeys=new Map(nominees.map((t,i)=>[identity(t),i]));
+      finalists=[...new Map([...finalists,...nominees].map(t=>[identity(t),t])).values()];
     }
     const screening=preliminary?.income??shortlist;
     if(!finalists.length&&!initial.trips.length)
@@ -317,6 +372,8 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
       return {original,options};
     });
     const edits=trials.length;
+    stage=1;
+    if(finalists.length)progress({phase:'edits',jobId:job.id});
     const trialFailure=await scan(trials,parts);
     if(trialFailure)return trialFailure;
     for(const [i,{original,options}] of variants.entries()){
@@ -356,6 +413,8 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
         verified.push({...t,...t.baseline,changes:[],acceptedGain:0,terminal:t.baseTerminal,meanFloor:t.baseMean,exits:t.baseExits});
       }
     }
+    stage=2;
+    progress({phase:'plan',rows:verified.length,computed,reused,jobId:job.id});
     const plans=solve(initial,verified,options);
     const reserves=clock?new Set(verified):null;
     const refinement={};
@@ -363,8 +422,17 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
     const offer=row=>alternatives.set(identity(row),row);
     if(shortlist)shortlist.finalists.forEach(offer);
     if(waves&&plans.income.count<options.limit)rows.forEach(offer);
-    if(hypothesis?.baseline&&cap===undefined){
-      const error=await refineLoans(hypothesis.baseline);
+    ownedShortlist?.finalists.forEach(offer);
+    // Keep one zero-loan packing in contention when a bounded joint
+    // search chooses guests. No independent search, report or cache.
+    let zero,ownVerified;
+    if(ownedKeys?.size){
+      ownVerified=verified.filter(t=>ownedKeys.has(identity(t)))
+        .sort((a,b)=>ownedKeys.get(identity(a))-ownedKeys.get(identity(b)));
+      zero=ownVerified.length===verified.length?{...plans}:solve(initial,ownVerified,ownOptions);
+    }
+    if(hypothesis&&left>1&&cap===undefined){
+      const error=await refineLoans(zero??plans);
       if(error)return error;
     }
     function improve(rows){
@@ -413,9 +481,6 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
     // Recreate lower-grade nominations from the same request, not from a
     // previously displayed day (which may have different guests or locks).
     if(fixed&&left>1&&!initial.trips.length&&cap===undefined&&(hypothesis||!scope.loans?.length)){
-      // Keep the original owner gaps for guest nomination even when a
-      // stronger owned day wins. The latter remains the payoff baseline.
-      if(!hypothesis&&plans.income.count)anchor.plans={...plans};
       const failure=await challenge();
       if(failure)return failure;
       if(quality==='quick'&&hypothesis&&!policy&&shortlist?.limited&&shortlist.anchors.length===left){
@@ -812,7 +877,7 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
       if(full.length)saved.set(key,structuredClone(full.map(p=>p.trips.map(candidate))));
     }
     const details={...input.context,now:initial.now};
-    const slate=[plans.income,plans.easy];
+    const slate=zero?.income.count?[zero.income,zero.easy,plans.income,plans.easy]:[plans.income,plans.easy];
     const key=p=>JSON.stringify(p.trips.map(t=>[identity(t),t.wave,t.changes]));
     const dispatch=plan=>dispatchDetails(scope,plan,details,hypothesis);
     // Keep both original nominations. A shorter starting floor or a
@@ -825,32 +890,50 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
       });
       if(risks.length){
         const time=remaining/Math.max(1,Math.min(...risks.map(p=>p.visits-initial.wave)));
-        const timed=(pool,allowance)=>{
+        const timed=(pool,allowance,limits=options)=>{
           const weighted=pool.map(t=>({...t,eq:t.eq*deadlineWeight(t,allowance)}));
-          return solve(initial,weighted,options);
+          return solve(initial,weighted,limits);
         };
         const available=new Map();
         for(const row of [...reserves,...selectedRows(plans)])available.set(identity(row),row);
-        // Limit extra combat to one bay's worth per slot. The screen
-        // nominates only. New teams still need the entire verification panel.
-        const screened=timed(rows,time);
-        const extra=admit(selectedRows(screened).filter(row=>!available.has(identity(row)))
-          .sort((a,b)=>b.eq-a.eq).slice(0,initial.bays.length).map(candidate));
+        // A long guest can delay the whole wave. Protect an on-time owned
+        // nomination as well, sharing the same bounded verification queue.
+        const deadlines=[{pool:rows,time,limits:options,base:plans}];
+        const atRisk=zero&&Object.values(zero).filter(p=>risks.includes(p));
+        if(atRisk?.length)deadlines.push({pool:ownRows,limits:ownOptions,base:zero,anchors:ownVerified,
+          time:remaining/Math.max(1,Math.min(...atRisk.map(p=>p.visits-initial.wave)))});
+        const needed=new Map();
+        for(const d of deadlines){
+          const proposal=timed(d.pool,d.time,d.limits);
+          // A row already checked for the joint slate is free to reuse,
+          // but must also be eligible for the owned time-window packing.
+          const additions=selectedRows(proposal).filter(row=>d.anchors?
+            !ownedKeys.has(identity(row)):!available.has(identity(row)))
+            .sort((a,b)=>b.eq-a.eq).slice(0,initial.bays.length);
+          d.keys=additions.map(identity);
+          for(const row of additions)if(!available.has(identity(row)))needed.set(identity(row),row);
+        }
+        const extra=admit([...needed.values()].map(candidate));
         refinement.deadlineVerified=extra.length;
         if(extra.length){
           const error=await scan(extra,verify);
           if(error)return error;
-          for(const {row,stats} of extra)reserves.add(checkedRow(row,{baseline:stats,proposed:[]},
-            guestValue(value,loanOf(scope,row),hypothesis),minGain));
+          for(const {row,stats} of extra){
+            const checked=checkedRow(row,{baseline:stats,proposed:[]},guestValue(value,loanOf(scope,row),hypothesis),minGain);
+            reserves.add(checked);
+            available.set(identity(row),checked);
+          }
         }
-        const ready=[...new Map([...reserves,...selectedRows(plans)].map(t=>
-          [JSON.stringify(candidate(t)),t])).values()];
-        const lookup=new Map(ready.map(t=>[JSON.stringify(candidate(t)),t]));
-        for(const allowance of new Set([time,remaining])){
-          for(const p of Object.values(timed(ready,allowance))){
-            if(p.count<plans.income.count)continue;
-            const trips=p.trips.map(t=>t.protected?t:{...t,eq:lookup.get(JSON.stringify(candidate(t))).eq});
-            slate.push({...p,trips,eq:trips.reduce((s,t)=>s+t.eq,0)});
+        for(const d of deadlines){
+          const candidates=d.anchors?[...d.anchors,...d.keys.map(k=>available.get(k)).filter(Boolean)]:
+            [...reserves,...selectedRows(plans)];
+          const lookup=new Map(candidates.map(t=>[JSON.stringify(candidate(t)),t]));
+          for(const allowance of new Set([d.time,remaining])){
+            for(const p of Object.values(timed([...lookup.values()],allowance,d.limits))){
+              if(p.count<d.base.income.count)continue;
+              const trips=p.trips.map(t=>t.protected?t:{...t,eq:lookup.get(JSON.stringify(candidate(t))).eq});
+              slate.push({...p,trips,eq:trips.reduce((s,t)=>s+t.eq,0)});
+            }
           }
         }
         if(fixed)for(const plan of risks)slate.push(...earlierWaves(waves,plan));
@@ -869,7 +952,16 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
         due:policy?policy.utility(today.scheduled):today.scheduled.eq};
     }
     const timed=choices.map(evaluate);
-    const winner=easy=>timed.reduce((a,b)=>comparePlans(a,b,easy)<=0?a:b);
+    function winner(easy){
+      // A guest must improve the payable amount, even if it would fill
+      // another slot. Mixed rewards are compared in their own units later.
+      const score=p=>p.due??p.eq;
+      const owned=hypothesis&&!policy?timed.filter(p=>!p.trips.some(t=>t.loan&&!t.protected)):[];
+      const pick=rows=>rows.reduce((a,b)=>comparePlans(a,b,easy)<=0?a:b);
+      if(!owned.length)return pick(timed);
+      const floor=pick(owned);
+      return pick([floor,...timed.filter(p=>score(p)>score(floor)+1e-8)]);
+    }
     const income=winner(false),easy=winner(true);
     const recorded=prefixScope(scope,initial.trips);
     for(const plan of timed){
@@ -877,6 +969,8 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
       if(issue)throw Error(issue);
     }
     if(!income.count)return fail('not-found','BUDGET_EXHAUSTED',{pool,coverage:draft.coverage,computed,reused});
+    if(!policy&&hypothesis&&income.eq<=0&&income.trips.some(t=>t.loan&&!t.protected))
+      return fail('not-found','NO_BORROW_GAIN',{computed,reused});
     const full=income.count===scope.target.maxTrips;
     const reason=full?null:income.count<pool.tripUpperBound?'BUDGET_EXHAUSTED':'INSUFFICIENT_STOCK';
     const output={status:full?'complete':'partial',reason,pool,revision,quality,seeds,themeSeed,
@@ -884,15 +978,15 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
       conditional:income.conditional||easy.conditional,lootVerified:false,settlementVerified:true,timeEstimated:true,
       forecast:fixed?'fixed-waves':'conditional-template',score:'shards-plus-geode-equivalent',
       coverage:{...draft.coverage,screened:rows.length,edits,finalists:finalists.length,...refinement,
+        ...hypothesis&&{jointFinalists,ownedAdded:finalists.length-jointFinalists},
         screenPerTeam:budgets[quality].screen,verifyPerTeam:budgets[quality].verify,
         width:options.width,expanded:screening.expanded,pruned:screening.pruned,
         limited:!!(screening.limited||refinement.frontierLimited||refinement.pairLimited||income.limited||easy.limited)},
-      missingTrips:scope.target.maxTrips-income.count,computed,reused,cached:false,income,easy,
-      difference:difference(income,easy)};
+      missingTrips:scope.target.maxTrips-income.count,computed,reused,cached:false,income,easy};
     policy?.collect(output,hypothesis);
     if(policy)for(const alternative of timed){
       if(alternative!==income&&alternative!==easy)
-        policy.collect({...output,income:alternative,easy:alternative},hypothesis,false);
+        policy.collect(output,hypothesis,[alternative]);
     }
     return output;
   }

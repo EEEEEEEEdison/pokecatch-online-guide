@@ -7,6 +7,7 @@ import { tasteText } from '../utils/teamSimulation.mjs';
 import BoxTeamPanel from './BoxTeamPanel.vue';
 import UndergroundBoxSettings from './UndergroundBoxSettings.vue';
 import UndergroundBoxResults from './UndergroundBoxResults.vue';
+import UndergroundBoxSteps from './UndergroundBoxSteps.vue';
 
 const { t } = useLocale();
 const statName = key => ({atk:t('物攻','Atk'),spa:t('特攻','SpA'),def:t('物防','Def'),spd:t('特防','SpD'),spe:t('速度','Spe')})[key];
@@ -14,7 +15,6 @@ const source = defineModel('source');
 const settings = ref(null);
 const query = shallowRef({target:null,context:{}});
 const saved = shallowRef(readSetting('underground/form'));
-const ownKey = ref('');
 const dispatchPlan = ref('income');
 const remaining = ref();
 const midnight = ref();
@@ -43,12 +43,10 @@ onBeforeUnmount(()=>{
   window.removeEventListener('focus',updateClock);
   window.removeEventListener('pageshow',updateClock);
 });
-const preferenceKey = ref('');
 const priority = ref('balanced');
-rememberFields('underground',{dispatchPlan,ownKey,preferenceKey,priority});
+rememberFields('underground',{dispatchPlan,priority});
 function prioritize(value) {
   priority.value = value;
-  preferenceKey.value = '';
 }
 function remember(state) {
   if (state.revision !== boxRevision()) return;
@@ -66,12 +64,14 @@ function remember(state) {
         :priority="priority" :day-minutes="dayMinutes" @prioritize="prioritize"
         :saved="saved" :running="running" @remember="remember" @change="query=$event" />
     </template>
-    <template #result="{report, box, revision, provisional}">
-      <UndergroundBoxResults v-if="query.target && report.revision === revision" v-model:plan="dispatchPlan" v-model:own-key="ownKey"
-        v-model:preference-key="preferenceKey" :remaining="remaining" :midnight="midnight"
-        :priority="priority" :provisional="provisional"
+    <template #steps="{steps, progress}">
+      <UndergroundBoxSteps :steps="steps" :progress="progress" />
+    </template>
+    <template #result="{report, box, revision}">
+      <UndergroundBoxResults v-if="query.target && report.revision === revision" v-model:plan="dispatchPlan"
+        :remaining="remaining" :midnight="midnight"
         :report="report" :box="box" :revision="revision" :target="query.target" :night="query.night"
-        :resume="query.context.undergroundResume" :borrow-tier="query.context.borrowTier" @record="settings.record($event)">
+        :resume="query.context.undergroundResume" @record="settings.record($event)">
         <template #training="{ member }">{{ tasteText(member,statName) || t('无口味','No taste') }}</template>
       </UndergroundBoxResults>
     </template>
