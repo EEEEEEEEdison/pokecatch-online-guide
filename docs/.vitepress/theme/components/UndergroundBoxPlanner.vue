@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, onBeforeUnmount, ref, shallowRef } from 'vue';
+import { computed, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { raidWindow } from '../utils/legendaryRaidSchedule';
 import { boxRevision, readSetting, saveSetting, rememberFields } from '../utils/boxTeam/session';
 import { useLocale } from '../utils/i18n';
@@ -17,19 +17,31 @@ const saved = shallowRef(readSetting('underground/form'));
 const ownKey = ref('');
 const dispatchPlan = ref('income');
 const remaining = ref();
+const midnight = ref();
+const dayMinutes = ref(1440);
+// The next Paris midnight is stable for the whole day, including clock
+// changes. A ticking remaining-minutes prop must not cancel an active run.
+const context = computed(()=>({...query.value.context,undergroundExpires:midnight.value}));
 let timer;
 function updateClock() {
   const now=Date.now();
-  remaining.value=(raidWindow(now).expires-now)/60000;
+  const {starts,expires}=raidWindow(now);
+  midnight.value=expires;
+  dayMinutes.value=(expires-starts)/60000;
+  const ms=midnight.value-now;
+  remaining.value=ms/60000;
+  clearTimeout(timer);
+  timer=setTimeout(updateClock,Math.min(30000,ms));
 }
 onMounted(()=>{
   updateClock();
-  timer=setInterval(updateClock,30000);
   window.addEventListener('focus',updateClock);
+  window.addEventListener('pageshow',updateClock);
 });
 onBeforeUnmount(()=>{
-  clearInterval(timer);
+  clearTimeout(timer);
   window.removeEventListener('focus',updateClock);
+  window.removeEventListener('pageshow',updateClock);
 });
 const preferenceKey = ref('');
 const priority = ref('balanced');
@@ -48,15 +60,15 @@ function remember(state) {
 <template>
   <BoxTeamPanel v-model:source="source" mode="underground" :dispatch-plan="dispatchPlan"
     :underground-focus="priority"
-    :target="query.target" :context="query.context" :night="query.night">
+    :target="query.target" :context="context" :night="query.night">
     <template #settings="{box, revision, running}">
       <UndergroundBoxSettings :key="revision" ref="settings" :box="box" :revision="revision"
-        :priority="priority" @prioritize="prioritize"
+        :priority="priority" :day-minutes="dayMinutes" @prioritize="prioritize"
         :saved="saved" :running="running" @remember="remember" @change="query=$event" />
     </template>
     <template #result="{report, box, revision, provisional}">
       <UndergroundBoxResults v-if="query.target && report.revision === revision" v-model:plan="dispatchPlan" v-model:own-key="ownKey"
-        v-model:preference-key="preferenceKey" :remaining="remaining"
+        v-model:preference-key="preferenceKey" :remaining="remaining" :midnight="midnight"
         :priority="priority" :provisional="provisional"
         :report="report" :box="box" :revision="revision" :target="query.target" :night="query.night"
         :resume="query.context.undergroundResume" :borrow-tier="query.context.borrowTier" @record="settings.record($event)">

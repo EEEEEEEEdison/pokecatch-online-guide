@@ -23,9 +23,9 @@ function offer(m){
   return {...m,owner:'pool_'+m.id,key:m.shiny?'shiny':'normal',
     points:0,regionOk:true,usedToday:false,away:false};
 }
-export async function compareBorrow({scope,initial,context,templates,tier,quality,baseline,seedPlans=baseline,solve,progress,job}){
+export async function compareBorrow({scope,initial,context,templates,tier,quality,baseline,seedPlans=baseline,solve,progress,job,clock}){
   const bonus=tierBonus[tier],hypothesis={tier,bonus};
-  const candidates=[],best={income:baseline.income,easy:baseline.easy};
+  const candidates=[],tested=[];
   const trace={pool:templates.length,ranked:0,candidates};
   let source=baseline,computed=baseline.computed??0,reused=baseline.reused??0;
   let exhausted=baseline.reason==='BUDGET_EXHAUSTED';
@@ -60,20 +60,30 @@ export async function compareBorrow({scope,initial,context,templates,tier,qualit
       const row={...(limit===1?trace.templates[candidates.length]:{templates:group.length}),
         status:result.status,computed:result.computed,reused:result.reused};
       candidates.push(row);
-      for(const mode of modes){
-        const plan=result[mode];
-        if(!plan?.trips.some(t=>t.loan&&!t.protected))continue;
-        row[mode]=summary({...plan,eq:plan.shards+plan.geodeEq});
-        // A better search path without a guest earns no borrowing credit.
-        // Require a positive all-day gain, then apply the original objective.
-        if(baseline[mode]&&plan.eq<=baseline[mode].eq+1e-8)continue;
-        if(!best[mode]||comparePlans(plan,best[mode],mode==='easy')<0){
-          best[mode]=plan;
-          if(mode==='income')source=result;
-        }
-      }
+      tested.push({result,row});
     }
     if(groups.length)progress({phase:'borrow',done:groups.length,total:groups.length,jobId:job.id,computed,reused});
+  }
+  // The owned search can finish several minutes before the guest search.
+  // Compare both at the same instant. Mixed goals reprice their entire pool.
+  const left=clock?.left();
+  function current(plan){
+    if(!clock||!plan||plan.today.remaining===left)return plan;
+    const {trips,...today}=clock.model.project(plan,initial.now,left);
+    return {...plan,today,due:today.scheduled.eq};
+  }
+  const owned={income:current(baseline.income),easy:current(baseline.easy)};
+  const best={...owned};
+  for(const {result,row} of tested)for(const mode of modes){
+    const plan=current(result[mode]);
+    if(!plan?.trips.some(t=>t.loan&&!t.protected))continue;
+    row[mode]=summary({...plan,eq:plan.shards+plan.geodeEq});
+    const base=owned[mode];
+    if(base&&(plan.due??plan.eq)<=(base.due??base.eq)+1e-8)continue;
+    if(!best[mode]||comparePlans(plan,best[mode],mode==='easy')<0){
+      best[mode]=plan;
+      if(mode==='income')source=result;
+    }
   }
   const {income,easy}=best;
   const borrow={tier,bonus,assumedFriends,income:comparison(baseline.income,income),easy:comparison(baseline.easy,easy),
@@ -86,7 +96,7 @@ export async function compareBorrow({scope,initial,context,templates,tier,qualit
     return {status:'not-found',reason:'NO_BORROW_GAIN',computed,reused,
       borrow:{...borrow,status:'no-improvement',income:comparison(),easy:comparison()}};
   borrow.status=borrow.income.used||borrow.easy.used?'recommended':exhausted?'budget-exhausted':'no-improvement';
-  if(baseline.income)borrow.fallback={income:baseline.income,easy:baseline.easy};
+  if(baseline.income)borrow.fallback=owned;
   return {...source,borrow,computed,reused,cached:false,income,easy,conditional:income.conditional||easy.conditional,
     difference:difference(income,easy)};
 }

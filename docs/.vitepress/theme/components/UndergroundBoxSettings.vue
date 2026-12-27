@@ -8,7 +8,8 @@ import UndergroundPublicGoals from './UndergroundPublicGoals.vue';
 import { sideForSimulation, useBoxClock } from '../utils/boxTeam/simulation.mjs';
 import { inventory } from '../utils/boxTeam/request.mjs';
 
-const props = defineProps(['box', 'revision', 'saved', 'running', 'priority']);
+const props = defineProps(['box', 'revision', 'saved', 'running', 'priority', 'dayMinutes']);
+const dayLimit = computed(()=>props.dayMinutes??1440);
 const emit = defineEmits(['change','remember','prioritize']);
 const { t, tf } = useLocale();
 const saved = props.saved?.revision === props.revision ? restoreDispatch(props.saved) : null;
@@ -59,7 +60,7 @@ const frozen = computed(() => !!(pending.value || form.resume));
 const needsNew = i => pending.value && collected.value.includes(i);
 const canApply = computed(() => pending.value && collected.value.length && state.value.target &&
   (form.slots<3 || collected.value.length===active.value.length) &&
-  elapsed.value > pending.value.now && elapsed.value < 1440);
+  elapsed.value > pending.value.now && elapsed.value < dayLimit.value);
 watch([state, pending, preview], () => {
   const {target, context, night} = state.value;
   emit('change', {target:pending.value || preview.value.issue || empty.value ? null : target, context, night, revision:props.revision});
@@ -83,7 +84,7 @@ function toggle(i) {
 }
 function applyVisit() {
   if (!canApply.value) return;
-  form.resume = afterVisit(pending.value, collected.value, elapsed.value);
+  form.resume = afterVisit(pending.value, collected.value, elapsed.value, dayLimit.value);
   pending.value = null;
   nextTick(() => root.value.querySelector('[data-ug="resume"]').focus());
 }
@@ -189,7 +190,7 @@ defineExpose({record});
         </label>
       </div>
       <label>{{ t('实际收队距首次派出（分钟，可修正预填值）', 'Minutes since first dispatch at collection (edit the estimate)') }}
-        <input v-model.number="elapsed" data-ug="elapsed" type="number" :min="Math.floor(pending.now)+1" max="1439">
+        <input v-model.number="elapsed" data-ug="elapsed" type="number" :min="Math.floor(pending.now)+1" :max="dayLimit-1">
       </label>
     </div>
     <div v-if="frozen" class="ug-row caves">

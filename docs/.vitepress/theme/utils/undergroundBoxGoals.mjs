@@ -1,6 +1,7 @@
 import {evaluate,mixedPlans,tripCandy} from './undergroundGoals.mjs';
 import {withFriendBonus,lootModel} from './undergroundBoxLoot.mjs';
 import {comparison,difference} from './undergroundBoxBorrow.mjs';
+import {projectVisits} from './undergroundBoxMidnight.mjs';
 
 export const allStones=Object.freeze([0,1,2,3,4]);
 export function normalizeGoal(goal){
@@ -93,10 +94,39 @@ export function goalModel(goal,profile){
     }
     return {...restored(plan),trips,goalTotals:{gems,scores,candy,candyError,errors,byTrip,excluded:trips.length-priced.length}};
   }
-  return {quote,price};
+  // Credit only the floors which finish before the deadline. Late samples
+  // contribute zero, including the loot correlated with those longer runs.
+  function project(plan,now,remaining){
+    const {n,complete,minutes,trips,scheduled,prompt,total}=projectVisits(plan,now,remaining);
+    function paid(items){
+      let count=0;
+      const included=items.map(({t,n:picked,counts})=>{
+        count+=picked/n;
+        if(!t.terminal){
+          // Old templates have no distribution. Their saved clock still
+          // blocks the bay, even when the selected goal cannot price them.
+          return picked?t:{...t,eq:0};
+        }
+        if(picked===n)return t;
+        const zero=t.fromFloor-1;
+        counts[zero]=(counts[zero]??0)+n-picked;
+        const raw=withFriendBonus(value(t.fromFloor,{counts,n}),t.fb??0);
+        return {...t,...raw,trials:n,terminal:counts};
+      });
+      const shards=sum(included.filter(t=>t.terminal),t=>t.shards);
+      const geodeEq=sum(included.filter(t=>t.terminal),t=>t.geodeEq);
+      const totals=price({trips:included,shards,geodeEq},'deadline').goalTotals;
+      const eq=shards+geodeEq+sum(included.filter(t=>!t.terminal),t=>t.eq);
+      return {...totals,count,shards,geodeEq,eq};
+    }
+    const day=paid(scheduled);
+    const early=scheduled.some((t,i)=>t.n!==prompt[i].n)?paid(prompt):day;
+    return {now,remaining,total,minutes,complete,n,scheduled:day,prompt:early,trips};
+  }
+  return {quote,price,project};
 }
 
-const totals=p=>p.goalTotals;
+const totals=p=>p.today?.scheduled??p.goalTotals;
 const margin=(a,b,i)=>2*(a.errors[i]+b.errors[i]);
 const key=p=>JSON.stringify(p.trips.map(t=>[t.wave,t.theme,t.fromFloor,t.order,t.loan?.id,t.loan?.shiny,t.changes]));
 const guest=p=>p.trips.some(t=>t.loan&&!t.protected);
@@ -132,7 +162,7 @@ export function chooseGoal(goal,plans,easy=false){
 
 // Keep the two owned recommendations independent even when a loan wins
 // one objective. Borrowing is optional, including when all rewards are zero.
-export async function optimizeGoals(goal,profile,borrow,run,job,{focus,preview}={}){
+export async function optimizeGoals(goal,profile,borrow,run,job,{focus,preview,clock}={}){
   const model=goalModel(goal,profile),pool=[],passes=[];
   const axes=goal.stones.length===5?['equivalent']:[...goal.stones].reverse();
   const mixed=goal.candy&&axes.length>0;
@@ -147,9 +177,9 @@ export async function optimizeGoals(goal,profile,borrow,run,job,{focus,preview}=
   async function search(name,utility){
     const axis={name,index:passes.length+1,count:axes.length+Number(goal.candy)};
     const show=mixed&&preview&&axis.index===1;
-    const report=await run({axis,value:model.quote(utility),
-      collect:(result,hypothesis)=>{
-        for(const mode of modes){
+    const report=await run({axis,value:model.quote(utility),utility,
+      collect:(result,hypothesis,primary=true)=>{
+        for(const mode of primary?modes:['income']){
           const plan=model.price(result[mode],name);
           if(hypothesis){
             // A zero-value guest must not win merely by filling another
@@ -164,7 +194,7 @@ export async function optimizeGoals(goal,profile,borrow,run,job,{focus,preview}=
         }
         // This is after dispatchDetails and checkDay, including the paired
         // move checks. The owned day is usable while the loan search runs.
-        if(show&&borrow&&!hypothesis&&pool.length)preview(assemble(),axis);
+        if(primary&&show&&borrow&&!hypothesis&&pool.length)preview(assemble(),axis);
       }});
     computed+=report.computed??0;reused+=report.reused??0;
     passes.push({name,computed:report.computed,reused:report.reused,status:report.status});
@@ -182,11 +212,26 @@ export async function optimizeGoals(goal,profile,borrow,run,job,{focus,preview}=
   }
   if(!pool.length)return {...last,computed,reused};
   pool.sort((a,b)=>a.rank-b.rank);
+  function updateClock(){
+    if(!clock)return;
+    const remaining=clock.left();
+    for(const row of pool){
+      const plan=row.plan;
+      if(plan.today.remaining===remaining)continue;
+      const {trips,...today}=model.project(plan,clock.now,remaining);
+      row.plan={...plan,today};
+    }
+  }
+  updateClock();
   const first=choose();
   // An additional normalized nomination can expose a compromise lineup
   // absent from either extreme. The final selection uses minimum retention.
-  if(first.gemMax>0&&first.candyMax>0&&Object.keys(first.choices).length){
-    const error=await search('mixed',x=>x.candy/first.candyMax+x.scores[0]/first.gemMax);
+  const full=clock?chooseGoal(goal,pool.map(({plan:{today,...p}})=>p)):first;
+  // A deadline can mask the trade-off between the two extremes. Preserve
+  // the independent compromise nomination even when both look late.
+  if((full.gemMax>0&&full.candyMax>0&&(clock||Object.keys(full.choices).length))||
+      (first.gemMax>0&&first.candyMax>0&&Object.keys(first.choices).length)){
+    const error=await search('mixed',x=>x.candy/(first.candyMax||full.candyMax)+x.scores[0]/(first.gemMax||full.gemMax));
     if(error)return error;
   }
   function pair(own){
@@ -195,6 +240,7 @@ export async function optimizeGoals(goal,profile,borrow,run,job,{focus,preview}=
   }
   return assemble(loanSummary);
   function assemble(loanReport){
+    updateClock();
     const selected=pair(false),{income,easy}=selected;
     const source=pool.find(x=>x.plan===income).result;
     const output={...source,...selected,score:'selected-goals',goal,passes,computed,reused,
