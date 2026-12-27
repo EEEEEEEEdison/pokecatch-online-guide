@@ -9,7 +9,8 @@ import market33 from './reference-trade-033.json' with { type: 'json' };
 import market331 from '../shared/trade-market-0331.json' with { type: 'json' };
 import market332Before from '../shared/trade-market-0332-before.json' with { type: 'json' };
 import market332 from '../shared/trade-market-0332.json' with { type: 'json' };
-import market341 from '../shared/trade-market-data.json' with { type: 'json' };
+import market341 from '../shared/trade-market-0341.json' with { type: 'json' };
+import market342 from '../shared/trade-market-data.json' with { type: 'json' };
 import { marketBoardRules, playerOfferRules, shinyPlayerSteps } from './reference-trade.mjs';
 export { shinySystemRate, shinyAskPool, shinyPlayerEstimate } from './reference-trade.mjs';
 
@@ -124,7 +125,13 @@ const trade0341 = {
   shinyMin: market341.rules.SHINY_MIN, shinyOffers: market341.rules.SHINY_OFFERS,
   shinyMore: market341.rules.SHINY_MORE, shinyMystery: market341.rules.SHINY_MYST
 };
-const markets = [trade029, trade0292, trade031, trade0311, trade0313, trade032, trade033, trade0331, trade0332, trade0341];
+const trade0342 = {
+  ...trade029, sourceVersion: '0.6.342', build: '89eb0ac82c',
+  sha256: '9cd34683c1bceb74f19f53de068e52e0629d502dc4a2f80499b1b9dacac8727b',
+  shinyMin: market342.rules.SHINY_MIN, shinyOffers: market342.rules.SHINY_OFFERS,
+  shinyMore: market342.rules.SHINY_MORE, shinyMystery: market342.rules.SHINY_MYST
+};
+const markets = [trade029, trade0292, trade031, trade0311, trade0313, trade032, trade033, trade0331, trade0332, trade0341, trade0342];
 // A build alone selects the published snapshot. The first .332 had a distinct SHINY_NEW.
 const trade0332Before = { ...trade0332, sha256: '6c8ff59690b3d37b59ad5ceb15d233ccaf3992e8e46c1346df2325d122954367' };
 const alternateMarkets = new Map([
@@ -132,7 +139,7 @@ const alternateMarkets = new Map([
   { ...trade0313, sha256: 'a96e0042545ac8c59bfdeeff892e53608acd6b16f5d583c1a91e30823ef021b5' },
   { ...trade032, sha256: '84d26a2ecc717f1928f64b7470f8b66652a7e8346cae6fb7f8c07fb768cbfe40' }
 ].map(market => [market.sha256, market]));
-const snapshots = new Map([previousMarket, market292, market31, market311, market313, market32, market33, market331, market332, market341].map(data => [data.build, data]));
+const snapshots = new Map([previousMarket, market292, market31, market311, market313, market32, market33, market331, market332, market341, market342].map(data => [data.build, data]));
 export function marketSource(version, build, sha256) {
   const { worldTrade } = tradeInfoFor(version, build, sha256);
   return worldTrade === trade0332Before ? worldTrade : tradeByBuild.get(worldTrade.build).worldTrade;

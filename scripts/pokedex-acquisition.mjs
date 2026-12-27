@@ -3,6 +3,8 @@ import {
   questTrades, patternRegions, patternWeights, worldTradePatterns, wantedPatterns, raidOnly, zoneChangeDays
 } from './reference-special.mjs';
 
+import { secondEgg, eggColor } from '../shared/manaphy-egg.mjs';
+
 // Enrich the in-memory fullList before sync-data writes it. Never load generated data here.
 const pair = (zh, en) => ({ zh, en });
 
@@ -343,7 +345,7 @@ function sharedNotes(g, byId, steps) {
     const deoxys = rotation.includes(formId);
     const shared = specialNotes(formId);
     const shiny = deoxys ? deoxysSteps[2] : drive ? genesectSteps.at(-1) : shared;
-    const unlockText = ['34d9d7d808', '3414d6b575', '3d4b31f6fd', '9e78ef7b17', 'd26d21e3d6', '85caf67db8', '3590dc75ba', 'e2057e16bb', '2211e63b0a'].includes(g.BUILD) || drive ? shiny : deoxys ? legacyDeoxys : legacyGenesect;
+    const unlockText = ['34d9d7d808', '3414d6b575', '3d4b31f6fd', '9e78ef7b17', 'd26d21e3d6', '85caf67db8', '3590dc75ba', 'e2057e16bb', '2211e63b0a', '89eb0ac82c'].includes(g.BUILD) || drive ? shiny : deoxys ? legacyDeoxys : legacyGenesect;
     if (!shared.zh.endsWith(shiny.zh) || !shared.en.endsWith(shiny.en)) throw new Error(`Shiny note mismatch: ${formId}`);
     const shinyUnlock = {
       kind: deoxys ? 'weekly' : drive ? 'chromaOf' : 'elite',
@@ -373,7 +375,11 @@ function sharedNotes(g, byId, steps) {
       extra = pair(`前往 Ch.59 220号水路、Ch.60 223号水路或 Ch.66 226号水路。每次经过有 ${rate} 概率触发道具事件，满足条件后首次触发必得玛纳霏的蛋，送入培育屋孵化。`,
         ` Visit Sea Route 220 (Ch.59), 223 (Ch.60) or 226 (Ch.66). Each visit has a ${rate} chance of an item event. The first eligible event guarantees a Manaphy Egg sent to Day Care.`);
       const second = steps.filter(s => s.loot?.['egg:490:shiny']);
-      if (second.length) {
+      if (second.length && g.BUILD === '89eb0ac82c') {
+        extra = pair(
+          '前往下列任一水路，每次有 ' + rate + ' 概率触发道具事件。满足条件后首次触发必得玛纳霏的蛋，送入培育屋孵化。\n' + secondEgg.zh + '\n' + eggColor.zh,
+          ' Visit any sea route below. Each visit has a ' + rate + ' chance of an item event. The first eligible event guarantees a Manaphy Egg sent to Day Care.\n' + secondEgg.en + '\n' + eggColor.en);
+      } else if (second.length) {
         const { eggs } = second[0].loot['egg:490:shiny'];
         extra.zh += `孵出玛纳霏后再孵 ${eggs} 颗蛋，带玛纳霏入队重访任一上述水路，必得第二颗蛋。通常孵出异色，若只持有异色玛纳霏，则孵出普通色。`;
         extra.en += ` Hatch ${eggs} more Eggs after Manaphy hatches. Revisit any of these routes with Manaphy in your party for a guaranteed second Egg. It hatches into a Shiny unless you own only Shiny Manaphy, in which case it gives a regular one.`;
