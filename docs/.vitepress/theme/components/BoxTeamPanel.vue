@@ -1,4 +1,5 @@
 <script setup>
+import BoxBookmarkVersion from './BoxBookmarkVersion.vue';
 import {computed,onMounted,ref,useId,watch} from 'vue';
 import {readSetting,saveSetting,rememberFields,storageWarning} from '../utils/boxTeam/session';
 import {withBase} from 'vitepress';
@@ -144,6 +145,7 @@ const notice=computed(()=>{
           {{ t('已导入 '+box.mons.length+' 只',box.mons.length+' Pokémon imported') }}
         </strong>
         <a v-if="box" :href="boxPath">{{ t('管理 Box','Manage Box') }} →</a>
+        <BoxBookmarkVersion v-if="box" :box="box" />
       </div>
     </div>
     <div v-if="source==='box'" class="workspace">

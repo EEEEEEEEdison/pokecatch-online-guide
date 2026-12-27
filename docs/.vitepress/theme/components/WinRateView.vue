@@ -1,4 +1,5 @@
 <script setup>
+import BoxBookmarkVersion from './BoxBookmarkVersion.vue';
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import {withBase} from 'vitepress';
 import {useBox} from '../utils/useBox';
@@ -481,6 +482,7 @@ const count=n=>Math.round(n).toLocaleString('en-US');
               <div class="topline party-title"><strong>{{ t('开局备战','Opening lineup') }} · {{ ready.length }} / {{ maxTeam }}</strong>
                 <b>{{ t('后备','Reserves') }} {{ count(roster.eligible.length-ready.length) }}</b>
               </div>
+              <BoxBookmarkVersion v-if="boxMode && box" :box="box" />
               <div class="roster-note">
                 <b v-if="boxMode">{{ t('已导入 '+count(request.team.length)+' 只',count(request.team.length)+' imported') }}</b>
                 <span>{{ t('可上阵 '+count(roster.eligible.length)+' 只',count(roster.eligible.length)+' eligible') }}</span>
