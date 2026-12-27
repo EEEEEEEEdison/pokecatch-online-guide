@@ -88,6 +88,24 @@ test('complete deep totals survive block eviction but never cross a seed change 
   assert.equal((await samples.finalists(2,[c],deep,()=>{})).computed,10100);
 });
 
+test('a large new shortlist cannot evict the previous objective’s verified totals',async t=>{
+  const samples=createUndergroundSamples(mock(()=>{}));
+  t.after(()=>samples.dispose());
+  const c=formation(),input={...c.condition,team:c.team},deep=blocks('deep');
+  const before=await samples.scan(1,[input],deep.verify,()=>{});
+  for(let i=0;i<128;i++)samples.panel({...input,target:String(i)},deep.verify[0]);
+  assert.equal(samples.panel(input,deep.verify[0]).size(),0);
+  // Fill more than the former combined summary limit, with distinct screen inputs.
+  for(let i=0;i<25;i++){
+    const rows=Array.from({length:250},(_,j)=>({...input,target:String(250*i+j)}));
+    await samples.scan(1,rows,deep.screen.slice(0,2),()=>{});
+  }
+  const after=await samples.scan(1,[input],deep.verify,()=>{});
+  assert.equal(after.computed,0);
+  assert.equal(after.reused,10000);
+  assert.deepEqual(after.stats,before.stats);
+});
+
 test('quality upgrades extend only the missing seed suffix and downgrades take exact prefixes',async t=>{
   const posted=[],cache=createUndergroundSamples(mock(q=>posted.push(q.seed)));
   t.after(()=>cache.dispose());

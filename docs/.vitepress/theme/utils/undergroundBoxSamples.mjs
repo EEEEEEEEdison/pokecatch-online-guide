@@ -38,17 +38,20 @@ export function createUndergroundSamples(workerFactory){
   // Later objectives can revisit a formation after the block LRU has turned
   // over. Store the exact totals for a complete ranges() prefix separately.
   // No individual battles, rankings, loan multipliers or payouts live here.
-  const summaries=new Map();
+  // A later objective can screen thousands of teams before reusing a
+  // 10,000-run finalist. Reserve space for those without raising the cap.
+  const shortTotals=new Map(),longTotals=new Map();
   function prepare(input,parts){
     const samples=panel(input,parts[0]);
     const key=samples.key+':'+parts.length;
+    const summaries=parts[0].runs===10?shortTotals:longTotals;
     const saved=summaries.get(key);
     if(saved){
       summaries.delete(key);summaries.set(key,saved);
       const stats=JSON.parse(saved);
       return {input,samples,tasks:[],stats,parts:[{seed:parts[0].seed,runs:stats.n}]};
     }
-    return {input,samples,tasks:[],key,parts};
+    return {input,samples,tasks:[],key,parts,summaries};
   }
   function enqueue(queue,side,part,i,phase){
     const {samples,input,stats}=side;
@@ -57,13 +60,14 @@ export function createUndergroundSamples(workerFactory){
     task.batch=stats??samples.get(i);
     side.tasks.push(task);
   }
-  function totals({samples,input,key,stats,tasks}){
+  function totals({samples,input,key,stats,tasks,summaries}){
     if(stats)return stats;
     const blocks=tasks.map(t=>t.batch);
     const result=summarize(input,blocks);
     for(let i=samples.size();i<blocks.length;i++)samples.append(blocks[i]);
     if(blocks.length>1&&!input.perSeed){
-      if(summaries.size>=6144)summaries.delete(summaries.keys().next().value);
+      const limit=summaries===longTotals?512:5632;
+      if(summaries.size>=limit)summaries.delete(summaries.keys().next().value);
       summaries.set(key,JSON.stringify(result));
     }
     return result;
@@ -126,6 +130,6 @@ export function createUndergroundSamples(workerFactory){
     const plans=rows.map(({team,screen,verify})=>({proposed:team.changes,screen:both(screen),...both(verify)}));
     return {...result,plans};
   }
-  function clear(){pool.clear();screen.clear();verify.clear();summaries.clear();}
+  function clear(){pool.clear();screen.clear();verify.clear();shortTotals.clear();longTotals.clear();}
   return {panel,scan,finalists,clear,release:pool.release,dispose:pool.dispose};
 }
