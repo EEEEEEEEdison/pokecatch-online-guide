@@ -53,17 +53,40 @@ test('opening cards preserve physical bay assignments while editing caves and re
   const q=example(32,4);
   const a=settings(q);t.after(()=>a.stop());
   const caves=['flooded','dark','crystal','ancient'];
-  for(const key of caves)a.pickCave(key);
+  for(const i of [2,0,3,1])a.pickCave(i,caves[i]);
   await vue.nextTick();
   assert.deepEqual(a.events.change.target.themes,caves);
-  a.pickCave('dark');await vue.nextTick();
+  a.pickCave(1,'volcanic');await vue.nextTick();
+  assert.deepEqual(a.events.change.target.themes,['flooded','volcanic','crystal','ancient']);
+  a.pickCave(1,'');await vue.nextTick();
   assert.equal(a.events.change.target,null);
   assert.deepEqual(a.form.themes,['flooded','','crystal','ancient']);
-  a.pickCave('galleries');a.form.goal=opening.goalFromMask(60);await vue.nextTick();
+  a.pickCave(1,'galleries');a.form.goal=opening.goalFromMask(60);await vue.nextTick();
   assert.deepEqual(a.events.change.target.themes,['flooded','galleries','crystal','ancient']);
   assert.deepEqual(a.events.change.context.goal,{stones:[2,3,4],candy:true});
   a.form.goal=opening.goalFromMask(0);await vue.nextTick();
   assert.equal(a.events.change.target,null);
+});
+
+test('only open bays count and saved gaps never shift a later cave',async t=>{
+  for(const slots of [1,2,3,4]){
+    const q=example(32,slots);
+    const a=settings(q);t.after(()=>a.stop());
+    const caves=['dark','crystal','ancient','galleries'].slice(0,slots);
+    for(const i of caves.keys())a.pickCave(i,caves[i]);
+    await vue.nextTick();
+    assert.deepEqual(a.events.change.target.themes,caves);
+    a.pickCave(0,'');await vue.nextTick();
+    const b=settings(q,JSON.parse(JSON.stringify(a.events.remember)));t.after(()=>b.stop());
+    assert.equal(b.events.change.target,null);
+    assert.deepEqual(b.form.themes.slice(0,slots),['',...caves.slice(1)]);
+    if(slots>1){
+      b.pickCave(0,caves[1]);await vue.nextTick();
+      assert.equal(b.events.change.target,null);
+    }
+    b.pickCave(0,'flooded');await vue.nextTick();
+    assert.deepEqual(b.events.change.target.themes,['flooded',...caves.slice(1)]);
+  }
 });
 
 test('off omits borrowTier, zero is active and restoring a saved selection respects the import',async()=>{

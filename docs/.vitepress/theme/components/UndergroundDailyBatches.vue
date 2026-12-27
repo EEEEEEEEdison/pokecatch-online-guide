@@ -14,6 +14,7 @@ import UndergroundTypes from './UndergroundTypes.vue';
 import UndergroundPublicGoals from './UndergroundPublicGoals.vue';
 import UndergroundPublicYield from './UndergroundPublicYield.vue';
 import UndergroundMine from './UndergroundMine.vue';
+import UndergroundCaveSelect from './UndergroundCaveSelect.vue';
 
 const { t, tf, pokeName, isEn } = useLocale();
 const { trUgTheme } = useDomainI18n();
@@ -37,7 +38,16 @@ const armName = key => key==='A'?t('自由借位','Loans allowed'):t('全自有'
 
 const tiers = () => t(['普通','少见','稀有','传说','至尊'],['Common','Uncommon','Rare','Legendary','Supreme']);
 
-const screen = ref(''), goal = ref(goalFromMask(31)), side = ref(0), arm = ref('A'), tab = ref(0);
+const goal = ref(goalFromMask(31)), side = ref(0), arm = ref('A'), tab = ref(0);
+// Bay order belongs to the player. Only the lookup key is sorted.
+const bays = ref(Array(4).fill(''));
+const openingKey = rows => rows.filter(Boolean).map(key=>caves.indexOf(key)).sort().join('');
+const screen = computed(()=>openingKey(bays.value));
+const draftKey = storageKey + ':bays';
+function validBays(rows) {
+  return Array.isArray(rows) && rows.length===4 &&
+    rows.every((k,i)=>k==='' || (caves.includes(k) && rows.indexOf(k)===i));
+}
 const now = ref(null), progress = ref(null), issue = ref(''), unsaved = ref(false), confirmReset = ref(false);
 const waveHead = ref(null), picker = ref(null), overview = ref(null), routeTop = ref(null);
 const mask = computed(()=>maskFor(goal.value));
@@ -79,11 +89,20 @@ function changeArm(next) {
   arm.value=next;
   side.value=0;
 }
-function pick(i) {
+function pick(i,key) {
   if (progress.value) return;
   side.value=0;
-  const key=String(i);
-  screen.value=screen.value.includes(key)?screen.value.replace(key,''):[...screen.value,key].sort().join('');
+  bays.value[i]=key;
+  rememberBays();
+}
+function rememberBays() {
+  try {
+    if (progress.value || !screen.value) sessionStorage.removeItem(draftKey);
+    else sessionStorage.setItem(draftKey,[clock().day,...bays.value].join('/'));
+  } catch (e) {
+    if (!(e instanceof DOMException)) throw e;
+    unsaved.value=true;
+  }
 }
 function viewWave(i) {
   tab.value=i;
@@ -110,9 +129,10 @@ function refresh() {
 function save(value) {
   progress.value=value;
   try {
-    if (value) localStorage.setItem(storageKey,JSON.stringify(value));
+    if (value) localStorage.setItem(storageKey,JSON.stringify({...value,bays:bays.value}));
     else localStorage.removeItem(storageKey);
     unsaved.value=false;
+    rememberBays();
   } catch (e) {
     if (!(e instanceof DOMException)) throw e;
     unsaved.value=true;
@@ -126,7 +146,7 @@ function clearRecord() {
   focus(picker);
 }
 function reset() {
-  screen.value=''; arm.value='A'; goal.value=goalFromMask(31); side.value=0;
+  bays.value.fill(''); arm.value='A'; goal.value=goalFromMask(31); side.value=0;
   clearRecord();
 }
 function confirmStart() {
@@ -145,16 +165,21 @@ let interval;
 onMounted(()=>{
   refresh();
   try {
-    const saved=restore(data,JSON.parse(localStorage.getItem(storageKey)),now.value.day);
+    const record=JSON.parse(localStorage.getItem(storageKey));
+    const saved=restore(data,record,now.value.day);
     if (typeof saved==='string') issue.value=saved;
     else if (saved) {
       const restored=selection(data,saved.id);
       goal.value=restored.goal;
       arm.value=restored.arm;
-      screen.value=restored.screen;
+      bays.value=validBays(record.bays) && openingKey(record.bays)===restored.screen
+        ? record.bays : Array.from(restored.screen,i=>caves[i]);
       side.value=restored.side;
       progress.value=saved;
       tab.value=Math.min(saved.wave,4);
+    } else {
+      const [date,...draft]=(sessionStorage.getItem(draftKey) || '').split('/');
+      if (date===now.value.day && validBays(draft)) bays.value=draft;
     }
   } catch (e) {
     if (e instanceof SyntaxError) issue.value='mismatch';
@@ -196,14 +221,9 @@ onUnmounted(()=>{
           <h3 ref="picker" tabindex="-1"><i aria-hidden="true">1</i>{{ t('选出首屏的 4 个洞窟','Pick 4 opening caves') }}</h3>
           <span class="ud-count" aria-live="polite">{{ screen.length }} / 4</span>
         </div>
-        <p class="ud-rule">{{ t('按洞名选择，顺序不限。再点一次可取消。','Match by name in any order. Tap again to remove.') }}</p>
         <div class="ud-caves" role="group" :aria-label="t('首屏洞窟','Opening caves')">
-          <button v-for="(key,i) in caves" :key="key" type="button" :aria-pressed="screen.includes(i)"
-            :class="{ 'ud-selected':screen.includes(i) }" :disabled="!screen.includes(i) && screen.length===4" @click="pick(i)">
-            <span class="ud-check" aria-hidden="true">{{ screen.includes(i)?'✓':'' }}</span>
-            <b>{{ cave(key) }}</b>
-            <span class="ud-types"><UndergroundTypes :types="caveTypes[key]" /></span>
-          </button>
+          <UndergroundCaveSelect v-for="(theme,i) in bays" :key="i" :bay="i" :opening="bays"
+            :label="tf('坑 {n}', 'Bay {n}', {n:i+1})" :model-value="theme" @update:model-value="pick(i,$event)" />
         </div>
       </div>
       <div class="ud-step">

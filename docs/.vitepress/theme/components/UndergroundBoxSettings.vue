@@ -3,19 +3,14 @@ import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { useLocale } from '../utils/i18n';
 import UndergroundCaveSelect from './UndergroundCaveSelect.vue';
 import { freshDay, conditions, starts, afterVisit, dispatchPreview, restoreDispatch } from '../utils/undergroundBoxPage.mjs';
-import { caves } from '../utils/undergroundPublic.mjs';
-import { caveNames, caveTypes } from '../utils/undergroundThemes.mjs';
-import { useDomainI18n } from '../utils/domainI18n';
 import UndergroundMine from './UndergroundMine.vue';
 import UndergroundPublicGoals from './UndergroundPublicGoals.vue';
-import UndergroundTypes from './UndergroundTypes.vue';
 import { sideForSimulation, useBoxClock } from '../utils/boxTeam/simulation.mjs';
 import { inventory } from '../utils/boxTeam/request.mjs';
 
-const props = defineProps(['box', 'revision', 'saved']);
+const props = defineProps(['box', 'revision', 'saved', 'running']);
 const emit = defineEmits(['change','remember']);
 const { t, tf } = useLocale();
-const { trUgTheme } = useDomainI18n();
 const saved = props.saved?.revision === props.revision ? restoreDispatch(props.saved) : null;
 const { night } = useBoxClock();
 const side = computed(() => sideForSimulation(props.box, 'sinnoh'));
@@ -33,10 +28,8 @@ const form = reactive({ borrowEnabled:false, borrowTier:0, goal:{stones:[...ston
 const empty = computed(() => !form.goal.candy && !form.goal.stones.length);
 const selected = computed(() => Array.from({length:form.slots},(_,i)=>form.themes[i]||''));
 const filled = computed(() => selected.value.filter(Boolean).length);
-function pickCave(key) {
-  const i=selected.value.indexOf(key);
-  if(i!==-1)form.themes[i]='';
-  else form.themes[selected.value.indexOf('')]=key;
+function pickCave(bay,key) {
+  form.themes[bay]=key;
 }
 const state = computed(() => {
   const {borrowEnabled,borrowTier,goal,...dispatch} = form;
@@ -115,7 +108,7 @@ defineExpose({record});
         <UndergroundPublicGoals data-ug="goals" :goal="form.goal" @change="form.goal=$event" />
         <div v-if="!frozen" class="ud-step">
           <div class="ud-head">
-            <h3><i aria-hidden="true">1</i>{{ t('按坑位选当前洞窟','Match the caves to your bays') }}</h3>
+            <h3><i aria-hidden="true">1</i>{{ t('按坑位选当前洞窟','Choose caves by bay') }}</h3>
             <span class="ud-count" aria-live="polite">{{ filled }} / {{ form.slots }}</span>
           </div>
           <p v-if="!box.underground" class="ug-legacy">{{ t('旧 Box 没有地下进度。补选坑位和起层即可继续。','This Box lacks expedition settings. Choose your bays and starting floor to continue.') }}</p>
@@ -142,14 +135,10 @@ defineExpose({record});
               </select>
             </label>
           </div>
-          <p v-if="form.slots" class="ud-rule">{{ t('按坑位顺序点选，再点取消。数字对应坑位。','Pick in bay order. Numbers show the bay. Tap again to remove.') }}</p>
           <div v-if="form.slots" class="ud-caves" role="group" :aria-label="t('首屏洞窟','Opening caves')">
-            <button v-for="key in caves" :key="key" type="button" :aria-pressed="selected.includes(key)"
-              :class="{'ud-selected':selected.includes(key)}" :disabled="!selected.includes(key) && filled===form.slots" @click="pickCave(key)">
-              <span class="ud-check">{{ selected.includes(key) ? selected.indexOf(key)+1 : '' }}</span>
-              <b>{{ trUgTheme(caveNames[key]) }}</b>
-              <span class="ud-types"><UndergroundTypes :types="caveTypes[key]" /></span>
-            </button>
+            <UndergroundCaveSelect v-for="(theme,i) in selected" :key="i" :bay="i" :opening="selected"
+              :label="tf('坑 {n}', 'Bay {n}', {n:i+1})" :disabled="running"
+              :model-value="theme" @update:model-value="pickCave(i,$event)" />
           </div>
         </div>
         <div class="ud-step" :class="{'ug-resuming':frozen}">
@@ -196,7 +185,7 @@ defineExpose({record});
     <div v-if="frozen" class="ug-row caves">
       <UndergroundCaveSelect v-for="i in form.slots" :key="i" :bay="i-1" v-model="form.themes[i-1]"
         :label="tf('坑 {i}', 'Bay {i}', {i}) + (needsNew(i-1) ? t(' · 新主题', ' · new cave') : '')"
-        :disabled="frozen && !needsNew(i-1)" />
+        :disabled="running || !needsNew(i-1)" />
     </div>
     <p v-if="state.duplicate" role="alert">{{ t('当前洞窟不能重复，请核对坑位。', 'Current caves must be distinct. Check the bays.') }}</p>
     <p v-if="state.mismatch" role="alert">{{ t('坑数与扩格记录不一致，请重新导入。', 'Bay count and expansions conflict. Please reimport.') }}</p>

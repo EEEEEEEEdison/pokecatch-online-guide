@@ -43,9 +43,9 @@ function remember(state) {
 <template>
   <BoxTeamPanel v-model:source="source" mode="underground" :dispatch-plan="dispatchPlan"
     :target="query.target" :context="query.context" :night="query.night">
-    <template #settings="{box, revision}">
+    <template #settings="{box, revision, running}">
       <UndergroundBoxSettings :key="revision" ref="settings" :box="box" :revision="revision"
-        :saved="saved" @remember="remember" @change="query=$event" />
+        :saved="saved" :running="running" @remember="remember" @change="query=$event" />
     </template>
     <template #result="{report, box, revision}">
       <UndergroundBoxResults v-if="query.target && report.revision === revision" v-model:plan="dispatchPlan" v-model:own-key="ownKey"

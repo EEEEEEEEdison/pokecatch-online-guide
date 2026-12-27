@@ -156,7 +156,7 @@ const notice=computed(()=>{
         <BoxTeamArena v-if="mode!=='underground'" :mode="mode" :target="target ?? previewTarget" :night="night" :box="box" :dispatch-plan="dispatchPlan"
           :report="hasResult ? report : null" />
         <div class="setup">
-          <slot name="settings" :box="box" :revision="revision" />
+          <slot name="settings" :box="box" :revision="revision" :running="!!progress" />
           <details v-if="mode==='underground'" class="worker-options" :open="workersOpen" @toggle="workersOpen=$event.target.open">
             <summary>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">

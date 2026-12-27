@@ -27,12 +27,11 @@
 .ud-step {padding:17px;display:flex;flex-direction:column;}
 .ud-step h3 i {display:inline-grid;place-items:center;min-width:24px;min-height:24px;font-weight:700;font-size:14px;font-style:normal;color:white;background:var(--ink);border-radius:7px;margin-inline-end:9px;}
 .ud-caves,.ud-profiles,.ud-team-grid {display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));}
-.ud-caves {flex:1;align-content:stretch;margin-top:6px;}
-.ud-caves button {display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;align-items:center;gap:6px 9px;text-align:left;}
+.ud-caves {flex:1;grid-auto-rows:1fr;margin-top:14px;}
+.ud-caves:has(> :only-child) {grid-template-columns:minmax(0,1fr);}
 .ud-check {flex:none;display:inline-grid;place-items:center;border:1.5px solid var(--vp-c-text-2);border-radius:50%;width:18px;height:18px;font-size:13px;font-weight:900;}
 .ud-selected .ud-check {border-color:var(--ink);background:var(--ink);color:white;}
 .ud-types {display:flex;gap:4px;flex-wrap:wrap;}
-.ud-caves .ud-types {grid-column:2;}
 .ud-types :deep(.pc-type-pill) {font-size:12px;padding:2px 6px;}
 .ud-profiles {grid-template-columns:minmax(0,1fr);gap:8px;margin:6px 0 2px;}
 .ud-profiles button {display:grid;gap:4px;text-align:left;padding:10px 14px;}
@@ -44,11 +43,9 @@
 .ud-step .ud-primary {margin-top:auto;}
 @container dispatch (max-width:920px){
   .ud-selector {grid-template-columns:minmax(0,1fr);gap:12px;}
-  .ud-caves {grid-template-columns:repeat(3,minmax(0,1fr));}
   .ud-profiles {grid-template-columns:repeat(2,minmax(0,1fr));}
 }
 @container dispatch (max-width:720px){
-  .ud-caves {grid-template-columns:repeat(2,minmax(0,1fr));}
   .ud-profiles {grid-template-columns:minmax(0,1fr);}
   .ud-step {padding:12px;}
   .ud-scene,.ud-today {padding:14px;}
@@ -65,9 +62,7 @@
   .ud-step .ud-head h3 {flex:1;}
   .ud-step .ud-head .ud-count {white-space:nowrap;}
   .ud-step .ud-head h3 i {margin-right:6px;}
-  .ud-caves {gap:7px;}
-  .ud-caves button {font-size:13px;padding:9px 7px;gap:6px;align-content:start;}
-  .ud-caves .ud-types {grid-column:1/-1;gap:3px;}
+  .ud-caves {gap:8px;margin-top:10px;}
   .ud-types :deep(.pc-type-pill) {padding-inline:4px;}
   .ud-profiles button {padding:10px;}
   .ud-profiles .ud-yield {margin:0;}
