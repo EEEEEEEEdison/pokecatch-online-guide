@@ -5,6 +5,7 @@ import targets from '../../data/win-targets.json' with {type:'json'};
 import rules from '../../data/win-rules.json' with {type:'json'};
 
 const verified=[
+  ['0.6.341','2211e63b0a','69ed3ef6022f3442df2b899b8e1384fe3d2a2f35f79162f29a229f4ecad91bb2'],
   ['0.6.292','34d9d7d808','34dfb8a4eba87dd27d7867a9cc76f1f2ac8f91eb69828ced0bff134444d98919'],
   ['0.6.31','3414d6b575','b82d7dc96753ce27c48ac7cf2aa835ca52eeb3adaf22f505b231b7c0f81ebb4a'],
   ['0.6.311','3d4b31f6fd','6a18c941ea91839108b61f8265e666a5a07daf7dd65d783c345e4c0da5f42d57'],
