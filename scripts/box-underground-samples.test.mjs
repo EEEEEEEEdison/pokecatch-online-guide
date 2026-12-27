@@ -123,6 +123,28 @@ test('quality upgrades extend only the missing seed suffix and downgrades take e
   assert.equal(paired.plans[0].adjusted.n,100);
 });
 
+test('reuse the actual prefix after eviction on both promotion and demotion',async t=>{
+  const posted=[],cache=createUndergroundSamples(mock(q=>posted.push(q.seed)));
+  t.after(()=>cache.dispose());
+  const c=formation(),run=quality=>cache.finalists(1,[c],blocks(quality),()=>{});
+  const evict=()=>{
+    for(const [first,limit] of [[blocks('quick').screen[0],2304],[blocks('quick').verify[0],128]]){
+      for(let i=0;i<limit;i++)cache.panel({...c.condition,target:String(i)},first);
+      assert.equal(cache.panel({...c.condition,team:c.team},first).size(),0);
+    }
+  };
+  const standard=await run('standard');
+  evict();
+  const deep=await run('deep');
+  assert.deepEqual([deep.computed,deep.reused],[9070,1030]);
+  evict();
+  const back=await run('standard');
+  assert.equal(back.computed,0);assert.deepEqual(back.plans,standard.plans);
+  assert.deepEqual((await run('deep')).plans,deep.plans);
+  assert.equal(posted.length,110);
+  assert.equal(new Set(posted).size,110);
+});
+
 test('sample identity includes final order, actual member state, cave, start, time and seed',t=>{
   const cache=createUndergroundSamples();t.after(()=>cache.dispose());
   const {condition,team}=formation(),q={...condition,team},first=blocks('quick').screen[0];

@@ -3,6 +3,7 @@ import {version,requestContext,borrowKey,reportAlgorithm} from './boxTeam/reques
 import {normalizeGoal,defaultGoal,optimizeGoals} from './undergroundBoxGoals.mjs';
 import {loanContext,prefixScope,dispatchPool,dispatchDetails,dispatchTeam,loanOf,guestValue} from './undergroundBoxLoans.mjs';
 import {createUndergroundSamples} from './undergroundBoxSamples.mjs';
+import {recommendationReport} from './boxTeam/openMoves.mjs';
 import {budgets,ranges} from './boxTeam/statistics.mjs';
 import {themes,initialState,planDay,planWaves,waveContext,balancedRoster,checkDay,comparePlans} from './undergroundBoxDay.mjs';
 import {bestRoster,resources,shortlistRosters,waveFrontier} from './undergroundBoxRosters.mjs';
@@ -190,7 +191,16 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
       return compareBorrow({scope,initial,context:input.context,templates,tier,quality,baseline:base,seedPlans:anchor.plans,
         solve:solveOne,progress,job});
     }
-    const result=defaultGoal(goal)?await search():await optimizeGoals(goal,profile,tier!==undefined,search,job);
+    const preview=(report,axis)=>{
+      if(job.cancelled||report.forecast!=='fixed-waves'||report.conditional||
+        [report.income,report.easy].some(p=>p.count!==scope.target.maxTrips))return;
+      // Detach before resolving the final move states. Neither the candidate
+      // pool nor a saved report may contain an intermediate display object.
+      const provisional=recommendationReport({...input,mode:'underground'},structuredClone(report));
+      emit({phase:'plan',axis,jobId:job.id,provisional});
+    };
+    const result=defaultGoal(goal)?await search():await optimizeGoals(goal,profile,tier!==undefined,search,job,
+      {focus:input.undergroundFocus,preview});
     if(job.cancelled)return cancelled();
     if(result.income&&saved.size)previous={signature,rows:saved};
     if(result.income&&(tierKey||!defaultGoal(goal)))record(reports,tierKey??baseKey,{report:structuredClone(result)},8);
@@ -292,24 +302,15 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
       candidates.push(chosen);
     }
     let verified=[];
-    const owned=[],ownRows=[];
-    for(const [i,t] of candidates.entries()){
-      const loan=loanOf(scope,t);
-      if(!loan){owned.push(t);ownRows.push(finalists[i]);continue;}
-      // Preserve the guest's paired baseline and adjusted panels in order.
-      const pair={proposed:t.changes,screen:{}};
-      const sides=[{kind:'baseline',team:dispatchTeam(scope,{...t,changes:[]})}];
-      if(t.changes.length)sides.push({kind:'adjusted',team:dispatchTeam(scope,t)});
-      for(const phase of ['screen','verify']){
-        const error=await scan(sides,phase==='screen'?parts:verify);
-        if(error)return error;
-        for(const {kind,stats} of sides)(phase==='screen'?pair.screen:pair)[kind]=stats;
-      }
-      verified.push(checkedRow(finalists[i],pair,guestValue(value,loan,hypothesis),minGain));
-    }
-    if(owned.length){
+    if(candidates.length){
+      // Guest sides have no dependency on each other's verification. Keep
+      // the original stable guest-first tie order, but share a single queue
+      // so each slot can keep its formation warm across adjacent blocks.
+      const finalistsBySide=candidates.map((t,i)=>({
+        team:dispatchTeam(scope,t),row:finalists[i],loan:loanOf(scope,t)
+      })).sort((a,b)=>Number(!!b.loan)-Number(!!a.loan));
       // Eligibility and paired move edits are checked even on a full cache hit.
-      const teams=owned.map(t=>dispatchTeam(scope,t));
+      const teams=finalistsBySide.map(x=>x.team);
       if(teams.some(t=>t.status!=='ready'))throw Error('FINALIST_REJECTED');
       const report=await samples.finalists(revision,teams,{screen:parts,verify},
         p=>progress({...p,jobId:job.id}));
@@ -317,7 +318,10 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
       if(report.status!=='complete')return fail(report.status,report.reason);
       computed+=report.computed??0;
       reused+=report.reused??0;
-      verified.push(...report.plans.map((plan,i)=>checkedRow(ownRows[i],plan,value,minGain)));
+      verified=report.plans.map((plan,i)=>{
+        const {row,loan}=finalistsBySide[i];
+        return checkedRow(row,plan,guestValue(value,loan,hypothesis),minGain);
+      });
     }
     if(verified.length){
       // Keep the original as an alternative when a better-yielding edit

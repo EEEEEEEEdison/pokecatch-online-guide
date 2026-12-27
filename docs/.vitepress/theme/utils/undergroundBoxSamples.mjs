@@ -36,20 +36,25 @@ function assignBlocks(tasks){
 export function createUndergroundSamples(workerFactory){
   const screen=new Map(),verify=new Map();
   // Later objectives can revisit a formation after the block LRU has turned
-  // over. Store the exact totals for a complete ranges() prefix separately.
+  // over. Store the longest total plus the exact standard-grade prefix.
   // No individual battles, rankings, loan multipliers or payouts live here.
   // A later objective can screen thousands of teams before reusing a
   // 10,000-run finalist. Reserve space for those without raising the cap.
   const shortTotals=new Map(),longTotals=new Map();
   function prepare(input,parts){
     const samples=panel(input,parts[0]);
-    const key=samples.key+':'+parts.length;
+    const key=samples.key;
     const summaries=parts[0].runs===10?shortTotals:longTotals;
     const saved=summaries.get(key);
     if(saved){
       summaries.delete(key);summaries.set(key,saved);
-      const stats=JSON.parse(saved);
-      return {input,samples,tasks:[],stats,parts:[{seed:parts[0].seed,runs:stats.n}]};
+      if(saved.length===parts.length){
+        const stats=JSON.parse(saved.total);
+        return {input,samples,tasks:[],stats,parts:[{seed:parts[0].seed,runs:stats.n}]};
+      }
+      // A total cannot be divided to estimate a shorter panel. Restore
+      // original integer blocks in seed order, including 1k -> 10k upgrades.
+      samples.restore(saved.prefix);
     }
     return {input,samples,tasks:[],key,parts,summaries};
   }
@@ -65,10 +70,11 @@ export function createUndergroundSamples(workerFactory){
     const blocks=tasks.map(t=>t.batch);
     const result=summarize(input,blocks);
     for(let i=samples.size();i<blocks.length;i++)samples.append(blocks[i]);
-    if(blocks.length>1&&!input.perSeed){
+    if(blocks.length>1&&!input.perSeed&&!(summaries.get(key)?.length>=blocks.length)){
       const limit=summaries===longTotals?512:5632;
+      summaries.delete(key);
       if(summaries.size>=limit)summaries.delete(summaries.keys().next().value);
-      summaries.set(key,JSON.stringify(result));
+      summaries.set(key,{total:JSON.stringify(result),length:blocks.length,prefix:samples.prefix()});
     }
     return result;
   }
@@ -86,6 +92,8 @@ export function createUndergroundSamples(workerFactory){
     // Sparse integer floor keys can allocate hundreds of empty slots per
     // histogram. Keep exact, finite simulateBatch totals as compact JSON.
     return {key,get:i=>blocks[i]&&JSON.parse(blocks[i]),
+      prefix:()=>blocks.slice(0,early?3:10),
+      restore:prefix=>{for(let i=blocks.length;i<prefix.length;i++)blocks.push(prefix[i]);},
       append:b=>blocks.push(JSON.stringify(b)),size:()=>blocks.length};
   }
   // Preserve panel/LRU access order. Only independent blocks go to workers.
