@@ -5,7 +5,7 @@ import {loanContext,prefixScope,dispatchPool,dispatchDetails,dispatchTeam,loanOf
 import {createUndergroundSamples} from './undergroundBoxSamples.mjs';
 import {budgets,ranges} from './boxTeam/statistics.mjs';
 import {themes,initialState,planDay,planWaves,waveContext,balancedRoster,checkDay,comparePlans} from './undergroundBoxDay.mjs';
-import {shortlistRosters,waveFrontier} from './undergroundBoxRosters.mjs';
+import {bestRoster,resources,shortlistRosters,waveFrontier} from './undergroundBoxRosters.mjs';
 import {competingPairs,recheckPair} from './undergroundBoxUncertainty.mjs';
 import {lootModel,lootVersion} from './undergroundBoxLoot.mjs';
 import {candidateRows,loanSwaps,reserveSwaps,moveTrials,searchLimits} from './undergroundBoxCandidates.mjs';
@@ -375,6 +375,35 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
       if(!hypothesis&&plans.income.count)anchor.plans={...plans};
       const failure=await challenge();
       if(failure)return failure;
+      if(quality==='quick'&&hypothesis&&!policy&&shortlist?.limited&&shortlist.anchors.length===left){
+        const error=await challengeOwners();
+        if(error)return error;
+      }
+    }
+    // A capped search may find only the fewest-visit roster. Give each set
+    // of owned members one nomination across caves and guest templates.
+    // This extra slate cannot displace a plan until its trips are verified.
+    async function challengeOwners(){
+      const byOwners=new Map();
+      for(const row of rows){
+        if(row.minutes+initial.now>windowMinutes)continue;
+        const key=JSON.stringify([...resources(row)].sort());
+        const prior=byOwners.get(key);
+        if(!prior||row.eq>prior.eq||row.eq===prior.eq&&row.minutes<prior.minutes)byOwners.set(key,row);
+      }
+      const {caps,visits}=waves.profiles(left);
+      const {best}=bestRoster([...byOwners.values()],left,caps,options.width*200,team=>visits(team)&&team.slice());
+      if(!best)return;
+      const keep=selectedRows(plans);
+      const known=new Set(keep.map(identity));
+      const extra=admit(best.filter(t=>!known.has(identity(t))));
+      if(!extra.length)return;
+      refinement.ownerChallengers=extra.length;
+      const failure=await scan(extra,verify);
+      if(failure)return failure;
+      const fresh=extra.map(({row,stats})=>checkedRow(row,{baseline:stats,proposed:[]},
+        guestValue(value,loanOf(scope,row),hypothesis),minGain));
+      improve([...keep,...fresh]);
     }
     async function challenge(){
       const profiles=waves.profiles(left);
