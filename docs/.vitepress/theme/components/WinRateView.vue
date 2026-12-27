@@ -338,9 +338,9 @@ const delta=computed(()=>{
   if(!result.value?.n||baseline.value?.key!==situation.value)return null;
   return depthMetric.value?achieved.value-baseline.value.depth:(result.value.rate-baseline.value.rate)*100;
 });
-const floorText=n=>mode.value==='bloc'?t(Number(n.toFixed(2))+' 阶',Number(n.toFixed(2))+' stages'):t(Number(n.toFixed(2))+' 层','Floor '+Number(n.toFixed(2)));
+const floorText=n=>mode.value==='bloc'?t(Number(n.toFixed(2))+' 次',Number(n.toFixed(2))+' advances'):t(Number(n.toFixed(2))+' 层','Floor '+Number(n.toFixed(2)));
 const changeText=computed(()=>{
-  const unit=mode.value==='bloc'?t('阶','stages'):forecast.value?t('层','floors'):t('个百分点','pp');
+  const unit=mode.value==='bloc'?t('次','advances'):forecast.value?t('层','floors'):t('个百分点','pp');
   const change=Number(delta.value.toFixed(2));
   return (change>0?'+':'')+change+' '+unit;
 });
