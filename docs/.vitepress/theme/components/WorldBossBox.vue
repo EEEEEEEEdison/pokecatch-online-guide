@@ -10,6 +10,7 @@ import {worldRequest,worldKey} from '../utils/worldBossBox.mjs';
 import {worldReplay} from '../utils/worldBossReplay.mjs';
 import {shieldSample} from '../utils/worldBossTransfer.mjs';
 import WorldBossLink from './WorldBossLink.vue';
+import BoxBookmarkVersion from './BoxBookmarkVersion.vue';
 import BoxDayCareNotice from './BoxDayCareNotice.vue';
 import BoxMoveSettings from './BoxMoveSettings.vue';
 import PokedexSprite from './PokedexSprite.vue';
@@ -84,9 +85,10 @@ const lineups=computed(()=>{
 <template>
   <section class="world-box" data-world-box>
     <header>
-      <strong>{{ t('我的 Box','My Box') }}<template v-if="box"> · {{ box.mons.length }}</template></strong>
+      <strong role="status">{{ box?t('已导入 '+box.mons.length+' 只',box.mons.length+' Pokémon imported'):t('我的 Box','My Box') }}</strong>
       <a :href="withBase(localePath('/tools/box'))">{{ box?t('管理 Box','Manage Box'):t('导入 Box','Import Box') }} →</a>
     </header>
+    <BoxBookmarkVersion v-if="box" :box="box" />
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-else-if="!supported">{{ t('暂不支持该首领或阶段。','Unsupported boss or phase.') }}</p>
     <p v-else-if="!box">{{ t('导入后可按实际练度配队。','Import your Box to plan with your own Pokémon.') }}</p>
@@ -122,10 +124,10 @@ const lineups=computed(()=>{
         <button type="button" data-world-cancel @click="stop">{{ t('取消','Cancel') }}</button>
       </div>
       <p v-if="failed" role="alert">{{ t('配队失败，请重新计算或检查 Box。','Could not finish. Retry or check your Box.') }}</p>
-      <p v-if="memoryOnly">{{ t('浏览器存储不可用，方案仅在本页保留。','Browser storage unavailable. Results last for this session.') }}</p>
       <p v-if="report?.status==='empty'">{{ t('当前没有可在神奥出战的成员。','No eligible Pokémon on the Sinnoh side.') }}</p>
       <div v-if="lineups.length" data-world-result>
         <small v-if="restored" data-world-restored>{{ t('已恢复上次方案','Restored previous plan') }}</small>
+        <small v-else-if="memoryOnly">{{ t('此前未能访问本机存储，重开后可能需要重算。','Browser storage was unavailable. You may need to recalculate after reopening.') }}</small>
         <div v-if="shield" class="summary">
           <div>{{ t('全天预期伤害','Expected daily damage') }}<strong>{{ number(report.expected) }}</strong></div>
           <div>{{ t('可排次数','Attacks') }}<strong>{{ lineups.length }} / 3</strong></div>

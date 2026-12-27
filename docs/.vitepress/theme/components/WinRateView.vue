@@ -60,6 +60,7 @@ const date=computed({
 const {box,members:collection,error:boxError}=useBox();
 const boxMode=ref(true);
 const useCollection=computed(()=>mode.value==='tower'&&boxMode.value);
+const needsBox=computed(()=>useCollection.value&&!box.value);
 const boxPath=computed(()=>withBase(localePath('/tools/box')));
 onMounted(()=>{
   dates.value=floorDates(new Date());
@@ -270,7 +271,7 @@ const width = v => (v*100)+'%';
 const share = computed(() => result.value?.damage.reduce((a,b)=>a+b,0) || 1);
 const configError=computed(()=>{
   const party=request.value.team;
-  if(useCollection.value&&!box.value)return boxError.value||t('请先导入我的 Box，或切换到手动试队。','Import My Box or switch to a manual team.');
+  if(needsBox.value)return boxError.value||t('请先导入我的 Box，或切换到手动试队。','Import My Box or switch to a manual team.');
   if(!party.length)return t('请先添加至少 1 只宝可梦。','Add at least one Pokémon.');
   if(!party.every(validMember))return t('等级须为 1 至 100，异色加成为 0% 至 20% 的偶数，口味加减属性不能相同。','Use levels 1–100, a shiny bonus of 0–20% in 2% steps, and distinct taste stats.');
   if(!Number.isInteger(seed.value)||seed.value<0||seed.value>2147483647)return t('种子须为 0 至 2147483647 的整数。','Enter a whole seed from 0 to 2147483647.');
@@ -472,14 +473,15 @@ const count=n=>Math.round(n).toLocaleString('en-US');
           </div>
           <section v-if="roster" class="tower-source">
             <div class="bar">
-              <button :aria-pressed="boxMode" @click="boxMode=true">{{ t('我的 Box','My Box') }}</button>
-              <button :aria-pressed="!boxMode" @click="boxMode=false">{{ t('手动试队','Manual team') }}</button>
+              <div role="group" :aria-label="t('对战塔队伍来源','Tower team source')">
+                <button :aria-pressed="boxMode" @click="boxMode=true">{{ t('我的 Box','My Box') }}</button>
+                <button :aria-pressed="!boxMode" @click="boxMode=false">{{ t('手动试队','Manual team') }}</button>
+              </div>
               <a v-if="box||!boxMode" :href="boxPath">{{ box?t('管理 Box','Manage Box'):t('导入 Box','Import Box') }} →</a>
             </div>
-            <div v-if="boxMode&&!box" class="empty-box">
-              <b>{{ t('用自己的收藏预测能爬到哪一层','Forecast a climb with your collection') }}</b>
-              <p>{{ t('从「我的 Box」导入后，模拟会自动考虑后备与地下通道成员。数据仅在本机读取。','Import My Box to include reserves and Underground assignments. Your collection stays in this browser.') }}</p>
-              <a :href="boxPath">{{ t('前往我的 Box','Open My Box') }} →</a>
+            <div v-if="needsBox" class="empty-box" :role="boxError?'alert':'status'">
+              <p>{{ configError }}</p>
+              <a :href="boxPath">{{ boxError?t('重新导入 Box','Reimport Box'):t('导入 Box','Import Box') }} →</a>
             </div>
             <template v-else>
               <div class="topline party-title"><strong>{{ t('开局备战','Opening lineup') }} · {{ ready.length }} / {{ maxTeam }}</strong>
@@ -596,7 +598,7 @@ const count=n=>Math.round(n).toLocaleString('en-US');
       <span v-if="!depthMetric">{{ progress.wins }} {{ roster?t('次通关','clears'):t('胜','wins') }}</span>
       <button @click="stop(); message=t('模拟已停止。','Simulation stopped.')">{{ t('停止模拟','Stop') }}</button>
     </div>
-    <div role="status" class="notice">{{ configError || message }}</div>
+    <div v-if="!needsBox" role="status" class="notice">{{ configError || message }}</div>
     <section v-if="result" ref="report" tabindex="-1" aria-live="polite" :aria-label="t('模拟结果','Results')" class="report">
       <div class="topline">
         <strong>{{ label }}</strong>
@@ -852,7 +854,7 @@ const count=n=>Math.round(n).toLocaleString('en-US');
 .party-deck:has(>:nth-child(7)) {grid-template-columns:repeat(5,minmax(0,1fr))}
 .party-deck.compact:not(:has(>:nth-child(4))) {grid-template-columns:repeat(3,minmax(0,1fr))}
 .tower-source {margin:14px 0}
-.tower-source .bar {display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.tower-source .bar,.tower-source [role=group] {display:flex;flex-wrap:wrap;align-items:center;gap:7px}
 .tower-source a {margin-left:auto;color:var(--accent);font-weight:650}
 .tower-source .bar button[aria-pressed=true] {background:var(--ink);color:#fff}
 .tower-source p {font-size:14px;line-height:1.6;margin:10px 0 4px}

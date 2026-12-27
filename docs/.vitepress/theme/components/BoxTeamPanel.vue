@@ -54,6 +54,7 @@ const request=computed(()=>props.source==='box'&&box.value?{
 }:null);
 const {report,provisional,progress,restored,workerLimit,generate,cancel}=useBoxRecommendations(request,undefined,props.mode);
 const hasResult=computed(()=>['complete','partial'].includes(report.value?.status));
+const arenaTarget=computed(()=>props.target??props.previewTarget);
 const teamIndex=ref(0);
 watch(report,()=>{teamIndex.value=0},{flush:'sync'});
 const mainPlan=computed(()=>{
@@ -154,13 +155,13 @@ const notice=computed(()=>{
       </div>
     </div>
     <div v-if="source==='box'" class="workspace">
-      <div v-if="error" role="alert" class="message">{{ error }}</div>
-      <div v-if="!box" class="privacy">
-        <strong>{{ t('尚未导入 Box','No Box imported') }}</strong>
-        <a :href="boxPath">{{ t('导入 Box','Import Box') }} →</a>
+      <div v-if="!box" class="privacy" :role="error?'alert':'status'">
+        <strong>{{ error || t('尚未导入 Box','No Box imported') }}</strong>
+        <a :href="boxPath">{{ error?t('重新导入 Box','Reimport Box'):t('导入 Box','Import Box') }} →</a>
       </div>
-      <template v-if="box">
-        <BoxTeamArena v-if="mode!=='underground'" :mode="mode" :target="target ?? previewTarget" :night="night" :box="box" :dispatch-plan="dispatchPlan"
+      <template v-else>
+        <BoxTeamArena v-if="mode==='elite' || (mode==='bloc' && arenaTarget) || (mode==='candy' && hasResult)"
+          :mode="mode" :target="arenaTarget" :night="night" :box="box" :dispatch-plan="dispatchPlan"
           :report="hasResult ? report : null" :team-index="teamIndex" />
         <div class="setup">
           <slot name="settings" :box="box" :revision="revision" :running="!!progress" />
@@ -275,7 +276,8 @@ const notice=computed(()=>{
 .workspace {margin-top:10px;overflow-wrap:anywhere}
 .privacy,.setup,.output {border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:14px 16px}
 .privacy {color:var(--vp-c-text-2);display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px}
-.setup {border-top:0;border-radius:0 0 10px 10px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.setup {display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.arena + .setup {border-top:0;border-radius:0 0 10px 10px}
 .simulate-plan {margin:0 0 10px}
 .restored {color:var(--tone);font-size:13px;margin-bottom:8px}
 .setup :deep(select) {border-radius:6px;color:var(--vp-c-text-1);background-color:var(--surface);border-color:var(--pc-border-strong)}

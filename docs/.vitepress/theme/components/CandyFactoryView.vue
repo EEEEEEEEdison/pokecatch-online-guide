@@ -193,8 +193,6 @@ async function copyTeam() {
   line-height: 1.55;
   font-variant-numeric: tabular-nums;
 }
-/* The shared arena uses the first three imported Pokémon until a plan exists. */
-.cf-panel :deep(.workspace:not(:has(> .output)) > .arena) { display: none; }
 .cf-panel :deep(.workspace > .arena) { border-radius: 10px; margin-bottom: 14px; }
 .cf-panel :deep(.workspace > .setup) { padding: 0; border: 0; background: transparent; }
 .cf-head, .cf-title, .cf-reach, .cf-copy { display: flex; align-items: center; gap: 6px; }
