@@ -53,9 +53,16 @@ const waveHead = ref(null), picker = ref(null), overview = ref(null), routeTop =
 const mask = computed(()=>maskFor(goal.value));
 const openings = [...new Set(Object.values(data.days).map(row=>row.screen))];
 const chosen = (a,s,focus=0)=>publicDay(data,mask.value,a,s,focus);
-const day = computed(()=>chosen(arm.value,screen.value,side.value));
-const options = computed(()=>routes(data,mask.value,arm.value,screen.value)
-  .flatMap((v,i)=>v==null?[]:[{side:i,day:chosen(arm.value,screen.value,i)}]));
+const mixed = computed(()=>goal.value.candy && goal.value.stones.length>0);
+const screens = computed(()=>screen.value.length===4 ? [screen.value] : openings);
+// Only separate schedules supplied for this target and profile can be selected.
+const options = computed(()=>mixed.value ? [0,1,2].map(i=>({
+  side:i,
+  available:screens.value.some(s=>routes(data,mask.value,arm.value,s)[i]!=null),
+  day:chosen(arm.value,screen.value,i)
+})) : []);
+const applied = computed(()=>options.value[side.value]?.available ? side.value : 0);
+const day = computed(()=>chosen(arm.value,screen.value,applied.value));
 const plan = computed(()=>({...day.value,trips:day.value.trips.map(k=>tripOf(data,k))}));
 const waves = computed(()=>day.value.waves.map((_,i)=>plan.value.trips.slice(2*i,2*i+2)));
 const current = computed(()=>progress.value?.wave??0);
@@ -69,11 +76,12 @@ const forecast = computed(()=>{
 
 // Until four caves are known, compare all 15 openings with equal weights.
 const profiles = computed(()=>mask.value?['A','C'].map(key=>{
-  const rows=day.value?[key===arm.value?day.value:chosen(key,screen.value)]:openings.map(s=>chosen(key,s));
+  const rows=screens.value.map(s=>chosen(key,s,side.value) ?? chosen(key,s));
   const mean=fn=>rows.reduce((s,row)=>s+fn(row),0)/rows.length;
   const loans=rows.map(row=>row.loans);
   const low=Math.min(...loans),high=Math.max(...loans);
-  return {key,id:day.value?rows[0].id:null,eq:mean(r=>r.eq),shards:mean(r=>r.shards),
+  const focus=day.value && routes(data,mask.value,key,screen.value)[side.value]!=null ? side.value : 0;
+  return {key,id:day.value?rows[0].id:null,focus,
     paid:{shards:mean(r=>r.paid.shards),geodes:tiers().map((_,i)=>mean(r=>r.paid.geodes[i])),
       candy:goal.value.candy?mean(r=>r.paid.candy):0},
     risk:rows.some(r=>r.late>0),minutes:mean(r=>r.waves.reduce((s,n)=>s+n,0)),loans:low===high?low:low+'–'+high};
@@ -82,16 +90,14 @@ const profiles = computed(()=>mask.value?['A','C'].map(key=>{
 function changeGoal(next) {
   if (progress.value) return;
   goal.value=next;
-  side.value=0;
+  if (!mixed.value) side.value=0;
 }
 function changeArm(next) {
   if (progress.value || next===arm.value) return;
   arm.value=next;
-  side.value=0;
 }
 function pick(i,key) {
   if (progress.value) return;
-  side.value=0;
   bays.value[i]=key;
   rememberBays();
 }
@@ -216,6 +222,24 @@ onUnmounted(()=>{
         <UndergroundMine />
       </div>
       <UndergroundPublicGoals :goal="goal" @change="changeGoal" />
+      <div v-if="mixed" class="ud-choices" role="group" :aria-label="t('收益侧重','Reward priority')">
+        <div class="ud-focus-title">
+          <strong>{{ t('收益侧重','Reward priority') }}</strong>
+          <span>{{ armName(arm) }}</span>
+        </div>
+        <div class="ud-priorities" :class="{compared:day}">
+          <button v-for="opt in options" :key="opt.side" type="button" :data-focus="opt.side"
+            :disabled="!opt.available" :aria-pressed="opt.side===applied" @click="side=opt.side">
+            <span class="ud-focus-name">
+              <b>{{ priority(opt.side) }}</b>
+              <small v-if="opt.day">{{ minutes(opt.day.waves.reduce((a,b)=>a+b)) }}</small>
+            </span>
+            <UndergroundPublicYield v-if="opt.day" compact :goal="goal" :loot="opt.day.paid" />
+            <small v-else-if="day">{{ t('无单独方案','No separate plan') }}</small>
+          </button>
+        </div>
+        <p v-if="side!==applied" role="status">{{ tf('本组合没有单独的「{focus}」方案，当前兼顾两项。','No separate “{focus}” plan here. Using Balanced.',{focus:priority(side)}) }}</p>
+      </div>
       <div class="ud-step">
         <div class="ud-head">
           <h3 ref="picker" tabindex="-1"><i aria-hidden="true">1</i>{{ t('选出首屏的 4 个洞窟','Pick 4 opening caves') }}</h3>
@@ -228,13 +252,16 @@ onUnmounted(()=>{
       </div>
       <div class="ud-step">
         <h3><i aria-hidden="true">2</i>{{ t('选择全天方案','Choose a daily plan') }}</h3>
-        <p v-if="mask" class="ud-rule" aria-live="polite">{{ day ? t('收益与耗时已按所选四洞更新。','Yield and time reflect your four caves.') : t('当前为 15 种开局均值，选齐四洞后更新。','Averages across 15 openings. Pick four caves for your estimates.') }}</p>
+        <p v-if="mask" class="ud-rule" aria-live="polite">
+          {{ day ? t('收益与耗时已按所选四洞更新。','Yield and time reflect your four caves.') : t('当前为 15 种开局均值，选齐四洞后更新。','Averages across 15 openings. Pick four caves for your estimates.') }}
+          {{ !day && side ? t('无单独方案的开局按兼顾两项估算。','Openings without a separate plan use Balanced.') : '' }}
+        </p>
         <div v-if="mask" class="ud-profiles" role="group" :aria-label="t('派队方案','Dispatch profile')">
           <button v-for="p in profiles" :key="p.key" :data-plan="day?p.id:null" type="button"
             :aria-pressed="arm===p.key" :class="{ 'ud-selected': arm===p.key }" @click="changeArm(p.key)">
             <span class="ud-plan-title">
               <span class="ud-check" aria-hidden="true">{{ arm===p.key?'✓':'' }}</span>
-              <b>{{ armName(p.key) }}</b>
+              <b>{{ armName(p.key) }}<template v-if="day && mixed"> · {{ priority(p.focus) }}</template></b>
               <span v-if="p.loans">{{ tf('借 {n} 只','{n} loans',{n:p.loans}) }}</span>
               <span>{{ t('5 波','5 waves') }} · {{ minutes(p.minutes) }}</span>
             </span>
@@ -243,14 +270,6 @@ onUnmounted(()=>{
           </button>
         </div>
         <p v-if="mask" class="ud-rule">{{ t('按巴黎 08:00 出发估算午夜前可收奖励，借位按 80 点亲密度计算。','Estimates count waves collected by midnight from an 08:00 Paris start. Loans assume 80 friendship.') }}</p>
-        <details v-if="options.length>1" :key="mask+'-'+arm+'-'+screen" class="ud-choices">
-          <summary>{{ t('比较收益侧重','Compare priorities') }} · {{ priority(side) }}</summary>
-          <button v-for="opt in options" :key="opt.side" type="button" :aria-pressed="opt.side===side"
-            :class="{'ud-selected':opt.side===side}" @click="side=opt.side">
-            <b>{{ priority(opt.side) }}</b> · {{ minutes(opt.day.waves.reduce((a,b)=>a+b)) }}
-            <UndergroundPublicYield compact :goal="goal" :loot="opt.day.paid" />
-          </button>
-        </details>
         <button class="ud-primary" type="button" :disabled="!day" @click="confirmStart">
           {{ !mask?t('至少选择一项奖励','Choose a reward'):day?t('查看第 1 波怎么派 →','Show wave 1 →'):tf('还需选 {n} 个洞窟',screen.length===3?'Pick 1 more cave':'Pick {n} more caves',{n:4-screen.length}) }}
         </button>
@@ -260,7 +279,7 @@ onUnmounted(()=>{
     <div v-else class="ud-result">
       <div class="ud-today" ref="routeTop" tabindex="-1">
         <div class="ud-head">
-          <strong>{{ armName(arm) }}<template v-if="options.length>1"> · {{ priority(side) }}</template>
+          <strong>{{ armName(arm) }}<template v-if="mixed"> · {{ priority(applied) }}</template>
             <template v-if="day.loans"> · {{ tf('借 {n} 只','{n} loans',{n:day.loans}) }}</template>
           </strong>
           <span>{{ t('共 5 波','5 waves') }} · {{ minutes(day.waves.reduce((sum,n)=>sum+n)) }}</span>
@@ -411,9 +430,33 @@ onUnmounted(()=>{
   .ud-replay :deep(.team-sim-link),.ud-replay :deep(button) {width:100%;}
 }
 .ud-risk {color:var(--vp-c-text-2);font-size:12px;}
-.ud-choices {margin-bottom:12px;}
-.ud-choices summary {cursor:pointer;color:var(--accent);font-weight:650;}
-.ud-choices button {display:block;width:100%;text-align:start;margin-top:6px;font-size:13px;}
+.ud-choices {
+  grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 18px;
+  padding:12px 14px;background:var(--tint);border:1px solid var(--keyline);border-radius:12px;
+}
+.ud-focus-title {display:grid;gap:2px;color:var(--accent);font-size:16px;}
+.ud-focus-title span,.ud-priorities small {font-size:13px;}
+.ud-priorities {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.ud-priorities button {min-width:0;min-height:44px;padding:8px 12px;}
+.ud-priorities button[aria-pressed=true],.ud-priorities button[aria-pressed=true]:hover:not(:disabled) {
+  background:var(--ink);border-color:var(--ink);color:white;
+}
+.ud-priorities button:disabled {opacity:.7;}
+.ud-priorities.compared button {display:grid;align-content:center;text-align:left;gap:4px;}
+.ud-focus-name {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 8px;}
+.compared .ud-focus-name {justify-content:space-between;}
+.ud-choices p {grid-column:1/-1;margin:0;color:var(--accent);}
+@container dispatch (max-width:850px){
+  .ud-choices {grid-template-columns:minmax(0,1fr);padding:10px;}
+  .ud-focus-title {display:flex;justify-content:space-between;align-items:center;}
+}
+@container dispatch (max-width:600px){
+  .ud-priorities {gap:5px;}
+  .ud-priorities:not(.compared) button {padding:6px 2px;font-size:13px;}
+  .ud-priorities.compared {grid-template-columns:minmax(0,1fr);}
+  .ud-priorities.compared button {padding:8px 10px;}
+  .ud-priorities.compared button:disabled {display:flex;align-items:center;justify-content:space-between;}
+}
 .ud-income {margin:4px 0;}
 .ud-income :deep(b) {color:#ffdf92;}
 .ud-target-trip {margin:0 12px;color:var(--ug-good);}
