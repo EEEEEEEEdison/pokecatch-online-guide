@@ -193,7 +193,8 @@ function record() {
                 <span>{{ t('收队','Collect') }} {{ time(trip.claim) }}</span>
               </span>
             </header>
-            <UndergroundTripStats :start="trip.fromFloor" :floor="trip.meanFloor" :minutes="trip.minutes" :value="trip.eq" />
+            <UndergroundTripStats :start="trip.fromFloor" :floor="trip.meanFloor" :terminal="trip.terminal"
+              :minutes="trip.minutes" :value="trip.eq" />
             <div v-if="tripYield.has(trip)" class="ug-totals ug-trip-goals">
               <span v-for="item in tripYield.get(trip)" :key="item.name">{{ item.name }} <b>{{ item.amount }}</b></span>
             </div>

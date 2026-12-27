@@ -43,9 +43,9 @@ function remember(state) {
 <template>
   <BoxTeamPanel v-model:source="source" mode="underground" :dispatch-plan="dispatchPlan"
     :target="query.target" :context="query.context" :night="query.night">
-    <template #settings="{box, revision}">
+    <template #settings="{box, revision, running}">
       <UndergroundBoxSettings :key="revision" ref="settings" :box="box" :revision="revision"
-        :saved="saved" @remember="remember" @change="query=$event" />
+        :saved="saved" :running="running" @remember="remember" @change="query=$event" />
     </template>
     <template #result="{report, box, revision}">
       <UndergroundBoxResults v-if="query.target && report.revision === revision" v-model:plan="dispatchPlan" v-model:own-key="ownKey"
@@ -59,12 +59,7 @@ function remember(state) {
 </template>
 
 <style scoped>
-/* The shared arena always previews report.income/easy, never the alternative
-   no-new-guest itinerary. Avoid showing a guest alongside an owned plan. */
-.box-team-panel :deep(.workspace:has([data-own="true"]) .arena) { display:none; }
-.box-team-panel :deep(.workspace:has([data-own="true"]) .setup) { border:1px solid var(--line);border-radius:10px; }
-.box-team-panel :deep(.workspace:has([data-alternate="true"]) .arena) { display:none; }
-.box-team-panel :deep(.workspace:has([data-alternate="true"]) .setup) { border:1px solid var(--line);border-radius:10px; }
+.box-team-panel :deep(.setup) {padding:0;border:0;background:transparent;}
 .box-team-panel :deep(.output) { padding:0; background:transparent; border:0; }
 .box-team-panel :deep(.restored) {font-weight:650;}
 .box-team-panel :deep(.privacy) {padding:20px;align-items:center;gap:12px;}

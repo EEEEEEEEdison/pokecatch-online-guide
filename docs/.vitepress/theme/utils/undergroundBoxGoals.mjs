@@ -136,7 +136,8 @@ export async function optimizeGoals(goal,profile,borrow,run,job){
   const model=goalModel(goal,profile),pool=[],passes=[];
   let computed=0,reused=0,last;
   async function search(name,utility){
-    const report=await run({value:model.quote(utility),
+    const axis={name,index:passes.length+1,count:axes.length+Number(goal.candy)};
+    const report=await run({axis,value:model.quote(utility),
       collect:(result,hypothesis)=>{
         for(const mode of modes){
           const plan=model.price(result[mode],name);
