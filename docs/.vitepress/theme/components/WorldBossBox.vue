@@ -9,6 +9,7 @@ import {tasteText} from '../utils/teamSimulation.mjs';
 import {worldRequest,worldKey} from '../utils/worldBossBox.mjs';
 import {worldReplay} from '../utils/worldBossReplay.mjs';
 import {shieldSample} from '../utils/worldBossTransfer.mjs';
+import rules from '../../data/win-rules.json';
 import WorldBossLink from './WorldBossLink.vue';
 import BoxBookmarkVersion from './BoxBookmarkVersion.vue';
 import BoxDayCareNotice from './BoxDayCareNotice.vue';
@@ -150,8 +151,8 @@ const lineups=computed(()=>{
               <PokedexSprite :mon-id="m.id" :shiny="m.shiny" alt=""/>
               <div><b>{{ pokeName(m.id) }}{{ m.shiny?' ★':'' }}</b>
                 <small>Lv.{{ m.level }} · R{{ m.rank }} · Box {{ index+1 }}</small>
+                <small v-if="m.shiny">{{ shield?t('异色固定','Fixed shiny bonus'):t('图鉴','Dex') }} +{{ shield ? rules.shinyFoe * 100 : m.shinyBonus }}%</small>
                 <template v-if="!shield">
-                  <small v-if="m.shiny">{{ t('图鉴','Dex') }} +{{ m.shinyBonus }}%</small>
                   <small v-if="taste">{{ taste }}</small>
                   <BoxMoveSettings :restore="restore" />
                 </template>
