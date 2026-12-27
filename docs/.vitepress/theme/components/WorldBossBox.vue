@@ -31,7 +31,6 @@ const request=computed(()=>box.value&&supported.value?worldRequest({
 const key=computed(()=>request.value&&worldKey(request.value));
 const reportKey=ref(null);
 const store=computed(()=>'world-'+props.phase);
-const locked=computed(()=>box.value?.eliteProgress?.access?.regions.includes('sinnoh')===false);
 let worker,epoch=0;
 function stop(){
   epoch++;
@@ -92,9 +91,8 @@ const lineups=computed(()=>{
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-else-if="!supported">{{ t('暂不支持该首领或阶段。','Unsupported boss or phase.') }}</p>
     <p v-else-if="!box">{{ t('导入后可按实际练度配队。','Import your Box to plan with your own Pokémon.') }}</p>
-    <p v-else-if="locked">{{ t('通关神奥联盟后开放世界首领。','Clear the Sinnoh League to unlock the world boss.') }}</p>
     <template v-else>
-      <p v-if="!box.eliteProgress?.access">{{ t('旧 Box 按已通关神奥联盟试算。','Older export. Assumes the Sinnoh League is cleared.') }}</p>
+      <p v-if="!box.eliteProgress?.access?.regions.includes('sinnoh')">{{ t('可提前试算，游戏内需通关神奥联盟。','You can plan ahead here. In the game, clear the Sinnoh League first.') }}</p>
       <template v-if="shield">
         <p>{{ t('按今日尚未出战计算，每只最多上场一次。破盾只看等级、进阶、颜色和基础攻击，招式无需调整。',
           'Plans a fresh day. Each Pokémon attacks once. Shield damage uses level, rank, color and base attack. No move changes needed.') }}</p>

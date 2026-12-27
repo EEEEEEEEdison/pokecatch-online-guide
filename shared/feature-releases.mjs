@@ -251,7 +251,7 @@ export const releases={
     entry('1.0.0','2026-12-14','提供 R0 和 R5 两档核心队伍。','Added core teams for R0 and R5.')
   ],
   'guide/legendary-challenges':[
-    entry('1.9.1','2026-12-27','我的 Box 区分首次导入和读取失败。读取失败时可直接重新导入。','My Box distinguishes a missing import from a read error and offers a direct way to reimport your Box.'),
+    entry('1.9.1','2026-12-27','我的 Box 可提前试算借一只的阵容，无需先捕获首领或通关前置关卡。精英 V 可选首通或复战。未导入和读取失败分开提示。','Preview teams with one guest in My Box before catching the boss or clearing earlier stages. Choose a first attempt or a rematch for Elite V. Missing imports and read errors have separate messages.'),
     entry('1.9.0','2026-12-27','617 关优先展示起步阵容，可切换实测练度并带队模拟。我的 Box 可在计算前选全自有或借一只，并选 1、5 或 10 队。世界首领已并入本页。','Starter teams appear first across 617 stages. Switch between tested builds or open one in the simulator. In My Box, choose your own team or one loan where allowed, then request 1, 5 or 10 teams. World Boss is now a tab here.'),
     entry('1.8.4','2026-12-27','使用 Box 时可核对导出书签版本和最新版本。','When using your Box, compare the export bookmark version with the latest version.'),
     entry('1.8.3','2026-12-27','我的 Box 和带队模拟使用调整后的异色超级团体战参数。受影响的大众推荐标明旧版实测，方便重新验证。','My Box and team simulations use the revised Shiny Mega Raid stats. A label identifies affected public teams tested before the change.'),
@@ -356,7 +356,7 @@ export const releases={
     ...baseline('按属性比较宝可梦强度。','Compare Pokémon by type.')
   ],
   'guide/world-boss':[
-    entry('1.1.1','2026-12-27','我的 Box 显示导入数量、来源书签版本和最新版本。方案保存提示随计算结果显示。','Check the imported count and compare the export bookmark version with the latest one. Plan storage notices now appear with the results.'),
+    entry('1.1.1','2026-12-27','通关神奥联盟前也能用我的 Box 试算破盾和捕捉。页面显示导入数量和书签版本，保存提示随结果显示。','Preview shield and capture teams in My Box before clearing the Sinnoh League. See the imported count and bookmark versions, with storage notices next to the results.'),
     entry('1.1.0','2026-12-27','从精英挑战进入世界首领。大众推荐和我的 Box 都能查看全天三队破盾伤害与捕捉阵容，并带队模拟。','Find World Boss under Elite Challenge. View three daily shield teams, their total damage and a catch team in the guide or My Box. Open any team in the simulator.'),
     entry('1.0.1','2026-12-22','配队展示当前限制与训练条件，复制时保留所选配置。','See team constraints and training requirements, and keep the selected build when copying.'),
     ...baseline('查看世界首领的战斗建议。','Review World Boss battle recommendations.')
