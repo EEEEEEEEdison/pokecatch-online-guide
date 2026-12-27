@@ -286,10 +286,12 @@ export function reserveSwaps(scope,{order,theme,fromFloor},idle,quality){
 // Actual and neutral scores are two ways to nominate a partner. Retain
 // the physical key throughout. Neither view supplies any combat stats.
 export function partnerRanks(owners,guests){
+  const strength=new Map();
   function rank(list){
     const actual=list.map(rate);
     const neutral=actual.map(a=>a.m.h||Object.keys(a.m.up).length?
       {...rate({...a.m,up:{},h:''}),m:a.m}:a);
+    for(const r of neutral)strength.set(r.m.key,r);
     const cache=new Map();
     return theme=>{
       if(!cache.has(theme)){
@@ -299,7 +301,34 @@ export function partnerRanks(owners,guests){
       return cache.get(theme);
     };
   }
-  return {owners:rank(owners),guests:rank(guests)};
+  return {owners:rank(owners),guests:rank(guests),strength};
+}
+
+// The ordinary draft packs consecutive pairs. One changed rating can
+// shift every subsequent pair, including pairs of two untouched owners.
+// Form an independent slate from a bounded neighbourhood of each cave.
+// The neutral order is only a nomination. Dispatch uses the real members.
+export function pairDraft(ranks,topics,fromFloor,count){
+  const rows=[];
+  const broad=[...ranks.guests(topics[0])[1]].sort((a,b)=>
+    ranks.strength.get(b.key).mean-ranks.strength.get(a.key).mean);
+  for(const theme of topics){
+    const owners=ranks.owners(theme)[1].slice(0,2*count+2);
+    const guests=ranks.guests(theme)[1];
+    const score=m=>ranks.strength.get(m.key).scores[theme];
+    for(let i=0;i<owners.length;i++)for(let j=i+1;j<owners.length;j++){
+      const a=owners[i],b=owners[j];
+      if(!legal([a,b]))continue;
+      const first=guests.find(m=>legal([a,b,m]));
+      if(!first)continue;
+      const second=broad.find(m=>m.id!==first.id&&legal([a,b,m]));
+      for(const guest of second?[first,second]:[first]){
+        const order=keys([a,b,guest].sort((x,y)=>score(y)-score(x)));
+        rows.push({theme,fromFloor,order});
+      }
+    }
+  }
+  return rows;
 }
 
 // Protect each incumbent trio separately. A globally popular reserve
@@ -313,6 +342,9 @@ export function partnerRows(scope,plan,ranks,quality){
     const team=order.map(k=>scope.stock.byKey.get(k)??scope.loanByKey.get(k));
     const guest=team.findIndex(m=>m.source==='loan');
     function propose(slot,lists,idle){
+      // A different template on the same two owners does not consume a
+      // scarce reserve. Give that one slot a wider range of forms.
+      const limit=slot===guest?2*depth:depth;
       const seen=new Set();
       for(const sorted of lists){
         const nominations=new Set();
@@ -328,7 +360,7 @@ export function partnerRows(scope,plan,ranks,quality){
             seen.add(m.key);
             rows.push({trip,row:{order:order.map((k,i)=>slot===i?m.key:k),theme,fromFloor}});
           }
-          if(nominations.size===depth)break;
+          if(nominations.size===limit)break;
         }
       }
     }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {example} from './box-underground-example.mjs';
-import {partnerRanks,partnerRows} from '../docs/.vitepress/theme/utils/undergroundBoxCandidates.mjs';
+import {partnerRanks,partnerRows,pairDraft} from '../docs/.vitepress/theme/utils/undergroundBoxCandidates.mjs';
 import {createRecommendationSolver} from '../docs/.vitepress/theme/utils/boxTeam/recommendations.mjs';
 import {conditions,freshDay} from '../docs/.vitepress/theme/utils/undergroundBoxPage.mjs';
 import {loanPool} from '../docs/.vitepress/theme/utils/undergroundLoanPool.mjs';
@@ -54,6 +54,31 @@ function fixture(t){
   t.after(()=>solver.dispose());
   return {q,solver,run:input=>solver.start(input).result};
 }
+test('a taste change cannot dislodge unrelated owner pairs from the independent draft',()=>{
+  const owners=[445,130,94,212,248,6].map((id,i)=>member(id,'owner'+i));
+  const guests=[149,143,3].map((id,i)=>member(id,'guest'+i,'loan'));
+  const draft=pool=>pairDraft(partnerRanks(pool,guests),['volcanic','ancient'],75,2);
+  const before=draft(owners);
+  const after=draft(owners.map((m,i)=>i===0?{...m,up:{atk:20},h:'spa'}:m));
+  assert.deepEqual(after,before);
+  for(const cave of ['volcanic','ancient']){
+    const rows=after.filter(t=>t.theme===cave);
+    assert(rows.every(t=>t.fromFloor===75&&t.order.filter(k=>k.startsWith('guest')).length===1));
+    const pairs=rows.map(t=>t.order.filter(k=>k.startsWith('owner')).sort().join('/'));
+    assert.equal(new Set(pairs).size,15);
+    assert.equal(rows.length,30);
+  }
+});
+test('deep compares a complete alternative day without changing loan limits or sample size',async t=>{
+  const {q,run}=fixture(t);
+  const report=await run({...q,quality:'deep'});
+  assert.equal(report.status,'complete');
+  assert(report.coverage.pairDraft>report.coverage.pairScreened);
+  assert.equal(report.coverage.pairVerified,10);
+  assert(report.income.trips.every(t=>t.trials===10000&&t.loan));
+  assert.equal(report.borrow.income.sourceCount,10);
+  assert.equal(report.borrow.fallback.income.count,6);
+});
 const seeds={screen:41001,verify:51001};
 test('same snapshot rechecks all ten loan slots with current seeds and budget',async t=>{
   const {q,run}=fixture(t);

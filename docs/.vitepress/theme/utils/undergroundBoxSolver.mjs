@@ -8,7 +8,7 @@ import {themes,initialState,planDay,planWaves,waveContext,balancedRoster,checkDa
 import {bestRoster,resources,shortlistRosters,waveFrontier} from './undergroundBoxRosters.mjs';
 import {competingPairs,recheckPair} from './undergroundBoxUncertainty.mjs';
 import {lootModel,lootVersion} from './undergroundBoxLoot.mjs';
-import {candidateRows,loanSwaps,reserveSwaps,moveTrials,searchLimits,partnerRanks,partnerRows} from './undergroundBoxCandidates.mjs';
+import {candidateRows,loanSwaps,reserveSwaps,moveTrials,searchLimits,partnerRanks,partnerRows,pairDraft} from './undergroundBoxCandidates.mjs';
 import {tierBonus,compareBorrow,defaultLoanPool,difference} from './undergroundBoxBorrow.mjs';
 
 const rules=version+'/'+reportAlgorithm('underground')+'/'+lootVersion;
@@ -624,6 +624,60 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
       verified=[...choices.values()];
       if(chosen.length)improve(verified);
     }
+    // A disjoint day can require changes to several pairs at once. Let it
+    // compete on its own before any incumbent occupies a resource.
+    async function challengePairs(ranks){
+      const entries=admit(pairDraft(ranks,topics,Math.max(...scope.target.starts),left));
+      if(!entries.length)return;
+      const failure=await scan(entries,ranges('quick','screen',seeds));
+      if(failure)return failure;
+      const scored=entries.map(e=>({...e.row,...score(e),entry:e})).filter(t=>t.minutes<=windowMinutes)
+        .sort((a,b)=>b.eq-a.eq||a.minutes-b.minutes);
+      // Keep a runner-up with a different partner per owner. A short
+      // screen can flip the leading pair even on a genuine upgrade.
+      const shortlist=new Set();
+      for(const list of group(scored).values()){
+        const partners=new Map(),used=new Set();
+        for(const t of list){
+          const pair=resources(t);
+          for(const [i,key] of pair.entries()){
+            if(!partners.has(key))partners.set(key,new Set());
+            const seen=partners.get(key);
+            if(seen.size>=2||seen.has(pair[1-i]))continue;
+            seen.add(pair[1-i]);
+            shortlist.add(t.entry);
+          }
+          if(pair.some(k=>used.has(k)))continue;
+          pair.forEach(k=>used.add(k));
+          shortlist.add(t.entry);
+        }
+      }
+      const promoted=[...shortlist];
+      if(!promoted.length)return;
+      const error=await scan(promoted,parts);
+      if(error)return error;
+      const profiles=waves.profiles(left);
+      const rated=promoted.map(e=>({...e.row,...score(e),entry:e})).filter(t=>t.minutes<=windowMinutes);
+      const {best,limited}=bestRoster(rated,left,profiles.caps,options.width*200,
+        team=>profiles.visits(team)&&team.slice());
+      Object.assign(refinement,{pairDraft:entries.length,pairScreened:promoted.length,pairLimited:limited});
+      if(!best)return;
+      const finalists=best.map(t=>t.entry);
+      const stop=await scan(finalists,verify);
+      if(stop)return stop;
+      refinement.pairVerified=finalists.length;
+      const fresh=finalists.map(({row,stats})=>checkedRow(row,{baseline:stats,proposed:[]},
+        guestValue(value,loanOf(scope,row),hypothesis),minGain));
+      const keep=selectedRows(plans);
+      improve(fresh);
+      improve([...keep,...fresh]);
+      // Some viable loan choices were tested in the ordinary draft but
+      // lost their entire day. Reopen just those identical owner pairs.
+      const pair=t=>JSON.stringify([t.theme,t.fromFloor,[...resources(t)].sort()]);
+      const pairs=new Set(fresh.map(pair));
+      const alternatives=verified.filter(t=>pairs.has(pair(t)));
+      if(alternatives.length)improve([...fresh,...alternatives]);
+    }
     // Neither a change of taste nor a different owned shortlist should
     // prevent a useful reserve or loan from reaching the second panel.
     async function challengePartners(){
@@ -631,6 +685,10 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
       if(!owners.some(m=>m.h||Object.keys(m.up).length))return;
       const guests=hypothesis?[...scope.loanByKey.values()].filter(m=>!scope.byKey.get(m.key)):[];
       const ranks=partnerRanks(owners,guests);
+      if(hypothesis&&quality==='deep'&&owners.length>=2*left){
+        const failure=await challengePairs(ranks);
+        if(failure)return failure;
+      }
       const keep=selectedRows(plans);
       const byId=new Map();
       for(const plan of [plans.income,plans.easy]){
@@ -665,6 +723,30 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
       const fresh=selected.map(({row,stats})=>checkedRow(row,{baseline:stats,proposed:[]},
         guestValue(value,loanOf(scope,row),hypothesis),minGain));
       improve([...keep,...fresh]);
+      if(!hypothesis||quality!=='deep')return;
+      // A replacement can release a strong owner for a different trip.
+      // Reconsider the existing screen against the *new* occupancy once.
+      const next=selectedRows(plans);
+      const trials=new Map(),tested=new Set(selected);
+      for(const plan of [plans.income,plans.easy]){
+        const busy=new Set(plan.trips.flatMap(resources));
+        for(const {e} of ranked){
+          if(tested.has(e))continue;
+          const pair=resources(e.row);
+          const trip=plan.trips.find(t=>t.theme===e.row.theme&&t.fromFloor===e.row.fromFloor&&
+            pair.some(k=>t.order.includes(k))&&pair.every(k=>!busy.has(k)||t.order.includes(k)));
+          if(!trip)continue;
+          const gain=score(e).eq-trip.eq;
+          if(gain>0&&gain>(trials.get(e)??0))trials.set(e,gain);
+        }
+      }
+      const extra=[...trials].sort((a,b)=>b[1]-a[1]).slice(0,2).map(([e])=>e);
+      if(!extra.length)return;
+      const stop=await scan(extra,verify);
+      if(stop)return stop;
+      refinement.partnerFollowup=extra.length;
+      improve([...next,...extra.map(({row,stats})=>checkedRow(row,{baseline:stats,proposed:[]},
+        guestValue(value,loanOf(scope,row),hypothesis),minGain))]);
     }
     // Re-admit prior lineups, never their results. Use the current panels
     // for baseline and move edits, then price, pack and allocate again.
@@ -715,7 +797,7 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
       coverage:{...draft.coverage,screened:rows.length,edits,finalists:finalists.length,...refinement,
         screenPerTeam:budgets[quality].screen,verifyPerTeam:budgets[quality].verify,
         width:options.width,expanded:screening.expanded,pruned:screening.pruned,
-        limited:!!(screening.limited||refinement.frontierLimited||income.limited||easy.limited)},
+        limited:!!(screening.limited||refinement.frontierLimited||refinement.pairLimited||income.limited||easy.limited)},
       missingTrips:scope.target.maxTrips-income.count,computed,reused,cached:false,income,easy,
       difference:difference(income,easy)};
     policy?.collect(output,hypothesis);
