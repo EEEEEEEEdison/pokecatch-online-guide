@@ -63,8 +63,11 @@ test('Shiny raid nerfs reach the stage picker, My Box, and earnings, keeping the
 });
 
 test('The old bundle cannot restore a raid report or any of the three earnings qualities',async t=>{
-  const old='box-team-7-open/c66a5bfb2905558a9461b7262ca97c0689b6693031aa5c8d346c11de140b5734/0.6.332/e2057e16bb';
-  assert.notEqual(version,old);
+  const archives=[
+    'box-team-7-open/c66a5bfb2905558a9461b7262ca97c0689b6693031aa5c8d346c11de140b5734/0.6.332/e2057e16bb',
+    'box-team-7-open/69ed3ef6022f3442df2b899b8e1384fe3d2a2f35f79162f29a229f4ecad91bb2/0.6.341/2211e63b0a'
+  ];
+  assert.ok(!archives.includes(version));
   assert.ok(version.includes('/'+targets.sha256+'/'));
   const saved=JSON.stringify({...box,importId:revision});
   const report={revision,status:'complete',results:{old:true}};
@@ -85,9 +88,12 @@ test('The old bundle cannot restore a raid report or any of the three earnings q
   const restored=[];
   async function read(mode,key){
     const scope=v=>JSON.stringify(['plans-1',v,revision,reportAlgorithm(mode)]);
-    const row={scope:scope(old),entries:[{key,report}]};
+    const row={entries:[{key,report}]};
     rows.set(mode,row);
-    assert.equal(await storedReport(mode,key),undefined);
+    for(const old of archives){
+      row.scope=scope(old);
+      assert.equal(await storedReport(mode,key),undefined);
+    }
     row.scope=scope(version);
     assert.deepEqual(await storedReport(mode,key),report);
     restored.push(mode);
