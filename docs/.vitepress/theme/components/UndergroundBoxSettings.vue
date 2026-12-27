@@ -258,6 +258,7 @@ input[type=checkbox] { appearance: auto; width: 16px; height: 16px; flex: none; 
 }
 .ug-borrow small { flex-basis:100%; font-size:13px; color:var(--vp-c-text-2); }
 .ug-check { padding: 10px 12px; background: var(--vp-c-bg-soft); border-radius: 8px; margin-top: 12px; }
+.ug-check:empty { display:none; }
 .ug-check p { margin: 0; }
 .ug-check p + p {margin-top:5px;}
 select, input[type=number] { appearance: auto; border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 6px 10px; min-height: 38px; background: var(--vp-c-bg); color: var(--vp-c-text-1); max-width: 100%; }
