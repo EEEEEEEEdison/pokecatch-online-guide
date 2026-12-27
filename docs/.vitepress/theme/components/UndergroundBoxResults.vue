@@ -9,6 +9,7 @@ import { collectionsBefore } from '../utils/undergroundBoxGoals.mjs';
 import TeamSimulationLink from './TeamSimulationLink.vue';
 import { caveNames, caveTypes } from '../utils/undergroundThemes.mjs';
 import UndergroundTripStats from './UndergroundTripStats.vue';
+import { typicalClear } from '../utils/undergroundFloorRange.mjs';
 import UndergroundTypes from './UndergroundTypes.vue';
 import PokemonSlot from './PokemonSlot.vue';
 import BoxMoveSettings from './BoxMoveSettings.vue';
@@ -193,7 +194,8 @@ function record() {
                 <span>{{ t('收队','Collect') }} {{ time(trip.claim) }}</span>
               </span>
             </header>
-            <UndergroundTripStats :start="trip.fromFloor" :floor="trip.meanFloor" :minutes="trip.minutes" :value="trip.eq" />
+            <UndergroundTripStats :start="trip.fromFloor" :floor="trip.meanFloor" :range="typicalClear(trip.terminal)"
+              :minutes="trip.minutes" :value="trip.eq" />
             <div v-if="tripYield.has(trip)" class="ug-totals ug-trip-goals">
               <span v-for="item in tripYield.get(trip)" :key="item.name">{{ item.name }} <b>{{ item.amount }}</b></span>
             </div>

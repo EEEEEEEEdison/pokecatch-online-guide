@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import data from '../../data/underground-public.json';
+import ranges from '../../data/underground-floor-ranges.json';
 import { useLocale } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
 import { caves, clock, restore, storageKey, timing, tripRequest, visibleAt, routes, publicDay, tripOf, selection, goalFromMask, maskFor } from '../utils/undergroundPublic.mjs';
@@ -332,7 +333,8 @@ onUnmounted(()=>{
               <span class="ud-types"><UndergroundTypes :types="caveTypes[trip.theme]" /></span>
               <small>{{ tf('第 {n} 队','Team {n}',{n:tab*2+j+1}) }}</small>
             </h4>
-            <UndergroundTripStats :start="trip.fromFloor" :floor="trip.floor" :minutes="trip.minutes" :value="trip.eq" />
+            <UndergroundTripStats :start="trip.fromFloor" :floor="trip.floor" :range="ranges.byTrip[day.trips[tab*2+j]]"
+              :minutes="trip.minutes" :value="trip.eq" />
             <div v-if="mask!==31" class="ud-target-trip"><UndergroundPublicYield compact :goal="goal" :loot="trip" /></div>
             <div class="ud-members" :aria-label="t('编队顺序','Team slots')">
               <PokemonSlot v-for="(code,i) in trip.ids" :key="i" variant="card" :id="Math.abs(code)" :slot-no="i+1"
