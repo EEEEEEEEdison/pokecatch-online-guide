@@ -21,7 +21,7 @@ const selected=i=>!!(mask.value & (1<<i));
       <button type="button" @click="emit('change',goalFromMask(0))">{{ t('清空','Clear') }}</button>
     </div>
     <div class="ug-targets" role="group" :aria-label="t('进阶石与神奇糖果，可多选','Select gems and Rare Candy')">
-      <button v-for="(name,i) in names" :key="i" type="button" :aria-pressed="selected(i)"
+      <button v-for="(name,i) in names" :key="i" type="button" :data-stone="i<5?i:null" :data-ug="i===5?'candy':null" :aria-pressed="selected(i)"
         :style="{'--gem':colors[i]}" @click="emit('change',goalFromMask(mask ^ (1<<i)))">
         <svg aria-hidden="true" viewBox="0 0 24 24">
           <g v-if="i<5">

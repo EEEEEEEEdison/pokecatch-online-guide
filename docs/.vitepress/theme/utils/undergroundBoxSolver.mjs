@@ -119,7 +119,7 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
       .finally(()=>{if(active===job){active=null;samples.release();}});
     return {jobId:job.id,result,cancel:()=>{if(active===job)cancel();}};
   }
-  async function run(input,progress,job){
+  async function run(input,emit,job){
     const tier=input.context?.borrowTier;
     if(tier!==undefined){
       if(!Number.isInteger(tier)||tier<0||tier>=tierBonus.length||input.loans!==undefined||input.context.useLoans===false)
@@ -167,6 +167,7 @@ export function createUndergroundSolver({workerFactory,events=globalThis.window,
     const tierKey=templates&&JSON.stringify([borrowKey,rules,tier,baseKey,templates]);
     if(tierKey&&reports.has(tierKey))return cached(tierKey);
     async function search(policy){
+      const progress=policy?event=>emit({...event,axis:policy.axis}):emit;
       const anchor=policy?{}:(reports.get(baseKey)?.anchor??{});
       // The next objective starts with owned teams again. Reset the loan
       // counter before its first shortlist event, including warm-cache runs.

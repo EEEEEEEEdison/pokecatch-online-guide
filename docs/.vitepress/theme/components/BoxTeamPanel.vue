@@ -5,7 +5,7 @@ import {withBase} from 'vitepress';
 import {useLocale} from '../utils/i18n';
 import {useBox} from '../utils/useBox';
 import {useBoxRecommendations} from '../utils/boxTeam/useBoxRecommendations';
-import {borrowView} from '../utils/boxTeam/borrowProgress.mjs';
+import {borrowView, objectiveLabel} from '../utils/boxTeam/borrowProgress.mjs';
 import {poolLimit} from '../utils/boxTeam/blockPool.mjs';
 import TeamSimulationLink from './TeamSimulationLink.vue';
 import {boxSimulation} from '../utils/boxTeam/simulationLink.mjs';
@@ -66,6 +66,7 @@ const phases={
   verify:['独立复测','Verifying teams'],ties:['复核多人同速','Checking multi-way speed ties']
 };
 const phase=computed(()=>t(...(phases[progress.value?.phase]??['正在计算','Computing'])));
+const objective=computed(()=>objectiveLabel(progress.value?.axis,t));
 const borrow=computed(()=>borrowView(progress.value,t));
 const fields={
   unlocked:['关卡解锁','unlock status'],night:['昼夜','time of day'],eliteBest:['最高已过难度','highest tier cleared'],
@@ -150,7 +151,7 @@ const notice=computed(()=>{
         <a :href="boxPath">{{ t('导入 Box','Import Box') }} →</a>
       </div>
       <template v-if="box">
-        <BoxTeamArena :mode="mode" :target="target ?? previewTarget" :night="night" :box="box" :dispatch-plan="dispatchPlan"
+        <BoxTeamArena v-if="mode!=='underground'" :mode="mode" :target="target ?? previewTarget" :night="night" :box="box" :dispatch-plan="dispatchPlan"
           :report="hasResult ? report : null" />
         <div class="setup">
           <slot name="settings" :box="box" :revision="revision" />
@@ -178,6 +179,7 @@ const notice=computed(()=>{
               {{ progress?t('取消计算','Cancel'):hasResult?t('重新计算','Recalculate'):t('生成推荐','Generate teams') }}
             </button>
           </div>
+          <strong v-if="objective" class="objective">{{ objective }}</strong>
           <div v-if="borrow" class="progress borrow-progress">
             <div class="borrow-stage">
               <strong role="status">{{ borrow.title }}</strong>
@@ -228,6 +230,7 @@ const notice=computed(()=>{
   font-variant-numeric:tabular-nums;color:var(--vp-c-text-1);container-type:inline-size;
 }
 :global(.dark .box-team-panel) {--tone:#86d7ff}
+.objective {display:block;color:var(--tone);margin-top:12px;}
 .panel-head,.source,.actions,.inventory,.progress {display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .panel-head {justify-content:space-between}
 .source {gap:6px;max-width:100%}

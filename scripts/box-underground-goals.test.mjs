@@ -11,7 +11,7 @@ import {guestValue} from '../docs/.vitepress/theme/utils/undergroundBoxLoans.mjs
 import {boxTripRequest} from '../docs/.vitepress/theme/utils/undergroundSimulation.mjs';
 import {commitWave,afterVisit} from '../docs/.vitepress/theme/utils/undergroundBoxPage.mjs';
 import {moveOptions} from '../docs/.vitepress/theme/utils/boxTeam/party.mjs';
-import {trackBorrowProgress} from '../docs/.vitepress/theme/utils/boxTeam/borrowProgress.mjs';
+import {trackBorrowProgress,objectiveLabel} from '../docs/.vitepress/theme/utils/boxTeam/borrowProgress.mjs';
 
 const all={stones:[0,1,2,3,4],candy:false},mix={stones:[3,4],candy:true};
 const near=(a,b)=>assert(Math.abs(a-b)<1e-8,a+' != '+b);
@@ -53,7 +53,12 @@ test('legacy and explicit all share the default only, empty and invalid tiers ca
     near(r.income.eq,r.income.shards+r.income.geodeEq);
     const hit=await run(select(q,r.goal));assert(hit.cached);assert.deepEqual(hit.income,r.income);
   }
-  const both=await run(select(q,mix));assert(!both.cached);
+  const axes=new Map();
+  const both=await run(select(q,mix),p=>{if(p.axis)axes.set(p.axis.name,p.axis);});assert(!both.cached);
+  assert.deepEqual([...axes.keys()],['candy','stone-4','stone-3','mixed']);
+  assert.deepEqual([...axes.values()].map(axis=>objectiveLabel(axis,zh=>zh)),
+    ['目标 1 / 3 · 神奇糖果','目标 2 / 3 · 至尊','目标 3 / 3 · 传说','追加比较 · 糖果与进阶石均衡']);
+  assert.equal(objectiveLabel(axes.get('stone-3'),(_,en)=>en),'Goal 3 / 3 · Legendary');
   assert(Object.keys(both.preferences.income).length);assert.equal(both.passes.length,4);
   assert((await run(q)).cached);
 });
