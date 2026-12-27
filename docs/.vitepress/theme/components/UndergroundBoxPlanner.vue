@@ -32,7 +32,12 @@ onBeforeUnmount(()=>{
   window.removeEventListener('focus',updateClock);
 });
 const preferenceKey = ref('');
-rememberFields('underground',{dispatchPlan,ownKey,preferenceKey});
+const priority = ref('balanced');
+rememberFields('underground',{dispatchPlan,ownKey,preferenceKey,priority});
+function prioritize(value) {
+  priority.value = value;
+  preferenceKey.value = '';
+}
 function remember(state) {
   if (state.revision !== boxRevision()) return;
   saved.value = state;
@@ -42,14 +47,17 @@ function remember(state) {
 
 <template>
   <BoxTeamPanel v-model:source="source" mode="underground" :dispatch-plan="dispatchPlan"
+    :underground-focus="priority"
     :target="query.target" :context="query.context" :night="query.night">
     <template #settings="{box, revision, running}">
       <UndergroundBoxSettings :key="revision" ref="settings" :box="box" :revision="revision"
+        :priority="priority" @prioritize="prioritize"
         :saved="saved" :running="running" @remember="remember" @change="query=$event" />
     </template>
-    <template #result="{report, box, revision}">
+    <template #result="{report, box, revision, provisional}">
       <UndergroundBoxResults v-if="query.target && report.revision === revision" v-model:plan="dispatchPlan" v-model:own-key="ownKey"
         v-model:preference-key="preferenceKey" :remaining="remaining"
+        :priority="priority" :provisional="provisional"
         :report="report" :box="box" :revision="revision" :target="query.target" :night="query.night"
         :resume="query.context.undergroundResume" :borrow-tier="query.context.borrowTier" @record="settings.record($event)">
         <template #training="{ member }">{{ tasteText(member,statName) || t('无口味','No taste') }}</template>

@@ -8,8 +8,8 @@ import UndergroundPublicGoals from './UndergroundPublicGoals.vue';
 import { sideForSimulation, useBoxClock } from '../utils/boxTeam/simulation.mjs';
 import { inventory } from '../utils/boxTeam/request.mjs';
 
-const props = defineProps(['box', 'revision', 'saved', 'running']);
-const emit = defineEmits(['change','remember']);
+const props = defineProps(['box', 'revision', 'saved', 'running', 'priority']);
+const emit = defineEmits(['change','remember','prioritize']);
 const { t, tf } = useLocale();
 const saved = props.saved?.revision === props.revision ? restoreDispatch(props.saved) : null;
 const { night } = useBoxClock();
@@ -106,6 +106,14 @@ defineExpose({record});
           <UndergroundMine />
         </div>
         <UndergroundPublicGoals data-ug="goals" :goal="form.goal" @change="form.goal=$event" />
+        <div v-if="form.goal.candy && form.goal.stones.length" class="ug-priority" role="group"
+          :aria-label="t('优先计算', 'Search priority')">
+          <strong>{{ t('优先计算','Search first') }}</strong>
+          <button v-for="[id,zh,en] in [['balanced','兼顾两项','Balanced'],['stones','偏重进阶石','More stones'],['candy','偏重糖果','More candy']]"
+            :key="id" type="button" :data-priority="id" :aria-pressed="priority===id" :disabled="running"
+            @click="emit('prioritize',id)">{{ t(zh,en) }}</button>
+          <small>{{ t('先看暂定排程，其他目标会继续计算。','See a provisional plan while other goals are evaluated.') }}</small>
+        </div>
         <div v-if="!frozen" class="ud-step">
           <div class="ud-head">
             <h3><i aria-hidden="true">1</i>{{ t('按坑位选当前洞窟','Choose caves by bay') }}</h3>
@@ -217,6 +225,16 @@ defineExpose({record});
 </template>
 <style scoped src="./undergroundOpening.css"></style>
 <style scoped>
+.ug-priority {display:flex;flex-wrap:wrap;align-items:center;gap:6px;grid-column:1/-1;}
+.ug-priority button {min-height:42px;cursor:pointer;border:1px solid var(--keyline);border-radius:8px;padding:5px 12px;font-weight:600;}
+.ug-priority button[aria-pressed=true] {color:var(--accent);background:var(--tint);border-color:currentColor;}
+.ug-priority button:focus-visible {outline:3px solid var(--accent);outline-offset:2px;}
+.ug-priority small {flex-basis:100%;font-size:13px;color:var(--vp-c-text-2);}
+@container (max-width:480px) {
+  .ug-priority {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));}
+  .ug-priority strong,.ug-priority small {grid-column:1/-1;}
+  .ug-priority button {padding:5px 3px;}
+}
 .ug-settings { --vp-c-brand-1:var(--tone); --vp-c-brand-soft:var(--wash); scroll-margin-top:120px; font-size:14px; line-height:1.55; }
 .ud-routing { --ink:#125883; --accent:var(--tone); --keyline:var(--line); --tint:var(--wash); }
 .ug-resuming {grid-column:1/-1}

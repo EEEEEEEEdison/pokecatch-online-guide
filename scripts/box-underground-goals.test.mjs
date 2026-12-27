@@ -63,6 +63,44 @@ test('legacy and explicit all share the default only, empty and invalid tiers ca
   assert((await run(q)).cached);
 });
 
+test('mixed priorities present only verified complete days, preserve the guest locks and never rank by arrival',async t=>{
+  const q=example(20,4);q.mode='underground';q.windowMinutes=1440;q.target.starts=[1];
+  q.context={snapshot:'new-day',simulation:true,borrowTier:1,goal:mix};
+  const solve=()=>setup(t,input=>input.team.some(m=>m.source==='loan')?180:50);
+  let first;
+  for(const focus of ['balanced','stones','candy']){
+    const run=solve(),previews=[];
+    const r=await run({...q,undergroundFocus:focus},e=>{
+      if(!e.provisional)return;
+      const p=e.provisional;
+      assert.equal(e.axis.name,focus==='stones'||previews.length?'stone-4':'candy');
+      assert.equal(p.status,'complete');assert.equal(p.borrow.assumedFriends,30);
+      for(const plan of [p.income,p.easy]){
+        assert.equal(plan.count,10);
+        assert.equal(new Set(plan.trips.flatMap(t=>t.order)).size,30);
+        assert.equal(new Set(plan.trips.map(t=>t.loan.owner)).size,10);
+        assert(plan.trips.every(t=>t.bans.length===3&&t.trials===100&&t.fb===.03));
+      }
+      previews.push(p);
+      p.income.trips[0].order.length=0;
+    });
+    assert(previews.length>0);assert.equal(r.income.trips[0].order.length,3);
+    first??=r;
+    for(const k of ['income','easy','preferences'])assert.deepEqual(r[k],first[k]);
+    assert.deepEqual(r.borrow.fallback,first.borrow.fallback);
+    const cached=await run(q,()=>assert.fail('final cache hit should not publish a draft'));
+    assert(cached.cached);assert.equal(cached.computed,0);
+    assert.deepEqual(cached.income,r.income);
+    const resume=commitWave(r.income,q.target.themes,q.revision,0);
+    const next=await run({...q,resume});
+    assert.deepEqual(next.income.trips.slice(0,resume.trips.length).map(x=>x.order),resume.trips.map(x=>x.order));
+    assert.equal(new Set(next.income.trips.flatMap(t=>t.order)).size,30);
+    assert.equal(next.borrow.income.held,resume.trips.length);
+  }
+  const small=await solve()(select(request(4),mix),e=>assert(!e.provisional));
+  assert.equal(small.status,'partial');
+});
+
 test('real terminal histogram, starting tier, friendship and profile apply to one trip only',()=>{
   const profile={geo4:false,stone:false},model=goalModel(mix,profile);
   const stats={counts:{149:25,199:25,300:50},n:100};

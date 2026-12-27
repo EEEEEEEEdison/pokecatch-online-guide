@@ -12,6 +12,7 @@ import TeamSimulationLink from './TeamSimulationLink.vue';
 import {boxSimulation} from '../utils/boxTeam/simulationLink.mjs';
 import BoxTieNotice from './BoxTieNotice.vue';
 import BoxTeamArena from './BoxTeamArena.vue';
+import EliteBoxRankings from './EliteBoxRankings.vue';
 import BoxDayCareNotice from './BoxDayCareNotice.vue';
 
 const props=defineProps({
@@ -20,6 +21,7 @@ const props=defineProps({
   target:Object,
   previewTarget:Object,
   dispatchPlan:String,
+  undergroundFocus:String,
   context:{type:Object,default:()=>({})},
   night:{type:Boolean,default:undefined}
 });
@@ -31,13 +33,13 @@ const boxPath=computed(()=>withBase(localePath('/tools/box')));
 const quality=ref('quick'),group=useId();
 // The thread limit belongs to this tab, outside the persisted plan key.
 const maxWorkers=ref(1);
-const workersOpen=ref(true);
+const workersOpen=ref(props.mode==='underground');
 const automaticLimit=computed(()=>t('自动','Auto')+' ('+Math.min(2,maxWorkers.value)+')');
 const workerChoices=computed(()=>[1,2,4,6,8].filter(n=>n<=maxWorkers.value));
 rememberFields(props.mode,{quality});
 const sourceKey=props.mode+'/source';
 onMounted(()=>{
-  if(props.mode==='underground')maxWorkers.value=poolLimit(8);
+  if(['underground','elite'].includes(props.mode))maxWorkers.value=poolLimit(8);
   if(box.value&&readSetting(sourceKey)==='box')emit('update:source','box');
 });
 watch(()=>props.source,value=>saveSetting(sourceKey,value));
@@ -50,12 +52,14 @@ const request=computed(()=>props.source==='box'&&box.value?{
   mode:props.mode,target:props.target,context:props.context,night:props.night,
   box:box.value,revision:revision.value,quality:quality.value
 }:null);
-const {report,progress,restored,workerLimit,generate,cancel}=useBoxRecommendations(request,undefined,props.mode);
+const {report,provisional,progress,restored,workerLimit,generate,cancel}=useBoxRecommendations(request,undefined,props.mode);
 const hasResult=computed(()=>['complete','partial'].includes(report.value?.status));
+const teamIndex=ref(0);
+watch(report,()=>{teamIndex.value=0},{flush:'sync'});
 const mainPlan=computed(()=>{
   if(props.mode==='bloc')return report.value.recommended;
   if(props.mode==='candy')return report.value.recommendation;
-  if(props.mode==='elite')return report.value.plans[0];
+  if(props.mode==='elite')return report.value.plans[teamIndex.value];
 });
 const simulation=computed(()=>mainPlan.value&&boxSimulation(request.value,mainPlan.value));
 const phases={
@@ -116,6 +120,7 @@ const notice=computed(()=>{
     return labels.length?t('请确认'+labels.join('、')+'后再生成。','Confirm '+labels.join(', ')+' before generating.')
       :t('请先补充挑战条件。','Complete the challenge settings first.');
   }
+  if(r.reason==='NO_ELITE_GUEST')return t('没有符合条件的借员，请改用全自有。','No eligible guest. Choose Owned only.');
   if(reasons[r.reason])return t(...reasons[r.reason]);
   if(r.status==='locked')return t('尚未解锁这个挑战。','This challenge is locked.');
   if(r.status==='impossible')return t('当前库存无法组成符合条件的队伍。','No eligible team can be formed from this Box.');
@@ -156,10 +161,10 @@ const notice=computed(()=>{
       </div>
       <template v-if="box">
         <BoxTeamArena v-if="mode!=='underground'" :mode="mode" :target="target ?? previewTarget" :night="night" :box="box" :dispatch-plan="dispatchPlan"
-          :report="hasResult ? report : null" />
+          :report="hasResult ? report : null" :team-index="teamIndex" />
         <div class="setup">
           <slot name="settings" :box="box" :revision="revision" :running="!!progress" />
-          <details v-if="mode==='underground'" class="worker-options" :open="workersOpen" @toggle="workersOpen=$event.target.open">
+          <details v-if="mode==='underground'||mode==='elite'" class="worker-options" :open="workersOpen" @toggle="workersOpen=$event.target.open">
             <summary>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
                 <rect x="5" y="5" width="14" height="14" rx="3"/>
@@ -174,7 +179,7 @@ const notice=computed(()=>{
                 <option value="auto">{{ automaticLimit }}</option>
                 <option v-for="n in workerChoices" :key="n" :value="n">{{ n }}</option>
               </select>
-              <p>{{ t('切到后台保留线程上限。更多线程会占用更多处理器和内存，边玩边算建议选自动。','The worker limit stays the same in background tabs. More workers use more CPU and memory. Use Auto while playing.') }}</p>
+              <p v-if="mode==='underground'">{{ t('切到后台保留线程上限。更多线程会占用更多处理器和内存，边玩边算建议选自动。','The worker limit stays the same in background tabs. More workers use more CPU and memory. Use Auto while playing.') }}</p>
             </div>
           </details>
           <div class="actions">
@@ -185,7 +190,7 @@ const notice=computed(()=>{
                 <small>{{ t(n.toLocaleString('en-US')+' 场',n.toLocaleString('en-US')+' trials') }}</small>
               </label>
             </div>
-            <button type="button" class="run" :disabled="!progress&&!target" @click="progress?cancel():generate(workerLimit)">
+            <button type="button" class="run" :disabled="!progress&&!target" @click="progress?cancel():generate(workerLimit,undergroundFocus)">
               <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path :d="progress?'M4 4h12v12H4z':'M5 2l13 8-13 8z'"/></svg>
               {{ progress?t('取消计算','Cancel'):hasResult?t('重新计算','Recalculate'):t('生成推荐','Generate teams') }}
             </button>
@@ -218,13 +223,17 @@ const notice=computed(()=>{
           <p v-if="mode==='underground' && progress" class="run-note">{{ t('可切换攻略页或标签页，返回后查看进度。刷新或关闭会中断计算，浏览器也可能暂停后台任务。','You can browse other guides or tabs and return to check progress. Reloading or closing stops the run. Your browser may pause background work.') }}</p>
           <div v-if="notice" class="message" role="status">{{ notice }}</div>
         </div>
-        <div v-if="hasResult" class="output">
+        <div v-if="provisional && progress && mode==='underground'" class="output">
+          <slot name="result" :report="provisional" :box="box" :revision="revision" :provisional="true" />
+        </div>
+        <div v-else-if="hasResult" class="output">
           <div v-if="memoryOnly" class="message" role="status">{{ t('浏览器未能保存方案或设置，关闭后可能需要重算。','Could not save this plan or settings. You may need to recalculate after closing the page.') }}</div>
           <div v-else-if="restored" class="restored" role="status">{{ t('已恢复上次方案','Previous result restored') }}</div>
-          <BoxTieNotice v-if="report.tieImpact" :impact="report.tieImpact" :box="box" />
+          <EliteBoxRankings v-if="mode==='elite'" v-model="teamIndex" :plans="report.plans" :box="box" />
+          <BoxTieNotice v-if="report.tieImpact && teamIndex===0" :impact="report.tieImpact" :box="box" />
           <BoxDayCareNotice v-if="mainPlan" :box="box" :order="mainPlan.order" />
           <TeamSimulationLink v-if="simulation" :request="simulation" class="simulate-plan" />
-          <slot name="result" :report="report" :box="box" :revision="revision" :simulation="simulation" />
+          <slot name="result" :report="report" :box="box" :revision="revision" :simulation="simulation" :team-index="teamIndex" />
         </div>
       </template>
     </div>
