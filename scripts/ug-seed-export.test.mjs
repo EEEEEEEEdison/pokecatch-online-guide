@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {runInNewContext} from 'node:vm';
-import {bookmark,bookmarkVersion,boxKey,parseBox,pickBox,readBox} from '../docs/.vitepress/theme/utils/box.mjs';
+import {bookmark,bookmarkVersion,boxKey,parseBox,pickBox,readBox,storeBox} from '../docs/.vitepress/theme/utils/box.mjs';
 import {seedForBox,seedRules,dayMaterial,parisDay} from '../docs/.vitepress/theme/utils/ugSeedExport.mjs';
 
 const time=Date.parse('2026-12-30T07:00:00Z');
@@ -22,92 +22,90 @@ function pack(save){
   delete s.mons;delete s.seen;
   return s;
 }
-function panel(s,allowed=true){
-  const tags=[],files=[],calls=[];
-  let guard=0;
-  class Dialog { showModal(){} }
-  const mock=tag=>{
-    const el={tag,append(){},attachShadow(){return {host:this,append(){}};},style:{},setAttribute(){},
-      showModal(){},close(){this.onclose();},remove(){},click(){files.push(this.download);}};
-    tags.push(el);
-    return el;
-  };
-  let blob;
+function download(s,{screen=true,build=seedRules.build,script=seedRules.script}={}){
+  let file,count=0,screenReads=0;
   const origin='https://pokecatch-online.app';
-  const win={BUILD:seedRules.build};win.top=win;
-  const doc={body:{append(){}},getElementById(){},createElement:mock,
-    get scripts(){guard++;return [{src:origin+seedRules.script}];},
+  const win={BUILD:build};win.top=win;
+  const document={
+    scripts:[{src:origin+script}],
     querySelector(){
-      guard++;
-      return allowed?{querySelector(css){
+      screenReads++;
+      return screen?{querySelector(css){
         const i=Number(css.match(/data-bay="(\d)"/)[1]);
-        return {querySelector:key=>key==='.ug-scene.t-'+(s.under.next[i])};
+        return {querySelector:key=>key==='.ug-scene.t-'+s.under.next[i]};
       }}:null;
-    }};
-  class LocalURL extends URL{static createObjectURL(file){blob=file;return 'blob:test';}}
-  const ctr={location:{origin},window:win,document:doc,navigator:{language:'en'},HTMLDialogElement:Dialog,
-    Blob,URL:LocalURL,Date:class extends Date{static now(){guard++;return time;}},setTimeout(){},btoa,
-    localStorage:{getItem(k){calls.push(k);return JSON.stringify(s);}}};
-  runInNewContext(decodeURIComponent(bookmark.slice(11)),ctr);
-  const opt=tags.find(x=>x.tag==='input');
-  assert.equal(opt.checked,false);
-  assert.equal(calls.length,0);
-  return {win,files,calls,guard:()=>guard,error:()=>tags.find(x=>x.tag==='output').textContent,
-    choose(v){opt.checked=v;opt.onchange();},
-    async go(){tags.filter(x=>x.tag==='button').at(-1).onclick();return blob?JSON.parse(await blob.text()):null;}};
+    },
+    createElement(tag){
+      assert.equal(tag,'a');
+      return {click(){assert.equal(this.download,'pokecatch-box.json');count++;}};
+    }
+  };
+  class LocalURL extends URL{static createObjectURL(blob){file=blob;return 'blob:test';}}
+  runInNewContext(decodeURIComponent(bookmark.slice(11)),{
+    location:{origin},window:win,document,alert:assert.fail,confirm:assert.fail,prompt:assert.fail,fetch:assert.fail,
+    Blob,URL:LocalURL,Date:class extends Date{static now(){return time;}},setTimeout(){},btoa,
+    localStorage:{getItem(k){assert.equal(k,'gachamon-save-v1');return JSON.stringify(s);}}
+  });
+  assert.equal(count,1);
+  return {screenReads,file:file.text().then(JSON.parse)};
 }
 const read=b=>parseBox(JSON.stringify(b));
-test('ordinary, busy and packed exports never check Underground eligibility',async()=>{
-  for(const count of [0,1,4]){
+test('one download keeps occupied and packed inventory and excludes loans and hidden refreshes',async()=>{
+  assert.doesNotMatch(decodeURIComponent(bookmark.slice(11)),/\b(alert|confirm|prompt|showModal|checkbox|dialog)\b/);
+  for(const count of [1,4]){
     const save=raw();
     save.under.slots=Array.from({length:count},()=>({mons:[{id:25,level:51},{id:94,level:72,lent:{}}]}));
     save.under.next=['private-hidden'];
     save.pension={mons:[{mon:{id:94,level:45}}]};
     save.candy={run:{mons:[{src:'private-1'}]}};
     for(const input of [save,pack(save)]){
-      const p=panel(input,false);
-      const output=await p.go();
-      assert.deepEqual(output,{...pickBox(save),bookmarkVersion});
-      assert.equal(p.guard(),0);
+      const {file,screenReads}=download(input);
+      const output=await file;
+      assert.deepEqual(output,{...pickBox(save),bookmarkVersion,undergroundSeedIssue:'BUSY'});
+      assert.equal(screenReads,0);
       assert.equal(read(output).mons.length,4+count);
       assert.deepEqual(read(input),read(save));
       assert(!JSON.stringify(output).includes('private'));
-      assert.deepEqual(p.files,['pokecatch-box.json']);
     }
   }
 });
-test('unsupported Underground conditions leave regular export available',async()=>{
-  for(const key of ['locked','busy','stale','location','build','done','progress','pool']){
-    const s=raw();
-    if(key==='locked')delete s.under;
-    if(key==='busy')s.under.slots=[{mons:[]}];
-    if(key==='stale')s.under.day='2026-12-29';
-    if(key==='done'){s.under.sent=10;for(let i=25;i<=30;i++)s.under.used['private-'+i]=1;}
-    if(key==='progress')delete s.under.n;
-    if(key==='pool')delete s.dex[696];
-    const p=panel(s,key!=='location');
-    if(key==='build')p.win.BUILD='other';
-    p.choose(true);
-    assert.equal(await p.go(),null);
-    assert.match(p.error(),/Uncheck Underground/);
-    p.choose(false);
-    assert.deepEqual(await p.go(),{...pickBox(s),bookmarkVersion});
+test('unavailable Underground adds only an allowlisted reason, never a popup',async()=>{
+  for(const [reason,edit,options] of [
+    ['LOCKED',s=>delete s.under],['DATE',s=>s.under.day='2026-12-29'],['VERSION',()=>{},{build:'other'}],
+    ['VERSION',()=>{},{script:'/bundle/app.other.js'}],['UNAVAILABLE',()=>{},{build:null}],
+    ['DONE',s=>s.under.sent=10],['COUNTER',s=>delete s.under.n],['POOL',s=>delete s.dex[696]],
+    ['COUNTER',s=>delete s.trainer],['UNAVAILABLE',s=>s.under.next[1]=s.under.next[0]]
+  ]){
+    const s=raw();edit(s);
+    const result=await download(s,options).file;
+    assert.deepEqual(result,{...pickBox(s),bookmarkVersion,undergroundSeedIssue:reason});
+    assert.equal(read(result).undergroundSeedIssue,reason);
   }
+});
+test('screen alone may be supplied later and never probes unseen slots',async()=>{
+  const s=raw(),full=await download(s).file;
+  const noScreen=await download(s,{screen:false}).file;
+  assert.equal(noScreen.undergroundSeedIssue,'SCREEN');
+  assert.deepEqual(read(noScreen).undergroundSeed,{...full.undergroundSeed,shown:[]});
+  Object.defineProperty(s.under,'next',{get(){assert.fail();}});
+  assert.deepEqual(seedForBox(s,pickBox(s),s.under.day,()=>[],seedRules,()=>0).shown,[]);
+  assert.equal(read({...noScreen,undergroundSeedIssue:'BUSY'}).undergroundSeedIssue,'INVALID');
+  assert.equal(read({...full,undergroundSeedIssue:'SCREEN'}).undergroundSeed,undefined);
+  assert.equal(read({...noScreen,undergroundSeed:undefined}).undergroundSeedIssue,'INVALID');
+  assert.equal(read({...pickBox(s),undergroundSeedIssue:'private'}).undergroundSeedIssue,'INVALID');
 });
 test('idle screen must match save; no access to hidden refresh or arithmetic while busy',()=>{
   const s=raw();s.under.slots.push({});
   Object.defineProperty(s.under,'next',{get(){assert.fail();}});
   assert.throws(()=>seedForBox(s,pickBox(s),s.under.day,assert.fail,seedRules,assert.fail),/BUSY/);
   const a=raw();
-  assert.throws(()=>seedForBox(a,pickBox(a),a.under.day,()=>a.under.next.slice().reverse(),seedRules,assert.fail),/SCREEN/);
+  assert.throws(()=>seedForBox(a,pickBox(a),a.under.day,()=>a.under.next.slice().reverse(),seedRules,assert.fail),/UNAVAILABLE/);
 });
 test('seeded bookmark recovers exactly the remaining rows, owned offsets and plate forms',async()=>{
   const s=raw();
   for(const input of [s,pack(s)]){
-    const p=panel(input);
-    p.choose(true);
-    const result=await p.go();
-    assert(result,p.error());
+    const result=await download(input).file;
+    assert.equal(result.undergroundSeedIssue,undefined);
     const box=read(result),seed=box.undergroundSeed;
     assert.deepEqual(seed.rows.map(x=>x.n),[104,105]);
     assert.deepEqual(seed.rows[1],dayMaterial(s.trainer,105));
@@ -115,7 +113,6 @@ test('seeded bookmark recovers exactly the remaining rows, owned offsets and pla
     assert.deepEqual(seed.plates,['fire','dragon']);
     assert.deepEqual(seed.shown,s.under.next);
     assert(!/private|"(uid|trainer|next|since|lent)":/.test(JSON.stringify(result)));
-    assert.deepEqual(p.files,['pokecatch-box-underground.json']);
   }
 });
 test('one to ten remaining, no extra rows, no guesses for spent or missing entries',()=>{
@@ -136,8 +133,10 @@ test('bad or excessive fields are isolated from the ordinary import',()=>{
     v=>v.rows[0].loot53='!',v=>v.rows[0].loot53='/'+v.rows[0].loot53.slice(1)]){
     const v=structuredClone(seed);mutate(v);
     const text=JSON.stringify({...box,undergroundSeed:v});
-    assert.throws(()=>parseBox(text),/INVALID_UNDERGROUND_SEED/);
-    assert.deepEqual(parseBox(text,{ordinaryOnly:true}),read(box));
+    const parsed=parseBox(text);
+    assert.equal(parsed.undergroundSeedIssue,'INVALID');
+    assert.equal(parsed.undergroundSeed,undefined);
+    assert.deepEqual(parsed.mons,box.mons);
   }
   assert.throws(()=>read({...box,mons:[],undergroundSeed:seed}),/Invalid Box/);
 });
@@ -154,4 +153,43 @@ test('only direct local readers get current-day material; old saves, copies, wor
   assert.equal(local.undergroundSeed,undefined);
   assert.equal(readBox().undergroundSeed,undefined);
   assert.deepEqual(readBox().mons,b.mons);
+});
+
+test('import retries quota atomically and excludes issues from snapshots, keeps only current-day data',async t=>{
+  const s=raw(),input=read(await download(s,{screen:false}).file);
+  t.mock.method(Date,'now',()=>time);
+  let writes=0,limit=10000,text='old';
+  globalThis.localStorage={getItem:()=>text,setItem(k,v){
+    assert.equal(k,boxKey);
+    writes++;
+    if(v.length>limit)throw new DOMException('quota','QuotaExceededError');
+    text=v;
+  }};
+  t.after(()=>{delete globalThis.localStorage;});
+  storeBox(localStorage,input,9);
+  assert.equal(writes,2);
+  assert.equal(readBox().undergroundSeedIssue,'CAPACITY');
+  assert.equal(JSON.parse(text).importId,9);
+  assert.deepEqual(readBox().mons,input.mons);
+  assert.equal(readBox().undergroundSeed,undefined);
+  assert(!JSON.stringify(readBox()).includes('undergroundSeed'));
+  limit=0;
+  const prior=text;
+  assert.throws(()=>storeBox(localStorage,input,10),/quota/);
+  assert.equal(text,prior);
+  limit=Infinity;
+  storeBox(localStorage,input,11);
+  const live=readBox();
+  assert.equal(live.undergroundSeedIssue,'SCREEN');
+  assert.deepEqual(live.undergroundSeed.shown,[]);
+  assert(!JSON.stringify(live).includes('undergroundSeed'));
+  Date.now.mock.mockImplementation(()=>time+86400000);
+  assert.equal(live.undergroundSeedIssue,'EXPIRED');
+  assert.equal(live.undergroundSeed,undefined);
+  storeBox(localStorage,input,12);
+  assert.equal(readBox().undergroundSeedIssue,'EXPIRED');
+  assert(!text.includes('loot53'));
+  storeBox(localStorage,read(pickBox(s)),13);
+  assert.equal(readBox().undergroundSeedIssue,'LEGACY');
+  assert.equal(readBox().undergroundSeed,undefined);
 });

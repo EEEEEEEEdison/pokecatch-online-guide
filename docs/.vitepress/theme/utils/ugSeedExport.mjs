@@ -66,23 +66,26 @@ export function dayMaterial(tr,n){
 export function seedForBox(s,box,day,readVisible,rules,material){
   const need=(ok,code)=>{if(!ok)throw new RangeError(code);};
   const u=s.under,adv=s.adv,access=box.eliteProgress?.access;
-  need(s.v===2&&u?.extra===3&&Array.isArray(u.slots),'LOCKED');
-  need(!u.slots.length,'BUSY');
+  need(!u?.slots?.length,'BUSY');
+  need(u?.extra===3&&access?.underground,'LOCKED');
+  need(s.v===2&&Array.isArray(u.slots),'UNAVAILABLE');
   need(u.day===day,'DATE');
   const {sent,n}=u;
+  need(sent!==10,'DONE');
   need(Number.isInteger(sent)&&sent>=0&&sent<=10&&Number.isSafeInteger(n)&&n>=sent&&
     n<=Number.MAX_SAFE_INTEGER-10&&u.used&&typeof u.used==='object'&&!Array.isArray(u.used)&&
     Object.keys(u.used).length===3*sent&&Object.values(u.used).every(Boolean),'COUNTER');
-  need(sent<10,'DONE');
   need(u.rec===1&&Number.isInteger(u.top)&&Number.isInteger(u.best)&&s.mega?.r0===1&&
     access?.underground&&access.regions.length===6&&!s.link&&Number.isInteger(adv.chapter)&&adv.chapter>=0&&adv.chapter<=101&&
     (adv.unlocked===102||adv.unlocked===101&&(adv.badges.includes('Maître Kalos')||adv.paidLeaders?.['101:Dianthéa']))&&
     ['johto','hoenn','sinnoh','unova','kalos'].every(key=>s.travel?.to?.includes(key))&&
     (s.seen?.[493]||s.dex?.[493])&&[[564,565],[566,567],[696,697],[698,699]].every(pair=>pair.some(id=>s.dex?.[id])),'POOL');
   need(typeof s.trainer?.id==='string'&&s.trainer.id&&Number.isSafeInteger(s.trainer.since)&&s.trainer.since>=0,'COUNTER');
-  // Match only the four displayed idle bays. Do not read any pending refresh.
-  const shown=readVisible();
-  need(shown?.length===4&&new Set(shown).size===4&&shown.every((v,i)=>rules.themes.includes(v)&&u.next?.[i]===v),'SCREEN');
+  // Never infer visible themes from a save alone. Without four rendered
+  // idle bays, skip the saved slots altogether and keep the ordinal inputs.
+  const screen=readVisible();
+  const shown=screen?.length===4&&screen.every(key=>rules.themes.includes(key))?screen:[];
+  if(shown.length)need(new Set(shown).size===4&&shown.every((v,i)=>u.next?.[i]===v),'UNAVAILABLE');
   const used=[],ids=new Set();
   for(const m of [...s.mons,...(s.pension?.mons??[]).map(item=>item.mon)]){
     if(m.lent)continue;
@@ -109,7 +112,7 @@ export function validatedSeed(seed,box){
   need(box.ownedOnly&&box.underground?.extra===3&&box.linkTo===null&&access?.underground&&access.regions.length===6&&
     !box.mons.some(m=>m.source==='under'));
   need(Number.isInteger(sent)&&sent>=0&&sent<10&&Number.isSafeInteger(n)&&n>=sent&&n<=Number.MAX_SAFE_INTEGER-10);
-  need(list(shown,4,v=>seedRules.themes.includes(v))&&shown.length===4&&
+  need(list(shown,4,v=>seedRules.themes.includes(v))&&(shown.length===4||shown.length===0)&&
     list(plates,17,v=>seedRules.plates.includes(v))&&list(used,3*sent,i=>Number.isInteger(i)&&i>=0&&i<box.mons.length));
   need(Array.isArray(rows)&&rows.length===10-sent);
   for(const [i,row] of rows.entries()){
@@ -121,4 +124,31 @@ export function validatedSeed(seed,box){
     for(let j=0;j<raw.length;j+=7)need(raw.charCodeAt(j)<32);
   }
   return seed;
+}
+
+// Parse the optional envelope after the ordinary projection is validated.
+// Unknown codes and inconsistent combinations cannot grant manual entry.
+export function restoreSeed(input,box){
+  const issue=input.undergroundSeedIssue;
+  if(!Object.hasOwn(input,'undergroundSeed')){
+    if(issue===undefined){
+      Object.defineProperty(box,'undergroundSeedIssue',{value:'LEGACY',enumerable:false});
+    }else{
+      const reasons=['BUSY','LOCKED','POOL','DATE','DONE','COUNTER','VERSION','UNAVAILABLE','EXPIRED','CAPACITY','LEGACY'];
+      box.undergroundSeedIssue=reasons.includes(issue)?issue:'INVALID';
+    }
+    return;
+  }
+  try{
+    const seed=validatedSeed(input.undergroundSeed,box);
+    if(issue!==(seed.shown.length?undefined:'SCREEN')){
+      box.undergroundSeedIssue='INVALID';
+      return;
+    }
+    box.undergroundSeed=seed;
+    if(issue)box.undergroundSeedIssue=issue;
+  }catch(error){
+    if(error.message!=='INVALID_UNDERGROUND_SEED')throw error;
+    box.undergroundSeedIssue='INVALID';
+  }
 }

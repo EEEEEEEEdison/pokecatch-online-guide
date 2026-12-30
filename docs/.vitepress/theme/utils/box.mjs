@@ -1,5 +1,5 @@
 import {createBookmark} from './ugSeedExportPanel.mjs';
-import {expandBoxSave,validatedSeed,parisDay} from './ugSeedExport.mjs';
+import {expandBoxSave,restoreSeed,parisDay} from './ugSeedExport.mjs';
 import {canBeShiny} from './specialForms.mjs';
 import dex from '../../data/pokemon-index.json' with {type:'json'};
 import rules from '../../data/box-rules.json' with {type:'json'};
@@ -105,7 +105,7 @@ export const bookmark=createBookmark(pickBox,bookmarkVersion);
 const check=ok=>{if(!ok)throw new RangeError('Invalid Box file');};
 const stat=k=>['atk','spa','def','spd','spe'].includes(k);
 const int=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max;
-export function parseBox(text,{ordinaryOnly=false}={}){
+export function parseBox(text){
   const input=expandBoxSave(JSON.parse(text));
   check(input && Array.isArray(input.mons) && (input.mons.length||input.under?.slots?.length||input.pension?.mons?.length));
   if(input.format===undefined){
@@ -195,7 +195,7 @@ export function parseBox(text,{ordinaryOnly=false}={}){
       result.underground.assignments={road:owned(a.road),raid:owned(a.raid),drafts:a.drafts.map(owned)};
     }
   }
-  if(!ordinaryOnly&&Object.hasOwn(box,'undergroundSeed'))result.undergroundSeed=validatedSeed(box.undergroundSeed,result);
+  restoreSeed(box,result);
   return result;
 }
 
@@ -223,14 +223,31 @@ export function readBox(){
   const text=localStorage.getItem(boxKey);
   if(text===null)return null;
   const box=parseBox(text);
-  const seed=box.undergroundSeed;
+  const {undergroundSeed:seed,undergroundSeedIssue:issue}=box;
   if(seed){
     // Only explicit Underground consumers receive the current material.
     // Copies for normal plans, backups, JSON and workers stay compact.
     Object.defineProperties(box,{
       undergroundSeed:{enumerable:false,get:()=>seed.day===parisDay(Date.now())?seed:undefined},
-      undergroundSeedDay:{enumerable:false,value:seed.day}
+      undergroundSeedIssue:{enumerable:false,get:()=>seed.day===parisDay(Date.now())?issue:'EXPIRED'}
     });
+  }else if(issue){
+    Object.defineProperty(box,'undergroundSeedIssue',{enumerable:false});
   }
   return box;
+}
+
+// Do not evict the previous Box before setItem has succeeded. Retry a full
+// store once without the optional inputs, keeping the same import revision.
+export function storeBox(storage,next,importId){
+  const {undergroundSeed:seed,...ordinary}=next;
+  const write=box=>storage.setItem(boxKey,JSON.stringify({...box,importId}));
+  if(!seed)return write(ordinary);
+  if(seed.day!==parisDay(Date.now()))return write({...ordinary,undergroundSeedIssue:'EXPIRED'});
+  try{
+    write(next);
+  }catch(error){
+    if(!['QuotaExceededError','NS_ERROR_DOM_QUOTA_REACHED'].includes(error.name))throw error;
+    write({...ordinary,undergroundSeedIssue:'CAPACITY'});
+  }
 }
