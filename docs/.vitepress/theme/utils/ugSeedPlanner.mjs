@@ -28,20 +28,26 @@ function match({teams,ratings},shown,fromFloor){
 }
 
 function guestTrip(trip,member,input,index){
-  const owner='assumed_'+(input.sent+index+1),key=member.id+(member.shiny?'s':'n');
+  const owner=trip.loan?.owner??'assumed_'+(input.sent+index+1),key=member.id+(member.shiny?'s':'n');
   const {id,level,rank,shiny,up,h,ban}=member;
   const loan={id,level,rank,shiny,up,h,ban,owner,key,regionOk:true,away:false,usedToday:false};
   const order=trip.order.map(k=>k===member.key?'loan:'+input.revision+':'+owner+':'+key:k);
   return {...trip,order,loan,borrowTier:input.borrowTier,loanShinyBonus:member.shinyBonus};
 }
 
-export function guestPool({box,revision,shown,used,borrowTier}){
-  if(borrowTier==null)return [];
-  const stock=inventory(revision,box);
+export function guestTemplates({box,revision},include){
   const offers=loanPool({linkTo:box.linkTo,completedRegions:box.eliteProgress?.access?.regions})
+    .filter(m=>!include||include(m))
     .map(m=>({...m,key:m.shiny?'shiny':'normal',owner:'pool_'+m.id,regionOk:true,
       points:0,usedToday:false,away:false}));
-  const guests=loanMembers(revision,offers,box.shinyDex);
+  return loanMembers(revision,offers,box.shinyDex);
+}
+
+export function guestPool(input){
+  const {box,revision,shown,used,borrowTier}=input;
+  if(borrowTier==null)return [];
+  const stock=inventory(revision,box);
+  const guests=guestTemplates(input);
   const owners=freeMembers(stock,used);
   return shortlistLoans(owners,guests,[],shown,'quick',true).picks.map(row=>row.m);
 }
@@ -53,16 +59,21 @@ function freeMembers(stock,used){
 
 // Each option keeps its two partners, current bans and slot. The source
 // follows the group, not the species. It represents a distinct friend.
+export function withGuest(input,{team,trip,index},guest,i){
+  const next=team.with(i,guest);
+  if(partyIssue('underground',next))return null;
+  const updated=guestTrip({...trip,order:next.map(m=>m.key),bans:next.map(m=>m.ban)},guest,input,index);
+  return {index,trip:updated,team:next.with(i,{...guest,key:updated.order[i],
+    owner:updated.loan.owner,loanKey:updated.loan.key})};
+}
+
 export function guestOptions(input,pool,group){
-  const {team,trip,index}=group;
+  const {team,trip}=group;
   if(trip.loan)return [];
   const alternatives=[];
   for(const guest of pool)for(let i=0;i<team.length;i++){
-    const next=team.with(i,guest);
-    if(partyIssue('underground',next))continue;
-    const updated=guestTrip({...trip,order:next.map(m=>m.key),bans:next.map(m=>m.ban)},guest,input,index);
-    alternatives.push({index,trip:updated,team:next.with(i,{...guest,key:updated.order[i],
-      owner:updated.loan.owner,loanKey:updated.loan.key})});
+    const option=withGuest(input,group,guest,i);
+    if(option)alternatives.push(option);
   }
   return alternatives;
 }
