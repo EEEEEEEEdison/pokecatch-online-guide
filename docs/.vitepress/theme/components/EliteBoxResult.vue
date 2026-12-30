@@ -36,19 +36,19 @@ const lineup=computed(()=>{
 <template>
   <section v-if="plan && score" class="eb-result" data-elite-result>
     <header>
-      <strong>{{ score.wins ? t('推荐编队','Recommended team') : t('本次尝试','Team tested') }}{{ teamIndex==null?'':' '+String(teamIndex+1).padStart(2,'0') }}</strong>
+      <strong>{{ score.wins ? t('推荐编队','Recommended team', 'おすすめ編成') : t('本次尝试','Team tested', '今回の試行') }}{{ teamIndex==null?'':' '+String(teamIndex+1).padStart(2,'0') }}</strong>
       <BoxSwitchState :enabled="simulation.autoSwitch" />
-      <b class="samples">{{ score.n.toLocaleString('en-US') }} {{ t('场','trials') }}</b>
+      <b class="samples">{{ score.n.toLocaleString('en-US') }} {{ t('场','trials', '戦') }}</b>
     </header>
     <p v-if="!score.wins" class="eb-warning" data-elite-zero>
-      {{ t('本次模拟未获胜，请尝试较低难度或调整队伍。','No wins in this sample. Try an easier difficulty or a different team.') }}
+      {{ t('本次模拟未获胜，请尝试较低难度或调整队伍。','No wins in this sample. Try an easier difficulty or a different team.', '今回は勝てませんでした。難易度を下げるか、編成を変えてみましょう。') }}
     </p>
     <EliteBattleReport :condition="simulation" :stats="score" :team="simulation.team"
       :guest-index="lineup.findIndex(row => row.guest)" :restores="lineup.map(row => row.restore)" data-elite-input>
       <template #setup>
         <details class="used">
-          <summary>{{ t('核对出战配置','Check battle setup') }}</summary>
-          <div>{{ t('种子','Seed') }} {{ simulation.seed }}</div>
+          <summary>{{ t('核对出战配置','Check battle setup', '出場時の設定を確認') }}</summary>
+          <div>{{ t('种子','Seed', 'シード') }} {{ simulation.seed }}</div>
           <TrainingRow v-for="({member,guest},i) in lineup" :key="i" :member="member" :guest="guest">
             <template #sprite><b class="eb-position">{{ i+1 }}</b></template>
           </TrainingRow>
@@ -57,8 +57,8 @@ const lineup=computed(()=>{
       <template #member="{ i }">
         <div class="eb-member">
           <div class="eb-build">
-            <b class="eb-position" :aria-label="t('编队位置 ','Party slot ')+(i+1)">{{ i+1 }}</b>
-            <b v-if="lineup[i].lead" class="eb-lead">{{ t('首发','Lead') }}</b>
+            <b class="eb-position" :aria-label="t('编队位置 ','Party slot ', '編成位置 ')+(i+1)">{{ i+1 }}</b>
+            <b v-if="lineup[i].lead" class="eb-lead">{{ t('首发','Lead', '先発') }}</b>
           </div>
         </div>
       </template>
