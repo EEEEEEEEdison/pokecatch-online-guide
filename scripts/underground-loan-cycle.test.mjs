@@ -7,7 +7,7 @@ import {currentWave,dispatch,claim,playRequest,waveDuration} from '../docs/.vite
 import {anchor,continuation,originalKey,replayKey} from '../docs/.vitepress/theme/utils/undergroundReplay.mjs';
 import {boxTripRequest} from '../docs/.vitepress/theme/utils/undergroundSimulation.mjs';
 import {tripMembers} from '../docs/.vitepress/theme/utils/undergroundBoxPage.mjs';
-import {lootModel} from '../docs/.vitepress/theme/utils/undergroundBoxLoot.mjs';
+import {lootModel,withFriendBonus} from '../docs/.vitepress/theme/utils/undergroundBoxLoot.mjs';
 import {advanceBranch,editBranch,initialBranch,previousBranch} from '../docs/.vitepress/theme/utils/undergroundBranchView.mjs';
 import {loanBranchView,confirmLoanBranch} from '../docs/.vitepress/theme/utils/undergroundLoanSwap.mjs';
 import {tierBonus} from '../docs/.vitepress/theme/utils/undergroundBoxBorrow.mjs';
@@ -24,8 +24,10 @@ test('complete seeded trios, distinct guests, borrower dex, accepted moves and w
   assert.equal(requests.length,40);
   for(const base of f.first){
     const list=choices[base.slot];
-    assert.equal(new Set(list.map(t=>t.loan.id)).size,10);
-    for(const trip of list){
+    assert.equal(list.length,11);
+    assert.equal(new Set(list.map(t=>t.loan.id)).size,11);
+    assert(list.includes(base));
+    for(const trip of list.filter(t=>t.swap)){
       assert.equal(trip.trials,100);
       assert.deepEqual(trip.bans,base.bans);
       assert.equal(trip.order[0],base.order[0]);
@@ -50,12 +52,66 @@ test('complete seeded trios, distinct guests, borrower dex, accepted moves and w
   assert.equal(requests.length,80);
 });
 
+test('first visible guest competes with the original, while the original remains selectable',async t=>{
+  const f=fixture(),q=config(f),requests=[];
+  const cycle=createLoanCycle({workerFactory:messages({requests})});
+  t.after(cycle.dispose);
+  const snapshot=plain(f.report),options=await cycle.prepare(q),list=options[0];
+  assert.equal(list[0].loan.id,389);
+  assert.equal(list[0].meanFloor+1,226);
+  assert.equal(list.length,11);
+  assert.equal(list.filter(t=>t===f.first[1]).length,1);
+  assert.equal(f.first[1].meanFloor+1,166);
+  assert.deepEqual(plain(f.report),snapshot);
+  assert.equal(requests.length,40);
+  const sent=dispatch(f.initial,null,currentWave({trips:f.first.map(t=>options[t.slot][0])},0));
+  assert.equal(sent.history[0].trips[0].loan.id,389);
+  assert.equal(sent.history[0].loanSwaps.length,2);
+  const original=dispatch(f.initial,null,currentWave({trips:f.first},0));
+  assert.equal(original.history[0].loanSwaps,undefined);
+});
+
+test('ranking follows the chosen reward, retains stronger originals and needs comparable observations',async t=>{
+  const f=fixture(),q=config(f,1),requests=[],base=f.first[1];
+  const cycle=createLoanCycle({workerFactory:messages({requests}),templates:()=>templates().filter(m=>m.id===3)});
+  t.after(cycle.dispose);
+  const terminal={155:94,275:6};
+  const original={...base,terminal,meanFloor:162.2,
+    ...withFriendBonus(lootModel()(150,{counts:terminal,n:100}),base.fb),
+    clock:base.clock.map((x,i)=>x-165+(i<94?155:275))};
+  const select=async (focus,trip)=> (await cycle.prepare({...q,trips:[trip],report:{...q.report,focus}}))[0];
+  // Original wins both stone tiers. Candy favours the alternate by less
+  // than 0.001, so rounding the displayed values would hide the difference.
+  assert.equal((await select('stones',original))[0],original);
+  assert.equal((await select('candy',original))[0].loan.id,3);
+  assert.equal((await select('candy',base))[0],base);
+  const legacy={...base,terminal:undefined};
+  assert.equal((await select('stones',legacy))[0],legacy);
+  assert.equal(requests.length,1);
+});
+
+test('best guest must fit the wave, including the other bay and the strict 24-hour cutoff',async t=>{
+  const f=fixture(),q=config(f,1),requests=[];
+  const cycle=createLoanCycle({workerFactory:messages({requests}),templates:()=>loanPool().filter(m=>[30,389].includes(m.id))});
+  t.after(cycle.dispose);
+  const sibling={...f.first[0],protected:true};
+  const options=now=>cycle.prepare({...q,now,trips:[sibling,f.first[1]]});
+  assert.equal((await options(1440-63-1/60000))[0][0].loan.id,389);
+  // The runner-up remains a better feasible pick than the original even at N=1.
+  const tight=await options(1440-63);
+  assert.equal(tight[0][0].loan.id,30);
+  assert.equal(tight[0][1],f.first[1]);
+  assert.equal(tight[1],undefined);
+  assert.equal((await options(1440-52))[0][0],f.first[1]);
+  assert.equal(requests.length,2);
+});
+
 test('cold log validates actual changed guests, cumulative clock and subsequent edges',async t=>{
   const f=fixture(),{base,initial,report,first}=f;
   const cycle=createLoanCycle({workerFactory:messages(),templates});
   t.after(cycle.dispose);
   const options=await cycle.prepare(config(f,3));
-  const chosen=[options[1][0],options[0][1]];
+  const chosen=[options[1].find(t=>t.swap),options[0].filter(t=>t.swap)[1]];
   const pending=dispatch(initial,null,currentWave({trips:chosen},0));
   pending.draws=['meteor','lush','flooded','ancient'];
   const log=plain({...claim(base,plain(pending)),replay:anchor(initial,null,'income')});
@@ -95,11 +151,12 @@ test('disabled, owned-only and sent trips do not even read the pool, shortage do
   assert.deepEqual(await cycle.prepare({...q,trips:[{...q.trips[0],loan:null},{...q.trips[1],protected:true}]}),{});
   assert.equal(reads,0);
   const rows=await cycle.prepare(q);
-  assert.equal(rows[0].length,1);
-  assert.equal(rows[1].length,1);
+  assert.equal(rows[0].length,2);
+  assert.equal(rows[1].length,2);
   assert.equal(requests.length,2);
-  assert.notEqual(rows[0][0].loan.owner,rows[1][0].loan.owner);
-  assert.doesNotThrow(()=>dispatch(f.initial,null,[rows[0][0],rows[1][0]]));
+  const chosen=[rows[0].find(t=>t.swap),rows[1].find(t=>t.swap)];
+  assert.notEqual(chosen[0].loan.owner,chosen[1].loan.owner);
+  assert.doesNotThrow(()=>dispatch(f.initial,null,chosen));
 });
 
 test('cancel terminates the message channel, late responses cannot overwrite the next wave',async t=>{
@@ -127,13 +184,13 @@ test('one-bay route: commit only the collected wave, then edit, undo and restore
   let state=initialBranch();
   const read=()=>loanBranchView(plan,plain(state),props);
   const view=read(),choices=await cycle.prepare({...config(f,1),trips:view.trips});
-  const sent={...choices[0][0],ordinal:0};
+  const sent={...choices[0].find(t=>t.swap),ordinal:0};
   state=confirmLoanBranch(state,advanceBranch(view,state),view,[sent]);
   assert.equal(read().waves[0].trips[0].loan.id,sent.loan.id);
   state=confirmLoanBranch(state,editBranch(read(),state,0,'dark'),read(),[]);
   assert.equal(read().trips[0].start,sent.minutes);
   const later=await cycle.prepare({...config(f,1),trips:read().trips});
-  state=confirmLoanBranch(state,editBranch(read(),state,0,'meteor'),read(),[{...later[0][0],ordinal:1}]);
+  state=confirmLoanBranch(state,editBranch(read(),state,0,'meteor'),read(),[{...later[0].find(t=>t.swap),ordinal:1}]);
   assert.equal(read().trips[0].theme,'meteor');
   assert.equal(read().trips[0].loan.id,289);
   state=confirmLoanBranch(state,previousBranch(state),read(),[]);
@@ -147,7 +204,7 @@ test('standard and deep use the complete timed verification range with identical
   for(const [quality,n] of [['standard',1000],['deep',10000]]){
     const q=config(f,1);
     const rows=await cycle.prepare({...q,report:{...f.report,quality},trips:[q.trips[1]]});
-    const trip=rows[0][0];
+    const trip=rows[0].find(t=>t.swap);
     assert.equal(trip.clock.length,n);
     assert.equal(trip.trials,n);
     assert.equal(requests.length,n/100);
@@ -167,7 +224,7 @@ test('all five friendship settings reuse combat only, never prices, and only the
   for(let tier=0;tier<tierBonus.length;tier++){
     const f=fixture(tier);
     const options=await cycle.prepare({...config(f,1),trips:[f.first[1]]});
-    const trip=options[0][0];
+    const trip=options[0].find(t=>t.swap);
     assert.equal(trip.fb,tierBonus[tier]);
     results.push(trip);
   }
@@ -180,7 +237,7 @@ test('all five friendship settings reuse combat only, never prices, and only the
   f.base.box.mons[1].id=3;
   f.base.box.mons[1].shiny=false;
   const other=await cycle.prepare({...config(f,1),trips:[f.first[1]]});
-  assert.equal(other[0][0].loan.shiny,true);
+  assert.equal(other[0].find(t=>t.swap).loan.shiny,true);
   assert.equal(requests.length,2);
 });
 

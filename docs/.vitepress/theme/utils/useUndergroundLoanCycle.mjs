@@ -3,7 +3,7 @@ import {canCycle} from './undergroundLoanSwap.mjs';
 
 // This lifetime belongs to the visible result, not to the recommendation
 // request. Neither selecting a guest nor changing N invalidates the day graph.
-export function useUndergroundLoanCycle(props,visible,selected){
+export function useUndergroundLoanCycle(props,visible,selected,now){
   const options=shallowRef({}),indices=ref({}),phase=ref(''),percent=ref(0),retry=ref(0);
   const adapter=hasInjectionContext()?inject('undergroundLoanCycle',null):null;
   let cycle,serial=0;
@@ -37,7 +37,8 @@ export function useUndergroundLoanCycle(props,visible,selected){
         if(serial!==token)return;
         cycle??=factory();
         const rows=await cycle.prepare({report:props.report,box:props.box,
-          trips:trips.filter(t=>t.borrowTier===tier),count,night,workerLimit,
+          trips,count,night,tier,workerLimit,paired:!!props.report.dynamic,
+          now:props.report.dynamic?now.value:trips[0].start,
           progress:({done,total})=>{if(serial===token)percent.value=Math.floor(100*done/total);}});
         if(serial!==token)return;
         options.value=rows;
@@ -52,14 +53,14 @@ export function useUndergroundLoanCycle(props,visible,selected){
     },{immediate:true});
   function size(t){
     return t.loan&&!t.protected&&!t.conditional&&visible.value.some(v=>v.slot===t.slot&&v.theme===t.theme&&v.wave===t.wave)?
-      options.value[t.slot]?.length??0:0;
+      (options.value[t.slot]?.length??1)-1:0;
   }
   function advance(t){
     indices.value[t.slot]=((indices.value[t.slot]??0)+1)%(size(t)+1);
   }
   function resolve(t){
-    return options.value[t.slot]?.[indices.value[t.slot]-1]??t;
+    return options.value[t.slot]?.[indices.value[t.slot]??0]??t;
   }
-  const changed=computed(()=>Object.values(indices.value).some(Boolean));
+  const changed=computed(()=>visible.value.some(t=>resolve(t).swap));
   return {phase,percent,indices,changed,cancel,retry:()=>retry.value++,advance,resolve,size};
 }

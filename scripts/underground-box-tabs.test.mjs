@@ -231,7 +231,8 @@ test('a delayed writer cannot replace an actual swap, and a reopened planner fol
   const cycle=createLoanCycle({workerFactory:messages()});
   t.after(cycle.dispose);
   const options=await cycle.prepare({box:base.box,night:false,report,trips:first,count:5,workerLimit:1});
-  const actual=currentWave({trips:[first[0],options[0][3]]},0);
+  const alternate=options[0].filter(t=>t.swap)[3];
+  const actual=currentWave({trips:[first[0],alternate]},0);
   a.use().record(input,actual,pin);
   const record=saved();
   b.use().record(input,currentWave({trips:first},0),pin);
@@ -243,7 +244,7 @@ test('a delayed writer cannot replace an actual swap, and a reopened planner fol
   c.visit().pick(1,'lush');
   c.use().record(base);
   const log=open().use().log;
-  assert.equal(log.history[0].trips[0].loan.id,options[0][3].loan.id);
+  assert.equal(log.history[0].trips[0].loan.id,alternate.loan.id);
   assert.equal(originalKey(base,log),pin.key);
   const resumed=playRequest(base,log);
   assert.equal(continuation(structuredClone(report),log,resumed,{actionsOnly:true}).income.trips[0].theme,'lush');

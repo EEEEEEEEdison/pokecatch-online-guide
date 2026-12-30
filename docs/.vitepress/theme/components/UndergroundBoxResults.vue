@@ -77,7 +77,7 @@ const branch = computed(()=>state.value && loanBranchView(plan.value,state.value
 const rows = computed(() => sections(plan.value,props.target.themes,now.value));
 const visible=computed(()=>dynamic.value?plan.value.trips:branch.value?.trips??rows.value.current);
 const swappable=computed(()=>branch.value?.done?[]:visible.value);
-const {phase,percent,indices,changed,cancel,retry,advance,resolve,size}=useUndergroundLoanCycle(props,swappable,selected);
+const {phase,percent,indices,changed,cancel,retry,advance,resolve,size}=useUndergroundLoanCycle(props,swappable,selected,now);
 const shown=computed(()=>{
   const original=visible.value;
   const trips=changed.value?original.map(t=>({...resolve(t),ordinal:t.ordinal})):original;
@@ -267,15 +267,15 @@ function record() {
     <p v-if="!branch && !fixed && plan.conditional" class="ug-warning">{{ t('后续洞窟仅为假设，收队后请按实际洞窟续排。','Future caves are estimates. Replan with the caves revealed after collection.') }}</p>
     <div v-if="phase" class="ug-switch-status" role="status" data-ug="loan-status">
       <template v-if="phase==='pending'">
-        {{ t('正在评估本波备选借员','Evaluating guests for this wave') }} · {{percent}}%
+        {{ t('正在比较本波原队与备选借员','Comparing the original teams and alternates') }} · {{percent}}%
         <button type="button" @click="cancel">{{t('取消','Cancel')}}</button>
       </template>
       <template v-else-if="phase!=='ready'">
         {{phase==='failed'?t('备选评估失败，保留原队。','Could not evaluate alternates. Original teams kept.'):t('已取消备选评估。','Alternate evaluation cancelled.')}}
         <button type="button" @click="retry">{{t('重新准备','Retry')}}</button>
       </template>
-      <template v-else-if="changed">{{t('已更新本趟结果，开局预估仍按原队计算。','Trip results updated. Opening estimates use the original teams.')}}</template>
-      <template v-else-if="shown.some(size)">{{t('点借员卡切换，最后一只之后回到原队。','Tap a guest to cycle. The original returns after the last alternate.')}}</template>
+      <template v-else-if="changed">{{t('点借员卡切换。每趟按当前队伍显示，开局预估保留原方案。','Tap a guest to cycle. Trip results follow the selected teams. Opening estimates keep the original plan.')}}</template>
+      <template v-else-if="shown.some(size)">{{t('点借员卡切换，最后一只之后回到首选。','Tap a guest to cycle back to the top pick after the last alternate.')}}</template>
     </div>
     <template v-for="{type,start,claim,wave,trips} in groups" :key="wave??type">
       <component :is="type==='wave'||type==='current'?'section':'details'" :data-section="type">
@@ -314,9 +314,9 @@ function record() {
               <li v-for="(m,i) in lineup(trip)" :key="i" :data-member="m.index" :class="{'ug-guest':m.source==='loan'}">
                 <UndergroundTraining :member="m" :name="pokeName(m.id)" :slot-no="i+1" :borrowed="!!trip.protected" :separate-dex="m.source==='loan' && !!size(trip)" />
                 <div v-if="m.source==='loan' && size(trip)" class="ug-cycle">
-                  <button type="button" class="ug-next-guest" :aria-label="tf('更换借员 {name}，当前 {i}/{n}','Change guest {name}, current {i}/{n}',{name:pokeName(m.id),i:indices[trip.slot]||t('原队','Original'),n:size(trip)})"
+                  <button type="button" class="ug-next-guest" :aria-label="tf('更换借员 {name}，当前 {i}/{n}','Change guest {name}, current {i}/{n}',{name:pokeName(m.id),i:indices[trip.slot]||t('首选','Top pick'),n:size(trip)})"
                     @click="advance(trip)">
-                    <span aria-hidden="true">↻</span> {{indices[trip.slot]||t('原队','Original')}} / {{size(trip)}}
+                    <span aria-hidden="true">↻</span> {{indices[trip.slot]||t('首选','Top pick')}} / {{size(trip)}}
                   </button>
                   <button type="button" class="ug-guest-dex" :aria-label="tf('查看 {name} 图鉴','View {name} in the Pokédex',{name:pokeName(m.id)})" @click.stop="openQuickDex(m.id)">{{t('图鉴','Dex')}} ↗</button>
                 </div>
@@ -449,7 +449,8 @@ header b {color:var(--tone); font-size:16px;}
 .ug-cycle button{min-height:30px;font-size:12px}
 .ug-next-guest{border-radius:20px;background:var(--keyline);padding:3px 9px}
 .ug-next-guest::after{content:"";position:absolute;inset:0;z-index:1;border-radius:8px;cursor:pointer}
-.ug-next-guest:hover::after{background:var(--tint)}
+.ug-next-guest:hover::after{box-shadow:inset 0 0 0 3px var(--accent)}
+.ug-next-guest:hover{background:var(--accent);color:var(--vp-c-bg)}
 .ug-next-guest:focus-visible::after,.ug-guest-dex:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .ug-guest-dex{position:relative;z-index:2;padding:3px}
 .ug-plans li :deep(.ps-card) {padding:0 2px;border:0;box-shadow:none;background:transparent;}
