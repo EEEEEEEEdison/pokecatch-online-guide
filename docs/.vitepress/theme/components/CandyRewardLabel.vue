@@ -37,6 +37,6 @@ const label = computed(() => ({
 .candy-label { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; }
 .candy-label img { width: var(--candy-size, 28px); height: auto; flex: none; image-rendering: pixelated; }
 @container candy-result (max-width: 480px) {
-  .candy-label { flex-direction: column; gap: 0; font-size: 11px; line-height: 1.25; }
+  .candy-label { flex-direction: column; gap: 0; text-align: center; font-size: 11px; line-height: 1.25; }
 }
 </style>

@@ -146,7 +146,8 @@ const floors = computed(() => {
 @container candy-result (max-width: 300px) {
   .reach > div { grid-template-columns: 3em 1fr 5.5em; font-size: 12px; }
   .track { display: none; }
-  .candy-report .comparison :is(th, td) { padding-inline: 2px; }
-  .comparison th { text-wrap: balance; }
+  .candy-report .pc-table :is(th, td) { padding-inline: 2px; }
+  .candy-report .pc-table th { text-wrap: balance; word-break: normal; overflow-wrap: normal; }
+  .candy-report .comparison th:last-child { white-space: nowrap; }
 }
 </style>
