@@ -22,7 +22,7 @@ const returning = computed(() => editing.value ? state.value.last : state.value)
 const changed = i => returning.value.pending.some(row => row.slot === i);
 const issue = computed(() => {
   switch (blocked.value || error.value) {
-    case 'IMPORT': return t('需要今天的四坑种子数据。请在游戏中收齐队伍，开启种子导出后重新导入 Box。', 'Collect all teams in the game, then import today’s four-bay Box with the seed option enabled.');
+    case 'IMPORT': return t('无法核对今日四坑数据。请在游戏中收齐队伍，用新版书签重新导出并导入 Box。', 'Could not verify today’s bays. Collect all teams, export with the latest bookmark and import the new Box.');
     case 'EXPIRED': return t('游戏已跨日。请重新导出并导入今天的 Box。', 'The game day changed. Export and import today’s Box again.');
     case 'STALE': return t('派遣进度已变。请在游戏中收齐队伍，重新导出并导入 Box。', 'Dispatch progress changed. Collect your teams, then export and import a fresh Box.');
     case 'STORAGE': return t('无法核对本机派遣记录。请允许浏览器存储并重新导入。', 'Dispatch history is unavailable. Allow site storage and import a fresh Box.');

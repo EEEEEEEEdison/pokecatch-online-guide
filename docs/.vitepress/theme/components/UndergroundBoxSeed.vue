@@ -10,6 +10,7 @@ const props=defineProps(['box','revision','running','active','report','plan','ta
 const emit=defineEmits(['change','finish']);
 const {t}=useLocale();
 const seed=shallowRef(props.box.undergroundSeed);
+const waveBox=shallowRef(props.box);
 const start=shallowRef(null);
 const goal={stones:[3,4],candy:true};
 const focus=shallowRef('stones');
@@ -27,8 +28,11 @@ function enter(shown){
   if(shown){
     emit('finish',false);
     const partial=props.box.undergroundSeed;
-    if(!partial)return;
+    if(!partial||partial.shown.length||props.box.undergroundSeedIssue!=='SCREEN')return;
     seed.value={...partial,shown};
+    // Keep the imported file unchanged. The panel and its identity check
+    // both see this same copy, with only the user-supplied bays filled in.
+    waveBox.value=Object.defineProperty({...props.box},'undergroundSeed',{value:seed.value});
   }
   if(!seed.value)return;
   start.value=ordinary.value;
@@ -67,7 +71,7 @@ function enter(shown){
       </label>
       <small v-if="tier!=null">{{ t('按 30 位假设好友筛选。请核对借员练度和亲密度。','Uses 30 hypothetical friends. Check guest stats and friendship before sending.') }}</small>
     </div>
-    <Panel :box="box" :revision="revision" :seed="seed" :initial-trips="start"
+    <Panel :box="waveBox" :revision="revision" :seed="seed" :initial-trips="start"
       :goal="goal" :focus="focus" :night="false" :friendship="points[tier]"
       :run-wave="runWave" @close="emit('change',false)" />
   </template>
