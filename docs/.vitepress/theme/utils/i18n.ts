@@ -1,6 +1,8 @@
 import { computed } from 'vue';
 import { useData } from 'vitepress';
 import { localizedPath } from './ja-shell.mjs';
+import { dictionary as japanese, installJapanese } from './ja-dictionary.mjs';
+export { japanese };
 import pokemonIndex from '../../data/pokemon-index.json';
 import metaData from '../../data/meta.json';
 
@@ -8,12 +10,11 @@ export type LocaleKey = 'zh-CN' | 'en-US' | 'ja-JP';
 
 type JaDict = Record<'pokemon' | 'moves' | 'terms', Record<string, string>>;
 const dictionaries = import.meta.glob<JaDict>('../../data/ja-dict.json', { import: 'default' });
-let japanese: JaDict | undefined;
 export async function loadJapanese() {
   const load = dictionaries['../../data/ja-dict.json'];
   if (japanese || !load) return;
   try {
-    japanese = await load();
+    installJapanese(await load());
   } catch (error) {
     if (import.meta.env.SSR) throw error;
     // Rejecting onBeforePageLoad leaves the previous page under the new URL.

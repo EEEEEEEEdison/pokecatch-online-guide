@@ -10,7 +10,7 @@ const table = name => JSON.parse(readFileSync(new URL('../docs/.vitepress/data/'
 const dict = table('ja-dict');
 const {outputFiles} = await build({
   stdin: {resolveDir:fileURLToPath(new URL('../docs/.vitepress/theme/utils/', import.meta.url)), contents:
-    "export * from './ja-lex'; export * from './domainI18n'; export * from './rarity'; export {lang} from './i18n';"},
+    "export * from './ja-lex'; export * from './domainI18n'; export * from './rarity'; export {lang} from './i18n'; export { installJapanese } from './ja-dictionary.mjs';"},
   bundle:true, write:false, platform:'node', format:'esm',
   plugins:[{name:'locale-fixture',setup(api){
     api.onResolve({filter:/^\.\/i18n$/}, () => ({path:'lang',namespace:'fixture'}));
@@ -20,6 +20,8 @@ const {outputFiles} = await build({
 });
 const lex = await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
 const tr = lex.useDomainI18n();
+// Resolve the same instance before and after the Japanese route loads its dictionary.
+lex.installJapanese(dict);
 test.beforeEach(() => {lex.lang.value='ja-JP';});
 const samples = {
   trTerm:['大晴天','Harsh sunlight','日差しが強い'], trMove:['大晴天','Sunny Day','にほんばれ'],

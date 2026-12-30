@@ -1,17 +1,13 @@
 <script>
 import dictionary from '../../data/en-dict.json';
+import { japanese } from '../utils/i18n';
 
-// Keep moveName usable by the other team and guide components. The
-// Japanese vocabulary is supplied by the guide's data build, keyed by Chinese.
-const jaMoves = import.meta.env
-  ? import.meta.glob('../../data/ja-dict.json', { eager: true, import: 'default' })['../../data/ja-dict.json']?.moves
-  : undefined;
 const slug = x => x.toLowerCase().replace(/[^a-z0-9]/g, '');
 const names = new Map(Object.entries(dictionary.moves).map(([zh, en]) => [slug(en), [zh, en]]));
 export function moveName(key,t,typeName) {
   const form = /^(judgment|techno-blast)-([a-z]+)$/.exec(key);
   const entry = names.get(slug(form?.[1] ?? (key === 'vice-grip' ? 'vise-grip' : key)));
-  const label = entry ? t(entry[0],entry[1],jaMoves?.[entry[0]]) : key;
+  const label = entry ? t(entry[0],entry[1],japanese?.moves[entry[0]]) : key;
   return form ? label + ' · ' + typeName(form[2]) : label;
 }
 </script>

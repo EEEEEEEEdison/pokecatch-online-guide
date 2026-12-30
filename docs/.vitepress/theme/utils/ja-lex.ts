@@ -1,10 +1,7 @@
-import dictionary from '../../data/ja-dict.json';
+import { pokemon, terms, moves } from './ja-dictionary.mjs';
 import { caveNamesJa } from './undergroundNames.mjs';
 
-const pokemon: Record<string, string> = dictionary.pokemon;
-export const terms: Record<string, string> = dictionary.terms;
-// Some move labels contain full-width Roman letters or digits in the original game.
-export const moves = Object.fromEntries(Object.entries(dictionary.moves).map(([name,value]) => [name.normalize('NFKC'),value]));
+export { terms, moves };
 const term = (text: string) => terms[text] ?? text;
 
 // Search keys only. Keep the display spelling and form discriminators (! ? ♀ ♂ X Y) intact.
