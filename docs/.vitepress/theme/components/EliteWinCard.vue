@@ -5,6 +5,7 @@ import { winBand } from '../utils/eliteWinBands.mjs';
 import { trainingChanges } from '../utils/eliteTraining.mjs';
 import { moveName } from './BoxMoveSettings.vue';
 import EliteLineup from './EliteLineup.vue';
+import loanOptions from '../../data/elite-loan-options.json';
 
 const props=defineProps({card:Object,number:Number});
 const locale=useLocale();
@@ -17,6 +18,20 @@ const active=shallowRef(tier.value?.options[0]);
 const changes=shallowRef();
 const bands=computed(()=>variant.value?.bands??[]);
 const current=computed(()=>bands.value.find(b=>b.index===winBand(tier.value)));
+// A different loan card is an independent measurement, never a step on the upgrade chain.
+const loanChoices=computed(()=>{
+  const row=loanOptions.choices[props.card.key];
+  if(!row || variant.value?.version!==loanOptions.version || variant.value.slot!==row.slot ||
+    variant.value.needsOwn || variant.value.extra.length!==row.extra.length ||
+    !variant.value.extra.every((m,i)=>m.shiny && m.id===row.extra[i]) ||
+    current.value.anchor.build.id!==row.base || props.card.night!==row.night ||
+    !row.team.every((m,i)=>m.id===props.card.ids[i]))return;
+  const {id,wins,n,turns,cost,lead,night,slot}=row;
+  const team=row.team.map((m,i)=>({...m,level:100,shiny:true,...(i===slot?{eliteGuest:true,source:'loan'}:{})}));
+  const build={id,wins,n,turns,cost,lead,night,measured:loanOptions.version,training:true,request:{team}};
+  const alternative={tier:{wins,n,options:[build],label:Number((wins*100/n).toFixed(2))+'%'},build};
+  return [current.value.anchor,alternative];
+});
 const ranges=['<20%','20–<50%','50–<80%','≥80%'];
 const required=computed(()=>variant.value?variant.value.extra.filter(m=>!variant.value.needsOwn||
   m.id!==props.card.condition.id||m.shiny!==props.card.condition.shiny):[]);
@@ -105,6 +120,14 @@ const options=computed(()=>{
               :aria-pressed="point.tier===tier" @click="pick(point.tier,point.build)">{{ point.tier.label }}</button>
           </template>
         </div>
+      </div>
+      <div v-if="loanChoices" class="ec-ties ec-loan" role="group"
+        :aria-label="t('好友卡图鉴','Loan card Dex','フレンドの図鑑ボーナス')">
+        <span class="ec-label">{{ t('好友卡图鉴','Loan card Dex','フレンドの図鑑ボーナス') }}</span>
+        <button v-for="point in loanChoices" :key="point.build.id" type="button"
+          :aria-pressed="active.id===point.build.id" @click="pick(point.tier,point.build)">
+          +{{ point.build.request.team[variant.slot].shinyBonus }}%
+        </button>
       </div>
       <div v-if="tier.options.length>1" class="ec-ties" role="group" :aria-label="t('同胜率练度','Training at this win rate', '同じ勝率の育成例')">
         <button v-for="(row,i) in tier.options" type="button" :key="row.id" :aria-pressed="active===row"
