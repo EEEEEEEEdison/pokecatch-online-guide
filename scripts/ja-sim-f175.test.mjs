@@ -24,6 +24,19 @@ const locale = {
 const deps = trainingComponents(locale);
 const render = (name,props) => renderToString(h(compileModule(name)(id=>deps[id]).default,props));
 
+test('a loaded team card uses Japanese move names after switching languages', async () => {
+  const i18n = { useLocale: () => locale };
+  const fixture = trainingComponents(locale, { '../utils/i18n': i18n });
+  const component = fixture['./BoxMoveSettings.vue'].default;
+  const view = () => renderToString(h(component, {ban:['blue-flare'], restore:['fusion-flare','dragon-pulse']}));
+  assert.match(await view(), /Fusion Flare/);
+  i18n.japanese = JSON.parse(readFileSync(new URL('../docs/.vitepress/data/ja-dict.json', import.meta.url)));
+  const html = await view();
+  assert.match(html, /無効にする あおいほのお/);
+  assert.match(html, /有効に戻す クロスフレイム/);
+  assert.match(html, /有効に戻す りゅうのはどう/);
+});
+
 test('Japanese tool pages keep the original slugs and feature components', () => {
   for(const [page,widget,heading] of [['box','MyBoxView','マイボックス'],['win-rate','WinRateView','勝率シミュレーター']]) {
     const md=readFileSync(new URL('../docs/ja/tools/'+page+'.md',import.meta.url),'utf8');

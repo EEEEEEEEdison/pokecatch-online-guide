@@ -8,13 +8,11 @@ import metaData from '../../data/meta.json';
 
 export type LocaleKey = 'zh-CN' | 'en-US' | 'ja-JP';
 
-type JaDict = Record<'pokemon' | 'moves' | 'terms', Record<string, string>>;
-const dictionaries = import.meta.glob<JaDict>('../../data/ja-dict.json', { import: 'default' });
 export async function loadJapanese() {
-  const load = dictionaries['../../data/ja-dict.json'];
-  if (japanese || !load) return;
+  if (japanese) return;
   try {
-    installJapanese(await load());
+    const { default: data } = await import('../../data/ja-dict.json');
+    installJapanese(data);
   } catch (error) {
     if (import.meta.env.SSR) throw error;
     // Rejecting onBeforePageLoad leaves the previous page under the new URL.
