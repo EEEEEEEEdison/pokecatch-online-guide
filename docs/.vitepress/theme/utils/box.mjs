@@ -1,3 +1,5 @@
+import {createBookmark} from './ugSeedExportPanel.mjs';
+import {expandBoxSave,validatedSeed,parisDay} from './ugSeedExport.mjs';
 import {canBeShiny} from './specialForms.mjs';
 import dex from '../../data/pokemon-index.json' with {type:'json'};
 import rules from '../../data/box-rules.json' with {type:'json'};
@@ -98,26 +100,13 @@ export function pickBox(s){
     linkTo:s.link?.to??null,...underground&&{underground},...run&&{factoryIndices}};
 }
 
-function downloadBox(select,version){
-  if(location.origin!=='https://pokecatch-online.app')return alert('请在游戏页使用 / Open the game first');
-  const raw=localStorage.getItem('gachamon-save-v1');
-  if(!raw)return alert('未找到本机存档 / No local save');
-  const box=select(JSON.parse(raw));
-  box.bookmarkVersion=version;
-  const file=new Blob([JSON.stringify(box)],{type:'application/json'});
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(file);
-  a.download='pokecatch-box.json';
-  a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-}
-export const bookmark='javascript:'+encodeURIComponent('('+downloadBox.toString()+')('+pickBox.toString()+','+JSON.stringify(bookmarkVersion)+')');
+export const bookmark=createBookmark(pickBox,bookmarkVersion);
 
 const check=ok=>{if(!ok)throw new RangeError('Invalid Box file');};
 const stat=k=>['atk','spa','def','spd','spe'].includes(k);
 const int=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max;
-export function parseBox(text){
-  const input=JSON.parse(text);
+export function parseBox(text,{ordinaryOnly=false}={}){
+  const input=expandBoxSave(JSON.parse(text));
   check(input && Array.isArray(input.mons) && (input.mons.length||input.under?.slots?.length||input.pension?.mons?.length));
   if(input.format===undefined){
     // Project raw saves only. A truncated export would lose its source and away flags.
@@ -206,6 +195,7 @@ export function parseBox(text){
       result.underground.assignments={road:owned(a.road),raid:owned(a.raid),drafts:a.drafts.map(owned)};
     }
   }
+  if(!ordinaryOnly&&Object.hasOwn(box,'undergroundSeed'))result.undergroundSeed=validatedSeed(box.undergroundSeed,result);
   return result;
 }
 
@@ -231,5 +221,16 @@ export function boxMembers(box){
 
 export function readBox(){
   const text=localStorage.getItem(boxKey);
-  return text===null?null:parseBox(text);
+  if(text===null)return null;
+  const box=parseBox(text);
+  const seed=box.undergroundSeed;
+  if(seed){
+    // Only explicit Underground consumers receive the current material.
+    // Copies for normal plans, backups, JSON and workers stay compact.
+    Object.defineProperties(box,{
+      undergroundSeed:{enumerable:false,get:()=>seed.day===parisDay(Date.now())?seed:undefined},
+      undergroundSeedDay:{enumerable:false,value:seed.day}
+    });
+  }
+  return box;
 }

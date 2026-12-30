@@ -5,6 +5,7 @@ import {withBase} from 'vitepress';
 import {useLocale} from '../utils/i18n';
 import {sideForSimulation} from '../utils/boxTeam/simulation.mjs';
 import {bookmark,bookmarkVersion,parseBox,boxMembers,undergroundDepth,undergroundStarts} from '../utils/box.mjs';
+import {parisDay} from '../utils/ugSeedExport.mjs';
 import {useBox} from '../utils/useBox';
 import {findMembers} from '../utils/winSearch.mjs';
 import {towerRoster} from '../utils/winStats.mjs';
@@ -15,6 +16,7 @@ const {t,tf,pokeName,regionName,localePath}=useLocale();
 const {box,members,error,save}=useBox();
 const raw=ref(''),preview=shallowRef(null),notice=ref(''),file=ref(null),summary=ref(null);
 const query=ref(''),filter=ref('all'),limit=ref(48);
+const today=()=>parisDay(Date.now());
 const mobile=ref(false),copyState=ref(''),manualCopy=ref(null),address=ref(null);
 onMounted(()=>{
   mobile.value=window.matchMedia('(max-width: 700px), (pointer: coarse)').matches;
@@ -46,6 +48,7 @@ const undergroundLink=computed(()=>withBase(localePath('/guide/underground')));
 // Preview the exact snapshot that would be saved. parseBox normalizes an
 // unknown destination to absence, while null explicitly means no link.
 const snapshot=computed(()=>preview.value??box.value);
+const seedDay=computed(()=>snapshot.value?.undergroundSeed?.day??snapshot.value?.undergroundSeedDay);
 const side=computed(()=>sideForSimulation(snapshot.value,'sinnoh'));
 const needsInput=computed(()=>side.value===undefined||!snapshot.value.underground);
 const inTransit=computed(()=>snapshot.value.mons.filter(m=>m.source==='under').length);
@@ -63,14 +66,33 @@ function showSummary(){
 }
 async function inspect(input){
   notice.value='';preview.value=null;raw.value='';
+  let text;
   try{
-    preview.value=parseBox(typeof input==='string'?input:await input.text());
-  }catch{
+    text=typeof input==='string'?input:await input.text();
+    preview.value=parseBox(text);
+  }catch(e){
+    if(e.message==='INVALID_UNDERGROUND_SEED'){
+      preview.value=parseBox(text,{ordinaryOnly:true});
+      notice.value=t('地下数据不完整或版本不符。当前只预览普通 Box，确认后会移除旧的地下随机输入。','Invalid or incompatible Underground data. Only the regular Box is previewed. Confirming removes previous Underground inputs.');
+      showSummary();
+      return;
+    }
     notice.value=t('未识别到完整 Box，请检查 JSON 和游戏版本。原有数据未改动。','Invalid or incompatible Box JSON. Your current Box is unchanged.');
   }
   showSummary();
 }
+function ordinaryOnly(){
+  const {undergroundSeed,...regular}=preview.value;
+  preview.value=regular;
+  notice.value=t('仅保留普通 Box。确认后会移除本机旧的地下随机输入。','Regular Box only. Confirming removes previous Underground inputs.');
+}
 function accept(){
+  if(preview.value.undergroundSeed&&preview.value.undergroundSeed.day!==today()){
+    ordinaryOnly();
+    notice.value=t('地下数据已过期。请确认仅导入普通 Box，或取消并重新导出。','Underground inputs expired. Confirm a regular Box import, or cancel and export again.');
+    showSummary();
+    return;
+  }
   if(save(preview.value)){preview.value=null;query.value='';filter.value='all';}
   else notice.value=error.value;
   showSummary();
@@ -130,6 +152,11 @@ function backup(){
         <strong>{{ preview?t('核对地下通道进度','Check Underground progress'):t('地下通道','Underground') }}</strong>
         <a v-if="!preview" :href="undergroundLink">{{ t('前往地下通道','Open Underground') }} →</a>
       </div>
+      <p v-if="seedDay" class="seed-note" role="status">
+        <template v-if="seedDay!==today()">{{ t('地下随机输入已过期。可仅保留普通 Box，或从游戏重新导出今日数据。','Underground inputs expired. Keep only the regular Box or export again for today.') }}</template>
+        <template v-else>{{ tf('已包含地下随机输入 · 巴黎日 {day} · 导出时剩 {n} 趟','Underground included · Paris date {day} · {n} trips left at export',{day:seedDay,n:snapshot.undergroundSeed?.rows.length}) }}</template>
+      </p>
+      <p v-else-if="preview&&box?.undergroundSeed&&!notice" class="seed-note">{{ t('这次仅更新普通 Box，确认后会移除旧的地下随机输入。','This regular Box will replace your previous Underground inputs.') }}</p>
       <dl>
         <div>
           <dt>{{ t('地下配队地区','Underground roster') }}</dt>
@@ -153,7 +180,8 @@ function backup(){
       <p v-else-if="snapshot.linkTo===undefined">{{ t('旧书签未记录工厂占用，配队按工厂已结束计算。','Older bookmarks omit Factory assignments. Teams assume the run has ended.') }}</p>
       <p v-if="needsInput" class="tip">{{ t('这份 Box 仍可使用。在地下通道切换到「我的 Box」后补选即可。想自动识别？请用下方的新书签替换旧书签，回游戏重新导出，再导入新文件。本站的「导出 Box」只备份已有信息。','You can keep this Box. Select My Box in Underground and fill in the missing settings. For automatic detection, replace your old bookmark with the one below, export again from the game, then import the new file. Export Box here only backs up existing data.') }}</p>
       <div v-if="preview" class="bar">
-        <button class="cta" @click="accept">{{ box?t('替换本机 Box','Replace local Box'):t('确认导入','Confirm import') }}</button>
+        <button class="cta" @click="accept" :disabled="preview.undergroundSeed && seedDay!==today()">{{ box?t('替换本机 Box','Replace local Box'):t('确认导入','Confirm import') }}</button>
+        <button v-if="preview.undergroundSeed" @click="ordinaryOnly">{{ t('仅保留普通 Box','Keep regular Box only') }}</button>
         <button @click="preview=null;showSummary()">{{ t('取消','Cancel') }}</button>
       </div>
     </div>
@@ -163,10 +191,11 @@ function backup(){
         <button type="button" :aria-pressed="!mobile" @click="mobile=false">{{ t('电脑','Desktop') }}</button>
         <button type="button" :aria-pressed="mobile" @click="mobile=true">{{ t('安卓手机','Android') }}</button>
       </div>
+      <p class="seed-note">{{ t('在游戏里点书签，默认导出普通 Box，派遣中也能更新。要带上今天的地下数据，请在四坑空闲时打开地下派遣页，勾选「地下通道」再导出。只剩一两趟也能用。','Open the bookmark in the game. Regular Box export works even while teams are away. To include today’s Underground inputs, open dispatch with all four caves idle and check Underground. Even one or two trips left is enough.') }}</p>
       <ol v-show="!mobile" class="desktop">
         <li>{{ t('在电脑上把这个按钮拖到书签栏。已有旧书签的请先删除，书签不会自动更新。','On desktop, drag this button to your bookmarks bar. Delete any old copy first. Bookmarks do not update automatically.') }}
           <a class="bookmark" draggable="true" :href="bookmark" @click.prevent="notice=t('请拖到书签栏，在游戏页点击该书签。','Drag to the bookmarks bar and click it on the game page.')">{{ t('导出我的 Box','Export My Box') }}</a></li>
-        <li>{{ t('打开有存档的 pokecatch-online.app 游戏页，点击刚才的书签，下载 pokecatch-box.json。','Open your game at pokecatch-online.app and click the bookmark to download pokecatch-box.json.') }}</li>
+        <li>{{ t('打开有存档的 pokecatch-online.app 游戏页，点击刚才的书签，选择导出。','Open your game at pokecatch-online.app and click the bookmark, then choose Export.') }}</li>
         <li>{{ t('回本页导入文件，核对数量和地下进度后确认。手机也可以导入同一文件。','Import the file here, check the count and Underground progress, then confirm. The same file works on mobile.') }}</li>
       </ol>
       <div v-show="mobile" class="phone">
@@ -186,11 +215,12 @@ function backup(){
           <li>{{ t('回到同一浏览器中有存档的游戏页，在地址栏输入','Return to the game tab with your save in the same browser. In the address bar type') }} <b>BoxExport</b>{{ t('，点带星标的书签建议。',', then tap the starred bookmark suggestion.') }}
             <strong>★ BoxExport</strong>
             {{ t('不要点搜索，也不要从书签列表打开。','Avoid the search result and the bookmarks menu.') }}</li>
-          <li>{{ t('下载 pokecatch-box.json 后回到本页导入，核对数量再确认。','After pokecatch-box.json downloads, import it here and check the count before confirming.') }}</li>
+          <li>{{ t('在书签面板导出后回到本页导入，核对数量再确认。','Export in the bookmark panel, then import the file here and check the count before confirming.') }}</li>
         </ol>
         <p>{{ t('iOS 尚未验证。也可以用电脑导出，再将文件传到手机导入。','iOS is untested. You can also export on a computer and transfer the file to your phone.') }}</p>
       </div>
 
+      <p>{{ t('没看到开关？请用支持弹窗的新版浏览器并替换旧书签。含地下的文件名为 pokecatch-box-underground.json，仅供本人当天使用，请勿分享。本站「导出 Box」只备份普通内容。','No switch? Update your browser and replace your old bookmark. Keep pokecatch-box-underground.json private and use it on the same Paris day. Export Box on this page backs up regular data only.') }}</p>
       <small>{{ t('只读书签提取自有宝可梦、派遣与寄养、普通与异色图鉴显示状态、异色登记、自动换人、地区连接、精英通关和奖励、地下进度及工厂占用。游戏进度变化后请重新导出并导入。Box 文件不能恢复游戏进度。','The read-only bookmark exports owned Pokémon, assignments, Day Care, normal and Shiny Pokédex display states, Shiny Dex entries, auto-switch, region link, Elite clears and rewards, Underground progress and Factory occupancy. Export and import again after your progress changes. The Box file cannot restore game progress.') }}</small>
 
     </details>
@@ -222,6 +252,8 @@ function backup(){
 </template>
 
 <style scoped>
+.seed-note{margin:10px 0;padding:10px 12px;border-radius:8px;background:var(--vp-c-brand-soft);color:var(--vp-c-text-1);font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.instructions p{overflow-wrap:anywhere}
 .box-tool {--line:var(--pc-border);--soft:color-mix(in srgb,#1f91c6 7%,var(--pc-surface));margin:20px auto;font-size:15px;line-height:1.6}
 .box-tool p {line-height:1.65;margin:12px 0}
 .box-tool :is(button,input,select,textarea),.box-tool .bookmark,.box-tool .cta {border:1px solid var(--line);padding:7px 13px;min-height:38px;max-width:100%;background:var(--pc-surface);color:inherit;font:inherit;border-radius:8px;text-decoration:none}
