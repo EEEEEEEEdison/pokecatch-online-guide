@@ -457,11 +457,12 @@ function spreadOwners(owners,guests,count,pairsOnly=false){
 
 // Preselect all remaining owned teams without rolling any battles. Keep
 // scores for matching this screen while reserving generalists for later.
-export function ownedSlate(members,limit){
+export function ownedSlate(members,limit,guests=[]){
   const ranked=members.map(rate).sort((a,b)=>b.mean-a.mean);
-  const full=spreadOwners(ranked,[],limit);
+  const offers=guests.map(rate).sort((a,b)=>b.mean-a.mean);
+  const full=spreadOwners(ranked,offers,limit);
   return {teams:full??recoverOwners(ranked,pack(ranked,limit),limit),
-    ratings:new Map(ranked.map(r=>[r.m,r]))};
+    ratings:new Map([...ranked,...offers].map(r=>[r.m,r]))};
 }
 
 export function branchPacks(members,limit,opening,starts,quality,templates,offers=[],expand=false,variant){

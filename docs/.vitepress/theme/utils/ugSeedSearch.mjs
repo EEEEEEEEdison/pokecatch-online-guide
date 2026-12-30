@@ -167,7 +167,7 @@ function materialize(plan, start) {
 export async function searchSeedWave({
   box, seed=box.undergroundSeed, revision, shown=seed.shown, used=seed.used, plates=seed.plates,
   sent=seed.sent, trips, goal={stones:[3,4],candy:true}, focus='stones', night=false, friendship=0,
-  predict, onProgress, cancelled, priorLoans=[], elapsedMs, swap=true, keepSlots=false
+  predict, onProgress, cancelled, priorLoans=[], elapsedMs, swap=true, keepSlots=false, guestOptions
 }) {
   function check() {
     if (cancelled?.()) throw new DOMException('Aborted','AbortError');
@@ -261,7 +261,27 @@ export async function searchSeedWave({
   }
   check();
   requireState(plans.length>0,'DAY_LIMIT');
-  const selected=select(plans,goal,focus);
+  let selected=select(plans,goal,focus);
+  // A loan can change the plates available to all following teams.
+  // Price the complete wave for each position, retaining the winning
+  // owned allocation in the comparison at every step.
+  if(guestOptions)for(let i=0;i<n;i++){
+    const choices=guestOptions(selected.legs[i].group);
+    const candidates=[selected];
+    for(const choice of choices){
+      check();
+      const held=[...plates],legs=[];
+      for(const [j,leg] of selected.legs.entries()){
+        const group=j===i?choice:leg.group;
+        const result=await quote(group,j,leg.slot,held);
+        held.push(...result.plates);
+        legs.push({...leg,group,result});
+      }
+      const plan=aggregate(legs,goal);
+      if(startMs+plan.ms<dayMs)candidates.push(plan);
+    }
+    selected=select(candidates,goal,focus);
+  }
   onProgress?.({done:total,total});
   check();
   return {trips:materialize(selected,startMs/60000),ms:selected.ms,

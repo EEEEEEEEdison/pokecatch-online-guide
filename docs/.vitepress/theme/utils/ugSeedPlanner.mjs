@@ -1,6 +1,9 @@
 import {inventory,availability} from './boxTeam/request.mjs';
 import {ownedSlate} from './undergroundBoxCandidates.mjs';
 import {partyIssue} from './boxTeam/party.mjs';
+import {loanPool} from './undergroundLoanPool.mjs';
+import {loanMembers} from './boxTeam/loans.mjs';
+import {shortlistLoans} from './undergroundBoxCandidates.mjs';
 
 // Assign distinct teams to the visible bays. Skipping a team keeps its
 // all-cave mean in reserve. No future cave, loot draw or battle is inspected.
@@ -24,12 +27,50 @@ function match({teams,ratings},shown,fromFloor){
     .sort((a,b)=>a.slot-b.slot).map((trip,dispatchOrder)=>({...trip,dispatchOrder}));
 }
 
-export function waveCandidates({box,revision,shown,used,sent,trips=[]}){
+function guestTrip(trip,member,input,index){
+  const owner='assumed_'+(input.sent+index+1),key=member.id+(member.shiny?'s':'n');
+  const {id,level,rank,shiny,up,h,ban}=member;
+  const loan={id,level,rank,shiny,up,h,ban,owner,key,regionOk:true,away:false,usedToday:false};
+  const order=trip.order.map(k=>k===member.key?'loan:'+input.revision+':'+owner+':'+key:k);
+  return {...trip,order,loan,borrowTier:input.borrowTier,loanShinyBonus:member.shinyBonus};
+}
+
+export function guestPool({box,revision,shown,used,borrowTier}){
+  if(borrowTier==null)return [];
   const stock=inventory(revision,box);
-  const context={snapshot:'now',inCandy:stock.factory};
-  const away=new Set(used);
-  const free=stock.members.filter((m,i)=>!away.has(i)&&
+  const offers=loanPool({linkTo:box.linkTo,completedRegions:box.eliteProgress?.access?.regions})
+    .map(m=>({...m,key:m.shiny?'shiny':'normal',owner:'pool_'+m.id,regionOk:true,
+      points:0,usedToday:false,away:false}));
+  const guests=loanMembers(revision,offers,box.shinyDex);
+  const owners=freeMembers(stock,used);
+  return shortlistLoans(owners,guests,[],shown,'quick',true).picks.map(row=>row.m);
+}
+function freeMembers(stock,used){
+  const away=new Set(used),context={snapshot:'now',inCandy:stock.factory};
+  return stock.members.filter((m,i)=>!away.has(i)&&
     !availability(m,'underground',null,context,stock.linkTo));
+}
+
+// Each option keeps its two partners, current bans and slot. The source
+// follows the group, not the species. It represents a distinct friend.
+export function guestOptions(input,pool,group){
+  const {team,trip,index}=group;
+  if(trip.loan)return [];
+  const alternatives=[];
+  for(const guest of pool)for(let i=0;i<team.length;i++){
+    const next=team.with(i,guest);
+    if(partyIssue('underground',next))continue;
+    const updated=guestTrip({...trip,order:next.map(m=>m.key),bans:next.map(m=>m.ban)},guest,input,index);
+    alternatives.push({index,trip:updated,team:next.with(i,{...guest,key:updated.order[i],
+      owner:updated.loan.owner,loanKey:updated.loan.key})});
+  }
+  return alternatives;
+}
+
+export function waveCandidates(input,pool=[]){
+  const {box,revision,shown,used,sent,trips=[]}=input;
+  const stock=inventory(revision,box);
+  const free=freeMembers(stock,used);
   const remaining=stock.underground.maxTrips-sent;
   const starts=stock.underground.starts;
   // Ordinary plans can include hypothetical guests, recalled members or a
@@ -39,9 +80,12 @@ export function waveCandidates({box,revision,shown,used,sent,trips=[]}){
     trips.every(t=>!t.loan&&shown[t.slot]===t.theme&&starts.includes(t.fromFloor)&&
       t.order.length===3&&t.order.every(k=>keys.delete(k))&&
       !partyIssue('underground',t.order.map(k=>stock.byKey.get(k)))))return trips;
-  const limit=Math.min(remaining,Math.floor(free.length/3));
+  const limit=Math.min(remaining,Math.floor(free.length/(pool.length?2:3)));
   if(!limit)throw new RangeError('NO_SEED_TEAM');
-  const slate=ownedSlate(free,limit);
+  const slate=ownedSlate(free,limit,pool);
   if(!slate.teams.length)throw new RangeError('NO_SEED_TEAM');
-  return match(slate,shown,Math.max(...starts));
+  return match(slate,shown,Math.max(...starts)).map((trip,i)=>{
+    const guest=pool.find(m=>trip.order.includes(m.key));
+    return guest?guestTrip(trip,guest,input,i):trip;
+  });
 }

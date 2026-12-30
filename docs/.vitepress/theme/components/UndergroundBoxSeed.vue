@@ -12,6 +12,9 @@ const seed=shallowRef(props.box.undergroundSeed);
 const start=shallowRef(null);
 const goal={stones:[3,4],candy:true};
 const focus=shallowRef('stones');
+const tier=shallowRef(null);
+const points=[0,1,15,40,80];
+const runWave=args=>runSeedWave({...args,borrowTier:tier.value});
 const ordinary=computed(()=>{
   const {report,revision,target,plan}=props;
   if(!report?.dynamic||report.revision!==revision||seed.value?.sent!==0||
@@ -34,7 +37,7 @@ function enter(){
   <div v-else-if="!active" class="seed-switch">
     <div>
       <strong>{{ t('按种子配队','Seeded teams') }}</strong>
-      <span>{{ t('全自有 · 传说、至尊与神奇糖果','Owned only · Legendary, Supreme and Rare Candy') }}</span>
+      <span>{{ t('按当前四坑和出发顺序，预测层数与奖励','Predict floors and rewards for the current caves and launch order') }}</span>
     </div>
     <button type="button" data-ug="seed" :disabled="running" @click="enter">
       {{ t('查看本波','View this wave') }} <span aria-hidden="true">→</span>
@@ -42,22 +45,33 @@ function enter(){
   </div>
   <template v-else>
     <div class="seed-focus">
-      <label>{{ t('全自有 · 三奖侧重','Owned only · Reward priority') }}
+      <label>{{ t('传说、至尊与糖果','Legendary, Supreme and candy') }}
         <select v-model="focus">
           <option value="stones">{{ t('进阶石优先','Gems first') }}</option>
           <option value="balanced">{{ t('兼顾两项','Balanced') }}</option>
           <option value="candy">{{ t('糖果优先','Candy first') }}</option>
         </select>
       </label>
+      <label>{{ t('借位','Guests') }}
+        <select v-model="tier" data-ug="seed-tier">
+          <option :value="null">{{ t('全自有','Owned only') }}</option>
+          <option v-for="(bonus,i) in [0,3,6,10,15]" :key="i" :value="i">
+            {{ t('自由借位','Allow guests') }} +{{ bonus }}%
+          </option>
+        </select>
+      </label>
+      <small v-if="tier!=null">{{ t('按 30 位假设好友筛选。请核对借员练度和亲密度。','Uses 30 hypothetical friends. Check guest stats and friendship before sending.') }}</small>
     </div>
     <Panel :box="box" :revision="revision" :seed="seed" :initial-trips="start"
-      :goal="goal" :focus="focus" :night="false" :friendship="0"
-      :run-wave="runSeedWave" @close="emit('change',false)" />
+      :goal="goal" :focus="focus" :night="false" :friendship="points[tier]??0"
+      :run-wave="runWave" @close="emit('change',false)" />
   </template>
 </template>
 
 <style scoped>
+.seed-focus{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap}
 .seed-focus label{display:flex;align-items:center;gap:10px;font-weight:650;flex-wrap:wrap}
+.seed-focus small{color:var(--vp-c-text-2);font-size:13px}
 .seed-focus select{border:1px solid var(--ug-border);border-radius:8px;color:var(--ug-tone);background:var(--ug-wash);padding:8px 12px;min-height:42px}
 .seed-switch,.seed-focus{margin-bottom:14px}
 .seed-switch{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;

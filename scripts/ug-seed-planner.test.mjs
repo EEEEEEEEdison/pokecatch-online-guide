@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {pickBox} from '../docs/.vitepress/theme/utils/box.mjs';
-import {waveCandidates} from '../docs/.vitepress/theme/utils/ugSeedPlanner.mjs';
+import {waveCandidates,guestPool,guestOptions} from '../docs/.vitepress/theme/utils/ugSeedPlanner.mjs';
+import {searchSeedWave} from '../docs/.vitepress/theme/utils/ugSeedSearch.mjs';
 import {runSeedWave} from '../docs/.vitepress/theme/utils/ugSeedClient.mjs';
 import {dispatchMembers} from '../docs/.vitepress/theme/utils/undergroundBoxLoans.mjs';
 import {partyIssue} from '../docs/.vitepress/theme/utils/boxTeam/party.mjs';
@@ -51,6 +52,34 @@ test('keep matching ordinary wave, exclude stale, busy, away and already sent me
   assert.ok(next.length);
   assert.ok(next.flatMap(t=>t.order).every(k=>![a,b,c,d,e].includes(+k.split(':')[1])));
   assert.throws(()=>waveCandidates({...state,used:state.box.mons.map((_,i)=>i)}),/NO_SEED_TEAM/);
+});
+
+test('guests are optional with enough owners and always have distinct physical sources',async()=>{
+  const state={...input(),friendship:80,borrowTier:4};
+  const seed={...state,version:1,game:'0.6.354',build:'94ea9c5723',n:0,plates:[],
+    rows:Array.from({length:10},(_,n)=>({n}))};
+  const pool=guestPool(state);
+  assert.ok(pool.length>0);
+  const trips=waveCandidates(state,pool);
+  const solve=preferGuest=>searchSeedWave({...state,seed,trips,swap:false,guestOptions:g=>guestOptions(state,pool,g),
+    predict:({team})=>({floor:220,cleared:219,ms:3000,plates:[],shards:0,candy:0,
+      geodes:[0,0,0,0,Number(team.some(m=>m.source==='loan')===preferGuest)]})});
+  assert.ok((await solve(false)).trips.every(t=>!t.loan));
+  const winners=(await solve(true)).trips;
+  assert.equal(new Set(winners.map(t=>t.loan.owner)).size,4);
+  assert.ok(winners.every(t=>dispatchMembers(state.box,t).filter(m=>m.source==='loan').length===1));
+  state.box.mons=state.box.mons.slice(0,20);
+  for(const count of [4,4,2]){
+    const rows=waveCandidates(state,pool);
+    assert.equal(rows.length,count);
+    for(const row of rows){
+      assert.equal(row.borrowTier,4);
+      const members=dispatchMembers(state.box,row);
+      state.used.push(...members.filter(m=>m.source!=='loan').map(m=>m.index));
+    }
+    state.sent+=count;
+  }
+  assert.equal(new Set(state.used).size,20);
 });
 
 test('terminate dedicated workers on completion, failure or cancellation and send seed only once',async t=>{
