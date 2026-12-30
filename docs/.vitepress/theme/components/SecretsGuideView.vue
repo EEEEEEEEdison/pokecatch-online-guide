@@ -11,9 +11,10 @@ import {
 } from '../../../../scripts/reference-special.mjs';
 import PokemonSlot from './PokemonSlot.vue';
 import { secretCategory, type SecretCategoryKey } from '../utils/pageContext';
+import { guideJa, jaName } from '../utils/ja-guide.locale.mjs';
 import { useLocale } from '../utils/i18n';
 
-const { t, tf, isEn, localePath } = useLocale();
+const { isJa, t, tf, isEn, localePath } = useLocale();
 
 type CategoryMeta = {
   key: Exclude<SecretCategoryKey, 'all'>;
@@ -1229,15 +1230,17 @@ const visibleGroups = computed(() => {
           item.note || '',
           item.noteEn || '',
           ...item.method,
-          ...item.methodEn
+          ...item.methodEn,
+          ...(isJa?.value ? [item.title, item.region, item.location, item.prereq, item.note || '', item.cipherMeaning || '',
+            ...item.method].map(guideJa).concat(item.pokemonIds.map(jaName)) : [])
         ]
           .join(' ')
           .toLowerCase();
         return terms.every(term => haystack.includes(term));
       }).map(item => ({
         ...item,
-        titleMatch: terms.some(term => (item.title + ' ' + item.titleEn).toLowerCase().includes(term)),
-        steps: isEn.value ? item.methodEn : item.method,
+        titleMatch: terms.some(term => (item.title + ' ' + item.titleEn + (isJa?.value ? ' ' + guideJa(item.title) : '')).toLowerCase().includes(term)),
+        steps: isJa?.value ? item.method.map(guideJa) : isEn.value ? item.methodEn : item.method,
         shown: revealed.value[item.id] ?? 0
       }));
       items.sort((a, b) => Number(b.titleMatch) - Number(a.titleMatch));
@@ -1297,19 +1300,19 @@ function clearSearch() {
           v-model="query"
           type="search"
           class="pc-input"
-          :placeholder="t('名称、编号、地区、密文或道具', 'Name, #, region, cipher or item')"
-          :aria-label="t('搜索解密方法', 'Search secrets and puzzles')"
+          :placeholder="t('名称、编号、地区、密文或道具', 'Name, #, region, cipher or item', '名前・番号・地方・暗号・どうぐ')"
+          :aria-label="t('搜索解密方法', 'Search secrets and puzzles', '謎解きを検索')"
         />
         <button v-if="query || activeCategory !== 'all'" type="button" @click="clearSearch(); searchInput?.focus()">
-          {{ t('重置筛选', 'Reset filters') }}
+          {{ t('重置筛选', 'Reset filters', '絞り込みを解除') }}
         </button>
       </div>
       <div class="search-tools">
-        <span role="status">{{ tf('找到 {n} 项', 'Results: {n}', { n: resultCount }) }}</span>
+        <span role="status">{{ tf('找到 {n} 项', 'Results: {n}', { n: resultCount }, '{n}件見つかりました') }}</span>
         <details v-if="showBraille" class="braille-ref">
-          <summary>{{ t('盲文对照表 A–Z', 'Braille A–Z') }}</summary>
+          <summary>{{ t('盲文对照表 A–Z', 'Braille A–Z', '点字一覧 A～Z') }}</summary>
           <div class="braille-content">
-            {{ t('简体中文界面的石碑也按英文拼写转写盲文。', 'Tablets use English spelling even in Simplified Chinese.') }}
+            {{ t('简体中文界面的石碑也按英文拼写转写盲文。', 'Tablets use English spelling even in Simplified Chinese.', '簡体字中国語版の石碑も英語のつづりを点字に置き換えています。') }}
             <div class="braille-grid">
               <div v-for="b in BRAILLE_MAP" :key="b.ch">
                 <strong>{{ b.ch }}</strong><span>{{ b.br }}</span>
@@ -1321,23 +1324,23 @@ function clearSearch() {
     </div>
 
     <div v-if="!resultCount" class="secrets-empty">
-      {{ t('没有匹配的目标。', 'No matching entries.') }}
+      {{ t('没有匹配的目标。', 'No matching entries.', '一致する項目がありません。') }}
       <button type="button" @click="clearSearch(); searchInput?.focus()">
-        {{ tf('清空筛选，查看全部 {n} 项', 'Clear filters and show all {n} entries', { n: SECRETS.length }) }}
+        {{ tf('清空筛选，查看全部 {n} 项', 'Clear filters and show all {n} entries', { n: SECRETS.length }, '条件をクリアして全{n}件を見る') }}
       </button>
     </div>
 
     <section v-for="group in visibleGroups" :key="group.key">
       <h2 v-if="visibleGroups.length > 1" class="pc-section-title">
-        {{ isEn ? group.titleEn : group.title }}
-        <span>{{ tf('{n} 项', 'Entries: {n}', { n: group.items.length }) }}</span>
+        {{ isJa ? guideJa(group.title) : isEn ? group.titleEn : group.title }}
+        <span>{{ tf('{n} 项', 'Entries: {n}', { n: group.items.length }, '{n}件') }}</span>
       </h2>
       <article v-for="item in group.items" :key="item.id" class="secret-card" :aria-labelledby="item.id">
         <header>
           <div>
-            <h3 :id="item.id" class="sc-title">{{ isEn ? item.titleEn : item.title }}</h3>
+            <h3 :id="item.id" class="sc-title">{{ isJa ? guideJa(item.title) : isEn ? item.titleEn : item.title }}</h3>
             <div class="location">
-              {{ isEn ? item.regionEn : item.region }} · {{ isEn ? item.locationEn : item.location }}
+              {{ isJa ? guideJa(item.region) : isEn ? item.regionEn : item.region }} · {{ isJa ? guideJa(item.location) : isEn ? item.locationEn : item.location }}
             </div>
           </div>
           <div v-if="item.pokemonIds.length" class="sc-mons">
@@ -1345,25 +1348,25 @@ function clearSearch() {
           </div>
         </header>
         <div class="sc-prereq">
-          <strong>{{ t('前置条件', 'Requirements') }}</strong>
-          <span>{{ isEn ? item.prereqEn : item.prereq }}</span>
+          <strong>{{ t('前置条件', 'Requirements', '前提条件') }}</strong>
+          <span>{{ isJa ? guideJa(item.prereq) : isEn ? item.prereqEn : item.prereq }}</span>
           <strong v-if="item.statusTag" :class="item.statusTag.tone">
-            {{ isEn ? item.statusTag.labelEn : item.statusTag.label }}
+            {{ isJa ? guideJa(item.statusTag.label) : isEn ? item.statusTag.labelEn : item.statusTag.label }}
           </strong>
         </div>
 
         <div v-if="item.cipherText" class="sc-cipher">
-          <span>{{ isEn ? item.cipherTypeEn || item.cipherType : item.cipherType }}</span>
+          <span>{{ isJa ? guideJa(item.cipherType) : isEn ? item.cipherTypeEn || item.cipherType : item.cipherType }}</span>
           <strong>{{ item.cipherText }}</strong>
           <details>
-            <summary>{{ t('查看释义', 'Show meaning') }}</summary>
-            {{ isEn ? item.cipherMeaningEn || item.cipherMeaning : item.cipherMeaning }}
+            <summary>{{ t('查看释义', 'Show meaning', '意味を見る') }}</summary>
+            {{ isJa ? guideJa(item.cipherMeaning) : isEn ? item.cipherMeaningEn || item.cipherMeaning : item.cipherMeaning }}
           </details>
         </div>
 
         <div :id="`${item.id}-steps`" class="solution" aria-live="polite">
           <template v-for="group in stepGroups(item.id, item.steps, item.shown)" :key="group.start">
-            <h4 v-if="group.title" class="offer-title">{{ isEn ? group.title.en : group.title.zh }}</h4>
+            <h4 v-if="group.title" class="offer-title">{{ isJa ? guideJa(group.title.zh) : isEn ? group.title.en : group.title.zh }}</h4>
             <ol v-if="group.steps.length" class="sc-steps" :start="group.start > 1 ? group.start : undefined">
               <li v-for="(step, index) in group.steps" :key="index">
                 {{ step }}
@@ -1371,19 +1374,19 @@ function clearSearch() {
                   v-if="item.id === 'world-trade' && playerRates && offerSteps[group.start - 1 + index] === playerRates.formula"
                   class="offer-rates"
                 >
-                  <caption>{{ t('玩家异色挂单：有需求时的接受提示', 'Your Shiny listing: acceptance hints when there is demand') }}</caption>
+                  <caption>{{ t('玩家异色挂单：有需求时的接受提示', 'Your Shiny listing: acceptance hints when there is demand', '色違いの出品に需要がある場合の成立目安') }}</caption>
                   <thead>
                     <tr>
-                      <th scope="col">{{ t('同档完成度', 'Tier coverage') }}</th>
-                      <th scope="col">{{ t('接受概率', 'Acceptance chance') }}</th>
-                      <th scope="col">{{ t('接受情况', 'Acceptance') }}</th>
+                      <th scope="col">{{ t('同档完成度', 'Tier coverage', '同じランクの収集率') }}</th>
+                      <th scope="col">{{ t('接受概率', 'Acceptance chance', '成立確率') }}</th>
+                      <th scope="col">{{ t('接受情况', 'Acceptance', '成立状況') }}</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr v-for="row in playerRates.rows" :key="row.coverage">
                       <th scope="row">{{ row.coverage }}%</th>
                       <td>{{ row.chance }}%</td>
-                      <td>{{ row.hint === 'sometimes' ? t('有时被接受', 'Sometimes accepted') : t('很少被接受', 'Rarely accepted') }}</td>
+                      <td>{{ row.hint === 'sometimes' ? t('有时被接受', 'Sometimes accepted', 'ときどき成立') : t('很少被接受', 'Rarely accepted', 'まれに成立') }}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -1391,16 +1394,16 @@ function clearSearch() {
             </ol>
           </template>
           <details v-if="item.id === 'world-trade' && !useMarket && item.shown" class="note">
-            <summary>{{ t('查看交换规则来源和历史版本', 'View trade sources and history') }}</summary>
+            <summary>{{ t('查看交换规则来源和历史版本', 'View trade sources and history', '交換ルールの出典と変更履歴を見る') }}</summary>
             <p>{{ worldTrade.sourceVersion }} · {{ worldTrade.build }} · SHA-256: {{ worldTrade.sha256 }}</p>
-            <strong>{{ t('历史版本', 'Previous versions') }}</strong>
+            <strong>{{ t('历史版本', 'Previous versions', '変更履歴') }}</strong>
             <p v-for="(source, index) in tradeHistory" :key="source.build">
-              {{ isEn ? tradeHistorySteps[index].en : tradeHistorySteps[index].zh }}
+              {{ isJa ? guideJa(tradeHistorySteps[index].zh) : isEn ? tradeHistorySteps[index].en : tradeHistorySteps[index].zh }}
               <br />{{ source.build }} · SHA-256: {{ source.sha256 }}
             </p>
           </details>
           <div v-if="item.note && item.shown === item.steps.length" :id="item.noteId" class="note">
-            {{ isEn ? item.noteEn || item.note : item.note }}
+            {{ isJa ? guideJa(item.note) : isEn ? item.noteEn || item.note : item.note }}
           </div>
         </div>
         <div class="step-actions" role="group" :aria-labelledby="item.id">
@@ -1413,8 +1416,8 @@ function clearSearch() {
             @click="revealed[item.id] = item.shown < item.steps.length ? item.shown + 1 : 0"
           >
             {{ item.shown < item.steps.length
-              ? tf('揭晓 {n}/{total} 步', 'Reveal {n}/{total}', { n: item.shown + 1, total: item.steps.length })
-              : t('收起步骤', 'Hide steps') }}
+              ? tf('揭晓 {n}/{total} 步', 'Reveal {n}/{total}', { n: item.shown + 1, total: item.steps.length }, '{n}/{total}ステップを表示')
+              : t('收起步骤', 'Hide steps', '手順を閉じる') }}
           </button>
           <button
             v-if="item.shown < item.steps.length - 1"
@@ -1422,18 +1425,18 @@ function clearSearch() {
             :class="{ reveal: !item.shown }"
             :aria-controls="`${item.id}-steps`"
             @click="revealed[item.id] = item.steps.length"
-          >{{ t('查看完整解法', 'Show solution') }}</button>
+          >{{ t('查看完整解法', 'Show solution', '解き方をすべて見る') }}</button>
           <button v-if="item.shown && item.shown < item.steps.length" type="button" @click="revealed[item.id] = 0">
-            {{ t('收起步骤', 'Hide steps') }}
+            {{ t('收起步骤', 'Hide steps', '手順を閉じる') }}
           </button>
           <a v-if="item.pokemonIds.length" :href="withBase(localePath(`/reference/pokedex?id=${dexTarget(item)}`))">
-            {{ tf('查看图鉴 #{id}', 'View Pokédex #{id}', { id: dexTarget(item) }) }}
+            {{ tf('查看图鉴 #{id}', 'View Pokédex #{id}', { id: dexTarget(item) }, '図鑑を見る #{id}') }}
           </a>
           <a v-if="item.id === 'col-arceus'" :href="withBase(localePath('/guide/underground'))">
-            {{ t('查看地下通道', 'View Underground') }}
+            {{ t('查看地下通道', 'View Underground', '地下通路を見る') }}
           </a>
           <a v-if="item.link" :href="withBase(localePath(item.link))">
-            {{ isEn ? item.linkLabelEn || item.linkLabel : item.linkLabel }}
+            {{ isJa ? guideJa(item.linkLabel) : isEn ? item.linkLabelEn || item.linkLabel : item.linkLabel }}
           </a>
         </div>
       </article>
