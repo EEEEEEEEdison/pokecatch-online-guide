@@ -1,10 +1,11 @@
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, inject, provide, type Ref, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useData } from 'vitepress';
 import { localizedPath, publicSuffix } from './ja-shell.mjs';
 
 // Keep the default theme's keyboard controls, responsive menus and appearance switch.
-const suffix = ref('');
 export function useLanguageFilters() {
+  const suffix = ref('');
+  provide('guide-language-suffix', suffix);
   const { page, hash } = useData();
   let previous = '';
   const sync = () => {
@@ -28,6 +29,7 @@ export function useLanguageFilters() {
 }
 
 export function useLangs() {
+  const suffix = inject<Ref<string>>('guide-language-suffix')!;
   const { site, page, localeIndex } = useData();
   const currentLang = computed(() => site.value.locales[localeIndex.value]);
   const localeLinks = computed(() => {
