@@ -14,9 +14,9 @@ const num = value => fmt.format(value);
 const signed = value => (value > 0 ? '+' : '') + num(value);
 const percent = rate => num(100 * rate) + '%';
 const items = computed(() => [
-  ['rare', t('神奇糖果', 'Rare Candy')],
-  ['xl', t('XL 经验糖', 'XL')],
-  ['big', t('特大经验糖', 'Mega XL')]
+  ['rare', t('神奇糖果', 'Rare Candy', 'ふしぎなアメ')],
+  ['xl', t('XL 经验糖', 'XL', 'けいけんアメXL')],
+  ['big', t('特大经验糖', 'Mega XL', 'けいけんアメXXL')]
 ]);
 
 // The solver has applied only accepted changes to team. Keep every remaining
@@ -37,33 +37,35 @@ const floors = computed(() => {
 
 <template>
   <section class="candy-report" data-candy="result" aria-live="polite"
-    :aria-label="t('本次搜索推荐', 'Recommended in this search')">
+    :aria-label="t('本次搜索推荐', 'Recommended in this search', '今回のおすすめチーム')">
     <CandyFactoryPayout :candy="receipt" :floors="receipt.mean" :runs="receipt.n">
       <span class="target">{{ typeName(report.target.type) }} · {{ report.target.date }}</span>
     </CandyFactoryPayout>
     <div v-if="!receipt.rare" class="missing">
       {{ receipt.xl
-        ? t('本次没有拿到神奇糖果。首次领取需通过第 10 层。', 'No Rare Candy in these runs. Clear floor 10 for the first payout.')
-        : t('本次没有领到糖果。首次领奖需通过第 5 层。', 'No candy in these runs. Clear floor 5 for the first payout.') }}
+        ? t('本次没有拿到神奇糖果。首次领取需通过第 10 层。', 'No Rare Candy in these runs. Clear floor 10 for the first payout.',
+          '今回はふしぎなアメを獲得できませんでした。最初の獲得は10階クリア時です。')
+        : t('本次没有领到糖果。首次领奖需通过第 5 层。', 'No candy in these runs. Clear floor 5 for the first payout.',
+          '今回はアメを獲得できませんでした。最初の報酬は5階クリア時にもらえます。') }}
     </div>
 
     <div class="row-title">
-      <b>{{ tf('按此顺序组队 · {n}/6', 'Party order · {n}/6', { n: party.length }) }}</b>
+      <b>{{ tf('按此顺序组队 · {n}/6', 'Party order · {n}/6', { n: party.length }, 'この順で編成 · {n}/6匹') }}</b>
       <BoxSwitchState :enabled="report.autoSwitch" />
     </div>
-    <div class="party" role="list" :aria-label="t('组队顺序', 'Party order')" :style="{ '--size': party.length }">
+    <div class="party" role="list" :aria-label="t('组队顺序', 'Party order', '編成順')" :style="{ '--size': party.length }">
       <TrainingCard v-for="({ mon, restore }, i) in party" :key="mon.key" role="listitem" compact
         :member="mon" :name="pokeName(mon.id)" :slot-no="i + 1" :restore="restore" />
     </div>
 
     <details v-if="plan.changes.length">
-      <summary>{{ t('调整招式后的每趟收益变化', 'Effect of move changes per run') }}</summary>
+      <summary>{{ t('调整招式后的每趟收益变化', 'Effect of move changes per run', 'わざの設定による1回あたりの獲得数の変化') }}</summary>
       <table class="pc-table comparison">
         <thead><tr>
-          <th scope="col">{{ t('每趟（颗）', 'Candy') }}</th>
-          <th scope="col">{{ t('原设置', 'Before') }}</th>
-          <th scope="col">{{ t('调整后', 'After') }}</th>
-          <th scope="col">{{ t('增量', '+/−') }}</th>
+          <th scope="col">{{ t('每趟（颗）', 'Candy', '1回（個）') }}</th>
+          <th scope="col">{{ t('原设置', 'Before', '全わざ有効時') }}</th>
+          <th scope="col">{{ t('调整后', 'After', '変更後') }}</th>
+          <th scope="col">{{ t('增量', '+/−', '増減') }}</th>
         </tr></thead>
         <tbody><tr v-for="[key, label] in items" :key="key" :data-change="key">
           <th scope="row">{{ label }}</th>
@@ -74,24 +76,24 @@ const floors = computed(() => {
     </details>
 
     <details v-if="floors.length">
-      <summary>{{ t('关键层通过率与每趟实收分布', 'Floor clear rates and rewards per run') }}</summary>
+      <summary>{{ t('关键层通过率与每趟实收分布', 'Floor clear rates and rewards per run', '主な階のクリア率と1回あたりの報酬分布') }}</summary>
       <div class="reach">
         <div v-for="floor in floors" :key="floor" :data-floor="floor">
-          <b>{{ floor }}{{ t(' 层', 'F') }}</b>
+          <b>{{ floor }}{{ t(' 层', 'F', '階') }}</b>
           <span class="track" aria-hidden="true"><i :style="{ width: percent(receipt.reach[floor].rate) }" /></span>
-          <span>{{ num(receipt.reach[floor].count) }} / {{ num(receipt.n) }} {{ t('场', 'runs') }}</span>
+          <span>{{ num(receipt.reach[floor].count) }} / {{ num(receipt.n) }} {{ t('场', 'runs', '回') }}</span>
           <strong>{{ percent(receipt.reach[floor].rate) }}</strong>
         </div>
       </div>
       <table class="pc-table">
         <thead><tr>
-          <th scope="col">{{ t('末次领奖', 'Last reward') }}</th>
-          <th scope="col">{{ t('场次', 'Runs') }}</th>
-          <th scope="col">{{ t('神奇', 'Rare') }}</th><th scope="col">XL</th>
-          <th scope="col">{{ t('特大', 'Mega XL') }}</th>
+          <th scope="col">{{ t('末次领奖', 'Last reward', '最終報酬階') }}</th>
+          <th scope="col">{{ t('场次', 'Runs', '回数') }}</th>
+          <th scope="col">{{ t('神奇', 'Rare', 'ふしぎなアメ') }}</th><th scope="col">XL</th>
+          <th scope="col">{{ t('特大', 'Mega XL', 'XXL') }}</th>
         </tr></thead>
         <tbody><tr v-for="out in receipt.outcomes" :key="out.last">
-          <th scope="row">{{ out.last ? out.last + t(' 层', 'F') : t('未领奖', 'None') }}</th>
+          <th scope="row">{{ out.last ? out.last + t(' 层', 'F', '階') : t('未领奖', 'None', '報酬なし') }}</th>
           <td>{{ num(out.count) }}</td><td>{{ out.rare }}</td><td>{{ out.xl }}</td><td>{{ out.big }}</td>
         </tr></tbody>
       </table>
@@ -133,16 +135,17 @@ const floors = computed(() => {
 @container candy-result (max-width: 720px) {
   .candy-report .target { margin-left: 0; }
   .party { grid-template-columns: repeat(min(3, var(--size)), minmax(0, 1fr)); gap: 8px 5px; }
-  .reach > div { grid-template-columns: 3em 1fr auto 4.4em; gap: 6px; font-size: 13px; }
+  .reach > div { grid-template-columns: 3em 1fr auto 5.5em; gap: 6px; font-size: 13px; }
   .candy-report .pc-table :is(th, td) { font-size: 12px; padding: 6px 4px; }
 }
 @container candy-result (max-width: 365px) {
   .party { grid-template-columns: repeat(min(2, var(--size)), minmax(0, 1fr)); }
 }
 @container candy-result (max-width: 300px) {
-  .reach > div { grid-template-columns: 3em 1fr 4em; font-size: 12px; }
+  .reach > div { grid-template-columns: 3em 1fr 5.5em; font-size: 12px; }
   .track { display: none; }
   .candy-report .comparison :is(th, td) { padding-inline: 2px; }
+  .comparison th:lang(ja) { text-wrap: balance; }
   .candy-report .comparison th:not(:first-child) { white-space: nowrap; }
 }
 </style>

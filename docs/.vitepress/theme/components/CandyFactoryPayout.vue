@@ -17,30 +17,30 @@ const average = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 <template>
   <div class="factory-yield">
     <div class="heading">
-      <b>{{ historical ? t('每日两趟估算', 'Two-run daily estimate') : days
-        ? t('每日两趟平均实收', 'Daily average over two runs') : t('每趟预计实收', 'Expected per run') }}</b>
+      <b>{{ historical ? t('每日两趟估算', 'Two-run daily estimate', '1日2回分の推定獲得数') : days
+        ? t('每日两趟平均实收', 'Daily average over two runs', '1日2回分の平均獲得数') : t('每趟预计实收', 'Expected per run', '1回あたりの予想獲得数') }}</b>
       <span>{{ historical
-        ? tf('历史样本 · {n} 趟', 'Historical sample · {n} runs', { n: amount.format(runs) })
-        : days ? tf('{days} 天 · {n} 趟', '{days} days · {n} runs', { days, n: runs })
-        : tf('模拟 {n} 场', '{n} simulated runs', { n: amount.format(runs) }) }}</span>
+        ? tf('历史样本 · {n} 趟', 'Historical sample · {n} runs', { n: amount.format(runs) }, '過去の記録 · {n}回')
+        : days ? tf('{days} 天 · {n} 趟', '{days} days · {n} runs', { days, n: runs }, '{days}日間 · {n}回')
+        : tf('模拟 {n} 场', '{n} simulated runs', { n: amount.format(runs) }, 'シミュレーション{n}回') }}</span>
       <slot />
     </div>
     <dl class="metrics">
       <div>
-        <dt>{{ t('神奇糖果', 'Rare Candy') }}</dt>
-        <dd><strong data-reward="rare">{{ amount.format(candy.rare) }}</strong>{{ t('颗', '') }}</dd>
+        <dt>{{ t('神奇糖果', 'Rare Candy', 'ふしぎなアメ') }}</dt>
+        <dd><strong data-reward="rare">{{ amount.format(candy.rare) }}</strong>{{ t('颗', '', '個') }}</dd>
       </div>
       <div>
-        <dt>{{ t('XL 经验糖', 'XL Exp. Candy') }}</dt>
-        <dd><strong data-reward="xl">{{ amount.format(candy.xl) }}</strong>{{ t('颗', '') }}</dd>
+        <dt>{{ t('XL 经验糖', 'XL Exp. Candy', 'けいけんアメXL') }}</dt>
+        <dd><strong data-reward="xl">{{ amount.format(candy.xl) }}</strong>{{ t('颗', '', '個') }}</dd>
       </div>
       <div>
-        <dt>{{ t('特大经验糖', 'Mega XL Exp. Candy') }}</dt>
-        <dd><strong data-reward="big">{{ amount.format(candy.big) }}</strong>{{ t('颗', '') }}</dd>
+        <dt>{{ t('特大经验糖', 'Mega XL Exp. Candy', 'けいけんアメXXL') }}</dt>
+        <dd><strong data-reward="big">{{ amount.format(candy.big) }}</strong>{{ t('颗', '', '個') }}</dd>
       </div>
       <div>
-        <dt>{{ days || historical ? t('每趟平均通过', 'Floors per run') : t('平均通过', 'Average clear') }}</dt>
-        <dd><strong>{{ average.format(floors) }}</strong>{{ t('层', 'floors') }}</dd>
+        <dt>{{ days || historical ? t('每趟平均通过', 'Floors per run', '平均クリア階数/回') : t('平均通过', 'Average clear', '平均クリア階数') }}</dt>
+        <dd><strong>{{ average.format(floors) }}</strong>{{ t('层', 'floors', '階') }}</dd>
       </div>
     </dl>
   </div>
