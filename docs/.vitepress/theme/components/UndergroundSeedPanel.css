@@ -73,6 +73,9 @@ button:focus-visible,summary:focus-visible { outline:2px solid var(--accent); ou
 .launch li:first-child {color:#fff;background:var(--order-hot);border-color:var(--order-hot);}
 .launch li+li::before {position:absolute;left:-33px;width:32px;content:'→';color:var(--order-hot);text-align:center;font-size:22px;}
 .sent-order {font-weight:650;color:var(--accent);}
+.guest-status {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;
+  font-size:13px;font-weight:550;color:var(--accent);}
+.guest-status button {flex:none;padding:6px 10px;text-decoration:underline;text-underline-offset:3px;}
 .record .primary {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 18px;font-size:16px;}
 .check-order {white-space:nowrap;color:#ffdf98;font-size:17px;font-weight:750;}
 :global(.dark .seed-panel) {--order-bg:#36281b;--order-ink:#ffe3b2;--order-line:#c2853c;--order-hot:#ae4114;}

@@ -3,6 +3,7 @@ import {computed,defineAsyncComponent,onMounted,shallowRef} from 'vue';
 import {useLocale} from '../utils/i18n';
 import {currentPlans,currentWave} from '../utils/undergroundPlay.mjs';
 import {runSeedWave} from '../utils/ugSeedClient.mjs';
+import {guestCounts} from '../utils/ugSeedUiCycle.mjs';
 
 import UndergroundMine from './UndergroundMine.vue';
 const Panel=defineAsyncComponent(()=>import('./UndergroundSeedPanel.vue'));
@@ -18,6 +19,7 @@ onMounted(()=>{if(complete.value&&!props.running&&!props.active)enter();});
 const goal={stones:[3,4],candy:true};
 const focus=shallowRef('stones');
 const tier=shallowRef(null);
+const loanCount=shallowRef(0);
 const points=[0,1,15,40,80];
 const runWave=args=>runSeedWave({...args,borrowTier:tier.value});
 const ordinary=computed(()=>{
@@ -73,11 +75,18 @@ function enter(shown,reuse=false){
           </option>
         </select>
       </label>
+      <label v-if="tier!=null" class="guest-count">
+        {{ t('每队备选借员','Alternates per guest') }}
+        <select v-model.number="loanCount" data-ug="seed-loan-count">
+          <option :value="0">{{ t('0 · 关闭','0 · Off') }}</option>
+          <option v-for="n in guestCounts" :key="n" :value="n">{{ n }}</option>
+        </select>
+      </label>
       <small v-if="tier!=null">{{ t('按 30 位假设好友筛选。请核对借员练度和亲密度。','Uses 30 hypothetical friends. Check guest stats and friendship before sending.') }}</small>
     </div>
     <Panel :box="waveBox" :revision="revision" :seed="seed" :initial-trips="start"
       :goal="goal" :focus="focus" :night="false" :friendship="points[tier]"
-      :run-wave="runWave" />
+      :loan-count="tier==null?0:loanCount" :run-wave="runWave" />
   </template>
   <button v-else-if="active" type="button" class="generate" data-ug="seed-request" @click="emit('request')">
     {{ t('生成推荐','Generate recommendations') }}
@@ -114,6 +123,7 @@ function enter(shown,reuse=false){
   .modes button{padding:11px 9px;align-content:start}.modes b{font-size:16px;gap:5px}.modes i{width:15px;height:15px;font-size:11px}
   .modes span{font-size:12px}.modes svg{display:none}
   .seed-focus label{display:grid;gap:4px;font-size:13px}.seed-focus select{width:100%;min-width:0;padding:7px 4px}
+  .seed-focus .guest-count{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .seed-focus small{grid-column:1/-1}
 }
 </style>

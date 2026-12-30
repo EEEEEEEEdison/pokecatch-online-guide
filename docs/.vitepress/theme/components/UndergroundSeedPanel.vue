@@ -12,11 +12,13 @@ import UndergroundSeedTrip from './UndergroundSeedTrip.vue';
 
 const props = defineProps({
   box: Object, revision: [Number, String], seed: Object, initialTrips: Array, goal: Object,
-  focus: String, night: Boolean, friendship: Number, runWave: Function
+  focus: String, night: Boolean, friendship: Number, loanCount: Number, runWave: Function
 });
 const { t, tf } = useLocale();
 const { state, seed, rows, draws, filling, editing, running, progress, error, blocked,
-  calculate, cancel, mismatch, sendWave, history, range, editBays, collect } = useSeedWave(props);
+  calculate, cancel, mismatch, sendWave, history, range, editBays, collect, cycle } = useSeedWave(props);
+const { menus, indices, phase, switching, advance, cancelChange, prepare } = cycle;
+const pricing = computed(() => switching.value >= 0);
 const panel = ref(null);
 const done = computed(() => state.value?.sent === 10 && !state.value.pending.length);
 const bay = row=>tf('坑 {n}','Bay {n}',{n:row.slot+1});
@@ -31,6 +33,7 @@ const cards = computed(()=>{
   return list;
 });
 const bounds = computed(()=>{
+  if(pricing.value)return '—';
   const current=total.value.geodes[4];
   if(final.value)return String(current);
   const values=range.value?.values;
@@ -83,12 +86,14 @@ async function proceed() {
         <div class="scope">
           <strong>{{ seed.sent?t('导入后至尊预估','Supreme since import'):t('全天至尊预估','Daily Supreme') }}</strong>
           <b data-ug="seed-bound"><UndergroundResourceIcon :tier="4" :label="t('至尊晶洞','Supreme Geode')" />{{ bounds }}</b>
-          <small v-if="final">{{ tf('共 {n} 队','{n} teams',{n:total.count}) }}</small>
+          <small v-if="pricing">{{ t('正在重算本波','Updating this wave') }}</small>
+          <small v-else-if="final">{{ tf('共 {n} 队','{n} teams',{n:total.count}) }}</small>
           <small v-else-if="range?.failed || range?.finished&&!range.values.length">{{ t('暂无完整路线','No full route available') }}</small>
           <small v-else-if="range?.finished" :title="t('仅统计完整样本的最低和最高，实际刷新可能超出范围。','Minimum and maximum across completed samples. Actual results may fall outside this range.')">
             {{ tf('刷新样本范围 · {n} 条','Range · {n} refresh samples',{n:range.values.length}) }}
           </small>
           <small v-else-if="range">{{ tf('刷新样本 {n}/{m}','Sampling {n}/{m}',{n:range.done,m:sampleCount}) }}</small>
+          <small v-else-if="phase==='loading'">{{ t('准备备选后估算','After guest options load') }}</small>
           <small v-else>{{ t('待本波计算','Awaiting teams') }}</small>
         </div>
         <div v-for="{name,value} in cards" :key="name" class="summary-card">
@@ -157,12 +162,28 @@ async function proceed() {
           <div v-else-if="filling" class="sent-order">
             {{ t('已派出','Sent') }} · {{ launchOrder(rows.length) }}
           </div>
-          <div class="trips">
+          <div v-if="phase" class="guest-status" role="status" data-ug="seed-cycle-status">
+            <template v-if="phase==='loading'">
+              {{ t('正在准备备选借员，可直接派出当前队伍。','Finding guest options. You can send the teams shown now.') }}
+            </template>
+            <template v-else-if="pricing">
+              {{ tf('正在更换坑 {n} 的借员，整波重算完成后再出发。','Changing the guest in Bay {n}. Wait for the whole wave to update before launching.',{n:rows[switching].slot+1}) }}
+            </template>
+            <template v-else-if="phase==='failed'">
+              {{ t('备选借员暂不可用，当前队伍仍可派出。','Guest options are unavailable. You can still send the teams shown.') }}
+              <button type="button" data-ug="seed-cycle-retry" @click="prepare">{{ t('重试','Retry') }}</button>
+            </template>
+            <template v-else>{{ t('未能换员，已保留原队伍和收益。','Could not change the guest. The previous teams and rewards are unchanged.') }}</template>
+            <button v-if="phase==='loading' || pricing" type="button" data-ug="seed-cycle-cancel" @click="cancelChange">{{ t('取消','Cancel') }}</button>
+          </div>
+          <div class="trips" :aria-busy="pricing">
             <UndergroundSeedTrip v-for="(row,i) in rows" :key="row.number" :row="row" :duration="duration(row.ms)"
+              :alternates="menus[i]?.length" :choice="indices[i]" :changing="switching===i" :busy="pricing"
+              @next-guest="advance(i)"
               :launch-step="!filling && rows.length>1 ? i+1 : undefined" :sent="!!filling" />
           </div>
           <div v-if="!filling" class="record">
-            <button type="button" data-ug="seed-confirm" class="primary" @click="sendWave(rows.length)">
+            <button type="button" data-ug="seed-confirm" class="primary" :disabled="pricing" @click="sendWave(rows.length)">
               <template v-if="rows.length>1">
                 {{ t('确认已按顺序派出','Confirm I launched in this order') }}
                 <span class="check-order">{{ launchOrder(rows.length) }}</span>
@@ -171,7 +192,7 @@ async function proceed() {
             </button>
             <details v-if="rows.length>1">
               <summary>{{ t('只派了部分队伍','Only sent some teams') }}</summary>
-              <button v-for="n in rows.length-1" :key="n" type="button" data-ug="seed-partial" @click="sendWave(n)">
+              <button v-for="n in rows.length-1" :key="n" type="button" data-ug="seed-partial" :disabled="pricing" @click="sendWave(n)">
                 {{ t('记录已派出','Record sent') }} · {{ launchOrder(n) }}
               </button>
             </details>

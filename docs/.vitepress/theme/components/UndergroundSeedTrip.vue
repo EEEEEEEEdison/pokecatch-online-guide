@@ -1,14 +1,20 @@
 <script setup>
 import { computed } from 'vue';
 import { useLocale } from '../utils/i18n';
+import { openQuickDex } from '../utils/quickDex';
 import { caveNames, caveNamesEn } from '../utils/undergroundNames.mjs';
 import UndergroundTraining from './UndergroundTraining.vue';
 import UndergroundTypes from './UndergroundTypes.vue';
 import { caveTypes } from '../utils/undergroundThemes.mjs';
 import UndergroundResourceIcon from './UndergroundResourceIcon.vue';
 
-const props = defineProps({ row: Object, launchStep: Number, sent: Boolean, duration: String });
+const props = defineProps({ row: Object, launchStep: Number, sent: Boolean, duration: String,
+  alternates: Number, choice: Number, changing: Boolean, busy: Boolean });
+defineEmits(['next-guest']);
 const { t, tf, pokeName, typeName } = useLocale();
+const canCycle = computed(() => !props.sent && props.alternates > 0);
+const pick = computed(() => props.choice < 0 ? t('换回首选','Restore top pick') :
+  props.choice ? tf('备选 {i}/{n}','Alt. {i}/{n}',{i:props.choice,n:props.alternates}) : t('首选','Top pick'));
 const format = v => (v*(1+props.row.bonus/100)).toLocaleString(undefined,{maximumFractionDigits:2});
 const drops = computed(() => {
   const labels = t(['普通','少见','稀有','传说','至尊'], ['Common','Uncommon','Rare','Legendary','Supreme']);
@@ -42,7 +48,18 @@ const drops = computed(() => {
     <strong v-if="row.cleared<row.fromFloor">{{ t('未通过起层','Starting floor not cleared') }}</strong>
     <ol :aria-label="t('编队顺序','Team slots')">
       <li v-for="(m,i) in row.members" :key="i" :class="{'ug-guest':m.source==='loan'}">
-        <UndergroundTraining :member="m" :name="pokeName(m.id)" :slot-no="i+1" :borrowed="sent" />
+        <UndergroundTraining :member="m" :name="pokeName(m.id)" :slot-no="i+1" :borrowed="sent"
+          :separate-dex="m.source==='loan' && canCycle" />
+        <div v-if="m.source==='loan' && canCycle" class="guest-actions">
+          <button type="button" class="next-guest" data-ug="seed-next-guest" :aria-disabled="busy"
+            :aria-label="tf('坑 {bay} 更换借员 {name}，{pick}，共 {n} 个备选','Change guest {name} in Bay {bay}, {pick}, {n} alternatives',{bay:row.slot+1,name:pokeName(m.id),pick,n:alternates})"
+            @click="!busy && $emit('next-guest')">
+            <span aria-hidden="true">↻</span> {{ changing ? t('重算中','Updating') : pick }}
+          </button>
+          <button type="button" class="guest-dex" data-ug="seed-guest-dex"
+            :aria-label="tf('查看 {name} 图鉴','View {name} in the Pokédex',{name:pokeName(m.id)})"
+            @click.stop="openQuickDex(m.id)">{{ t('图鉴','Dex') }} ↗</button>
+        </div>
       </li>
     </ol>
     <details>
@@ -78,11 +95,21 @@ summary {cursor:pointer;padding:4px 0;color:var(--tone);font-size:13px;font-weig
 .drops,.drops span {display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;}
 .drops span {gap:4px;font-size:13px;}
 .drops :deep(img) {width:21px;height:21px;}
+li.ug-guest {position:relative;}
+.guest-actions {display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:2px 5px;margin-top:4px;}
+.guest-actions button {font-size:12px;font-weight:650;line-height:1.35;min-height:34px;color:var(--accent);cursor:pointer;}
+.next-guest {background:var(--keyline);padding:4px 8px;border-radius:18px;}
+.next-guest::after {content:"";position:absolute;inset:0;z-index:1;border-radius:8px;}
+.next-guest[aria-disabled="true"] {cursor:wait;opacity:.7;}
+.next-guest[aria-disabled="false"]:hover {background:var(--accent);color:var(--vp-c-bg);}
+.next-guest:focus-visible::after,.guest-dex:focus-visible {outline:3px solid var(--accent);outline-offset:2px;}
+.guest-dex {position:relative;z-index:2;padding:4px;text-decoration:underline;text-underline-offset:3px;}
 @container trip (max-width:410px) {
   article ol {grid-template-columns:1fr;}
   article li :deep(.ps-card) {display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:3px;}
   article li :deep(.ps-avatar-box) {grid-column:1;grid-row:2/5;max-width:100%;height:64px;}
   article li :deep(.ps-card-top) {grid-column:1/-1;justify-content:flex-start;}
+  article li :deep(.box-moves) {grid-column:2;}
   article li {padding-inline:6px;}
   article li :deep(.ps-sprite) {object-fit:contain;}
   dl div {padding-inline:4px;}dt {font-size:12px;}dd {font-size:14px;}

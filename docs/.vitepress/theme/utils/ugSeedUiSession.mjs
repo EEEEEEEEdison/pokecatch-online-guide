@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, toRaw, watch } from 'vue';
 import { summarize } from './ugSeedRange.mjs';
+import { useGuestCycle } from './ugSeedUiCycle.mjs';
 import { collectWave, confirmTrip, correctBays, readWave, refreshBays, seedDay, startSeedDay, waveInput } from './ugSeedUi.mjs';
 
 // Dispatch state lives only on this page. Leave a spent-import marker, never
@@ -20,11 +21,18 @@ export function useSeedWave(props) {
     night: props.night, friendship: props.friendship
   });
   let controller, timer, estimate;
-  function stopEstimate() {
-    estimate?.abort();
+  function stopEstimate(keepFinished = false) {
+    if (keepFinished && range.value?.finished) return;
+    const old = estimate;
     estimate = null;
     range.value = null;
+    old?.abort();
   }
+  function resumeEstimate() {
+    if (!range.value && valid()) estimateDay();
+  }
+  const cycle = useGuestCycle(props, { state, rows, valid, stopEstimate, resumeEstimate });
+  const visibleRange = computed(() => cycle.switching.value >= 0 ? null : range.value);
   async function estimateDay() {
     stopEstimate();
     const request = input();
@@ -36,12 +44,15 @@ export function useSeedWave(props) {
     try {
       const result = await props.runWave({...request, initialTrips:undefined, forecastState:projected,
         signal:job.signal, onProgress:update=>{if(estimate===job) range.value=update;}});
-      if (estimate===job) range.value = {...result,finished:true};
+      if (estimate===job && valid()) range.value = {...result,finished:true};
     } catch {
       if (estimate===job) range.value = {values:[],failed:true};
+    } finally {
+      if (estimate===job) estimate = null;
     }
   }
   function cancel() {
+    cycle.clear();
     stopEstimate();
     const old = controller;
     controller = null;
@@ -115,6 +126,7 @@ export function useSeedWave(props) {
   async function calculate() {
     if (!valid() || running.value || state.value.pending.length || state.value.sent === 10) return;
     if (!props.runWave) return;
+    cycle.clear();
     stopEstimate();
     const job = controller = new AbortController();
     const request = input();
@@ -128,7 +140,10 @@ export function useSeedWave(props) {
       });
       const response = await props.runWave(args);
       if (controller !== job || !valid()) return;
-      try { rows.value = readWave(request, state.value, response); estimateDay(); }
+      try {
+        rows.value = readWave(request, state.value, response);
+        cycle.begin(request, response.trips);
+      }
       catch (e) {
         error.value = ['EMPTY', 'LIMIT', 'OCCUPIED', 'GUEST'].includes(e.message) ? e.message : 'MISMATCH';
       }
@@ -145,16 +160,19 @@ export function useSeedWave(props) {
     }
   }
   function sendWave(count) {
-    if (!valid() || state.value.pending.length || count<1 || count>rows.value.length) return;
+    if (!valid() || cycle.switching.value >= 0 || state.value.pending.length ||
+      count<1 || count>rows.value.length) return;
     const selected = rows.value.slice(0,count);
     const next = selected.reduce((s,row)=>confirmTrip(seed.value,s,row),state.value);
     if (!markSpent()) return;
     const partial = count < rows.value.length;
+    cycle.clear();
     state.value = next;
     rows.value = selected;
     draws.value = refreshBays(next);
     remember();
     if (partial) estimateDay();
+    else resumeEstimate();
   }
   function editBays() {
     cancel();
@@ -202,5 +220,5 @@ export function useSeedWave(props) {
     document.removeEventListener('visibilitychange', valid);
   });
   return { state, seed, rows, draws, filling, editing, running, progress, error, blocked,
-    calculate, cancel, mismatch, sendWave, editBays, collect, history, range };
+    calculate, cancel, mismatch, sendWave, editBays, collect, history, range:visibleRange, cycle };
 }
