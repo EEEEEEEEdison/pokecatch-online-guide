@@ -8,7 +8,7 @@ import { caveTypes } from '../utils/undergroundThemes.mjs';
 import BoxMoveSettings from './BoxMoveSettings.vue';
 import UndergroundResourceIcon from './UndergroundResourceIcon.vue';
 
-const props = defineProps({ row: Object, sent: Boolean, duration: String });
+const props = defineProps({ row: Object, launchStep: Number, sent: Boolean, duration: String });
 const { t, tf, pokeName, typeName } = useLocale();
 const format = v => (v*(1+props.row.bonus/100)).toLocaleString(undefined,{maximumFractionDigits:2});
 const drops = computed(() => {
@@ -26,6 +26,9 @@ const drops = computed(() => {
 <template>
   <article class="seed-trip" :data-trip="row.slot">
     <header>
+      <strong v-if="launchStep" class="dispatch-step" :data-step="launchStep">
+        {{ tf('第 {n} 个出发','Launch #{n}',{n:launchStep}) }}
+      </strong>
       <div class="ug-cave-title">
         <b>{{ tf('坑 {n}', 'Bay {n}', { n: row.slot + 1 }) }} · {{ t(caveNames, caveNamesEn)[row.theme] }}</b>
         <span><UndergroundTypes :types="caveTypes[row.theme]" /></span>
@@ -61,6 +64,11 @@ const drops = computed(() => {
 <style scoped src="./undergroundBoxTrip.css"></style>
 <style scoped>
 .seed-trip {container:trip / inline-size;min-width:0;}
+header:has(.dispatch-step) {justify-content:flex-start;gap:6px 10px;}
+.dispatch-step {display:inline-flex;align-items:center;white-space:nowrap;border-radius:6px;padding:4px 9px;
+  font-size:14px;font-weight:750;color:var(--order-ink);background:var(--order-bg);border:1px solid var(--order-line);}
+.dispatch-step[data-step="1"] {background:var(--order-hot);border-color:var(--order-hot);color:white;}
+.seed-trip:has([data-step="1"]) {border-color:var(--order-line);box-shadow:0 0 0 1px var(--order-line);}
 dl {display:grid;grid-template-columns:1.15fr .95fr 1.55fr 1fr;margin:0;}
 dl div {padding-inline:9px;border-inline-start:1px solid var(--keyline);}
 dl div:first-child {border:0;padding-inline-start:0;}

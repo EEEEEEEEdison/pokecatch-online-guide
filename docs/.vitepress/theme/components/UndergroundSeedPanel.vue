@@ -19,7 +19,8 @@ const { state, seed, rows, draws, filling, editing, running, progress, error, bl
   calculate, cancel, mismatch, sendWave, history, range, editBays, collect } = useSeedWave(props);
 const panel = ref(null);
 const done = computed(() => state.value?.sent === 10 && !state.value.pending.length);
-const ordered = computed(()=>rows.value.slice().sort((a,b)=>a.slot-b.slot));
+const bay = row=>tf('坑 {n}','Bay {n}',{n:row.slot+1});
+const launchOrder = count=>rows.value.slice(0,count).map(bay).join(' → ');
 const wave = computed(()=>summarize(rows.value));
 const total = computed(()=>combine([...history.value,wave.value]));
 const final = computed(()=>seed.value.sent+total.value.count===10);
@@ -137,22 +138,41 @@ async function proceed() {
               tf('第 {n} 波 · {m} 队','Wave {n} · {m} teams',{n:history.length+1,m:rows.length}) }}</strong>
             <small>{{ t('整波预计','Wave estimate') }} {{ duration(waveTime(rows)) }}</small>
           </h3>
-          <div class="launch">
-            <strong>{{ filling?t('已派出','Sent'):t('出发顺序','Launch order') }}</strong>
-            <span v-for="row in rows" :key="row.number">{{ tf('坑 {n}','Bay {n}',{n:row.slot+1}) }}</span>
-            <small>{{ filling?t('同波并行探索','Teams explore together'):t('按顺序点击，同波并行探索','Launch in order. Teams explore together.') }}</small>
+          <div v-if="!filling && rows.length>1" class="launch" data-ug="seed-order" role="note">
+            <div class="instruction">
+              <strong>
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                  <path fill="currentColor" d="M10.3 3.8a2 2 0 0 1 3.4 0l9 15.1a2 2 0 0 1-1.7 3H3a2 2 0 0 1-1.7-3z"/>
+                  <path stroke="var(--order-bg)" stroke-linecap="round" stroke-width="2.4" d="M12 9v5m0 3.5v.1"/>
+                </svg>
+                {{ t('务必按此顺序出发','Launch in this exact order') }}
+              </strong>
+              <span>{{ t('换序会改变种子，层数和奖励可能不同。','Changing the order can change the seeds, floors and rewards.') }}</span>
+            </div>
+            <ol :aria-label="t('游戏内点击顺序','Launch order in game')">
+              <li v-for="row in rows" :key="row.number" :data-bay="row.slot+1">{{ bay(row) }}</li>
+            </ol>
+            <span class="parallel">{{ t('在游戏里依次点击出发，同波并行探索，无需等待。','Launch back to back in the game. Teams explore together.') }}</span>
+          </div>
+          <div v-else-if="filling" class="sent-order">
+            {{ t('已派出','Sent') }} · {{ launchOrder(rows.length) }}
           </div>
           <div class="trips">
-            <UndergroundSeedTrip v-for="row in ordered" :key="row.number" :row="row" :duration="duration(row.ms)" :sent="!!filling" />
+            <UndergroundSeedTrip v-for="(row,i) in rows" :key="row.number" :row="row" :duration="duration(row.ms)"
+              :launch-step="!filling && rows.length>1 ? i+1 : undefined" :sent="!!filling" />
           </div>
           <div v-if="!filling" class="record">
             <button type="button" data-ug="seed-confirm" class="primary" @click="sendWave(rows.length)">
-              {{tf('记录本波已派出 {n} 队','Record {n} teams sent',{n:rows.length})}}
+              <template v-if="rows.length>1">
+                {{ t('确认已按顺序派出','Confirm I launched in this order') }}
+                <span class="check-order">{{ launchOrder(rows.length) }}</span>
+              </template>
+              <template v-else>{{ tf('确认已派出坑 {n} 的队伍','Confirm team sent to Bay {n}',{n:rows[0].slot+1}) }}</template>
             </button>
             <details v-if="rows.length>1">
               <summary>{{ t('只派了部分队伍','Only sent some teams') }}</summary>
               <button v-for="n in rows.length-1" :key="n" type="button" data-ug="seed-partial" @click="sendWave(n)">
-                {{ t('记录已派出','Record sent') }} · {{ rows.slice(0,n).map(r=>tf('坑 {n}','Bay {n}',{n:r.slot+1})).join(' → ') }}
+                {{ t('记录已派出','Record sent') }} · {{ launchOrder(n) }}
               </button>
             </details>
             <button type="button" data-ug="seed-run" @click="calculate()">{{t('重新计算本波','Recalculate wave')}}</button>
