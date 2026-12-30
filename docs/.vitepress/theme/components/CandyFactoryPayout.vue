@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useLocale } from '../utils/i18n';
+import CandyRewardLabel, { candyKinds } from './CandyRewardLabel.vue';
 
-const props = defineProps<{
+defineProps<{
   candy: { rare: number; xl: number; big: number };
   floors: number;
   runs: number;
@@ -10,8 +11,7 @@ const props = defineProps<{
 }>();
 
 const { t, tf } = useLocale();
-const amount = new Intl.NumberFormat('en-US', { maximumFractionDigits: props.historical || props.days ? 2 : 4 });
-const average = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+const amount = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 </script>
 
 <template>
@@ -26,21 +26,19 @@ const average = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
       <slot />
     </div>
     <dl class="metrics">
-      <div>
-        <dt>{{ t('神奇糖果', 'Rare Candy', 'ふしぎなアメ') }}</dt>
-        <dd><strong data-reward="rare">{{ amount.format(candy.rare) }}</strong>{{ t('颗', '', '個') }}</dd>
+      <div v-for="kind in candyKinds" :key="kind">
+        <dt><CandyRewardLabel :kind="kind" /></dt>
+        <dd><strong :data-reward="kind">{{ amount.format(candy[kind]) }}</strong></dd>
       </div>
-      <div>
-        <dt>{{ t('XL 经验糖', 'XL Exp. Candy', 'けいけんアメXL') }}</dt>
-        <dd><strong data-reward="xl">{{ amount.format(candy.xl) }}</strong>{{ t('颗', '', '個') }}</dd>
-      </div>
-      <div>
-        <dt>{{ t('特大经验糖', 'Mega XL Exp. Candy', 'けいけんアメXXL') }}</dt>
-        <dd><strong data-reward="big">{{ amount.format(candy.big) }}</strong>{{ t('颗', '', '個') }}</dd>
-      </div>
-      <div>
-        <dt>{{ days || historical ? t('每趟平均通过', 'Floors per run', '平均クリア階数/回') : t('平均通过', 'Average clear', '平均クリア階数') }}</dt>
-        <dd><strong>{{ average.format(floors) }}</strong>{{ t('层', 'floors', '階') }}</dd>
+      <div class="floors">
+        <dt>
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 20h6v-5h6v-5h6V4M4 12l8-8M5 4h7v7" />
+          </svg>
+          <span>{{ days || historical ? t('每趟平均通过', 'Floors per run', '平均クリア階数/回') : t('平均通过', 'Average clear', '平均クリア階数') }}</span>
+        </dt>
+        <dd><strong>{{ amount.format(floors) }}</strong>{{ t('层', 'floors', '階') }}</dd>
       </div>
     </dl>
   </div>
@@ -60,17 +58,30 @@ const average = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
   margin: 0; padding: 12px 0; background: var(--tint);
   border: 1px solid var(--keyline); border-radius: 8px;
 }
-.metrics > div { display: flex; flex-direction: column; justify-content: flex-end; padding-inline: clamp(10px, 2cqi, 20px); }
+.metrics > div {
+  --candy-size: clamp(40px, 5cqi, 52px);
+  display: flex; justify-content: center; align-items: center; gap: 6px;
+}
 .metrics > div + div { border-left: 1px solid var(--keyline); }
-.metrics dd { margin: 3px 0 0; font-size: 13px; line-height: 1.25; }
-.metrics strong { margin-right: 4px; font-size: 23px; letter-spacing: -.025em; }
+.metrics .floors {
+  display: grid; grid-template-columns: var(--candy-size) auto; gap: 2px 8px;
+}
+.floors dt { display: contents; }
+.metrics svg { grid-row: 1 / 3; justify-self: center; color: var(--accent); width: 60%; height: auto; }
+.metrics dd { margin: 0; font-size: 13px; line-height: 1.25; white-space: nowrap; }
+.floors strong { margin-right: 4px; }
+.metrics strong { font-size: clamp(19px, 2.5cqi, 23px); letter-spacing: -.025em; }
 .metrics div:first-child strong, .metrics div:last-child strong { color: var(--accent); }
-@container factory-yield (max-width: 620px) {
-  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; }
-  .metrics > div { padding-block: 9px; }
-  .metrics > div:nth-child(odd) { border-left: none; }
-  .metrics > div:nth-child(n+3) { border-top: 1px solid var(--keyline); }
-  .metrics strong { font-size: 20px; }
-  .metrics dd { white-space: nowrap; }
+@container factory-yield (max-width: 720px) {
+  .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 0; padding: 8px 0 0; }
+  .metrics > div { flex-direction: column; gap: 0; }
+  .metrics dt, .metrics dd { font-size: 12px; }
+  .metrics strong { font-size: clamp(17px, 6cqi, 21px); }
+  .metrics .floors {
+    display: flex; grid-column: 1 / -1; flex-direction: row; gap: 6px; align-items: baseline;
+    border-left: 0; border-top: 1px solid var(--keyline); padding: 6px;
+  }
+  .metrics svg { width: 17px; }
+  .metrics .floors strong { font-size: 16px; }
 }
 </style>
