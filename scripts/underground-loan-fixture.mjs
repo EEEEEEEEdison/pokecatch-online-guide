@@ -54,8 +54,8 @@ export function messages({requests=[],wait=fn=>queueMicrotask(fn),closed=()=>{}}
       requests.push(input);
       const {runs:n,seed,team,fromFloor}=input;
       const guest=team.find(m=>m.source==='loan');
-      const stage=fromFloor+6+guest.id%65;
-      const minutes=22+guest.id%58;
+      const stage=fromFloor+6+(guest?.id??0)%65;
+      const minutes=22+(guest?.id??0)%58;
       const counts={[stage]:n/2,[stage+10]:n/2};
       const clock=Array.from({length:n},(_,i)=>(minutes+(i%2?4:-4))*60000*1024+stage+i%2*10);
       const result={seed,n,counts,clock,totalDurationMs:n*minutes*60000,wins:0,turns:0,damage:0,exits:0};

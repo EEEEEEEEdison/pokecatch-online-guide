@@ -59,7 +59,9 @@ export function useUndergroundLoanCycle(props,visible,selected,now){
     indices.value[t.slot]=((indices.value[t.slot]??0)+1)%(size(t)+1);
   }
   function resolve(t){
-    return options.value[t.slot]?.[indices.value[t.slot]??0]??t;
+    // Do not let completion of an optional batch select a different team.
+    const index=indices.value[t.slot];
+    return index?options.value[t.slot][index]:t;
   }
   const changed=computed(()=>visible.value.some(t=>resolve(t).swap));
   return {phase,percent,indices,changed,cancel,retry:()=>retry.value++,advance,resolve,size};

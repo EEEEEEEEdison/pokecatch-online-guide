@@ -12,7 +12,7 @@ const {t}=useLocale();
       <option :value="0">{{ t('0 · 关闭','0 · Off') }}</option>
       <option v-for="n in [1,3,5,10]" :key="n" :value="n">{{ n }}</option>
     </select>
-    <small v-if="count">{{t('只评估本波，点借员卡依次切换。','Evaluates this wave only. Tap a guest to cycle.')}}</small>
+    <small v-if="count">{{t('仅影响可替换数量，不改变全天推荐。','Only the number of alternatives changes. Your day plan stays the same.')}}</small>
   </label>
 </template>
 

@@ -267,7 +267,7 @@ function record() {
     <p v-if="!branch && !fixed && plan.conditional" class="ug-warning">{{ t('后续洞窟仅为假设，收队后请按实际洞窟续排。','Future caves are estimates. Replan with the caves revealed after collection.') }}</p>
     <div v-if="phase" class="ug-switch-status" role="status" data-ug="loan-status">
       <template v-if="phase==='pending'">
-        {{ t('正在比较本波原队与备选借员','Comparing the original teams and alternates') }} · {{percent}}%
+        {{ t('正在准备本波备选借员','Preparing alternate guests for this wave') }} · {{percent}}%
         <button type="button" @click="cancel">{{t('取消','Cancel')}}</button>
       </template>
       <template v-else-if="phase!=='ready'">
@@ -275,7 +275,7 @@ function record() {
         <button type="button" @click="retry">{{t('重新准备','Retry')}}</button>
       </template>
       <template v-else-if="changed">{{t('点借员卡切换。每趟按当前队伍显示，开局预估保留原方案。','Tap a guest to cycle. Trip results follow the selected teams. Opening estimates keep the original plan.')}}</template>
-      <template v-else-if="shown.some(size)">{{t('点借员卡切换，最后一只之后回到首选。','Tap a guest to cycle back to the top pick after the last alternate.')}}</template>
+      <template v-else-if="shown.some(size)">{{t('当前为全天方案推荐，点借员卡切换。','Showing the day plan. Tap a guest to cycle.')}}</template>
     </div>
     <template v-for="{type,start,claim,wave,trips} in groups" :key="wave??type">
       <component :is="type==='wave'||type==='current'?'section':'details'" :data-section="type">
@@ -307,7 +307,7 @@ function record() {
             <UndergroundTripStats :start="trip.fromFloor" :floor="trip.meanFloor" :terminal="trip.terminal"
               :minutes="trip.minutes" :value="trip.eq" />
             <strong v-if="trip.meanFloor<=trip.fromFloor-1" class="ug-warning">{{ t('未通过起层','Starting floor not cleared') }}</strong>
-            <p v-if="size(trip)" class="ug-trip-yield" data-ug="trip-yield">
+            <p v-if="trip.loan && trip.borrowTier!==undefined && !trip.protected && !trip.conditional && trip.terminal" class="ug-trip-yield" data-ug="trip-yield">
               <span v-for="item in tripRewards(trip)" :key="item.name">{{item.name}}{{item.note}} <b>{{item.amount}}</b></span>
             </p>
             <ol :aria-label="t('编队顺序','Team slots')">

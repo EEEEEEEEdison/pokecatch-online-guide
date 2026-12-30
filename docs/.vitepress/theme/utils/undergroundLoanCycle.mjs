@@ -33,39 +33,32 @@ function nominate(base,stock,ratings,count){
   return picks.length<count?picks.concat(fallback.slice(0,count-picks.length)):picks;
 }
 
-// Slot zero in each cycle is the best measured choice for this bay. Keep
-// the original in the cycle even when it falls outside the top N + 1.
+// The day solver already priced the complete policies, including future
+// waves. A local quote cannot replace that decision. Rank only the optional
+// swaps for each bay, relative to the unmodified wave in the day plan.
 function orderGuests(trips,ranked,model,goal,focus,count,now,paired){
-  const result={},wave=trips.slice();
-  function score(trip){
-    const {goalTotals}=model.price({trips:[trip]});
-    return {trips:[trip],count:1,visits:1,minutes:trip.minutes,goalTotals};
-  }
+  const result={};
   for(const [index,base] of trips.entries()){
     const candidates=ranked.get(base.slot);
     if(!candidates?.length)continue;
-    const rows=candidates.map(score),ordered=[];
-    if(base.terminal&&base.trials===candidates[0].trials){
-      rows.unshift(score(base));
-      // Use the same dispatch order and sample offsets as the send button.
-      // Only check further candidates when the leading one misses the cutoff.
-      const fits=row=>{
-        wave[index]=row.trips[0];
-        return fitsWave(now,paired?waveDuration(wave):Math.max(...wave.map(t=>t.minutes)));
-      };
-      const top=chooseGoal(goal,rows,false,focus);
-      const eligible=fits(top)?[top]:rows.filter(fits);
-      const best=eligible.length?chooseGoal(goal,eligible,false,focus):rows[0];
-      ordered.push(best.trips[0]);
-      rows.splice(rows.indexOf(best),1);
-    }else ordered.push(base); // No comparable evidence in a legacy trip.
-    wave[index]=ordered[0];
-    while(rows.length && ordered.length<count+1){
-      const next=chooseGoal(goal,rows,false,focus);
+    const rows=candidates.map(trip=>{
+      const {goalTotals}=model.price({trips:[trip]});
+      return {trips:[trip],count:1,visits:1,minutes:trip.minutes,goalTotals};
+    });
+    const ordered=[base];
+    const fits=row=>{
+      const wave=trips.with(index,row.trips[0]);
+      return fitsWave(now,paired?waveDuration(wave):Math.max(...wave.map(t=>t.minutes)));
+    };
+    while(rows.length && ordered.length<=count){
+      let next=chooseGoal(goal,rows,false,focus);
+      if(ordered.length===1&&!fits(next)){
+        const eligible=rows.filter(fits);
+        if(eligible.length)next=chooseGoal(goal,eligible,false,focus);
+      }
       ordered.push(next.trips[0]);
       rows.splice(rows.indexOf(next),1);
     }
-    if(!ordered.includes(base))ordered[count]=base;
     result[base.slot]=ordered;
   }
   return result;
