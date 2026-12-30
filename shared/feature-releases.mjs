@@ -388,6 +388,7 @@ export const releases={
     ...baseline('按资源需求查找挂机地点。','Compare locations for idle farming.')
   ],
   'guide/growth-route':[
+    entry('1.2.1','2026-12-31','首页菜单已隐藏养成路线，原链接仍可打开。','The homepage menu no longer lists Growth Route. Existing links still work.'),
     entry('1.2.0','2026-12-30','养成路线和各阶段建议支持日语。','Training routes and recommendations for each stage are available in Japanese.'),
     entry('1.1.3','2026-12-30','养成路线统一标出进阶和口味投入，方便比较各步变化。','Compare rank and taste upgrades at each step with consistent training badges.'),
     entry('1.1.2','2026-12-27','世界首领链接直接打开精英挑战中的对应栏目。','World Boss links now open the matching Elite Challenge tab.'),
