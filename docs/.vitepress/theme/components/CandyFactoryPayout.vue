@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { useLocale } from '../utils/i18n';
-
 import CandyRewardLabel, { candyKinds } from './CandyRewardLabel.vue';
 
-const props = defineProps<{
+defineProps<{
   candy: { rare: number; xl: number; big: number };
   floors: number;
   runs: number;
@@ -12,8 +11,7 @@ const props = defineProps<{
 }>();
 
 const { t, tf } = useLocale();
-const amount = new Intl.NumberFormat('en-US', { maximumFractionDigits: props.historical || props.days ? 2 : 4 });
-const average = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+const amount = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 </script>
 
 <template>
@@ -30,7 +28,7 @@ const average = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
     <dl class="metrics">
       <div v-for="kind in candyKinds" :key="kind">
         <dt><CandyRewardLabel :kind="kind" /></dt>
-        <dd><strong :data-reward="kind">{{ amount.format(candy[kind]) }}</strong>{{ t('颗', '', '個') }}</dd>
+        <dd><strong :data-reward="kind">{{ amount.format(candy[kind]) }}</strong></dd>
       </div>
       <div class="floors">
         <dt>
@@ -40,7 +38,7 @@ const average = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
           </svg>
           <span>{{ days || historical ? t('每趟平均通过', 'Floors per run', '平均クリア階数/回') : t('平均通过', 'Average clear', '平均クリア階数') }}</span>
         </dt>
-        <dd><strong>{{ average.format(floors) }}</strong>{{ t('层', 'floors', '階') }}</dd>
+        <dd><strong>{{ amount.format(floors) }}</strong>{{ t('层', 'floors', '階') }}</dd>
       </div>
     </dl>
   </div>
@@ -62,23 +60,25 @@ const average = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 }
 .metrics > div {
   --candy-size: clamp(40px, 5cqi, 52px);
-  display: grid; justify-content: center; align-content: center;
-  grid-template-columns: var(--candy-size) auto; gap: 2px 8px;
+  display: flex; justify-content: center; align-items: center; gap: 6px;
 }
 .metrics > div + div { border-left: 1px solid var(--keyline); }
-.metrics dt, .metrics :deep(.candy-label) { display: contents; }
-.metrics dt :deep(img), .metrics svg { grid-row: 1 / 3; place-self: center; }
-.metrics svg { color: var(--accent); width: 60%; height: auto; }
+.metrics .floors {
+  display: grid; grid-template-columns: var(--candy-size) auto; gap: 2px 8px;
+}
+.floors dt { display: contents; }
+.metrics svg { grid-row: 1 / 3; justify-self: center; color: var(--accent); width: 60%; height: auto; }
 .metrics dd { margin: 0; font-size: 13px; line-height: 1.25; white-space: nowrap; }
-.metrics strong { margin-right: 4px; font-size: clamp(19px, 2.5cqi, 23px); letter-spacing: -.025em; }
+.floors strong { margin-right: 4px; }
+.metrics strong { font-size: clamp(19px, 2.5cqi, 23px); letter-spacing: -.025em; }
 .metrics div:first-child strong, .metrics div:last-child strong { color: var(--accent); }
 @container factory-yield (max-width: 720px) {
   .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 0; padding: 8px 0 0; }
-  .metrics > div { display: flex; flex-direction: column; align-items: center; gap: 0; }
+  .metrics > div { flex-direction: column; gap: 0; }
   .metrics dt, .metrics dd { font-size: 12px; }
-  .metrics strong { font-size: clamp(15px, 5.9cqi, 21px); margin-right: 2px; }
+  .metrics strong { font-size: clamp(17px, 6cqi, 21px); }
   .metrics .floors {
-    grid-column: 1 / -1; flex-direction: row; gap: 6px; align-items: baseline;
+    display: flex; grid-column: 1 / -1; flex-direction: row; gap: 6px; align-items: baseline;
     border-left: 0; border-top: 1px solid var(--keyline); padding: 6px;
   }
   .metrics svg { width: 17px; }

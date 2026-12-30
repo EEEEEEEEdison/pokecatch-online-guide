@@ -19,24 +19,15 @@ const name = computed(() => ({
   xl: t('XL 经验糖', 'XL Exp. Candy', 'けいけんアメXL'),
   big: t('特大经验糖', 'Mega XL Exp. Candy', 'けいけんアメXXL')
 })[props.kind]);
-const label = computed(() => ({
-  rare: name.value,
-  xl: 'XL',
-  big: t('特大', 'Mega XL', 'XXL')
-})[props.kind]);
 </script>
 
 <template>
-  <span class="candy-label" :title="name">
-    <img :src="base + icons[kind]" :alt="name" width="32" height="32" />
-    <span aria-hidden="true">{{ label }}</span>
-  </span>
+  <img class="candy-icon" :src="base + icons[kind]" :title="name" :alt="name" width="32" height="32" />
 </template>
 
 <style scoped>
-.candy-label { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; }
-.candy-label img { width: var(--candy-size, 28px); height: auto; flex: none; image-rendering: pixelated; }
-@container candy-result (max-width: 480px) {
-  .candy-label { flex-direction: column; gap: 0; text-align: center; font-size: 11px; line-height: 1.25; }
+.candy-icon {
+  display: inline-block; vertical-align: middle; width: var(--candy-size, 28px);
+  height: auto; image-rendering: pixelated;
 }
 </style>

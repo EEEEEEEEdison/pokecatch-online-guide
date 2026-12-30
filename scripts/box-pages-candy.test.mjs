@@ -175,7 +175,7 @@ test('public estimates use the selected two-run totals and own sample size',asyn
     const team=candyGuide(historical)[type];
     const html=await render(Payout,{candy:team.daily2,floors:team.avg,runs:team.sample.trials,historical:true});
     assert(html.includes('历史样本 · '+runs+' 趟'));
-    assert(html.includes('data-reward="rare">'+rare+'</strong>颗'));
+    assert(html.includes('data-reward="rare">'+rare+'</strong></dd>'));
     assert(html.includes('<strong>'+mean+'</strong>层'));
   }
   const sample=candyGuide(fixture()).grass;
@@ -196,9 +196,9 @@ test('factory move comparison separates restores from the all-moves baseline in 
     const {mons}=openRequest(request).box;
     const team=[3,1].map(i=>({...mons[i],key:request.revision+':'+i}));
     if(disable||keep)team[1].ban=['leaf-storm'];
-    const baseline={rare:10,xl:25,big:4};
+    const baseline={rare:10,xl:25.5625,big:4};
     const selected={...baseline,n:4,mean:23,highest:24,claims:[]};
-    if(disable||keep)Object.assign(selected,{rare:11,xl:24.5});
+    if(disable||keep)Object.assign(selected,{rare:11.1875,xl:24.4375});
     const plan={team,order:team.map(m=>m.key),baseline,selected,delta:{}};
     const report=recommendationReport(request,{target:request.target,autoSwitch:true,finalists:[plan],recommendation:plan});
     for(const [lang,base,note] of [
@@ -215,8 +215,8 @@ test('factory move comparison separates restores from the all-moves baseline in 
       assert.equal(html.includes('>'+base+'</th>'),restore||disable);
       const rows=Array.from(html.matchAll(/data-change="(\w+)".*?<td>(.*?)<\/td><td>(.*?)<\/td><td>(.*?)<\/td>/g),m=>m.slice(1));
       assert.deepEqual(rows,restore||disable?[
-        ['rare','10',disable?'11':'10',disable?'+1':'0'],
-        ['xl','25',disable?'24.5':'25',disable?'-0.5':'0'],
+        ['rare','10',disable?'11.19':'10',disable?'+1.19':'0'],
+        ['xl','25.56',disable?'24.44':'25.56',disable?'-1.13':'0'],
         ['big','4','4','0']
       ]:[]);
     }
@@ -247,7 +247,7 @@ test('both water dates and switches show one input order with the actual move se
       assert.equal(members[i].includes('data-action="disable"'),mon.ban.length>0);
       if(mon.id===103)assert(members[i].includes('Disable Leaf Storm'));
     }
-    for(const k of ['rare','xl','big'])assert(zh.includes('data-reward="'+k+'">'+selected[k]+'<'));
+    for(const k of ['rare','xl','big'])assert(zh.includes('data-reward="'+k+'">'+Number(selected[k].toFixed(2))+'<'));
     for(const f of [48,49,50]){
       assert(zh.includes('data-floor="'+f+'"'));
       assert(en.includes(selected.reach[f].count+' / '+selected.n));
@@ -283,7 +283,7 @@ test('partial team, translated move, measured change and no fabricated reserves'
   const disabled=Array.from(en.matchAll(/data-action="disable"[^>]*>Disable ([^<]+)/g),m=>m[1].trim());
   assert.deepEqual(disabled.map(move=>move.toLowerCase().replaceAll(' ','-')),p.team[0].ban);
   assert(!disabled.includes('Leaf Storm'));
-  assert(en.includes('+'+p.delta.xl));
+  assert(en.includes('+'+Number(p.delta.xl.toFixed(2))));
   assert(!en.includes('undefined'));
 });
 
@@ -297,7 +297,7 @@ test('a rejected change shows neither a move instruction nor a gain comparison',
   assert.deepEqual(plan.team[0].ban,[]);
   const html=await render(Report,{report});
   assert.doesNotMatch(html,/data-action=|data-change=|仅作对照|保留当前禁招/);
-  assert(html.includes('data-reward="rare">'+plan.baseline.rare+'<'));
+  assert(html.includes('data-reward="rare">'+Number(plan.baseline.rare.toFixed(2))+'<'));
 });
 
 test('when no run earns candy, explain the first payout instead of showing distant floors',async()=>{

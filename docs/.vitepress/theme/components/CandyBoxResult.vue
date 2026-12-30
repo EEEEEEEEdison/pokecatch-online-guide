@@ -12,7 +12,8 @@ const plan = computed(() => props.report.recommendation);
 const receipt = computed(() => plan.value.selected);
 const fmt = new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 });
 const num = value => fmt.format(value);
-const signed = value => (value > 0 ? '+' : '') + num(value);
+const amount = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format;
+const signed = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, signDisplay: 'exceptZero' }).format;
 const percent = rate => num(100 * rate) + '%';
 
 // The solver has applied only accepted changes to team. Keep every remaining
@@ -71,7 +72,7 @@ const floors = computed(() => {
         </tr></thead>
         <tbody><tr v-for="key in candyKinds" :key="key" :data-change="key">
           <th scope="row"><CandyRewardLabel :kind="key" /></th>
-          <td>{{ num(plan.baseline[key]) }}</td><td>{{ num(receipt[key]) }}</td>
+          <td>{{ amount(plan.baseline[key]) }}</td><td>{{ amount(receipt[key]) }}</td>
           <td>{{ signed(plan.delta[key]) }}</td>
         </tr></tbody>
       </table>
