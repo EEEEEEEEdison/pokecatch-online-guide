@@ -226,7 +226,7 @@ test('a stale range, its progress, or a new import cannot overwrite the new wave
   stale.args.onProgress({values:[99],done:2});
   stale.resolve(stale.reply);
   await flush();
-  assert.deepEqual(s.range.value.values,[3,4,3,3,4,5,5,4]);
+  assert.deepEqual(s.range.value.paths.map(p=>p.geodes[4]),[3,4,3,3,4,5,5,4]);
   const change = s.hold('change');
   const done = s.cycle.advance(0);
   Object.assign(s.props,sample(8,91));

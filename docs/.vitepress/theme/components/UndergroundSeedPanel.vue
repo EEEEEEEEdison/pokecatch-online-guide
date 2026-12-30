@@ -2,9 +2,8 @@
 import { computed, nextTick, ref } from 'vue';
 import { useLocale } from '../utils/i18n';
 import { caveNames, caveNamesEn, caveTypes } from '../utils/undergroundThemes.mjs';
-import { combine, summarize, sampleCount } from '../utils/ugSeedRange.mjs';
+import UndergroundSeedSummary from './UndergroundSeedSummary.vue';
 import UndergroundTypes from './UndergroundTypes.vue';
-import UndergroundResourceIcon from './UndergroundResourceIcon.vue';
 import { refreshOptions, waveTime } from '../utils/ugSeedUi.mjs';
 import { useSeedWave } from '../utils/ugSeedUiSession.mjs';
 import UndergroundCaveSelect from './UndergroundCaveSelect.vue';
@@ -23,29 +22,6 @@ const panel = ref(null);
 const done = computed(() => state.value?.sent === 10 && !state.value.pending.length);
 const bay = row=>tf('坑 {n}','Bay {n}',{n:row.slot+1});
 const launchOrder = count=>rows.value.slice(0,count).map(bay).join(' → ');
-const wave = computed(()=>summarize(rows.value));
-const total = computed(()=>combine([...history.value,wave.value]));
-const final = computed(()=>seed.value.sent+total.value.count===10);
-const cards = computed(()=>{
-  const list=[];
-  if(rows.value.length)list.push({name:t('本波预计','Wave estimate'),value:wave.value});
-  if(history.value.length)list.push({name:seed.value.sent?t('导入后累计','Since import'):t('累计预计','Running total'),value:total.value});
-  return list;
-});
-const bounds = computed(()=>{
-  if(pricing.value)return '—';
-  const current=total.value.geodes[4];
-  if(final.value)return String(current);
-  const values=range.value?.values;
-  if(!values?.length)return '—';
-  const low=current+Math.min(...values),high=current+Math.max(...values);
-  return low===high?String(low):low+'–'+high;
-});
-const format = n=>n.toLocaleString(undefined,{maximumFractionDigits:2});
-const rewards = value=>[
-  [4,t('至尊','Supreme'),value.geodes[4]], [3,t('传说','Legendary'),value.geodes[3]],
-  ['candy',t('神奇糖果','Rare Candy'),value.candy],['shards',t('真碎片','Shards'),value.shards]
-];
 const returning = computed(() => editing.value ? state.value.last : state.value);
 const changed = i => returning.value.pending.some(row => row.slot === i);
 const issue = computed(() => {
@@ -82,34 +58,8 @@ async function proceed() {
   <section ref="panel" class="seed-panel" data-ug="seed" tabindex="-1" :aria-label="t('种子模式', 'Seed mode')">
     <p v-if="issue" role="alert" class="warning">{{ issue }}</p>
     <template v-if="state && !blocked">
-      <div v-if="cards.length" class="summary" data-ug="seed-summary">
-        <div class="scope">
-          <strong>{{ seed.sent?t('导入后至尊预估','Supreme since import'):t('全天至尊预估','Daily Supreme') }}</strong>
-          <b data-ug="seed-bound"><UndergroundResourceIcon :tier="4" :label="t('至尊晶洞','Supreme Geode')" />{{ bounds }}</b>
-          <small v-if="pricing">{{ t('正在重算本波','Updating this wave') }}</small>
-          <small v-else-if="final">{{ tf('共 {n} 队','{n} teams',{n:total.count}) }}</small>
-          <small v-else-if="range?.failed || range?.finished&&!range.values.length">{{ t('暂无完整路线','No full route available') }}</small>
-          <small v-else-if="range?.finished" :title="t('仅统计完整样本的最低和最高，实际刷新可能超出范围。','Minimum and maximum across completed samples. Actual results may fall outside this range.')">
-            {{ tf('刷新样本范围 · {n} 条','Range · {n} refresh samples',{n:range.values.length}) }}
-          </small>
-          <small v-else-if="range">{{ tf('刷新样本 {n}/{m}','Sampling {n}/{m}',{n:range.done,m:sampleCount}) }}</small>
-          <small v-else-if="phase==='loading'">{{ t('准备备选后估算','After guest options load') }}</small>
-          <small v-else>{{ t('待本波计算','Awaiting teams') }}</small>
-        </div>
-        <div v-for="{name,value} in cards" :key="name" class="summary-card">
-          <strong>{{name}}</strong>
-          <div class="rewards">
-            <div v-for="[tier,label,amount] in rewards(value)" :key="tier">
-              <span><UndergroundResourceIcon :tier="tier" :label="label" />{{ label }}</span>
-              <b>{{ format(amount) }}</b>
-            </div>
-          </div>
-          <div class="metrics">
-            <span>{{ t('均层','Avg. floor') }} <b>F{{ (value.floors/value.count).toFixed(1) }}</b></span>
-            <span>{{ t('用时','Time') }} <b>{{ duration(value.ms) }}</b></span>
-          </div>
-        </div>
-      </div>
+      <UndergroundSeedSummary v-if="rows.length || history.length" :rows="rows" :history="history"
+        :sent="seed.sent" :range="range" :pricing="pricing" :loading="phase==='loading'" :duration="duration" />
       <p v-if="done" class="finish" data-ug="seed-done">{{ t('今日派遣已完成。','All teams collected today.') }}</p>
       <template v-else>
         <header v-if="!rows.length && !editing" class="heading">

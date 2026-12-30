@@ -40,13 +40,13 @@ export function useSeedWave(props) {
       .reduce((s,row)=>confirmTrip(request.seed,s,row),state.value);
     if (projected.sent === 10) return;
     const job = estimate = new AbortController();
-    range.value = {values:[],done:0};
+    range.value = {done:0};
     try {
       const result = await props.runWave({...request, initialTrips:undefined, forecastState:projected,
         signal:job.signal, onProgress:update=>{if(estimate===job) range.value=update;}});
       if (estimate===job && valid()) range.value = {...result,finished:true};
     } catch {
-      if (estimate===job) range.value = {values:[],failed:true};
+      if (estimate===job) range.value = {failed:true};
     } finally {
       if (estimate===job) estimate = null;
     }

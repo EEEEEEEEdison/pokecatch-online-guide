@@ -35,10 +35,11 @@ export function scenarioScreen(state, sample, depth) {
 // Begin with the proposed dispatch already locked. The full planner sees
 // only one new screen at a time. Never quote an unfinished path as a low.
 export async function forecast(input, pending, solve, report) {
-  const values=[];
+  const paths=[];
   let calls=0;
   for(let sample=0;sample<sampleCount;sample++){
-    let state=pending, supreme=0, depth=0;
+    const waves=[];
+    let state=pending, depth=0;
     while(state.sent<10){
       state=collectWave(state,scenarioScreen(state,sample,depth++));
       let result;
@@ -50,13 +51,20 @@ export async function forecast(input, pending, solve, report) {
       }
       calls+=result.stats.predictCalls;
       const rows=readWave(input,state,result);
-      for(const row of rows){
-        state=confirmTrip(input.seed,state,row);
-        supreme+=row.geodes[4];
-      }
+      for(const row of rows)state=confirmTrip(input.seed,state,row);
+      waves.push(summarize(rows));
     }
-    if(state.sent===10)values.push(supreme);
-    report({done:sample+1,total:sampleCount,values:[...values]});
+    if(state.sent===10)paths.push(combine(waves));
+    // A partial sample can still widen any of the seven ranges.
+    report({done:sample+1,total:sampleCount});
   }
-  return {values,calls};
+  return {paths,calls};
+}
+
+// Paths contain only future trips. Add the known waves once, then take
+// extrema of complete route totals rather than summing wave extrema.
+export function dailyTotals(current,final,range){
+  if(final)return [current];
+  if(!range?.finished)return [];
+  return range.paths.map(path=>combine([current,path]));
 }

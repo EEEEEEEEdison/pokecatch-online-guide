@@ -89,7 +89,12 @@ test('forecast has priority, failed menus and edited choices never publish succe
   const fail=()=>{throw Error('INJECTED_FAILURE');};
   const requestMenu={...data,loanCycle:{base,count:1}};
   const forecast=await send({...requestMenu,forecastState},fail);
-  assert.deepEqual(forecast.result,{values:Array(8).fill(0),calls:0});
+  assert.equal(forecast.result.calls,0);
+  assert.equal(forecast.result.paths.length,8);
+  for(const path of forecast.result.paths){
+    assert.equal(path.count,0);
+    assert.deepEqual(path.geodes,[0,0,0,0,0]);
+  }
   assert.equal(forecast.progress.length,8);
   const failure=await send(requestMenu,fail);
   assert.equal(failure.error,'INJECTED_FAILURE');
@@ -111,7 +116,7 @@ test('the eight nonterminal continuations use only the main planner, even with a
   const forecast={...data,forecastState,borrowTier:null,friendship:undefined};
   const plain=await send(forecast,example);
   assert.equal(plain.error,undefined);
-  assert.equal(plain.result.values.length,8);
+  assert.equal(plain.result.paths.length,8);
   assert.ok(plain.result.calls>0);
   const extra=await send({...forecast,loanCycle:{base:result.trips,count:10}},example);
   assert.deepEqual(extra,plain);

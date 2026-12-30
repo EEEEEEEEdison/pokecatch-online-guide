@@ -47,7 +47,9 @@ export function mockAnswer(args, slots = [2, 0], guests = [0, 1]) {
     }
     case 'range': {
       const high = args.forecastState.plates.includes('ice');
-      return { values:high ? [3,4,3,3,4,5,5,4] : [1,1,2,2,1,2,2,1], calls:0 };
+      const drops=high ? [3,4,3,3,4,5,5,4] : [1,1,2,2,1,2,2,1];
+      const count=10-args.forecastState.sent;
+      return { paths:drops.map(n=>({geodes:[0,0,0,0,n],candy:0,shards:0,count,ms:0,floors:300*count})), calls:0 };
     }
   }
 }

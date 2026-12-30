@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { sample, mockWave } from './ug-seed-play.fixture.mjs';
 import { startSeedDay, readWave, confirmTrip, collectWave, waveInput, refreshOptions } from '../docs/.vitepress/theme/utils/ugSeedUi.mjs';
-import { summarize, combine, forecast, scenarioScreen } from '../docs/.vitepress/theme/utils/ugSeedRange.mjs';
+import { summarize, combine, forecast, scenarioScreen, dailyTotals } from '../docs/.vitepress/theme/utils/ugSeedRange.mjs';
 
 function setup(sent=0,count=4){
   const input=sample(sent),initial=startSeedDay(input);
@@ -48,9 +48,36 @@ test('only completed paths contribute. Later screens use the same seeds, reserva
     wave.trips[0].seedResult.geodes[4]=i;
     return {...wave,stats:{predictCalls:10}};
   },p=>events.push(p));
-  assert.deepEqual(result,{values:[2,6,8,12,14,16],calls:130});
+  assert.equal(result.calls,130);
+  assert.deepEqual(result.paths.map(t=>t.geodes[4]),[2,6,8,12,14,16]);
+  for(const t of result.paths){
+    assert.equal(t.count,6);
+    assert.deepEqual(t.geodes.slice(0,4),[12,0,6,18]);
+    assert.equal(t.candy,119);
+    assert.equal(t.shards,115);
+    assert.equal(t.ms,4440000+4080000);
+  }
   assert.equal(events.length,8);
-  assert.deepEqual(events[0].values,[2]);
+  assert.deepEqual(events,Array.from({length:8},(_,i)=>({done:i+1,total:8})));
   assert.deepEqual(pending,before);
   await assert.rejects(forecast(input,pending,()=>{throw Error('bad seed')},()=>{}),/bad seed/);
+});
+test('daily totals wait for the final sample, keep all geode tiers at zero Supreme and preserve fractional amounts',()=>{
+  const {rows}=setup();
+  const now=summarize(rows.map(row=>({...row,geodes:[1,2,3,4,0]})));
+  const tail=summarize(rows.slice(0,2).map(row=>({...row,geodes:[0,1,0,3,0]})));
+  const range={paths:[tail],done:1};
+  assert.deepEqual(dailyTotals(now,false,range),[]);
+  assert.deepEqual(dailyTotals(now,false,{failed:true}),[]);
+  assert.deepEqual(dailyTotals(now,false,{finished:true,paths:[]}),[]);
+  const [total]=dailyTotals(now,false,{...range,finished:true});
+  assert.deepEqual(total.geodes,[4,10,12,22,0]);
+  assert.equal(total.candy,now.candy+tail.candy);
+  assert.equal(total.shards,now.shards+tail.shards);
+  assert.deepEqual(dailyTotals(now,true,range),[now]);
+});
+test('no completed refresh routes gives no quote, never seven zeroes',async()=>{
+  const {pending,input}=setup();
+  const result=await forecast(input,pending,()=>{throw Error('NO_SEED_TEAM')},()=>{});
+  assert.deepEqual(result,{paths:[],calls:0});
 });
