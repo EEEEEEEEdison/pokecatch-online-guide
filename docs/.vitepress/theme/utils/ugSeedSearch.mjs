@@ -13,6 +13,10 @@ const dayMs = 86400000;
 const distinct = a => new Set(a).size === a.length;
 const requireState = (ok, reason) => { if (!ok) throw new RangeError(reason); };
 
+// The guest cycle prices a fixed wave with the same locks, scoring and
+// dispatch snapshots as the main search, without running its permutations.
+export {stateRows,initialTeams,credited,aggregate,select,materialize};
+
 // A seed input represents the next *successful* launch. Never consume rows, infer a
 // subsequent screen, or treat a collected copy as available again.
 function stateRows(seed, shown, used, plates, sent, count) {
