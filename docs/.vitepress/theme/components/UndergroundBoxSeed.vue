@@ -47,52 +47,52 @@ function enter(shown,reuse=false){
 <template>
   <Prompt v-if="asking" :box="box" :box-path="boxPath" :ready="ready" :opening="target?.themes"
     @finish="emit('finish',$event)" @regular="emit('change',false);emit('finish',ready)" @fill="enter" />
-  <div class="modes" role="group" :aria-label="t('配队模式','Team mode')">
+  <div class="modes" role="group" :aria-label="t('配队模式','Team mode', '編成モード')">
     <button type="button" data-ug="seed" :aria-pressed="active" :disabled="running" @click="!active&&enter()">
       <UndergroundMine />
-      <b><i aria-hidden="true">{{ active?'✓':'' }}</i>{{ t('种子模式','Seed mode') }}</b>
-      <span>{{ t('按种子预测层数与奖励','Predict floors and loot') }}</span>
+      <b><i aria-hidden="true">{{ active?'✓':'' }}</i>{{ t('种子模式','Seed mode', 'シードモード') }}</b>
+      <span>{{ t('按种子预测层数与奖励','Predict floors and loot', 'シードから到達階と報酬を予測') }}</span>
     </button>
     <button type="button" data-ug="seed-close" :aria-pressed="!active" @click="emit('change',false)">
-      <b><i aria-hidden="true">{{ !active?'✓':'' }}</i>{{ t('普通模式','Regular mode') }}</b>
-      <span>{{ t('按模拟结果估算收益','Simulate expected loot') }}</span>
+      <b><i aria-hidden="true">{{ !active?'✓':'' }}</i>{{ t('普通模式','Regular mode', '通常モード') }}</b>
+      <span>{{ t('按模拟结果估算收益','Simulate expected loot', 'シミュレーションで報酬を見積もる') }}</span>
     </button>
   </div>
   <template v-if="active&&complete">
     <div class="seed-focus">
-      <label>{{ t('奖励偏好','Priority') }}
+      <label>{{ t('奖励偏好','Priority', '報酬の優先度') }}
         <select v-model="focus">
-          <option value="stones">{{ t('进阶石优先','Gems first') }}</option>
-          <option value="balanced">{{ t('兼顾两项','Balanced') }}</option>
-          <option value="candy">{{ t('糖果优先','Candy first') }}</option>
+          <option value="stones">{{ t('进阶石优先','Gems first', 'ジュエル優先') }}</option>
+          <option value="balanced">{{ t('兼顾两项','Balanced', 'バランス重視') }}</option>
+          <option value="candy">{{ t('糖果优先','Candy first', 'アメ優先') }}</option>
         </select>
       </label>
-      <label>{{ t('借位','Guests') }}
+      <label>{{ t('借位','Guests', 'レンタル') }}
         <select v-model="tier" data-ug="seed-tier">
-          <option :value="null">{{ t('全自有','Owned only') }}</option>
+          <option :value="null">{{ t('全自有','Owned only', '自分のポケモンのみ') }}</option>
           <option v-for="(bonus,i) in [0,3,6,10,15]" :key="i" :value="i">
-            {{ t('自由借位','Allow guests') }} +{{ bonus }}%
+            {{ t('自由借位','Allow guests', 'レンタル可') }} +{{ bonus }}%
           </option>
         </select>
       </label>
       <label v-if="tier!=null" class="guest-count">
-        {{ t('每队备选借员','Alternates per guest') }}
+        {{ t('每队备选借员','Alternates per guest', '各チームのレンタル候補数') }}
         <select v-model.number="loanCount" data-ug="seed-loan-count">
-          <option :value="0">{{ t('0 · 关闭','0 · Off') }}</option>
+          <option :value="0">{{ t('0 · 关闭','0 · Off', '0 · オフ') }}</option>
           <option v-for="n in guestCounts" :key="n" :value="n">{{ n }}</option>
         </select>
       </label>
-      <small v-if="tier!=null">{{ t('按 30 位假设好友筛选。请核对借员练度和亲密度。','Uses 30 hypothetical friends. Check guest stats and friendship before sending.') }}</small>
+      <small v-if="tier!=null">{{ t('按 30 位假设好友筛选。请核对借员练度和亲密度。','Uses 30 hypothetical friends. Check guest stats and friendship before sending.', 'フレンド30人を想定しています。借りるポケモンの育成状況と友情を確認してください。') }}</small>
     </div>
     <Panel :box="waveBox" :revision="revision" :seed="seed" :initial-trips="start"
       :goal="goal" :focus="focus" :night="false" :friendship="points[tier]"
       :loan-count="tier==null?0:loanCount" :run-wave="runWave" />
   </template>
   <button v-else-if="active" type="button" class="generate" data-ug="seed-request" @click="emit('request')">
-    {{ t('生成推荐','Generate recommendations') }}
+    {{ t('生成推荐','Generate recommendations', 'おすすめを作成') }}
   </button>
   <button v-else-if="ordinary.length" type="button" class="reuse" :disabled="running" @click="enter(undefined,true)">
-    {{ t('沿用普通首波人选进入种子模式','Use these first-wave teams in seed mode') }} →
+    {{ t('沿用普通首波人选进入种子模式','Use these first-wave teams in seed mode', '通常モードの第1陣でシードモードを開始') }} →
   </button>
 </template>
 
