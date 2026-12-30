@@ -95,7 +95,7 @@ test('translated data covers all displayed dex, evolution, habitat, move, item, 
   assert.match(ja('Ch.102 朋友狩猎（每日轮换：草或毒系，白天，下雨）'), /くさまたはどくタイプ/);
   assert.match(ja('道具：连接线'), /つながりのヒモ/);
   // The last 3% pachinko drop in 0.6.354 is rowap-berry (Baie Pommo).
-  assert.equal(ja('嘉珍果 (3%)'), 'レンブのみ (3%)');
+  assert.equal(ja('雾莲果 (3%)'), 'レンブのみ (3%)');
 });
 
 
@@ -116,6 +116,16 @@ test('including steps assembled from the current puzzle and quest data', needsPa
   runInNewContext(result.outputFiles[0].text, { module });
   const translate = createGuideTranslator(glossary, s => assert.fail('Missing Japanese step: ' + s));
   assert.ok(module.exports.SECRETS.length >= 20);
+  const inkay = module.exports.SECRETS.find(item => item.pokemonIds.includes(686));
+  assert.ok(inkay?.pokemonIds.includes(687));
+  for (const [steps, flip, evolve] of [
+    [inkay.method, '倒过来', '进化'],
+    [inkay.methodEn, 'Turn over', 'Evolve'],
+    [inkay.method.map(translate), 'さかさまにする', '進化']
+  ]) {
+    const text = steps.join(' ');
+    assert.ok(text.includes('↻') && text.includes(flip) && text.lastIndexOf(evolve) > text.indexOf(flip), text);
+  }
   for (const item of module.exports.SECRETS) {
     assert.ok(translate(item.title));
     assert.equal(item.method.map(translate).filter(Boolean).length, item.method.length);

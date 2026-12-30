@@ -351,7 +351,7 @@ aside: false
 | ニダンギル (#680)<span hidden> 双剑鞘 Doublade</span> | ギルガルド（ブレードフォルム） (#68101)<span hidden> 坚盾剑怪（刀剑形态） Aegislash (Blade Forme)</span> | どうぐ：めざめいし (`dawn-stone`) |
 | シュシュプ (#682)<span hidden> 粉香香 Spritzee</span> | フレフワン (#683)<span hidden> 芳香精 Aromatisse</span> | どうぐ：においぶくろ（Ch.87で10%ドロップ、またはショップで500,000） |
 | ペロッパフ (#684)<span hidden> 绵绵泡芙 Swirlix</span> | ペロリーム (#685)<span hidden> 胖甜妮 Slurpuff</span> | どうぐ：ホイップポップ（Ch.86で10%ドロップ、またはショップで500,000） |
-| マーイーカ (#686)<span hidden> 好啦鱿 Inkay</span> | カラマネロ (#687)<span hidden> 乌贼王 Malamar</span> | Lv.30 · 端末を逆さにする |
+| マーイーカ (#686)<span hidden> 好啦鱿 Inkay</span> | カラマネロ (#687)<span hidden> 乌贼王 Malamar</span> | Lv.30+ · カードを↻で逆さにして「進化」を選ぶ（PCでは半回転ドラッグ、センサー対応のスマホでは↻をタップして案内に従う） |
 | カメテテ (#688)<span hidden> 龟脚脚 Binacle</span> | ガメノデス (#689)<span hidden> 龟足巨铠 Barbaracle</span> | Lv.39 |
 | クズモー (#690)<span hidden> 垃垃藻 Skrelp</span> | ドラミドロ (#691)<span hidden> 毒藻龙 Dragalge</span> | Lv.48 |
 | ウデッポウ (#692)<span hidden> 铁臂枪虾 Clauncher</span> | ブロスター (#693)<span hidden> 钢炮臂虾 Clawitzer</span> | Lv.37 |

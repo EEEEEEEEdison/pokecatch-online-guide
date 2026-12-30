@@ -1014,7 +1014,7 @@ const SECRETS: SecretItem[] = [
       '持有任一花纹即可在游戏图鉴总进度圈计入彩粉蝶。登记多种异色花纹也只为卡洛斯异色图鉴增加 1 种。',
       'Ch.102 朋友狩猎每天轮换一种属性。直接遇到彩粉蝶需虫系或飞行系日的白天。虫系日夜晚雷暴还可能遇到野生进化型。粉蝶蛹 Lv.12 进化不受轮换影响。',
       '黏美儿（#705）需在「雨天、雷暴或雾天」天气下达到 Lv.50 才可进化为黏美龙（#706）。',
-      '双剑鞘（#680）使用暗之石进化为盾牌形态（#681），使用觉醒之石进化为刀剑形态（#68101）；好啦鱿（#686）仅需 Lv.30 常规进化，无倒置操作彩蛋。'
+      '双剑鞘（#680）使用暗之石进化为盾牌形态（#681），使用觉醒之石进化为刀剑形态（#68101）。'
     ],
     methodEn: [
       `Since v0.6.22, the first pattern roll binds your region to your device time zone. A later roll updates it only after ${zoneChangeDays} days and only if the zone now maps to another region. Moving within a region does not reset it.`,
@@ -1026,9 +1026,32 @@ const SECRETS: SecretItem[] = [
       'Owning any pattern counts Vivillon on the Pokédex progress ring. All registered Shiny patterns together count as one Kalos Shiny Dex entry.',
       'Ch.102 Friend Safari rotates one type daily. Direct encounters require daytime on Bug or Flying days. Wild evolutions can also appear on Bug nights during a Storm. Lv.12 Spewpa evolution ignores the rotation.',
       'Sliggoo (#705) evolves into Goodra (#706) at Lv.50 only during Rain, Storm, or Fog weather.',
-      'Doublade (#680) uses Dusk Stone for Shield Forme (#681) and Dawn Stone for Blade Forme (#68101); Inkay (#686) evolves normally at Lv.30 with no upside-down gimmick.'
+      'Doublade (#680) uses Dusk Stone for Shield Forme (#681) and Dawn Stone for Blade Forme (#68101).'
     ],
     pokemonIds: [666, 706, 681]
+  },
+  {
+    id: 'col-kalos-inkay',
+    category: 'collection',
+    title: '好啦鱿（#686）翻转进化为乌贼王（#687）',
+    titleEn: 'Evolve Inkay (#686) into Malamar (#687) by flipping its card',
+    region: '卡洛斯',
+    regionEn: 'Kalos',
+    location: '好啦鱿的资料卡',
+    locationEn: 'Inkay’s Pokémon card',
+    prereq: '好啦鱿达到 Lv.30 或以上，且未进阶',
+    prereqEn: 'Inkay at Lv.30 or higher, Rank 0',
+    method: [
+      '打开好啦鱿的资料卡。电脑上按住 ↻，绕卡片中心拖动半圈，直到卡片倒过来。',
+      '支持方向感应的手机上，点 ↻，按提示把手机倒过来。也可以直接点提示框的「倒过来」。',
+      '卡片翻转后，点「进化」。只升级不会触发这次进化。'
+    ],
+    methodEn: [
+      'Open Inkay’s card. On desktop, hold ↻ and drag halfway around the center of the card until it turns upside down.',
+      'On a phone with an orientation sensor, tap ↻ and turn the phone upside down when prompted, or tap “Turn over” in the prompt.',
+      'Once the card flips, select Evolve. Leveling up alone won’t trigger this evolution.'
+    ],
+    pokemonIds: [686, 687]
   },
   {
     id: 'col-kalos-mega-encounters',
