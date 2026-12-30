@@ -10,12 +10,12 @@ export function localizedPath(path, prefix, base = '/') {
 }
 
 // Only transfer public selectors. Never serialize search text, Box state or arbitrary URL fields.
-const filterKeys = new Set(['mode', 'region', 'tab', 'cat', 'weather', 'phase', 'color', 'diff', 'from']);
+const filterKeys = new Set(['mode', 'region', 'tab', 'cat', 'weather', 'phase', 'color', 'diff']);
 const numberKeys = new Set(['id', 'boss', 'form', 'q']);
 export function publicSuffix(search, hash) {
   const params = new URLSearchParams();
   for (const [k,v] of new URLSearchParams(search)) {
-    if ((filterKeys.has(k) && /^[a-z0-9][a-z0-9_-]{0,31}$/i.test(v)) ||
+    if ((k === 'from' && v === 'team') || (filterKeys.has(k) && /^[a-z0-9][a-z0-9_-]{0,31}$/i.test(v)) ||
         (numberKeys.has(k) && /^\d{1,8}$/.test(v))) params.set(k, v);
   }
   const anchor = /^#[a-z0-9_-]{1,80}$/i.test(hash) ? hash : '';

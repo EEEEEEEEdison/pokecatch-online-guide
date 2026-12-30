@@ -40,12 +40,21 @@ export default defineConfig({
   },
   markdown: {
     config(md) {
+      const linkOpen = md.renderer.rules.link_open;
+      md.renderer.rules.link_open = (tokens, i, options, env, self) => {
+        const token = tokens[i];
+        if (env.relativePath?.startsWith('ja/') && token.attrGet('class') === 'header-anchor') {
+          const title = token.attrGet('aria-label')?.match(/^Permalink to "(.*)"$/)?.[1];
+          if (title) token.attrSet('aria-label', '「' + title + '」へのリンク');
+        }
+        return linkOpen ? linkOpen(tokens, i, options, env, self) : self.renderToken(tokens, i, options);
+      };
       // Decorate the rendered heading without changing the page title or slug.
       for (const rule of ['heading_open', 'heading_close']) {
         const render = md.renderer.rules[rule];
         md.renderer.rules[rule] = (tokens, i, options, env, self) => {
           const html = render ? render(tokens, i, options, env, self) : self.renderToken(tokens, i, options);
-          if (tokens[i].tag !== 'h1') return html;
+          if (env.indexing || tokens[i].tag !== 'h1') return html;
           return rule === 'heading_open'
             ? html + '<span class="pc-feature-heading">'
             : ' <FeatureVersion /></span>' + html;
@@ -60,8 +69,29 @@ export default defineConfig({
       resolveId(source, importer) {
         if (source === '../composables/langs' && importer?.replace(/\\/g, '/').includes('/theme-default/components/VPNav')
             && !importer.includes('VPNavBarTitle')) {
-          return fileURLToPath(new URL('./theme/utils/ja-shell.langs.ts', import.meta.url));
+          return fileURLToPath(new URL('./theme/utils/ja-shell.langs.ts', import.meta.url)).replace(/\\/g, '/');
         }
+      },
+      // VitePress 1.x hard-codes these accessible labels in its Vue templates.
+      transform(source, id) {
+        if (!id.includes('/theme-default/components/') || !id.endsWith('.vue')) return;
+        if (id.endsWith('/VPNavScreenTranslations.vue')) {
+          return source.replace('class="title"', 'class="title" :aria-expanded="isOpen"')
+            .replace('<ul class="list">', '<ul v-show="isOpen" class="list">');
+        }
+        const labels: Record<string, [string, string, string?]> = {
+          VPNavBarHamburger: ['mobile navigation', 'モバイルメニュー', 'aria-label'],
+          VPNavBarExtra: ['extra navigation', '言語と表示モード', 'label'],
+          VPNavBarMenu: ['Main Navigation', 'メインメニュー'],
+          VPSidebar: ['Sidebar Navigation', 'サイドメニュー'],
+          VPSidebarItem: ['toggle section', '項目の開閉', 'aria-label']
+        };
+        const label = labels[id.slice(id.lastIndexOf('/') + 1, -4)];
+        if (!label) return;
+        const [en, ja, attr] = label;
+        const text = "guideLang === 'ja-JP' ? '" + ja + "' : '" + en + "'";
+        return source.replace('</script>', "import { useData as guideData } from 'vitepress'\nconst { lang: guideLang } = guideData()\n</script>")
+          .replace(attr ? attr + '="' + en + '"' : en, attr ? ':' + attr + '="' + text + '"' : '{{ ' + text + ' }}');
       }
     }, {
       name: 'guide-deferred-views',
@@ -242,7 +272,11 @@ export default defineConfig({
 
         returnToTopLabel: '回到顶部',
         sidebarMenuLabel: '目录',
-        darkModeSwitchLabel: '主题切换'
+        darkModeSwitchLabel: '主题切换',
+        notFound: {
+          title: '页面未找到', quote: '链接可能已更改，或页面已被移除。',
+          linkText: '返回首页', linkLabel: '返回中文首页'
+        }
       }
     },
 
@@ -399,6 +433,12 @@ export default defineConfig({
     search: {
       provider: 'local',
       options: {
+        // VitePress indexes headings only when the permalink is their last child.
+        _render(src, env, md) {
+          const searchEnv = { ...env, indexing: true };
+          const html = md.render(src, searchEnv);
+          return searchEnv.frontmatter?.search === false ? '' : html;
+        },
         miniSearch: {
           options: {
             tokenize: (text: string) => {
@@ -446,7 +486,8 @@ export default defineConfig({
             translations: {
               button: { buttonText: '攻略を検索', buttonAriaLabel: '攻略を検索' },
               modal: {
-                noResultsText: '検索結果がありません', resetButtonTitle: '検索条件をクリア', backButtonTitle: '戻る',
+                displayDetails: '詳細を表示', noResultsText: '検索結果がありません',
+                resetButtonTitle: '検索条件をクリア', backButtonTitle: '検索を閉じる',
                 footer: {
                   selectText: '選択', navigateText: '移動', closeText: '閉じる', selectKeyAriaLabel: '決定キー',
                   navigateUpKeyAriaLabel: '上矢印キー', navigateDownKeyAriaLabel: '下矢印キー', closeKeyAriaLabel: 'Esc キー'

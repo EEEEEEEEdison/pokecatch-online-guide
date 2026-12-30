@@ -11,7 +11,14 @@ const dictionaries = import.meta.glob<JaDict>('../../data/ja-dict.json', { impor
 let japanese: JaDict | undefined;
 export async function loadJapanese() {
   const load = dictionaries['../../data/ja-dict.json'];
-  if (!japanese && load) japanese = await load();
+  if (japanese || !load) return;
+  try {
+    japanese = await load();
+  } catch (error) {
+    if (import.meta.env.SSR) throw error;
+    // Rejecting onBeforePageLoad leaves the previous page under the new URL.
+    console.warn('日本語の辞書を読み込めませんでした。英語名を表示します。', error);
+  }
 }
 
 const TYPE_JA: Record<string, string> = {
