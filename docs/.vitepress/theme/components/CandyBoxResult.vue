@@ -25,6 +25,7 @@ const party = computed(() => plan.value.team.map(mon => ({
   mon,
   restore: plan.value.changes.find(change => change.key === mon.key)?.restore
 })));
+const needsRestore = computed(() => party.value.some(({ restore }) => restore?.length));
 const floors = computed(() => {
   const { claims, highest, n } = receipt.value;
   const milestones = claims.filter(row => row.rare || row.floor === 5);
@@ -58,13 +59,18 @@ const floors = computed(() => {
         :member="mon" :name="pokeName(mon.id)" :slot-no="i + 1" :restore="restore" />
     </div>
 
+    <p v-if="needsRestore" class="restore-note">
+      {{ t('请按标记恢复招式以使用本方案。恢复效果未逐招验证。',
+        'Re-enable the marked moves for this setup. Restores were not tested individually.',
+        'この編成では、指定のわざを有効に戻してください。戻した効果はわざごとに検証していません。') }}
+    </p>
     <details v-if="plan.changes.length">
-      <summary>{{ t('调整招式后的每趟收益变化', 'Effect of move changes per run', 'わざの設定による1回あたりの獲得数の変化') }}</summary>
+      <summary>{{ t('每趟收益对比', 'Rewards per run by move setting', 'わざの設定別の報酬比較（1回あたり）') }}</summary>
       <table class="pc-table comparison">
         <thead><tr>
           <th scope="col">{{ t('每趟（颗）', 'Candy', '1回（個）') }}</th>
-          <th scope="col">{{ t('原设置', 'Before', '全わざ有効時') }}</th>
-          <th scope="col">{{ t('调整后', 'After', '変更後') }}</th>
+          <th scope="col">{{ t('招式全开', 'All moves enabled', '全わざ有効時') }}</th>
+          <th scope="col">{{ t('本方案', 'This setup', 'この編成') }}</th>
           <th scope="col">{{ t('增量', '+/−', '増減') }}</th>
         </tr></thead>
         <tbody><tr v-for="[key, label] in items" :key="key" :data-change="key">
@@ -123,6 +129,7 @@ const floors = computed(() => {
 .candy-report .pc-table th:first-child { text-align: left; }
 .candy-report .pc-table td { white-space: nowrap; }
 .comparison td:last-child { font-weight: 650; }
+.candy-report .restore-note { margin: 0 0 12px; font-size: 13px; line-height: 1.55; }
 .reach { display: grid; gap: 6px; margin-bottom: 12px; }
 .reach > div { display: grid; grid-template-columns: 3.5em 1fr 10em 5em; gap: 10px; align-items: center; text-align: right; }
 .reach b { text-align: left; }
@@ -145,7 +152,6 @@ const floors = computed(() => {
   .reach > div { grid-template-columns: 3em 1fr 5.5em; font-size: 12px; }
   .track { display: none; }
   .candy-report .comparison :is(th, td) { padding-inline: 2px; }
-  .comparison th:lang(ja) { text-wrap: balance; }
-  .candy-report .comparison th:not(:first-child) { white-space: nowrap; }
+  .comparison th { text-wrap: balance; }
 }
 </style>

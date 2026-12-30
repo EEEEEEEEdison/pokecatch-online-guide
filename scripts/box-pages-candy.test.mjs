@@ -6,6 +6,7 @@ import vue from '@vitejs/plugin-vue';
 import {createSSRApp,h} from 'vue';
 import {renderToString} from 'vue/server-renderer';
 import {example,nodeSolver} from './box-factory-example.mjs';
+import {openRequest,recommendationReport} from '../docs/.vitepress/theme/utils/boxTeam/openMoves.mjs';
 import {moveOptions} from '../docs/.vitepress/theme/utils/boxTeam/party.mjs';
 import {simulateBatch} from '../docs/.vitepress/theme/utils/winRate.mjs';
 import {summarize} from '../docs/.vitepress/theme/utils/boxTeam/statistics.mjs';
@@ -182,6 +183,44 @@ test('public estimates use the selected two-run totals and own sample size',asyn
   assert.match(html,/每日两趟平均实收/);
   assert.match(html,/30 天 · 60 趟/);
   assert.doesNotMatch(html,/历史|模拟/);
+});
+
+test('factory move comparison separates restores from the all-moves baseline in all locales',async()=>{
+  await (await server.ssrLoadModule('/docs/.vitepress/theme/utils/i18n.ts')).loadJapanese();
+  // Same move on two different cards. The team order differs from the imported order.
+  for(const [restore,disable,keep] of [[true,false,false],[true,true,false],[false,true,false],
+    [false,false,true],[false,false,false]]){
+    const request=example();
+    request.box.mons[3].ban=restore?['leaf-storm']:[];
+    request.box.mons[1].ban=keep?['leaf-storm']:[];
+    const {mons}=openRequest(request).box;
+    const team=[3,1].map(i=>({...mons[i],key:request.revision+':'+i}));
+    if(disable||keep)team[1].ban=['leaf-storm'];
+    const baseline={rare:10,xl:25,big:4};
+    const selected={...baseline,n:4,mean:23,highest:24,claims:[]};
+    if(disable||keep)Object.assign(selected,{rare:11,xl:24.5});
+    const plan={team,order:team.map(m=>m.key),baseline,selected,delta:{}};
+    const report=recommendationReport(request,{target:request.target,autoSwitch:true,finalists:[plan],recommendation:plan});
+    for(const [lang,base,note] of [
+      ['zh-CN','招式全开','恢复效果未逐招验证'],
+      ['en-US','All moves enabled','not tested individually'],
+      ['ja-JP','全わざ有効時','わざごとに検証していません']
+    ]){
+      const html=await render(Report,{report},lang);
+      const cards=html.split('role="listitem"').slice(1);
+      assert.equal(cards.length,2);
+      assert.equal(cards[0].includes('data-action="restore"'),restore);
+      assert.equal(cards[1].includes('data-action="disable"'),disable||keep);
+      assert.equal(html.split('<details>')[0].includes(note),restore);
+      assert.equal(html.includes('>'+base+'</th>'),restore||disable);
+      const rows=Array.from(html.matchAll(/data-change="(\w+)".*?<td>(.*?)<\/td><td>(.*?)<\/td><td>(.*?)<\/td>/g),m=>m.slice(1));
+      assert.deepEqual(rows,restore||disable?[
+        ['rare','10',disable?'11':'10',disable?'+1':'0'],
+        ['xl','25',disable?'24.5':'25',disable?'-0.5':'0'],
+        ['big','4','4','0']
+      ]:[]);
+    }
+  }
 });
 
 test('both water dates and switches show one input order with the actual move settings and payout',async()=>{
