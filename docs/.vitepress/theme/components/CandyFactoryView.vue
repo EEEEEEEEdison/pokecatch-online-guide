@@ -268,6 +268,12 @@ async function copyTeam() {
 .cf-details { margin: 0; padding: 0; border-top: 1px solid var(--keyline); font-size: 14px; line-height: 1.6; }
 .cf-details summary { cursor: pointer; color: var(--accent); font-weight: 650; padding-block: 10px; }
 .cf-details div { margin-bottom: 8px; }
+@container training (max-width: 140px) {
+  .cf-lineup:lang(ja) :deep(.training-flavors > span),
+  .cf-panel:lang(ja) :deep(.training-flavors > span) {
+    max-width: 100%; white-space: normal; font-size: 12px;
+  }
+}
 @container candy (max-width: 750px) {
   .cf-lineup { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
