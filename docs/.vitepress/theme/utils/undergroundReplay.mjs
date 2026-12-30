@@ -1,3 +1,4 @@
+import {replayGuests,tripAction as action} from './undergroundLoanSwap.mjs';
 import {borrowKey,reportAlgorithm} from './boxTeam/request.mjs';
 import {nextScreens,screenKey} from './undergroundBranches.mjs';
 import {fromOriginal,price,waveBook} from './undergroundBoxDynamic.mjs';
@@ -42,12 +43,11 @@ function graphOf(report,id){
   }
   return easyGraphs.get(plan);
 }
-const action=t=>[t.slot,t.theme,t.fromFloor,t.order,t.bans,t.loan,t.loanShinyBonus,t.borrowTier,t.fb,t.minutes,t.eq];
 const place=(node,bays)=>node.trips.map(t=>({...t,slot:bays.indexOf(t.theme)}));
 
 // Follow actual edges. Looking up just the last set of themes would lose
 // reservations when two prefixes arrive at the same screen with different UIDs.
-export function follow(report,log,id){
+export function follow(report,log,id,input){
   const graph=graphOf(report,id);
   if(!(graph?.nodes instanceof Map))return;
   const {start}=log.replay;
@@ -61,9 +61,11 @@ export function follow(report,log,id){
     // Old logs used local columns for each wave. Validate the recorded
     // duration with its original rule and never rewrite an elapsed wave.
     if(entry.sampleOffset!==undefined&&entry.sampleOffset!==offset)return;
-    const wave=place(node,bays).sort((a,b)=>a.slot-b.slot);
+    const ordered=replayGuests(place(node,bays),entry.loanSwaps,report,input);
+    if(!ordered)return;
+    const wave=ordered.slice().sort((a,b)=>a.slot-b.slot);
     if(entry.start!==minute || JSON.stringify(entry.trips.map(action))!==JSON.stringify(wave.map(action)) ||
-       entry.duration!==waveDuration(node.trips,entry.sampleOffset??0) || entry.end!==entry.start+entry.duration)return;
+       entry.duration!==waveDuration(ordered,entry.sampleOffset??0) || entry.end!==entry.start+entry.duration)return;
     minute=entry.end;
     offset+=wave.length;
     bays=entry.next;
@@ -101,7 +103,7 @@ function complete(graph,cursor,seen=new Set()){
   });
 }
 function remaining(report,log,input,id,actionsOnly){
-  const step=follow(report,log,id);
+  const step=follow(report,log,id,input);
   if(!step)return;
   const {graph,cursor,trips}=step;
   if(!complete(graph,cursor))return;

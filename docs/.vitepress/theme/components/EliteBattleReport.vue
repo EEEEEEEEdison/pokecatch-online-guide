@@ -16,7 +16,7 @@ import index from '../../data/pokemon-index.json';
 import PokedexSprite from './PokedexSprite.vue';
 import TrainingRow from './TrainingRow.vue';
 
-const props=defineProps({condition:Object,stats:Object,team:Array,guestIndex:Number,simulator:Boolean});
+const props=defineProps({condition:Object,stats:Object,team:Array,guestIndex:Number,simulator:Boolean,restores:Array});
 const {t}=useLocale();
 const availableShiny=new Set(shinyFiles);
 const league=computed(()=>(props.condition.encounter??props.condition.mode)==='league');
@@ -76,6 +76,7 @@ function duration(seconds){
     <div class="performance">
       <article v-for="(m,i) in team" :key="i" :style="{'--element':meta.types[index[m.id].types[0]].color}">
         <TrainingRow class="identity" :member="m" :simulator="simulator"
+          :ban="m.ban" :restore="restores?.[i]"
           :guest="guestIndex == null ? m.eliteGuest || m.source === 'loan' : guestIndex === i">
           <template #sprite>
             <img v-if="m.shiny&&availableShiny.has(pokemonSpriteId(m.id)+'.png')" :src="shinySpriteUrl(m.id)" alt=""/>

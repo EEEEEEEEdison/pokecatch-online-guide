@@ -15,18 +15,19 @@ const orders=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
 const sum=a=>a.reduce((x,y)=>x+y,0);
 
 // Only cheap shortlisting uses damage proxies. No precomputed guide teams.
-function rate(m){
+export function rateLoan(m,caves){
   const a=unit(m,0,db.hpBoost),s=a.stats;
   const scores={};
-  for(const {id,types} of available.underground){
+  for(const {id,types} of caves){
     scores[id]=sum(types.map(t=>{
       const attack=Math.max(1,...a.moves.map(v=>(v.power||0)*(v.accuracy??1)*
         (v.cat==='phys'?s.atk:s.spa)*factor(v.type,[t])*(a.types.includes(v.type)?1.5:1)));
       return attack*Math.sqrt(a.max*(s.def+s.spd)/(1+factor(t,a.types)))*(1+s.spe/600);
     }));
   }
-  return {m,scores,mean:sum(Object.values(scores))/available.underground.length};
+  return {m,scores,mean:sum(Object.values(scores))/caves.length};
 }
+const rate=m=>rateLoan(m,available.underground);
 function fill(sorted,taken,first){
   const party=first?[first]:[];
   for(const m of sorted){
@@ -453,6 +454,16 @@ function spreadOwners(owners,guests,count,pairsOnly=false){
     }
   }
   return parties;
+}
+
+// Preselect all remaining owned teams without rolling any battles. Keep
+// scores for matching this screen while reserving generalists for later.
+export function ownedSlate(members,limit,guests=[]){
+  const ranked=members.map(rate).sort((a,b)=>b.mean-a.mean);
+  const offers=guests.map(rate).sort((a,b)=>b.mean-a.mean);
+  const full=spreadOwners(ranked,offers,limit);
+  return {teams:full??recoverOwners(ranked,pack(ranked,limit),limit),
+    ratings:new Map([...ranked,...offers].map(r=>[r.m,r]))};
 }
 
 export function branchPacks(members,limit,opening,starts,quality,templates,offers=[],expand=false,variant){

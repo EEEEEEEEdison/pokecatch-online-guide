@@ -68,6 +68,22 @@ test('imported guest, zero Dex and taste stay distinct on the cards, setup and m
   }
 });
 
+test('simulator buttons describe disabled moves and each battle report shows the setting once',async()=>{
+  const member={...shiny(376,6),ban:['iron-head','meteor-mash']};
+  for(const en of [false,true]){
+    for(const mode of ['elite','worldCatch','worldboss','tower']){
+      const [editor,report]=(await render(mode,[member],en)).split('<section tabindex="-1"');
+      const expected=mode==='worldboss'?0:2;
+      assert.equal((report.match(/data-action="disable"/g)??[]).length,expected,mode);
+      if(mode==='tower')continue;
+      const card=editor.split('class="party-deck"')[1].split('</button>')[0];
+      assert.equal((card.match(/data-action="disable"/g)??[]).length,expected,mode);
+      assert.equal(card.match(/<button/g).length,1);
+      if(expected)assert.ok(card.match(/aria-label="[^"]*"/)[0].includes(en?'Disable Iron Head':'禁用 铁头'));
+    }
+  }
+});
+
 test('split tastes show both boosts on the card and use only selects for tastes',async()=>{
   const member={...shiny(248,6),up:{spa:8,atk:8.244602},h:'spe'};
   for(const en of [false,true]){

@@ -6,7 +6,7 @@ import {playRequest} from '../utils/undergroundPlay.mjs';
 import {continuation,originalKey} from '../utils/undergroundReplay.mjs';
 import UndergroundBoxResults from './UndergroundBoxResults.vue';
 
-const props=defineProps(['input','log']);
+const props=defineProps(['input','log','loanCount','workerLimit']);
 const emit=defineEmits(['send']);
 const {t}=useLocale();
 const selected=ref(props.log.replay.plan);
@@ -41,6 +41,7 @@ function send(trips){
 <template>
   <div data-ug="replay">
     <UndergroundBoxResults v-if="route" v-model:plan="selected" :continuation="route.plans"
+      :loan-count="loanCount" :worker-limit="workerLimit"
       :report="route.report" :target="route.input.target" :night="input.night" :box="input.box"
       :revision="input.revision" :live="log" :borrow-tier="input.context.borrowTier" @send="send" />
     <p v-else role="status">

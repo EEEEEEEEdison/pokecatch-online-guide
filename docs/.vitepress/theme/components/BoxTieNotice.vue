@@ -5,7 +5,6 @@ import { boxMembers } from '../utils/box.mjs';
 import TrainingRow from './TrainingRow.vue';
 import { editMoves } from '../utils/boxTeam/party.mjs';
 import BoxDayCareNotice from './BoxDayCareNotice.vue';
-import BoxMoveSettings from './BoxMoveSettings.vue';
 
 const props = defineProps({ impact: Object, box: Object });
 const { t } = useLocale();
@@ -28,9 +27,7 @@ const team = computed(() => alternative.value?.order.map(key => {
       <BoxDayCareNotice :box="box" :order="alternative.order" />
       <ol>
         <li v-for="{ key, member, ban, restore } in team" :key="key">
-          <TrainingRow :member="member" :guest="key.startsWith('loan:')">
-            <BoxMoveSettings :ban="ban" :restore="restore" />
-          </TrainingRow>
+          <TrainingRow :member="member" :guest="key.startsWith('loan:')" :ban="ban" :restore="restore" />
         </li>
       </ol>
     </details>

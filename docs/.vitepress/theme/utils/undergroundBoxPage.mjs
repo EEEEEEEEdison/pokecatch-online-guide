@@ -109,7 +109,7 @@ export function commitWave(plan,visible,revision,now,previous,replay){
   // different bay was collected late. Only the player confirms prior returns.
   const kept=previous?.trips??parts.protected;
   // Only new departures use the current verification clock and seed.
-  const trips=[...kept,...parts.current.map(({clock,...t})=>({...t,protected:true,replay}))];
+  const trips=[...kept,...parts.current.map(({clock,swap,...t})=>({...t,protected:true,replay}))];
   return {revision,now,trips};
 }
 

@@ -2,6 +2,7 @@
 import { useLocale } from '../utils/i18n';
 import PokedexSprite from './PokedexSprite.vue';
 import TrainingDetails from './TrainingDetails.vue';
+import BoxMoveSettings from './BoxMoveSettings.vue';
 import TrainingGuest from './TrainingGuest.vue';
 import TrainingRank from './TrainingRank.vue';
 import TrainingShiny from './TrainingShiny.vue';
@@ -23,6 +24,7 @@ const { pokeName } = useLocale();
       <TrainingShiny v-if="member.shiny" :bonus="member.shinyBonus" :fixed-bonus="fixedBonus" />
     </b>
     <TrainingDetails :member="member" simulator :hide-taste="fixedBonus != null" />
+    <BoxMoveSettings v-if="!member.eliteGuest && fixedBonus == null" :ban="member.ban" :locked="member.source === 'loan'" />
   </span>
 </template>
 
