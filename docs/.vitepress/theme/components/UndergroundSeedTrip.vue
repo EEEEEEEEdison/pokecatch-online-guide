@@ -1,3 +1,11 @@
+<script>
+import pokemonIndex from '../../data/pokemon-index.json';
+
+// Item names such as しずくプレート differ from the type name plus a suffix.
+const plateTerms = Object.fromEntries(Object.values(pokemonIndex)
+  .filter(p => p.num === 493 && p.plate).map(p => [p.types[0], p.plate.zh]));
+</script>
+
 <script setup>
 import { computed } from 'vue';
 import { useLocale } from '../utils/i18n';
@@ -13,7 +21,9 @@ const props = defineProps({ row: Object, launchStep: Number, sent: Boolean, dura
   alternates: Number, choice: Number, changing: Boolean, busy: Boolean });
 defineEmits(['next-guest']);
 const { t, tf, pokeName, typeName } = useLocale();
-const { trUgTheme } = useDomainI18n();
+const { trUgTheme, trTerm } = useDomainI18n();
+const plateName = key => tf('{type}石板', '{type} Plate', {type:typeName(key)},
+  plateTerms[key] ? trTerm(plateTerms[key]) : '{type}のプレート');
 const canCycle = computed(() => !props.sent && props.alternates > 0);
 const pick = computed(() => props.choice < 0 ? t('换回首选','Restore top pick', '第一候補に戻す') :
   props.choice ? tf('备选 {i}/{n}','Alt. {i}/{n}',{i:props.choice,n:props.alternates}, '候補 {i}/{n}') : t('首选','Top pick', '第一候補'));
@@ -22,7 +32,7 @@ const drops = computed(() => {
   const labels = t(['普通','少见','稀有','传说','至尊'], ['Common','Uncommon','Rare','Legendary','Supreme'], ['ふつう','ややめずらしい','めずらしい','伝説','至高']);
   const { geodes, shards, candy } = props.row;
   const list = geodes.flatMap((amount, tier) => amount ? [{
-    tier, amount, name: labels[tier] + t('晶洞', ' Geode', 'のジオード')
+    tier, amount, name: labels[tier] + t('晶洞', ' Geode', tier===1 || tier===2 ? 'ジオード' : 'のジオード')
   }] : []);
   if (!list.length) list.push({ name: t('晶洞', 'Geodes', 'ジオード'), amount: 0 });
   return [...list, { tier: 'shards', name: t('真碎片', 'Shards', '直接入手するかけら'), amount: format(shards) },
@@ -45,7 +55,7 @@ const drops = computed(() => {
       <div><dt>{{ t('预计到达','Predicted', '予想到達階') }}</dt><dd>F{{ row.floor }}</dd></div>
       <div><dt>{{ t('起始层','Start', '開始階') }}</dt><dd>F{{ row.fromFloor }}</dd></div>
       <div><dt>{{ t('预计耗时','Est. time', '予想時間') }}</dt><dd>{{ duration }}</dd></div>
-      <div><dt>{{ t('至尊晶洞','Supreme', '至高のジオード') }}</dt><dd>{{ row.geodes[4] }}</dd></div>
+      <div><dt :title="t('至尊晶洞','Supreme', '至高のジオード')">{{ t('至尊晶洞','Supreme', '至高') }}</dt><dd>{{ row.geodes[4] }}</dd></div>
     </dl>
     <strong v-if="row.cleared<row.fromFloor">{{ t('未通过起层','Starting floor not cleared', '開始階で敗退') }}</strong>
     <ol :aria-label="t('编队顺序','Team slots', '編成順')">
@@ -54,7 +64,7 @@ const drops = computed(() => {
           :separate-dex="m.source==='loan' && canCycle" />
         <div v-if="m.source==='loan' && canCycle" class="guest-actions">
           <button type="button" class="next-guest" data-ug="seed-next-guest" :aria-disabled="busy"
-            :aria-label="tf('坑 {bay} 更换借员 {name}，{pick}，共 {n} 个备选','Change guest {name} in Bay {bay}, {pick}, {n} alternatives',{bay:row.slot+1,name:pokeName(m.id),pick,n:alternates}, '枠{bay}のレンタルの{name}を交代、{pick}、交代候補は全{n}匹')"
+            :aria-label="tf('坑 {bay} 更换借员 {name}，{pick}，共 {n} 个备选','Change guest {name} in Bay {bay}, {pick}, {n} alternatives',{bay:row.slot+1,name:pokeName(m.id),pick,n:alternates}, '枠{bay}で借りる{name}を交代、{pick}、候補は全{n}匹')"
             @click="!busy && $emit('next-guest')">
             <span aria-hidden="true">↻</span> {{ changing ? t('重算中','Updating', '再計算中') : pick }}
           </button>
@@ -71,7 +81,7 @@ const drops = computed(() => {
           <UndergroundResourceIcon v-if="item.tier !== undefined" :tier="item.tier" :label="item.name" />
           {{ item.name }} <b>{{ item.amount }}</b>
         </span>
-        <span v-for="key in row.plates" :key="key">{{ tf('{type}石板', '{type} Plate', {type:typeName(key)}, '{type}のプレート') }}</span>
+        <span v-for="key in row.plates" :key="key">{{ plateName(key) }}</span>
       </div>
       <small v-if="row.bonus">{{ tf('糖果和真碎片含 {pct}% 加成，领取时取整。','Candy and shards include {pct}% and round on collection.', {pct:row.bonus}, 'アメとかけらは{pct}%のボーナス込みで、回収時に整数に丸められます。') }}</small>
     </details>

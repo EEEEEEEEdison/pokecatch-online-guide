@@ -32,7 +32,7 @@ const selected=i=>!!(mask.value & (1<<i));
     <p v-else-if="mask===32">{{ t('只计算地下直接掉落的神奇糖果。','Only Rare Candy from Underground drops counts.', '地下通路で直接手に入るふしぎなアメだけを数えます。') }}</p>
     <p v-else-if="mask!==31">
       <template v-if="goal.stones.length<5">
-        {{ mask===16||mask===48?t('至尊只能直接开出，不可购买或粉碎。','Supreme gems come only from geodes. They cannot be bought or salvaged.', '至高はジオードを開けて入手するほかなく、購入も粉砕もできません。'):
+        {{ mask===16||mask===48?t('至尊只能直接开出，不可购买或粉碎。','Supreme gems come only from geodes. They cannot be bought or salvaged.', '至高はジオードからのみ入手でき、購入も粉砕もできません。'):
           t('优先高档石。保留所选，其余可粉碎的换成碎片，用于兑换所选中可购买的最高档。至尊不可购买或粉碎。','Higher tiers come first. Keep selected gems. Salvage eligible others for the highest selected tier you can buy. Supreme gems cannot be bought or salvaged.', '上位のジュエルを優先します。選んだ種類は残し、それ以外で砕けるものはかけらにして、選択中の購入可能な最上位と交換します。至高は購入も粉砕もできません。') }}
       </template>
       {{ goal.candy?t('混选默认兼顾糖果和进阶石。','Mixed goals balance candy and gems.', '両方を選ぶと、初期設定ではアメとジュエルをバランスよく狙います。') : '' }}

@@ -158,7 +158,7 @@ defineExpose({record});
               <b class="ud-plan-title"><i class="ud-check" aria-hidden="true">{{ form.borrowEnabled===loan?'✓':'' }}</i>
                 {{ loan?t('自由借位','Loans allowed', 'レンタル可'):t('全自有','Owned only', '自分のポケモンのみ') }}
               </b>
-              <span class="ud-rule">{{ loan?t('每趟最多借 1 只，按全天收益选队','Up to one guest per trip, chosen for daily yield', '1回につき最大1匹を借りて、1日の報酬を優先して編成'):t('只使用已导入的宝可梦','Use only your imported Pokémon', '読み込んだポケモンだけで編成') }}</span>
+              <span class="ud-rule">{{ loan?t('每趟最多借 1 只，按全天收益选队','Up to one guest per trip, chosen for daily yield', '1回につき最大1匹まで借りられます。1日分の報酬を優先して編成します。'):t('只使用已导入的宝可梦','Use only your imported Pokémon', '読み込んだポケモンだけで編成') }}</span>
             </button>
           </div>
           <div v-if="form.borrowEnabled" class="ug-borrow">

@@ -18,13 +18,13 @@ function goal(name){
   if(name==='stone-equivalent')return t('进阶石综合','All stones', 'ジュエル総合');
   return t(['普通','少见','稀有','传说','至尊'],['Common','Uncommon','Rare','Legendary','Supreme'], ['ふつう','ややめずらしい','めずらしい','伝説','至高'])[Number(name.slice(6))];
 }
-const stages=computed(()=>[t('初筛队伍','Screen', '一次選考'),t('试招复测','Moves & trials', 'わざの検証'),t('编排波次','Waves', '派遣順の決定')]);
+const stages=computed(()=>[t('初筛队伍','Screen', '一次選考'),t('试招复测','Moves & trials', 'わざの検証'),t('编排波次','Waves', '派遣順')]);
 const current=computed(()=>{
   const p=props.progress;
   if(!p)return '';
   if(p.stage==null)return p.phase==='borrow'?t('筛选借员','Selecting guests', 'レンタル候補の選定'):
     p.phase==='finalize'?t('汇总方案','Finalizing plans', 'プランの集計'):t('核对库存和洞窟','Checking Box and caves', 'ボックスと洞窟を確認中');
-  const action=p.phase==='verify'?t('独立复测','Verifying teams', '独立した再検証'):
+  const action=p.phase==='verify'?t('独立复测','Verifying teams', '別の試行で検証'):
     p.phase==='shortlist'&&p.stage===2?t('复核替补','Checking alternatives', '交代候補の確認'):stages.value[p.stage];
   return goal(p.axis?.name??'stone-equivalent')+' · '+action;
 });

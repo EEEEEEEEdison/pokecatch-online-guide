@@ -104,12 +104,12 @@ async function proceed() {
                 </svg>
                 {{ t('务必按此顺序出发','Launch in this exact order', '必ずこの順に出発') }}
               </strong>
-              <span>{{ t('换序会改变种子，层数和奖励可能不同。','Changing the order can change the seeds, floors and rewards.', '順番を変えるとシードが変わり、到達階や報酬が変わることがあります。') }}</span>
+              <span>{{ t('换序会改变种子，层数和奖励可能不同。','Changing the order can change the seeds, floors and rewards.', '順番が違うとシードが変わり、到達階や報酬が予測とずれることがあります。') }}</span>
             </div>
             <ol :aria-label="t('游戏内点击顺序','Launch order in game', 'ゲームでタップする順番')">
               <li v-for="row in rows" :key="row.number" :data-bay="row.slot+1">{{ bay(row) }}</li>
             </ol>
-            <span class="parallel">{{ t('依次点击出发，同波并行，无需等待。','Launch back to back. Teams explore together.', '順番に出発をタップしてください。同じ陣のチームは並行して進むので、帰還を待つ必要はありません。') }}</span>
+            <span class="parallel">{{ t('依次点击出发，同波并行，无需等待。','Launch back to back. Teams explore together.', '順に出発をタップ。各チームは同時に進むので、帰還を待たずに次を出せます。') }}</span>
           </div>
           <div v-else-if="filling" class="sent-order">
             {{ t('已派出','Sent', '派遣済み') }} · {{ launchOrder(rows.length) }}
@@ -137,7 +137,7 @@ async function proceed() {
           <div v-if="!filling" class="record">
             <button type="button" data-ug="seed-confirm" class="primary" :disabled="pricing" @click="sendWave(rows.length)">
               <template v-if="rows.length>1">
-                {{ t('确认已按顺序派出','Confirm I launched in this order', 'この順に派遣済み') }}
+                {{ t('确认已按顺序派出','Confirm I launched in this order', 'この順で派遣したことを確認') }}
                 <span class="check-order">{{ launchOrder(rows.length) }}</span>
               </template>
               <template v-else>{{ tf('确认已派出坑 {n} 的队伍','Confirm team sent to Bay {n}',{n:rows[0].slot+1}, '枠{n}のチームを派遣済み') }}</template>
