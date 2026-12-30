@@ -1,7 +1,10 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue';
 import { useLocale } from '../utils/i18n';
-import { caveNames, caveNamesEn } from '../utils/undergroundNames.mjs';
+import { caveNames, caveNamesEn, caveTypes } from '../utils/undergroundThemes.mjs';
+import { combine, summarize, sampleCount } from '../utils/ugSeedRange.mjs';
+import UndergroundTypes from './UndergroundTypes.vue';
+import UndergroundResourceIcon from './UndergroundResourceIcon.vue';
 import { refreshOptions, waveTime } from '../utils/ugSeedUi.mjs';
 import { useSeedWave } from '../utils/ugSeedUiSession.mjs';
 import UndergroundCaveSelect from './UndergroundCaveSelect.vue';
@@ -11,13 +14,34 @@ const props = defineProps({
   box: Object, revision: [Number, String], seed: Object, initialTrips: Array, goal: Object,
   focus: String, night: Boolean, friendship: Number, runWave: Function
 });
-const emit = defineEmits(['close']);
 const { t, tf } = useLocale();
 const { state, seed, rows, draws, filling, editing, running, progress, error, blocked,
-  calculate, cancel, discardProposal, mismatch, confirm, endPrefix, editBays, collect } = useSeedWave(props);
+  calculate, cancel, mismatch, sendWave, history, range, editBays, collect } = useSeedWave(props);
 const panel = ref(null);
 const done = computed(() => state.value?.sent === 10 && !state.value.pending.length);
-const totalTime = computed(() => state.value.elapsed + waveTime(state.value.pending));
+const ordered = computed(()=>rows.value.slice().sort((a,b)=>a.slot-b.slot));
+const wave = computed(()=>summarize(rows.value));
+const total = computed(()=>combine([...history.value,wave.value]));
+const final = computed(()=>seed.value.sent+total.value.count===10);
+const cards = computed(()=>{
+  const list=[];
+  if(rows.value.length)list.push({name:t('本波预计','Wave estimate'),value:wave.value});
+  if(history.value.length)list.push({name:seed.value.sent?t('导入后累计','Since import'):t('累计预计','Running total'),value:total.value});
+  return list;
+});
+const bounds = computed(()=>{
+  const current=total.value.geodes[4];
+  if(final.value)return String(current);
+  const values=range.value?.values;
+  if(!values?.length)return '—';
+  const low=current+Math.min(...values),high=current+Math.max(...values);
+  return low===high?String(low):low+'–'+high;
+});
+const format = n=>n.toLocaleString(undefined,{maximumFractionDigits:2});
+const rewards = value=>[
+  [4,t('至尊','Supreme'),value.geodes[4]], [3,t('传说','Legendary'),value.geodes[3]],
+  ['candy',t('神奇糖果','Rare Candy'),value.candy],['shards',t('真碎片','Shards'),value.shards]
+];
 const returning = computed(() => editing.value ? state.value.last : state.value);
 const changed = i => returning.value.pending.some(row => row.slot === i);
 const issue = computed(() => {
@@ -41,10 +65,6 @@ function duration(ms) {
   const h = Math.floor(seconds / 3600), m = Math.floor(seconds % 3600 / 60), s = seconds % 60;
   return [h && h + t('时','h'), m && m + t('分','m'), (s || !m && !h) && s + t('秒','s')].filter(Boolean).join(t('', ' '));
 }
-function close() {
-  discardProposal();
-  emit('close');
-}
 async function proceed() {
   const task = collect();
   await nextTick();
@@ -56,26 +76,45 @@ async function proceed() {
 
 <template>
   <section ref="panel" class="seed-panel" data-ug="seed" tabindex="-1" :aria-label="t('种子模式', 'Seed mode')">
-    <header class="heading">
-      <strong>{{ t('种子模式', 'Seed mode') }}</strong>
-      <span v-if="state && !blocked" role="status">
-        {{ tf('今日已派 {n}/10 趟', 'Sent today · {n}/10 trips', {n:state.sent}) }}
-      </span>
-      <button type="button" class="back" data-ug="seed-close" @click="close">{{ t('返回普通模式', 'Back to regular mode') }}</button>
-    </header>
     <p v-if="issue" role="alert" class="warning">{{ issue }}</p>
     <template v-if="state && !blocked">
-      <p v-if="totalTime" class="note">
-        {{ seed.sent ? t('导入后已派行程', 'Travel dispatched since import') : t('累计已派行程', 'Scheduled travel') }}
-        {{ duration(totalTime) }} · {{ t('每波按最慢队计', 'Slowest team per wave') }}
-      </p>
-      <p v-else-if="seed.sent" class="note">{{ t('导入前的行程未计入。', 'Travel before import is excluded.') }}</p>
-      <p v-if="done" class="finish" data-ug="seed-done">{{ t('今天已派满十趟。','All ten trips dispatched today.') }}</p>
+      <div v-if="cards.length" class="summary" data-ug="seed-summary">
+        <div class="scope">
+          <strong>{{ seed.sent?t('导入后至尊预估','Supreme since import'):t('全天至尊预估','Daily Supreme') }}</strong>
+          <b data-ug="seed-bound"><UndergroundResourceIcon :tier="4" :label="t('至尊晶洞','Supreme Geode')" />{{ bounds }}</b>
+          <small v-if="final">{{ tf('共 {n} 队','{n} teams',{n:total.count}) }}</small>
+          <small v-else-if="range?.failed || range?.finished&&!range.values.length">{{ t('暂无完整路线','No full route available') }}</small>
+          <small v-else-if="range?.finished" :title="t('仅统计完整样本的最低和最高，实际刷新可能超出范围。','Minimum and maximum across completed samples. Actual results may fall outside this range.')">
+            {{ tf('{n} 条刷新样本范围','Range · {n} refresh samples',{n:range.values.length}) }}
+          </small>
+          <small v-else-if="range">{{ tf('刷新样本 {n}/{m}','Sampling {n}/{m}',{n:range.done,m:sampleCount}) }}</small>
+          <small v-else>{{ t('待本波计算','Awaiting teams') }}</small>
+        </div>
+        <div v-for="{name,value} in cards" :key="name" class="summary-card">
+          <strong>{{name}}</strong>
+          <div class="rewards">
+            <div v-for="[tier,label,amount] in rewards(value)" :key="tier">
+              <span><UndergroundResourceIcon :tier="tier" :label="label" />{{ label }}</span>
+              <b>{{ format(amount) }}</b>
+            </div>
+          </div>
+          <div class="metrics">
+            <span>{{ t('均层','Avg. floor') }} <b>F{{ (value.floors/value.count).toFixed(1) }}</b></span>
+            <span>{{ t('用时','Time') }} <b>{{ duration(value.ms) }}</b></span>
+          </div>
+        </div>
+      </div>
+      <p v-if="done" class="finish" data-ug="seed-done">{{ t('今日派遣已完成。','All teams collected today.') }}</p>
       <template v-else>
-        <div v-if="!editing && !filling" class="bays" :aria-label="t('当前洞窟','Current caves')">
-          <span v-for="(key,i) in state.shown" :key="i">
-            <b>{{ tf('坑 {n}', 'Bay {n}', {n:i+1}) }}</b> {{ t(caveNames,caveNamesEn)[key] }}
-          </span>
+        <header v-if="!rows.length && !editing" class="heading">
+          <strong>{{ t('当前洞窟', 'Current caves') }}</strong>
+          <span role="status">{{ tf('今日已派 {n}/10', 'Sent today · {n}/10', {n:state.sent}) }}</span>
+        </header>
+        <div v-if="!editing && !rows.length" class="bays" :aria-label="t('当前洞窟','Current caves')">
+          <div v-for="(key,i) in state.shown" :key="i">
+            <b>{{ tf('坑 {n}', 'Bay {n}', {n:i+1}) }} · {{ t(caveNames,caveNamesEn)[key] }}</b>
+            <span><UndergroundTypes :types="caveTypes[key]" /></span>
+          </div>
         </div>
         <div v-if="running" class="working" role="status">
           <span>{{ t('正在计算本波', 'Calculating this wave') }}
@@ -84,42 +123,45 @@ async function proceed() {
           <progress v-if="progress" :value="progress.done" :max="progress.total" :aria-label="t('已完成','Completed')" />
           <button type="button" data-ug="seed-cancel" @click="cancel">{{ t('取消', 'Cancel') }}</button>
         </div>
-        <div v-else-if="!editing && !state.pending.length" class="actions">
+        <div v-else-if="!editing && !state.pending.length && !rows.length" class="actions">
           <button type="button" class="primary" data-ug="seed-run" :disabled="!runWave" @click="$event.detail < 2 && calculate()">
-            {{ rows.length ? t('重新计算本波','Recalculate wave') : t('计算本波','Calculate this wave') }}
+            {{ t('生成推荐','Generate recommendations') }}
           </button>
           <button v-if="state.last" type="button" data-ug="seed-edit" @click="editBays">{{ t('更正补洞','Correct new caves') }}</button>
           <span v-if="!runWave" role="alert">{{ t('本页暂不能计算种子结果，可先使用普通模式。', 'Seed results are unavailable here. Use regular mode for now.') }}</span>
-          <span v-else-if="!rows.length">{{ t('只计算眼前四坑。后续洞窟收队后再填。', 'Only visible caves are known. Enter new caves after collecting teams.') }}</span>
         </div>
 
         <template v-if="rows.length">
-          <div class="wave">
-            <strong>{{ filling ? t('本波已派出','Wave dispatched') : t('本波出发顺序','Send in this order') }}</strong>
-            <span>{{ t('本波行程','Wave time') }} {{ duration(waveTime(rows)) }}</span>
+          <h3 class="wave">
+            <strong>{{ seed.sent?tf('本波 · {n} 队','This wave · {n} teams',{n:rows.length}):
+              tf('第 {n} 波 · {m} 队','Wave {n} · {m} teams',{n:history.length+1,m:rows.length}) }}</strong>
+            <small>{{ t('整波预计','Wave estimate') }} {{ duration(waveTime(rows)) }}</small>
+          </h3>
+          <div class="launch">
+            <strong>{{ filling?t('已派出','Sent'):t('点击出发顺序','Launch order') }}</strong>
+            <span v-for="row in rows" :key="row.number">{{ tf('坑 {n}','Bay {n}',{n:row.slot+1}) }}</span>
+            <small>{{ t('同波并行探索','Teams explore together') }}</small>
           </div>
-          <p v-if="!filling" class="guide">
-            {{ t('按编号编队，游戏自动首发与替换。按下列顺序逐队派出，成功后再确认。', 'Set the numbered slots. The game picks the lead and switches automatically. Send teams in order and confirm each success.') }}
-          </p>
-          <p class="note">{{ t('本波按此配置计算，晶洞未开。','Results use this setup before opening geodes.') }}
-            <template v-if="state.sent + rows.length - state.pending.length < 10">{{ t('后续洞窟待刷新。', 'Future caves are unknown.') }}</template>
-          </p>
-          <p v-if="!filling && rows.some(row => row.guest)" class="note">
-            {{ tf('借员按 {n} 点亲密度。每次借不同个体，每位好友每天最多三只。', 'Guests use {n} friendship. Use distinct copies, up to three per friend each day.', {n:friendship}) }}
-          </p>
           <div class="trips">
-            <UndergroundSeedTrip v-for="(row,i) in rows" :key="row.number" :row="row" :duration="duration(row.ms)"
-              :active="i === state.pending.length" :sent="i < state.pending.length" @confirm="confirm" />
+            <UndergroundSeedTrip v-for="row in ordered" :key="row.number" :row="row" :duration="duration(row.ms)" :sent="!!filling" />
           </div>
-          <button v-if="state.pending.length && !filling" type="button" data-ug="seed-partial" @click="endPrefix">
-            {{ t('其余队伍不派，仅登记已派的坑','Stop here and collect only the confirmed teams') }}
-          </button>
+          <div v-if="!filling" class="record">
+            <button type="button" data-ug="seed-confirm" class="primary" @click="sendWave(rows.length)">
+              {{tf('记录本波已派出 {n} 队','Record {n} teams sent',{n:rows.length})}}
+            </button>
+            <details v-if="rows.length>1">
+              <summary>{{ t('只派了部分队伍','Only sent some teams') }}</summary>
+              <button v-for="n in rows.length-1" :key="n" type="button" data-ug="seed-partial" @click="sendWave(n)">
+                {{ t('记录已派出','Record sent') }} · {{ rows.slice(0,n).map(r=>tf('坑 {n}','Bay {n}',{n:r.slot+1})).join(' → ') }}
+              </button>
+            </details>
+            <button type="button" data-ug="seed-run" @click="calculate()">{{t('重新计算本波','Recalculate wave')}}</button>
+            <button v-if="state.last" type="button" data-ug="seed-edit" @click="editBays">{{t('更正补洞','Correct new caves')}}</button>
+          </div>
         </template>
-
         <div v-if="filling || editing" class="return" data-ug="seed-return">
           <template v-if="state.sent < 10">
             <strong>{{ editing ? t('更正上波补洞','Correct last wave’s caves') : t('整波收齐后，按坑号填新洞','After collection, enter new caves by bay') }}</strong>
-            <p class="note">{{ t('未派坑位保留，今天已派过的成员不能再用。', 'Idle bays stay unchanged. Pokémon sent today stay unavailable.') }}</p>
             <div class="draws">
               <UndergroundCaveSelect v-for="(key,i) in draws" :key="i" :bay="i" :opening="draws" :model-value="key"
                 :label="tf('坑 {n}', 'Bay {n}', {n:i+1})" :disabled="!changed(i)" :choices="refreshOptions(returning)"

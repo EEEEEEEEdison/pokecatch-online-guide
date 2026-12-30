@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, toRaw, watch } from 'vue';
+import { summarize } from './ugSeedRange.mjs';
 import { collectWave, confirmTrip, correctBays, readWave, refreshBays, seedDay, startSeedDay, waveInput } from './ugSeedUi.mjs';
 
 // Dispatch state lives only on this page. Leave a spent-import marker, never
@@ -8,6 +9,7 @@ const sessions = new WeakMap();
 
 export function useSeedWave(props) {
   const state = shallowRef(null), rows = shallowRef([]), draws = ref([]);
+  const history = shallowRef([]), range = shallowRef(null);
   const progress = shallowRef(null), error = ref(''), blocked = ref('');
   const running = ref(false), editing = ref(false);
   const seed = computed(() => props.seed ?? props.box?.undergroundSeed);
@@ -17,8 +19,30 @@ export function useSeedWave(props) {
     initialTrips: toRaw(props.initialTrips), focus: props.focus, goal: toRaw(props.goal),
     night: props.night, friendship: props.friendship
   });
-  let controller, timer;
+  let controller, timer, estimate;
+  function stopEstimate() {
+    estimate?.abort();
+    estimate = null;
+    range.value = null;
+  }
+  async function estimateDay() {
+    stopEstimate();
+    const request = input();
+    const projected = rows.value.slice(state.value.pending.length)
+      .reduce((s,row)=>confirmTrip(request.seed,s,row),state.value);
+    if (projected.sent === 10) return;
+    const job = estimate = new AbortController();
+    range.value = {values:[],done:0};
+    try {
+      const result = await props.runWave({...request, initialTrips:undefined, forecastState:projected,
+        signal:job.signal, onProgress:update=>{if(estimate===job) range.value=update;}});
+      if (estimate===job) range.value = {...result,finished:true};
+    } catch {
+      if (estimate===job) range.value = {values:[],failed:true};
+    }
+  }
   function cancel() {
+    stopEstimate();
     const old = controller;
     controller = null;
     running.value = false;
@@ -47,6 +71,7 @@ export function useSeedWave(props) {
     error.value = blocked.value = '';
     editing.value = false;
     state.value = null;
+    history.value = [];
     rows.value = [];
     draws.value = [];
     const current = input();
@@ -56,15 +81,17 @@ export function useSeedWave(props) {
       const session = sessions.get(current.seed);
       state.value = session?.revision === current.revision ? session.state : initial;
       if (!valid()) return;
+      if (session?.revision === current.revision) history.value = session.history;
       if (state.value.pending.length) {
         rows.value = session.confirmed;
         draws.value = refreshBays(state.value);
+        estimateDay();
       }
     } catch (e) { pause(e.message === 'EXPIRED' ? 'EXPIRED' : 'IMPORT'); }
   }
   function remember() {
     if (state.value.sent > seed.value.sent) sessions.set(toRaw(seed.value), {
-      revision: props.revision, state: state.value, confirmed: rows.value.slice(0, state.value.pending.length)
+      revision: props.revision, state: state.value, history: history.value, confirmed: rows.value.slice(0, state.value.pending.length)
     });
   }
   function markSpent() {
@@ -78,22 +105,17 @@ export function useSeedWave(props) {
       pause('STALE');
     }
   }
-  function endPrefix() {
-    rows.value = rows.value.slice(0, state.value.pending.length);
-    draws.value = refreshBays(state.value);
-  }
   function discardProposal() {
     cancel();
     error.value = '';
     if (!state.value || blocked.value) return;
-    if (state.value.pending.length) {
-      if (!filling.value) endPrefix();
-    } else rows.value = [];
+    if (!state.value.pending.length) rows.value = [];
   }
 
   async function calculate() {
     if (!valid() || running.value || state.value.pending.length || state.value.sent === 10) return;
     if (!props.runWave) return;
+    stopEstimate();
     const job = controller = new AbortController();
     const request = input();
     running.value = true;
@@ -106,7 +128,7 @@ export function useSeedWave(props) {
       });
       const response = await props.runWave(args);
       if (controller !== job || !valid()) return;
-      try { rows.value = readWave(request, state.value, response); }
+      try { rows.value = readWave(request, state.value, response); estimateDay(); }
       catch (e) {
         error.value = ['EMPTY', 'LIMIT', 'OCCUPIED', 'GUEST'].includes(e.message) ? e.message : 'MISMATCH';
       }
@@ -122,11 +144,17 @@ export function useSeedWave(props) {
       }
     }
   }
-  function confirm(row) {
-    if (!valid() || row !== rows.value[state.value.pending.length] || !markSpent()) return;
-    state.value = confirmTrip(seed.value, state.value, row);
+  function sendWave(count) {
+    if (!valid() || state.value.pending.length || count<1 || count>rows.value.length) return;
+    const selected = rows.value.slice(0,count);
+    const next = selected.reduce((s,row)=>confirmTrip(seed.value,s,row),state.value);
+    if (!markSpent()) return;
+    const partial = count < rows.value.length;
+    state.value = next;
+    rows.value = selected;
+    draws.value = refreshBays(next);
     remember();
-    if (filling.value) endPrefix();
+    if (partial) estimateDay();
   }
   function editBays() {
     cancel();
@@ -140,6 +168,8 @@ export function useSeedWave(props) {
     try {
       state.value = (editing.value ? correctBays : collectWave)(state.value, draws.value);
     } catch { error.value = 'DRAW'; return; }
+    stopEstimate();
+    if (!editing.value) history.value = [...history.value,summarize(rows.value)];
     editing.value = false;
     error.value = '';
     rows.value = [];
@@ -149,7 +179,10 @@ export function useSeedWave(props) {
 
   watch([() => props.box, () => props.revision, seed], reset);
   watch([() => props.focus, () => props.goal?.stones?.join(), () => props.goal?.candy,
-    () => props.night, () => props.friendship, () => !!props.runWave], discardProposal);
+    () => props.night, () => props.friendship, () => !!props.runWave], () => {
+    discardProposal();
+    if (filling.value && !blocked.value) estimateDay();
+  });
   function storage(event) {
     if (event.key === spentKey || event.key === null) valid();
   }
@@ -169,5 +202,5 @@ export function useSeedWave(props) {
     document.removeEventListener('visibilitychange', valid);
   });
   return { state, seed, rows, draws, filling, editing, running, progress, error, blocked,
-    calculate, cancel, discardProposal, mismatch, confirm, endPrefix, editBays, collect };
+    calculate, cancel, mismatch, sendWave, editBays, collect, history, range };
 }

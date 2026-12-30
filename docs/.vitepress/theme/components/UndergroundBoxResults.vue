@@ -335,8 +335,6 @@ function record() {
 .ug-choices.ug-only { grid-template-columns:minmax(0,1fr); }
 .ug-choices button { display:grid; grid-template-columns:minmax(0,1fr); text-align:start; align-content:start;gap:6px; padding:14px 16px 10px; min-width:0; border:1px solid var(--keyline); border-radius:12px; font-size:13px; background:var(--vp-c-bg); color:var(--vp-c-text-1); }
 .ug-line b, header b { font-size:15px; }
-.ug-cave-title, .ug-cave-title span { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
-.ug-cave-title { column-gap:9px; }
 .ug-line>span {color:var(--vp-c-text-2);}
 .ug-full {display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap;}
 .ug-resources {
@@ -394,20 +392,9 @@ summary.ug-section { margin:0; padding:12px 0 4px; cursor:pointer; }
 .ug-timing { display:flex; flex-wrap:wrap; gap:2px 12px; font-size:13px; }
 .ug-timing span { white-space:nowrap; }
 .ug-timing span:last-child { color:var(--accent); font-weight:650; }
-article {border:1px solid var(--keyline); padding:0 14px 10px; border-radius:12px; background:var(--pc-surface);}
-header {border-radius:11px 11px 0 0;background:var(--wash);padding:10px 14px;margin:0 -14px 10px;font-size:13px;}
-header b {color:var(--tone); font-size:16px;}
-.ug-cave-title span :deep(.pc-type-pill) {font-size:12px;padding:2px 6px;}
 .ug-trip-actions {border-top:1px solid var(--keyline);padding-top:8px;}
-
 .ug-trips {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:14px;margin-bottom:12px;}
 .ug-trips article {container:trip / inline-size;min-width:0;}
-.ug-plans ol {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0;margin:12px 0;list-style:none;}
-.ug-plans li {background:var(--tint);border-radius:8px;min-width:0;margin:0;padding:7px 4px;text-align:center;}
-.ug-plans li.ug-guest {box-shadow:inset 0 0 0 2px var(--accent);}
-.ug-plans li :deep(.ps-card) {padding:0 2px;border:0;box-shadow:none;background:transparent;}
-.ug-training {margin-top:5px;line-height:1.45;}
-.ug-training :deep(.box-move-setting) {margin-inline:auto;}
 li small, .daycare-pickup {display:block;font-size:13px;}
 .ug-breakdown {margin:0;border:0;flex:1 1 130px;}
 .ug-breakdown summary {cursor:pointer;padding:7px 0;color:var(--tone);font-weight:650;}
@@ -443,8 +430,7 @@ li small, .daycare-pickup {display:block;font-size:13px;}
   .ug-advice {padding:5px 10px;gap:4px 8px;}
   .ug-choices {gap:8px;}
   .ug-section small { display:block; margin-inline-start:0; }
-  article {padding:0 10px 10px;}
-  header {padding:9px 10px;margin-inline:-10px;}
   .ug-next,.ug-trip-actions :deep(.team-sim-link),.ug-trip-actions :deep(button) {width:100%;min-height:42px;}
 }
 </style>
+<style scoped src="./undergroundBoxTrip.css"></style>

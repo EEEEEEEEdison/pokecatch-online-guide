@@ -4,7 +4,7 @@ import {useLocale} from '../utils/i18n';
 import {caveNames,caveNamesEn} from '../utils/undergroundNames.mjs';
 
 const props=defineProps(['box','opening','ready','boxPath']);
-const emit=defineEmits(['finish','fill']);
+const emit=defineEmits(['finish','fill','regular']);
 const {t}=useLocale();
 const dialog=ref(null);
 const key=props.box.undergroundSeedIssue??'LEGACY';
@@ -46,7 +46,7 @@ onMounted(()=>dialog.value.showModal());
     </div>
     <a v-else-if="!['DONE','VERSION','LOCKED','POOL'].includes(key)" :href="boxPath">{{ t('前往我的 Box','Manage My Box') }} →</a>
     <footer>
-      <button type="button" :class="{primary:!canFill}" @click="emit('finish',ready)">{{ ready?t('继续普通推荐','Continue with regular teams'):t('返回填写普通方案','Back to regular setup') }}</button>
+      <button type="button" :class="{primary:!canFill}" @click="emit('regular')">{{ ready?t('继续普通推荐','Continue with regular teams'):t('返回填写普通方案','Back to regular setup') }}</button>
       <button v-if="canFill" type="button" class="primary" :disabled="shown.includes('')" @click="emit('fill',[...shown])">{{ t('按这四坑配队','Use these caves') }}</button>
     </footer>
   </dialog>

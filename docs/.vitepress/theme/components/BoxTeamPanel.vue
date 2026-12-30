@@ -180,7 +180,7 @@ const notice=computed(()=>{
           :mode="mode" :target="arenaTarget" :night="night" :box="box" :dispatch-plan="dispatchPlan"
           :report="hasResult ? report : null" :team-index="teamIndex" />
         <slot name="planner" :box="box" :revision="revision" :running="!!progress" :report="hasResult?report:null"
-          :asking="asking===revision" :finish="finishPrompt" :ready="!!request?.target" :box-path="boxPath" />
+          :asking="asking===revision" :finish="finishPrompt" :askSeed="()=>asking=revision" :ready="!!request?.target" :boxPath="boxPath" />
         <div v-show="alternateRevision!==revision" class="setup">
           <slot name="settings" :box="box" :revision="revision" :running="!!progress" :input="baseRequest" :invalid="request?.invalid" />
           <details v-if="mode==='underground'||mode==='elite'" class="worker-options" :open="workersOpen" @toggle="workersOpen=$event.target.open">
