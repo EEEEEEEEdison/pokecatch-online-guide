@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+import * as cycle from '../docs/.vitepress/theme/utils/useUndergroundLoanCycle.mjs';
 import * as play from '../docs/.vitepress/theme/utils/undergroundPlay.mjs';
 import * as goals from '../docs/.vitepress/theme/utils/undergroundGoals.mjs';
 import * as themes from '../docs/.vitepress/theme/utils/undergroundThemes.mjs';
@@ -25,6 +26,7 @@ function component(en=false,planDepth=()=>null){
   const t=(zh,english)=>en?english:zh;
   const locale={t,tf:(zh,english,vars)=>t(zh,english).replace(/\{(\w+)\}/g,(_,key)=>vars[key]),pokeName:String};
   const imports={vue:{...vue,useModel:(props,key)=>vue.toRef(props,key)},'vue/server-renderer':renderer,
+    '../utils/quickDex':{},'../utils/undergroundLoanSwap.mjs':{},'../utils/useUndergroundLoanCycle.mjs':cycle,
     '../utils/undergroundPlay.mjs':play,'../utils/undergroundGoals.mjs':goals,
     '../utils/undergroundThemes.mjs':themes,'../utils/i18n':{useLocale:()=>locale},
     '../utils/domainI18n':{useDomainI18n:()=>({trUgTheme:String})},

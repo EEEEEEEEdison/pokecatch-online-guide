@@ -8,13 +8,13 @@ import TrainingShiny from './TrainingShiny.vue';
 
 defineProps({
   member: { type: Object, required: true }, slotNo: Number, name: String,
-  borrowed: Boolean, compact: Boolean, restore: Array
+  borrowed: Boolean, compact: Boolean, restore: Array, separateDex: Boolean
 });
 </script>
 
 <template>
   <PokemonSlot variant="card" class="training-card" :class="{ compact, loan: member.source === 'loan' }"
-    :id="member.id" :name="name" :slot-no="slotNo" :shiny="member.shiny">
+    :disable-dex-link="separateDex" :id="member.id" :name="name" :slot-no="slotNo" :shiny="member.shiny">
     <template #card-badge>
       <TrainingGuest v-if="member.source === 'loan'" :borrowed="borrowed" />
       <TrainingRank :rank="member.rank" />

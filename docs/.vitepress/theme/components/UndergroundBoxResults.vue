@@ -11,9 +11,12 @@ import UndergroundBranchBar from './UndergroundBranchBar.vue';
 import UndergroundResourceIcon from './UndergroundResourceIcon.vue';
 import UndergroundTraining from './UndergroundTraining.vue';
 import {currentPlans,currentWave,sentCount,fitsWave,waveDuration} from '../utils/undergroundPlay.mjs';
-import { branchView, initialBranch, boxRouteIdentity } from '../utils/undergroundBranchView.mjs';
+import { initialBranch, boxRouteIdentity } from '../utils/undergroundBranchView.mjs';
 import { planDepth } from '../utils/undergroundBoxReach.mjs';
 import { evaluate } from '../utils/undergroundGoals.mjs';
+import { openQuickDex } from '../utils/quickDex';
+import { useUndergroundLoanCycle } from '../utils/useUndergroundLoanCycle.mjs';
+import { confirmLoanBranch, loanBranchView } from '../utils/undergroundLoanSwap.mjs';
 import { useLocale } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
 import { sections, commitWave, tripMembers, waveGroups } from '../utils/undergroundBoxPage.mjs';
@@ -26,7 +29,7 @@ import UndergroundTripStats from './UndergroundTripStats.vue';
 import UndergroundTypes from './UndergroundTypes.vue';
 import PokemonSlot from './PokemonSlot.vue';
 
-const props = defineProps(['report','box','revision','target','resume','night','remaining','borrowTier','live','continuation']);
+const props = defineProps(['report','box','revision','target','resume','night','remaining','borrowTier','live','continuation','loanCount','workerLimit']);
 const emit = defineEmits(['record','send']);
 const { t, tf, pokeName } = useLocale();
 const { trUgTheme } = useDomainI18n();
@@ -38,11 +41,6 @@ const choices = computed(()=>['income','easy'].filter(id=>plans.value[id]));
 const plan = computed(() => plans.value[selected.value]);
 const sent=computed(()=>props.live?sentCount(props.live):0);
 const left=computed(()=>props.target.maxTrips-sent.value);
-const dispatches=computed(()=>dynamic.value?currentWave(plan.value,now.value):[]);
-const picked=ref([]);
-watch(dispatches,rows=>{picked.value=rows.map(t=>t.slot);},{immediate:true});
-const sendRows=computed(()=>dispatches.value.filter(t=>picked.value.includes(t.slot)));
-const overLimit=computed(()=>sendRows.value.length>0 && !fitsWave(now.value,waveDuration(sendRows.value)));
 const goals = computed(() => props.report.goal);
 const state = ref(null);
 // Store only the visible bays. Keep the two paths separate even when the
@@ -56,8 +54,7 @@ function resumeBranch(report,id){
   try{
     const saved=JSON.parse(sessionStorage.getItem(progressKey(id)));
     if(saved?.identity===planIdentity(id) && Array.isArray(saved.refreshes) && typeof saved.done==='boolean'){
-      const {branches,count}=report[id];
-      if(!branchView(branches,props.target.themes,count,saved).invalid)return {refreshes:saved.refreshes,done:saved.done};
+      if(!loanBranchView(report[id],saved,props).invalid)return {refreshes:saved.refreshes,done:saved.done,swaps:saved.swaps};
     }
   }catch(e){if(!(e instanceof DOMException || e instanceof SyntaxError))throw e;}
   return initialBranch();
@@ -67,6 +64,7 @@ watch([()=>props.report,selected],([report,id])=>{
 },{immediate:true,flush:'sync'});
 function changeBranch(next){
   const report=props.report;
+  next=confirmLoanBranch(state.value,next,branch.value,shown.value);
   const saved={...next,identity:planIdentity(selected.value)};
   observed.set(report,{...observed.get(report),[selected.value]:saved});
   state.value=next;
@@ -75,7 +73,29 @@ function changeBranch(next){
     catch(e){if(!(e instanceof DOMException))throw e;} // Same-page navigation still uses the report.
   }
 }
-const branch = computed(()=>state.value && branchView(plan.value.branches,props.target.themes,plan.value.count,state.value));
+const branch = computed(()=>state.value && loanBranchView(plan.value,state.value,props));
+const rows = computed(() => sections(plan.value,props.target.themes,now.value));
+const visible=computed(()=>dynamic.value?plan.value.trips:branch.value?.trips??rows.value.current);
+const swappable=computed(()=>branch.value?.done?[]:visible.value);
+const {phase,percent,indices,changed,cancel,retry,advance,resolve,size}=useUndergroundLoanCycle(props,swappable,selected);
+const shown=computed(()=>{
+  const original=visible.value;
+  const trips=changed.value?original.map(t=>({...resolve(t),ordinal:t.ordinal})):original;
+  if(dynamic.value)return currentWave({trips},now.value);
+  if(!changed.value)return original;
+  const start=trips[0].start,claim=start+Math.max(...trips.map(t=>t.minutes));
+  return trips.map(t=>({...t,end:start+t.minutes,claim}));
+});
+const dispatches=computed(()=>dynamic.value?shown.value:[]);
+const picked=ref([]);
+watch(visible,rows=>{picked.value=rows.map(t=>t.slot);},{immediate:true});
+const sendRows=computed(()=>dispatches.value.filter(t=>picked.value.includes(t.slot)));
+const overLimit=computed(()=>sendRows.value.length>0 && !fitsWave(now.value,waveDuration(sendRows.value)));
+const late=computed(()=>!dynamic.value&&(changed.value||state.value?.swaps?.length)&&shown.value.some(t=>!fitsWave(t.start,t.claim-t.start)));
+function withChoices(){
+  if(!changed.value)return plan.value;
+  return {...plan.value,trips:plan.value.trips.map(t=>rows.value.current.includes(t)?shown.value.find(x=>x.slot===t.slot):t)};
+}
 const num = v => v.toFixed(2);
 const labels = computed(() => t(['普通','少见','稀有','传说','至尊'],['Common','Uncommon','Rare','Legendary','Supreme']));
 function yieldsFor(totals){
@@ -150,7 +170,7 @@ const roster = trip => trip.loan && trip.loanShinyBonus==null ? props.box : stoc
 const lineup = trip => tripMembers(roster(trip),trip);
 const suggestions = computed(() => {
   const groups = new Map();
-  for (const trip of dynamic.value?sendRows.value:branch.value?.trips??plan.value.trips) {
+  for (const trip of dynamic.value?sendRows.value:branch.value?shown.value:withChoices().trips) {
     if (!trip.loan || trip.protected) continue;
     const {id,shiny} = trip.loan;
     const key = id + '/' + Number(shiny);
@@ -159,13 +179,16 @@ const suggestions = computed(() => {
   }
   return [...groups.values()];
 });
-const rows = computed(() => sections(plan.value,props.target.themes,now.value));
+function tripRewards(trip){
+  const {goalTotals}=pricing.value.price({trips:[trip]});
+  return yieldsFor({...trip,...goalTotals});
+}
 const fixed = computed(() => props.report.forecast==='fixed-waves');
-const waves = computed(() => fixed.value ? waveGroups(plan.value) : []);
+const waves = computed(() => fixed.value ? waveGroups(withChoices()) : []);
 const groups = computed(() => {
   if(dynamic.value)return [{type:'wave',wave:props.live?.history.length??0,start:now.value,claim:dispatches.value[0].claim,trips:dispatches.value}];
-  if(branch.value)return branch.value.trips.length ? [{type:'wave',...branch.value.waves.at(-1)}] : [];
-  const list=fixed.value ? [...waves.value] : [{type:'current',trips:rows.value.current}];
+  if(branch.value)return shown.value.length ? [{type:'wave',...branch.value.waves.at(-1),trips:shown.value,claim:shown.value[0].claim}] : [];
+  const list=fixed.value ? [...waves.value] : [{type:'current',trips:shown.value}];
   if(!fixed.value&&rows.value.later.length)list.push({type:'later',trips:rows.value.later});
   if(rows.value.protected.length)list.push({type:'protected',trips:rows.value.protected});
   return list;
@@ -178,7 +201,7 @@ const names = computed(() => ({
   protected:t('已派出 · 成员已保留','Already sent · members reserved')
 }));
 function record() {
-  emit('record',commitWave(plan.value, props.target.themes, props.revision, now.value, props.resume, replay.value));
+  emit('record',commitWave(withChoices(), props.target.themes, props.revision, now.value, props.resume, replay.value));
 }
 </script>
 
@@ -242,6 +265,18 @@ function record() {
       </div>
     </div>
     <p v-if="!branch && !fixed && plan.conditional" class="ug-warning">{{ t('后续洞窟仅为假设，收队后请按实际洞窟续排。','Future caves are estimates. Replan with the caves revealed after collection.') }}</p>
+    <div v-if="phase" class="ug-switch-status" role="status" data-ug="loan-status">
+      <template v-if="phase==='pending'">
+        {{ t('正在评估本波备选借员','Evaluating guests for this wave') }} · {{percent}}%
+        <button type="button" @click="cancel">{{t('取消','Cancel')}}</button>
+      </template>
+      <template v-else-if="phase!=='ready'">
+        {{phase==='failed'?t('备选评估失败，保留原队。','Could not evaluate alternates. Original teams kept.'):t('已取消备选评估。','Alternate evaluation cancelled.')}}
+        <button type="button" @click="retry">{{t('重新准备','Retry')}}</button>
+      </template>
+      <template v-else-if="changed">{{t('已更新本趟结果，开局预估仍按原队计算。','Trip results updated. Opening estimates use the original teams.')}}</template>
+      <template v-else-if="shown.some(size)">{{t('点借员卡切换，最后一只之后回到原队。','Tap a guest to cycle. The original returns after the last alternate.')}}</template>
+    </div>
     <template v-for="{type,start,claim,wave,trips} in groups" :key="wave??type">
       <component :is="type==='wave'||type==='current'?'section':'details'" :data-section="type">
         <h3 v-if="type==='wave'" :data-wave="wave" tabindex="-1" class="ug-section ug-wave">
@@ -257,7 +292,7 @@ function record() {
           ? t('先收队，再按实际主题续排。','Collect first, then replan with the revealed caves.')
           : t('本次未排出新队伍。','No new teams were scheduled.') }}</p>
         <div class="ug-trips">
-          <article v-for="trip in trips" :key="trip.order.join()" :data-trip="trip.slot">
+          <article v-for="trip in trips" :key="type==='protected'||type==='later'?trip.order.join():trip.slot+'-'+trip.theme" :data-trip="trip.slot">
             <header>
               <div class="ug-cave-title">
                 <b><template v-if="branch || dynamic || type!=='wave' || rows.current.includes(trip)">{{ tf('坑 {n}', 'Bay {n}', {n:trip.slot+1}) }} · </template>{{ label(trip.theme) }}</b>
@@ -272,9 +307,20 @@ function record() {
             <UndergroundTripStats :start="trip.fromFloor" :floor="trip.meanFloor" :terminal="trip.terminal"
               :minutes="trip.minutes" :value="trip.eq" />
             <strong v-if="trip.meanFloor<=trip.fromFloor-1" class="ug-warning">{{ t('未通过起层','Starting floor not cleared') }}</strong>
+            <p v-if="size(trip)" class="ug-trip-yield" data-ug="trip-yield">
+              <span v-for="item in tripRewards(trip)" :key="item.name">{{item.name}}{{item.note}} <b>{{item.amount}}</b></span>
+            </p>
             <ol :aria-label="t('编队顺序','Team slots')">
-              <li v-for="(m,i) in lineup(trip)" :key="trip.order[i]" :data-member="m.index" :class="{'ug-guest':m.source==='loan'}">
-                <UndergroundTraining :member="m" :name="pokeName(m.id)" :slot-no="i+1" :borrowed="!!trip.protected" />
+              <li v-for="(m,i) in lineup(trip)" :key="i" :data-member="m.index" :class="{'ug-guest':m.source==='loan'}">
+                <UndergroundTraining :member="m" :name="pokeName(m.id)" :slot-no="i+1" :borrowed="!!trip.protected" :separate-dex="m.source==='loan' && !!size(trip)" />
+                <div v-if="m.source==='loan' && size(trip)" class="ug-cycle">
+                  <button type="button" class="ug-next-guest" :aria-label="tf('更换借员 {name}，当前 {i}/{n}','Change guest {name}, current {i}/{n}',{name:pokeName(m.id),i:indices[trip.slot]||t('原队','Original'),n:size(trip)})"
+                    @click="advance(trip)">
+                    <span aria-hidden="true">↻</span> {{indices[trip.slot]||t('原队','Original')}} / {{size(trip)}}
+                  </button>
+                  <button type="button" class="ug-guest-dex" :aria-label="tf('查看 {name} 图鉴','View {name} in the Pokédex',{name:pokeName(m.id)})" @click.stop="openQuickDex(m.id)">{{t('图鉴','Dex')}} ↗</button>
+                </div>
+                <small v-else-if="m.source==='loan' && !trip.protected && !trip.conditional && phase==='ready' && visible.some(v=>v.slot===trip.slot && v.theme===trip.theme && v.wave===trip.wave)">{{t('暂无其他借员','No alternates')}}</small>
               </li>
             </ol>
             <div class="ug-trip-actions">
@@ -289,12 +335,13 @@ function record() {
             </div>
           </article>
         </div>
-        <button v-if="type==='current' && rows.later.length" class="ug-next" type="button" data-ug="record" @click="record">
+        <button v-if="type==='current' && rows.later.length" :disabled="late" class="ug-next" type="button" data-ug="record" @click="record">
           {{ rows.current.length ? t('本轮已派出，记录并准备收队','Record this dispatch and prepare to collect') : t('登记收队和新主题','Record returns and new caves') }}
         </button>
       </component>
     </template>
-    <UndergroundBranchBar v-if="branch" actions :state="state" :view="branch" @change="changeBranch" />
+    <p v-if="late" class="ug-warning">{{t('本波预计无法在 24 小时内收齐。','This wave would reach the 24-hour limit before collection.')}}</p>
+    <UndergroundBranchBar v-if="branch && !late" actions :state="state" :view="branch" @change="changeBranch" />
     <div v-if="dynamic" class="ug-sent">
       <strong>{{t('实际派出','Teams sent')}}</strong>
       <label v-for="trip in dispatches" :key="trip.slot"><input type="checkbox" v-model="picked" :value="trip.slot" />
@@ -392,7 +439,19 @@ header b {color:var(--tone); font-size:16px;}
 .ug-trips article {container:trip / inline-size;min-width:0;}
 .ug-plans ol {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0;margin:12px 0;list-style:none;}
 .ug-plans li {background:var(--tint);border-radius:8px;min-width:0;margin:0;padding:7px 4px;text-align:center;}
-.ug-plans li.ug-guest {box-shadow:inset 0 0 0 2px var(--accent);}
+.ug-plans li.ug-guest {position:relative;box-shadow:inset 0 0 0 2px var(--accent);}
+.ug-cycle,.ug-trip-yield,.ug-switch-status{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;font-size:13px}
+.ug-switch-status{margin-block:10px;color:var(--vp-c-text-2)}
+.ug-trip-yield{justify-content:center}
+.ug-trip-yield b,.ug-switch-status button,.ug-cycle button{color:var(--accent);font-weight:650}
+.ug-switch-status button,.ug-guest-dex{text-decoration:underline;text-underline-offset:3px}
+.ug-cycle{justify-content:center;gap:3px 8px;margin-top:5px}
+.ug-cycle button{min-height:30px;font-size:12px}
+.ug-next-guest{border-radius:20px;background:var(--keyline);padding:3px 9px}
+.ug-next-guest::after{content:"";position:absolute;inset:0;z-index:1;border-radius:8px;cursor:pointer}
+.ug-next-guest:hover::after{background:var(--tint)}
+.ug-next-guest:focus-visible::after,.ug-guest-dex:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.ug-guest-dex{position:relative;z-index:2;padding:3px}
 .ug-plans li :deep(.ps-card) {padding:0 2px;border:0;box-shadow:none;background:transparent;}
 .ug-breakdown {margin:0;border:0;flex:1 1 130px;}
 .ug-breakdown summary {cursor:pointer;padding:7px 0;color:var(--tone);font-weight:650;}
