@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useLocale } from '../utils/i18n';
 import TrainingCard from './TrainingCard.vue';
 import CandyFactoryPayout from './CandyFactoryPayout.vue';
+import CandyRewardLabel, { candyKinds } from './CandyRewardLabel.vue';
 import BoxSwitchState from './BoxSwitchState.vue';
 
 const props = defineProps({ report: { type: Object, required: true } });
@@ -13,11 +14,6 @@ const fmt = new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 });
 const num = value => fmt.format(value);
 const signed = value => (value > 0 ? '+' : '') + num(value);
 const percent = rate => num(100 * rate) + '%';
-const items = computed(() => [
-  ['rare', t('神奇糖果', 'Rare Candy', 'ふしぎなアメ')],
-  ['xl', t('XL 经验糖', 'XL', 'けいけんアメXL')],
-  ['big', t('特大经验糖', 'Mega XL', 'けいけんアメXXL')]
-]);
 
 // The solver has applied only accepted changes to team. Keep every remaining
 // ban, including imported ones, and show the moves the player must re-enable.
@@ -73,8 +69,8 @@ const floors = computed(() => {
           <th scope="col">{{ t('本方案', 'This setup', 'この編成') }}</th>
           <th scope="col">{{ t('增量', '+/−', '増減') }}</th>
         </tr></thead>
-        <tbody><tr v-for="[key, label] in items" :key="key" :data-change="key">
-          <th scope="row">{{ label }}</th>
+        <tbody><tr v-for="key in candyKinds" :key="key" :data-change="key">
+          <th scope="row"><CandyRewardLabel :kind="key" /></th>
           <td>{{ num(plan.baseline[key]) }}</td><td>{{ num(receipt[key]) }}</td>
           <td>{{ signed(plan.delta[key]) }}</td>
         </tr></tbody>
@@ -95,12 +91,11 @@ const floors = computed(() => {
         <thead><tr>
           <th scope="col">{{ t('末次领奖', 'Last reward', '最終報酬階') }}</th>
           <th scope="col">{{ t('场次', 'Runs', '回数') }}</th>
-          <th scope="col">{{ t('神奇', 'Rare', 'ふしぎなアメ') }}</th><th scope="col">XL</th>
-          <th scope="col">{{ t('特大', 'Mega XL', 'XXL') }}</th>
+          <th v-for="key in candyKinds" :key="key" scope="col"><CandyRewardLabel :kind="key" /></th>
         </tr></thead>
         <tbody><tr v-for="out in receipt.outcomes" :key="out.last">
           <th scope="row">{{ out.last ? out.last + t(' 层', 'F', '階') : t('未领奖', 'None', '報酬なし') }}</th>
-          <td>{{ num(out.count) }}</td><td>{{ out.rare }}</td><td>{{ out.xl }}</td><td>{{ out.big }}</td>
+          <td>{{ num(out.count) }}</td><td v-for="key in candyKinds" :key="key">{{ out[key] }}</td>
         </tr></tbody>
       </table>
     </details>
