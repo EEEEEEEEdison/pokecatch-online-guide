@@ -8,7 +8,7 @@ import db from '../../data/win-rules.json' with {type:'json'};
 
 export const boxKey='pokecatch-guide:box:v1';
 // Independent of the game build, site release and pc-box-1 storage format.
-export const bookmarkVersion='1.0.0';
+export const bookmarkVersion='1.1.0';
 
 // Also runs inside the user's game tab as a bookmark. Keep it self-contained.
 // A game save never leaves that tab when using the bookmark.

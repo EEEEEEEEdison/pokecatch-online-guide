@@ -177,6 +177,7 @@ export const releases={
   ],
 
   'tools/box':[
+    entry('1.8.0','2026-12-30','导出书签 v1.1.0 新增地下通道开关，默认关闭。四坑空闲时可附带当日剩余出发数据。普通 Box 仍可单独更新。','Export bookmark v1.1.0 adds an optional Underground switch, off by default. Include today’s remaining launches when all four bays are idle, or update just your regular Box.'),
     entry('1.7.2','2026-12-30','宝可梦卡片集中显示等级、进阶、异色图鉴加成和口味数值，方便比较同种宝可梦。','Compare Pokémon of the same species with level, rank, Shiny Dex bonus and taste values together on each card.'),
     entry('1.7.1','2026-12-27','读取本机 Box 失败时，显示原因和重新导入入口。首次使用时仍可直接导入。','If your saved Box cannot be read, see what went wrong and import it again. First-time users still see the import option.'),
     entry('1.7.0','2026-12-27','导出书签会把版本写入 Box。导入后可核对来源版本和最新版本，旧文件未记录版本时显示未知。','The export bookmark records its version in the Box file. Compare it with the latest version after import. Older files without a version show Unknown.'),
@@ -218,6 +219,7 @@ export const releases={
     ...baseline('配置队伍与对战条件，比较多次模拟的结果。各玩法的更新记录在对战场景标题旁。','Configure teams and conditions and compare simulation results. Each mode has its own history beside the arena title.')
   ],
   'guide/underground':[
+    entry('2.2.0','2026-12-30','我的 Box 新增种子模式。按当日出发序号规划当前四坑，查看逐队层数、奖励和行程。按游戏内的实际派出顺序确认，收齐后填入新洞可继续配队。','My Box can plan the current wave with daily seed data. Check each team’s launch order, floor, rewards and travel time. Confirm each dispatch and enter the new caves after collection to continue.'),
     entry('2.1.0','2026-12-30','四坑我的 Box 首次算好后，按推荐整波派出并填入新洞，即可查看下一波。三奖偏进阶石沿用传说和至尊双石配队，另列神奇糖果。大众选洞时可继续操作。两种模式都保留开局预计奖励、均层、刷新波动范围和行程时间，默认展开分布图。','With four slots in My Box, follow the plan and fill in refreshed caves to see the next wave without recalculating. Prioritizing stones with all three rewards keeps the two-stone teams and shows Rare Candy too. Public cave selection stays responsive. Both views keep the opening estimates for rewards, average floors, refresh range and trip time, with charts open by default.'),
     entry('2.0.0','2026-12-28','从 12 种洞穴中填入当前坑位，每次刷新后补上新洞。大众推荐和我的 Box 会按剩余趟数、可用队员与借位重新安排。可选总收益优先或省操作优先。每波按最慢一队计时，从首派起累计 24 小时。旧版大众方案暂停，记录保留。','Enter the caves in your bays and fill in new ones after each refresh. Both public and My Box plans use the 12 cave types, remaining trips, available Pokémon and loans. Choose higher yield or fewer visits. The 24-hour budget starts with the first dispatch and each wave takes as long as its slowest team. Previous public plans are paused with their records saved.'),
     entry('1.16.0','2026-12-27','大众推荐逐只标明异色图鉴加成。我的 Box 按所选奖励侧重和巴黎午夜前预计可收的奖励选队，保留各步进度，完成后展示最终排程。修复自由借位漏选自有队和未排满却显示完成的问题。','Guide teams show each Shiny Dex bonus. My Box uses your reward priority and expected rewards before midnight in Paris. See each step and the final schedules when ready. Fixed missed owned teams when borrowing is allowed and incomplete schedules shown as full.'),
