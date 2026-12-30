@@ -152,7 +152,7 @@ async function proceed() {
             <ol :aria-label="t('游戏内点击顺序','Launch order in game')">
               <li v-for="row in rows" :key="row.number" :data-bay="row.slot+1">{{ bay(row) }}</li>
             </ol>
-            <span class="parallel">{{ t('在游戏里依次点击出发，同波并行探索，无需等待。','Launch back to back in the game. Teams explore together.') }}</span>
+            <span class="parallel">{{ t('依次点击出发，同波并行，无需等待。','Launch back to back. Teams explore together.') }}</span>
           </div>
           <div v-else-if="filling" class="sent-order">
             {{ t('已派出','Sent') }} · {{ launchOrder(rows.length) }}
