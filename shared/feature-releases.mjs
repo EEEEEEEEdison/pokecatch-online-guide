@@ -177,7 +177,7 @@ export const releases={
   ],
 
   'tools/box':[
-    entry('1.8.0','2026-12-30','导出书签 v1.1.0 新增地下通道开关，默认关闭。四坑空闲时可附带当日剩余出发数据。普通 Box 仍可单独更新。','Export bookmark v1.1.0 adds an optional Underground switch, off by default. Include today’s remaining launches when all four bays are idle, or update just your regular Box.'),
+    entry('1.8.0','2026-12-30','导出书签 v1.1.0 一键下载 Box，自动附带能核对的地下通道数据。队伍在外时也可更新普通 Box。','Bookmark v1.1.0 downloads My Box in one click and includes available Underground data automatically. You can still update your Box while teams are out.'),
     entry('1.7.2','2026-12-30','宝可梦卡片集中显示等级、进阶、异色图鉴加成和口味数值，方便比较同种宝可梦。','Compare Pokémon of the same species with level, rank, Shiny Dex bonus and taste values together on each card.'),
     entry('1.7.1','2026-12-27','读取本机 Box 失败时，显示原因和重新导入入口。首次使用时仍可直接导入。','If your saved Box cannot be read, see what went wrong and import it again. First-time users still see the import option.'),
     entry('1.7.0','2026-12-27','导出书签会把版本写入 Box。导入后可核对来源版本和最新版本，旧文件未记录版本时显示未知。','The export bookmark records its version in the Box file. Compare it with the latest version after import. Older files without a version show Unknown.'),

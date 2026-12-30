@@ -110,9 +110,10 @@ export function useSeedWave(props) {
       catch (e) {
         error.value = ['EMPTY', 'LIMIT', 'OCCUPIED', 'GUEST'].includes(e.message) ? e.message : 'MISMATCH';
       }
-    } catch {
+    } catch (e) {
       // A worker error can contain raw request data. Never surface it verbatim.
-      if (controller === job) error.value = 'FAILED';
+      if (controller === job) error.value = e.message === 'DAY_LIMIT' ? 'LIMIT' :
+        e.message === 'NO_SEED_TEAM' ? 'EMPTY' : 'FAILED';
     } finally {
       if (controller === job) {
         running.value = false;

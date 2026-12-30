@@ -5,8 +5,9 @@ import {currentPlans,currentWave} from '../utils/undergroundPlay.mjs';
 import {runSeedWave} from '../utils/ugSeedClient.mjs';
 
 const Panel=defineAsyncComponent(()=>import('./UndergroundSeedPanel.vue'));
-const props=defineProps(['box','revision','running','active','report','plan','target']);
-const emit=defineEmits(['change']);
+const Prompt=defineAsyncComponent(()=>import('./UndergroundSeedPrompt.vue'));
+const props=defineProps(['box','revision','running','active','report','plan','target','asking','ready','boxPath']);
+const emit=defineEmits(['change','finish']);
 const {t}=useLocale();
 const seed=shallowRef(props.box.undergroundSeed);
 const start=shallowRef(null);
@@ -22,8 +23,13 @@ const ordinary=computed(()=>{
   const trips=currentWave(currentPlans(report,target.themes)[plan],0);
   return trips.some(t=>t.loan||t.protected)?[]:trips;
 });
-function enter(){
-  seed.value=props.box.undergroundSeed;
+function enter(shown){
+  if(shown){
+    emit('finish',false);
+    const partial=props.box.undergroundSeed;
+    if(!partial)return;
+    seed.value={...partial,shown};
+  }
   if(!seed.value)return;
   start.value=ordinary.value;
   emit('change',true);
@@ -31,19 +37,18 @@ function enter(){
 </script>
 
 <template>
-  <div v-if="!seed" class="seed-switch" role="status">
-    {{ t('地下数据已过期。重新导出即可用种子配队，普通方案仍可用。','The Underground data expired. Export again for seeded teams. Regular plans still work.') }}
-  </div>
-  <div v-else-if="!active" class="seed-switch">
+  <Prompt v-if="asking" :box="box" :box-path="boxPath" :ready="ready" :opening="target?.themes"
+    @finish="emit('finish',$event)" @fill="enter" />
+  <div v-if="!active&&seed?.shown.length===4" class="seed-switch">
     <div>
       <strong>{{ t('按种子配队','Seeded teams') }}</strong>
       <span>{{ t('按当前四坑和出发顺序，预测层数与奖励','Predict floors and rewards for the current caves and launch order') }}</span>
     </div>
-    <button type="button" data-ug="seed" :disabled="running" @click="enter">
+    <button type="button" data-ug="seed" :disabled="running" @click="enter()">
       {{ t('查看本波','View this wave') }} <span aria-hidden="true">→</span>
     </button>
   </div>
-  <template v-else>
+  <template v-else-if="active">
     <div class="seed-focus">
       <label>{{ t('传说、至尊与糖果','Legendary, Supreme and candy') }}
         <select v-model="focus">
@@ -63,7 +68,7 @@ function enter(){
       <small v-if="tier!=null">{{ t('按 30 位假设好友筛选。请核对借员练度和亲密度。','Uses 30 hypothetical friends. Check guest stats and friendship before sending.') }}</small>
     </div>
     <Panel :box="box" :revision="revision" :seed="seed" :initial-trips="start"
-      :goal="goal" :focus="focus" :night="false" :friendship="points[tier]??0"
+      :goal="goal" :focus="focus" :night="false" :friendship="points[tier]"
       :run-wave="runWave" @close="emit('change',false)" />
   </template>
 </template>
@@ -72,7 +77,7 @@ function enter(){
 .seed-focus{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap}
 .seed-focus label{display:flex;align-items:center;gap:10px;font-weight:650;flex-wrap:wrap}
 .seed-focus small{color:var(--vp-c-text-2);font-size:13px}
-.seed-focus select{border:1px solid var(--ug-border);border-radius:8px;color:var(--ug-tone);background:var(--ug-wash);padding:8px 12px;min-height:42px}
+.seed-focus select{appearance:auto;border:1px solid var(--ug-border);border-radius:8px;color:var(--ug-tone);background:var(--ug-wash);padding:8px 12px;min-height:42px}
 .seed-switch,.seed-focus{margin-bottom:14px}
 .seed-switch{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;
   padding:14px 16px;border:1px solid var(--ug-border);border-radius:12px;background:var(--ug-wash);line-height:1.5}

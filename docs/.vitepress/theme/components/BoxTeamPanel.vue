@@ -58,6 +58,19 @@ const baseRequest=computed(()=>props.source==='box'&&box.value?{
 const request=computed(()=>props.undergroundRequest&&baseRequest.value?props.undergroundRequest(baseRequest.value):baseRequest.value);
 const {report,steps,progress,restored,workerLimit,generate,cancel}=useBoxRecommendations(request,undefined,props.mode);
 const hasResult=computed(()=>(props.mode!=='underground'||!progress.value)&&['complete','partial'].includes(report.value?.status));
+const asking=ref(null);
+const incomplete=()=>props.mode==='underground'&&box.value?.undergroundSeed?.shown.length!==4;
+function requestTeams(){
+  if(progress.value)return cancel();
+  if(incomplete()&&!hasResult.value)asking.value=revision.value;
+  else generate(workerLimit.value);
+}
+function finishPrompt(proceed){
+  const current=asking.value===revision.value;
+  asking.value=null;
+  if(current&&proceed&&request.value?.target)generate(workerLimit.value);
+}
+watch(()=>props.source,()=>{asking.value=null;});
 const arenaTarget=computed(()=>props.target??props.previewTarget);
 const teamIndex=ref(0);
 watch(report,()=>{teamIndex.value=0},{flush:'sync'});
@@ -166,7 +179,8 @@ const notice=computed(()=>{
         <BoxTeamArena v-if="mode==='elite' || (mode==='bloc' && arenaTarget) || (mode==='candy' && hasResult)"
           :mode="mode" :target="arenaTarget" :night="night" :box="box" :dispatch-plan="dispatchPlan"
           :report="hasResult ? report : null" :team-index="teamIndex" />
-        <slot name="planner" :box="box" :revision="revision" :running="!!progress" :report="hasResult?report:null" />
+        <slot name="planner" :box="box" :revision="revision" :running="!!progress" :report="hasResult?report:null"
+          :asking="asking===revision" :finish="finishPrompt" :ready="!!request?.target" :box-path="boxPath" />
         <div v-show="alternateRevision!==revision" class="setup">
           <slot name="settings" :box="box" :revision="revision" :running="!!progress" :input="baseRequest" :invalid="request?.invalid" />
           <details v-if="mode==='underground'||mode==='elite'" class="worker-options" :open="workersOpen" @toggle="workersOpen=$event.target.open">
@@ -195,7 +209,7 @@ const notice=computed(()=>{
                 <small>{{ t(n.toLocaleString('en-US')+' 场',n.toLocaleString('en-US')+' trials') }}</small>
               </label>
             </div>
-            <button type="button" class="run" :disabled="!progress&&!request?.target" @click="progress?cancel():generate(workerLimit)">
+            <button type="button" class="run" :disabled="!progress&&!request?.target&&!incomplete()" @click="requestTeams">
               <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path :d="progress?'M4 4h12v12H4z':'M5 2l13 8-13 8z'"/></svg>
               {{ progress?t('取消计算','Cancel'):hasResult?t('重新计算','Recalculate'):t('生成推荐','Generate teams') }}
             </button>

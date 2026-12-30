@@ -52,6 +52,7 @@ export function waveInput(input, state, signal, onProgress) {
     trips: initial ? JSON.parse(JSON.stringify(initialTrips)) : [],
     goal: goal ? { stones: [...goal.stones], candy: goal.candy } : { stones: [3, 4], candy: true },
     focus: focus ?? 'stones',
+    elapsedMs:state.elapsed,priorLoans:state.guests,
     night: !!night, friendship, signal, onProgress };
 }
 

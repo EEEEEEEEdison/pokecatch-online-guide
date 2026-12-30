@@ -68,8 +68,9 @@ function remember(state) {
   <BoxTeamPanel v-model:source="source" mode="underground" :dispatch-plan="dispatchPlan" :class="{'ug-replaying':replaying}"
     :underground-focus="priority" :underground-request="request" :alternate-revision="alternateRevision"
     :target="query.target" :context="query.context" :night="query.night">
-    <template #planner="{box,revision,running,report}">
-      <UndergroundBoxSeed v-if="box.undergroundSeedDay" :key="revision" :box="box" :revision="revision"
+    <template #planner="{box,revision,running,report,asking,finish,ready,boxPath}">
+      <UndergroundBoxSeed :key="revision" :box="box" :revision="revision"
+        :asking="asking" :ready="ready" :box-path="boxPath" @finish="finish"
         :report="!log&&!issue?report:null" :plan="dispatchPlan" :target="query.target"
         :running="running" :active="alternateRevision===revision" @change="alternateRevision=$event?revision:null" />
     </template>
