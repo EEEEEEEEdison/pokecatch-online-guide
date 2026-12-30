@@ -439,11 +439,11 @@ export function moveTrials(team,limit){
 // Duplicate-heavy inventories can fill all seats before the strongest
 // individuals ever get a pilot. Deal one additional slate in strength order,
 // reserving a compatible pair everywhere before spending the third owners.
-function spreadOwners(owners,guests,count){
+function spreadOwners(owners,guests,count,pairsOnly=false){
   const left=owners.map(x=>x.m),parties=Array.from({length:count},()=>[]);
   for(let pass=0;pass<3;pass++)for(let i=0;i<count;i++){
     const party=parties[pass===1?count-1-i:i];
-    const j=left.findIndex(m=>legal([...party,m]));
+    const j=pairsOnly&&pass===2?-1:left.findIndex(m=>legal([...party,m]));
     if(j>=0)party.push(...left.splice(j,1));
     else if(pass<2)return;
     else {
@@ -455,7 +455,7 @@ function spreadOwners(owners,guests,count){
   return parties;
 }
 
-export function branchPacks(members,limit,opening,starts,quality,templates,offers=[],expand=false){
+export function branchPacks(members,limit,opening,starts,quality,templates,offers=[],expand=false,variant){
   const ranked=members.map(rate).sort((a,b)=>b.mean-a.mean);
   const owners=ranked.filter(t=>t.m.source!=='loan'),guests=ranked.filter(t=>t.m.source==='loan');
   const scores=new Map(ranked.map(t=>[t.m,t.scores]));
@@ -528,6 +528,20 @@ export function branchPacks(members,limit,opening,starts,quality,templates,offer
       spread=extra;
       packs.push(extra);
     }
+  }
+  // The ordinary reservation may spend a third owner, then retain only
+  // the top guest + two of those three. Also pilot the original pair:
+  // an unused reserve must not silently displace either intended partner.
+  // An extra slate never enters the original search or changes its scales.
+  if(variant){
+    const paired=templates&&owners.length>2*limit&&spreadOwners(owners,guests,limit,true);
+    const retained=variant==='remainder'?packs.filter(p=>p.length===limit&&
+      (p!==spread||!paired)):[];
+    if(paired){
+      spread=paired;
+      retained.push(paired);
+    }
+    packs.splice(0,packs.length,...retained);
   }
   const levels=[...new Set(starts)].sort((a,b)=>a-b);
   const config=searchLimits[quality];

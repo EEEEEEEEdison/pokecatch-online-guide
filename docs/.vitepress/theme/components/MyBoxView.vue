@@ -8,10 +8,8 @@ import {bookmark,bookmarkVersion,parseBox,boxMembers,undergroundDepth,undergroun
 import {useBox} from '../utils/useBox';
 import {findMembers} from '../utils/winSearch.mjs';
 import {towerRoster} from '../utils/winStats.mjs';
-import meta from '../../data/meta.json';
 import targets from '../../data/win-targets.json';
-import index from '../../data/pokemon-index.json';
-import PokedexSprite from './PokedexSprite.vue';
+import TrainingCard from './TrainingCard.vue';
 
 const {t,tf,pokeName,regionName,localePath}=useLocale();
 const {box,members,error,save}=useBox();
@@ -213,14 +211,10 @@ function backup(){
         <b role="status">{{ count(list.length) }} / {{ count(members.length) }}</b>
       </div>
       <p v-if="!list.length">{{ t('没有匹配的宝可梦，试试其他名称或筛选条件。','No matches. Try a different name or filter.') }}</p>
-      <div class="collection">
-        <article v-for="{m,i} in list.slice(0,limit)" :key="i" :style="{'--tone':meta.types[index[m.id].types[0]].color}">
-          <small>Lv.{{ m.level }} · R{{ m.rank }}</small>
-          <PokedexSprite :mon-id="m.id" alt=""/>
-          <b>{{ pokeName(m.id) }}</b>
-          <small v-if="m.shiny" class="gold">★ +{{ m.shinyBonus }}%</small>
-          <small v-if="m.source!=='box'">{{ m.source==='under'?t('地下通道','Underground'):t('培育屋','Day Care') }}</small>
-        </article>
+      <div class="collection" role="list" :aria-label="t('我的收藏','My collection')">
+        <TrainingCard v-for="{m,i} in list.slice(0,limit)" :key="i" :member="m" :name="pokeName(m.id)" compact role="listitem">
+          <small v-if="m.source!=='box'" class="location">{{ m.source==='under'?t('地下通道','Underground'):t('培育屋','Day Care') }}</small>
+        </TrainingCard>
       </div>
       <button v-if="list.length>limit" class="more" @click="limit+=48">{{ t('显示更多','Show more') }}</button>
     </template>
@@ -284,10 +278,8 @@ function backup(){
 .search {margin-top:22px}
 .search input {flex:1 1 190px;min-width:0}
 .collection {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(137px,45%),1fr));gap:10px}
-article {background:radial-gradient(ellipse at 50% 42%,color-mix(in srgb,var(--tone) 23%,transparent),transparent 65%),var(--pc-surface);text-align:center;border:1px solid var(--line);border-bottom:3px solid var(--tone);border-radius:12px;padding:10px 5px;font-size:14px;overflow-wrap:anywhere}
-article small {display:block}
-article img {margin:0 auto;width:70px;height:64px;object-fit:contain;image-rendering:pixelated}
-.gold {color:var(--pc-warn);font-weight:700}
+.collection .training-card {border-bottom:3px solid var(--ps-accent);border-radius:12px;padding:8px 5px}
+.location {margin-top:5px;font-weight:650;font-size:12px;color:var(--vp-c-brand-1)}
 .more {display:block;margin:15px auto}
 @media(max-width:650px){
   .box-tool .summary {padding:15px 14px 19px;font-size:14px}
