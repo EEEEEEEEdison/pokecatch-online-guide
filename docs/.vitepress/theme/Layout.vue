@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue';
-import { useData, useRouter, withBase } from 'vitepress';
+import { computed, onMounted, provide, watch } from 'vue';
+import { dataSymbol, useData, useRouter, withBase } from 'vitepress';
 import DefaultTheme from 'vitepress/theme';
 import './atlas.css';
 import { closeQuickDex, quickDexId } from './utils/quickDex';
@@ -8,10 +8,16 @@ import { deferred } from './utils/deferred';
 import SiteFooterLine from './components/SiteFooterLine.vue';
 import { useLanguageFilters } from './utils/ja-shell.langs';
 import { useLocale } from './utils/i18n';
+import { themeForPage } from './utils/homeSidebar.mjs';
 
 const { Layout } = DefaultTheme;
 useLanguageFilters();
-const { page, site } = useData();
+const data = useData();
+const { page, site } = data;
+provide(dataSymbol, {
+  ...data,
+  theme: computed(() => themeForPage(data.theme.value, page.value.relativePath))
+});
 const router = useRouter();
 const QuickDexModal = deferred(() => import('./components/QuickDexModal.vue'));
 watch(() => page.value.relativePath, closeQuickDex);
