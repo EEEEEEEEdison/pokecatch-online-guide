@@ -234,7 +234,11 @@ test('both result views opt into the new training slot, retaining move and repla
     assert.match(s,/<TeamSimulationLink/);
     assert.doesNotMatch(s,/回访 \{|平均借|Avg\. \{n\} loans/);
   }
-  assert.match(source('UndergroundBoxResults'),/<BoxMoveSettings :ban="m.ban" :restore="m.restore"/);
+  const results=source('UndergroundBoxResults');
+  assert.doesNotMatch(results,/67px|<BoxMoveSettings|ug-training|daycare-pickup|dispatchNotes|m\.notes/);
+  assert.match(results,/@container trip \(max-width:410px\)[\s\S]*?\.box-moves\) \{grid-column:1\/-1/);
+  assert.match(source('UndergroundTraining'),/:restore="member.restore"/);
+  assert.match(source('TrainingCard'),/<TrainingDetails [^>]*>\s*<BoxMoveSettings [^>]*>\s*<slot/);
   for(const name of ['UndergroundDailyBatches','UndergroundBoxResults']){
     assert.match(source(name),/@container trip \(max-width:410px\)[\s\S]*?\.ps-card-top\) \{grid-column:1\/-1/);
   }

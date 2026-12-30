@@ -5,7 +5,6 @@ import { caveNames, caveNamesEn } from '../utils/undergroundNames.mjs';
 import UndergroundTraining from './UndergroundTraining.vue';
 import UndergroundTypes from './UndergroundTypes.vue';
 import { caveTypes } from '../utils/undergroundThemes.mjs';
-import BoxMoveSettings from './BoxMoveSettings.vue';
 import UndergroundResourceIcon from './UndergroundResourceIcon.vue';
 
 const props = defineProps({ row: Object, launchStep: Number, sent: Boolean, duration: String });
@@ -44,7 +43,6 @@ const drops = computed(() => {
     <ol :aria-label="t('编队顺序','Team slots')">
       <li v-for="(m,i) in row.members" :key="i" :class="{'ug-guest':m.source==='loan'}">
         <UndergroundTraining :member="m" :name="pokeName(m.id)" :slot-no="i+1" :borrowed="sent" />
-        <div class="ug-training"><BoxMoveSettings :ban="m.ban" :restore="m.restore" /></div>
       </li>
     </ol>
     <details>
@@ -85,7 +83,6 @@ summary {cursor:pointer;padding:4px 0;color:var(--tone);font-size:13px;font-weig
   article li :deep(.ps-card) {display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:3px;}
   article li :deep(.ps-avatar-box) {grid-column:1;grid-row:2/5;max-width:100%;height:64px;}
   article li :deep(.ps-card-top) {grid-column:1/-1;justify-content:flex-start;}
-  .ug-training {padding-inline-start:67px;}
   article li {padding-inline:6px;}
   article li :deep(.ps-sprite) {object-fit:contain;}
   dl div {padding-inline:4px;}dt {font-size:12px;}dd {font-size:14px;}

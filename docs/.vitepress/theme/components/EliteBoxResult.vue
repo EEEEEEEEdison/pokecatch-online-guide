@@ -3,7 +3,6 @@ import { computed } from 'vue';
 import { useLocale } from '../utils/i18n';
 import TrainingRow from './TrainingRow.vue';
 import EliteBattleReport from './EliteBattleReport.vue';
-import BoxMoveSettings from './BoxMoveSettings.vue';
 import BoxSwitchState from './BoxSwitchState.vue';
 
 type Plan = {
@@ -45,14 +44,13 @@ const lineup=computed(()=>{
       {{ t('本次模拟未获胜，请尝试较低难度或调整队伍。','No wins in this sample. Try an easier difficulty or a different team.') }}
     </p>
     <EliteBattleReport :condition="simulation" :stats="score" :team="simulation.team"
-      :guest-index="lineup.findIndex(row => row.guest)" data-elite-input>
+      :guest-index="lineup.findIndex(row => row.guest)" :restores="lineup.map(row => row.restore)" data-elite-input>
       <template #setup>
         <details class="used">
           <summary>{{ t('核对出战配置','Check battle setup') }}</summary>
           <div>{{ t('种子','Seed') }} {{ simulation.seed }}</div>
           <TrainingRow v-for="({member,guest},i) in lineup" :key="i" :member="member" :guest="guest">
             <template #sprite><b class="eb-position">{{ i+1 }}</b></template>
-            <BoxMoveSettings :ban="member.ban" />
           </TrainingRow>
         </details>
       </template>
@@ -62,7 +60,6 @@ const lineup=computed(()=>{
             <b class="eb-position" :aria-label="t('编队位置 ','Party slot ')+(i+1)">{{ i+1 }}</b>
             <b v-if="lineup[i].lead" class="eb-lead">{{ t('首发','Lead') }}</b>
           </div>
-          <BoxMoveSettings :ban="lineup[i].member.ban" :restore="lineup[i].restore" />
         </div>
       </template>
     </EliteBattleReport>

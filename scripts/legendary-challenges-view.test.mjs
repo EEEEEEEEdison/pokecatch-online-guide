@@ -54,16 +54,13 @@ test('compiles client template, SSR, script and scoped styles', () => {
 
 test('lineup displays translated final bans, the measured lead and one-feed percentages',async()=>{
   const source=name=>parse(readFileSync(new URL('./'+name,file),'utf8'),{filename:name}).descriptor;
-  const moves={exports:{}};
-  const dictionary=JSON.parse(readFileSync(new URL('../../data/en-dict.json',file)));
-  compile(source('BoxMoveSettings.vue').script.content)(moves,()=>dictionary);
   const module=compile(compileScript(source('EliteLineup.vue'),{
     id:'lineup',inlineTemplate:true,templateOptions:{ssr:true}
   }).content);
   for(const en of [false,true]) {
     const t=(zh,english)=>en?english:zh;
     const locale={t,pokeName:String,typeName:String};
-    const imports=trainingComponents(locale,{'./BoxMoveSettings.vue':moves.exports,
+    const imports=trainingComponents(locale,{
       '../utils/sprite':{shinySpriteUrl:String},'../utils/quickDex':{openQuickDex(){}}});
     const loaded={exports:{}};
     module(loaded,k=>imports[k]);
@@ -74,7 +71,7 @@ test('lineup displays translated final bans, the measured lead and one-feed perc
     assert.ok(html.includes(t('先发','Lead')));
     assert.ok(html.includes(t('物攻 +10.91%','Attack +10.91%')));
     assert.ok(html.includes(t('特攻 −20%','Sp. Atk −20%')));
-    assert.doesNotMatch(await render({...member,ban:[]}),/el-ban/);
+    assert.doesNotMatch(await render({...member,ban:[]}),/box-moves/);
   }
 });
 

@@ -2,7 +2,6 @@
 import { computed } from 'vue';
 import { useLocale } from '../utils/i18n';
 import { blocStageLabel, blocSteps, flavors, lootTable } from '../utils/blocBoxRewards.mjs';
-import BoxMoveSettings from './BoxMoveSettings.vue';
 import BlocBossPayout from './BlocBossPayout.vue';
 import TrainingCard from './TrainingCard.vue';
 
@@ -76,9 +75,8 @@ const thresholds = computed(() => {
     </p>
     <div class="roster" role="list" :aria-label="t('出战顺序', 'Party order')">
       <TrainingCard v-for="(m, i) in plan.team" :key="m.key" class="member" role="listitem" compact
-        :slot-no="i + 1" :member="m" :name="pokeName(m.id)">
-        <BoxMoveSettings :ban="m.ban" :restore="plan.changes.find(c => c.key === m.key)?.restore" />
-      </TrainingCard>
+        :slot-no="i + 1" :member="m" :name="pokeName(m.id)"
+        :restore="plan.changes.find(c => c.key === m.key)?.restore" />
     </div>
 
     <div class="section-heading">

@@ -16,7 +16,7 @@ export function referencePlan(replay,base,log,card,report){
   if(!input.target||!report||!replay.originalKey(base,log))return;
   const planned=replay.continuation(report,log,input)?.[card];
   if(!planned)return;
-  const {graph,cursor}=replay.follow(report,log,card);
+  const {graph,cursor}=replay.follow(report,log,card,input);
   return {...planned,branches:graph,from:cursor};
 }
 

@@ -13,7 +13,6 @@ import rules from '../../data/win-rules.json';
 import WorldBossLink from './WorldBossLink.vue';
 import BoxBookmarkVersion from './BoxBookmarkVersion.vue';
 import BoxDayCareNotice from './BoxDayCareNotice.vue';
-import BoxMoveSettings from './BoxMoveSettings.vue';
 import PokedexSprite from './PokedexSprite.vue';
 
 const props=defineProps({bossId:{type:Number,default:493},phase:{type:String,default:'shield'}});
@@ -146,10 +145,9 @@ const lineups=computed(()=>{
           </header>
           <div class="slots">
             <TrainingRow v-for="{m,index,restore} in team.rows" :key="index" class="member" :data-index="index"
-              :member="m" :fixed-bonus="shield ? rules.shinyFoe * 100 : undefined">
+              :member="m" :fixed-bonus="shield ? rules.shinyFoe * 100 : undefined" :restore="restore">
               <template #sprite><PokedexSprite :mon-id="m.id" :shiny="m.shiny" alt=""/></template>
               <small>Box {{ index+1 }}</small>
-              <BoxMoveSettings v-if="!shield" :restore="restore" />
             </TrainingRow>
           </div>
           <BoxDayCareNotice :box="box" :order="team.order" />

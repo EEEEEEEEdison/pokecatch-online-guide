@@ -75,6 +75,8 @@ export function dispatch(input,log,trips,minute=log?.minute??0){
   const next=send(state,plain(trips));
   const wave=next.history.at(-1);
   wave.duration=duration;
+  const swaps=trips.filter(t=>t.swap).map(t=>t.swap);
+  if(swaps.length)wave.loanSwaps=plain(swaps);
   if(trips[0].sampleOffset!==undefined)wave.sampleOffset=trips[0].sampleOffset;
   const draws=state.request.target.themes.map((key,i)=>trips.some(t=>t.slot===i)?'':key);
   return {...snapshot(next),draws};

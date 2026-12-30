@@ -3,7 +3,6 @@ import { computed } from 'vue';
 import { useLocale } from '../utils/i18n';
 import TrainingCard from './TrainingCard.vue';
 import CandyFactoryPayout from './CandyFactoryPayout.vue';
-import BoxMoveSettings from './BoxMoveSettings.vue';
 import BoxSwitchState from './BoxSwitchState.vue';
 
 const props = defineProps({ report: { type: Object, required: true } });
@@ -54,9 +53,7 @@ const floors = computed(() => {
     </div>
     <div class="party" role="list" :aria-label="t('组队顺序', 'Party order')" :style="{ '--size': party.length }">
       <TrainingCard v-for="({ mon, restore }, i) in party" :key="mon.key" role="listitem" compact
-        :member="mon" :name="pokeName(mon.id)" :slot-no="i + 1">
-        <BoxMoveSettings :ban="mon.ban" :restore="restore" />
-      </TrainingCard>
+        :member="mon" :name="pokeName(mon.id)" :slot-no="i + 1" :restore="restore" />
     </div>
 
     <details v-if="plan.changes.length">

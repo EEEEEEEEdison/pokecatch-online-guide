@@ -22,8 +22,7 @@ const compile=new Function('module','require',transformSync(content,{format:'cjs
 
 function lineup(t){
   const imports=trainingComponents({t,pokeName:String},{'../../data/win-rules.json':rules,
-    '../utils/sprite':{shinySpriteUrl:String,pokemonSpriteUrl:String},'../utils/quickDex':{},
-    './BoxMoveSettings.vue':{moveName:String}});
+    '../utils/sprite':{shinySpriteUrl:String,pokemonSpriteUrl:String},'../utils/quickDex':{}});
   const mod={exports:{}};
   compile(mod,key=>imports[key]);
   return async(team,props={compact:true})=>{

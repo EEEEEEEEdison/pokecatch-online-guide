@@ -182,7 +182,7 @@ const notice=computed(()=>{
         <slot name="planner" :box="box" :revision="revision" :running="!!progress" :report="hasResult?report:null"
           :asking="asking===revision" :finish="finishPrompt" :askSeed="()=>asking=revision" :ready="!!request?.target" :boxPath="boxPath" />
         <div v-show="alternateRevision!==revision" class="setup">
-          <slot name="settings" :box="box" :revision="revision" :running="!!progress" :input="baseRequest" :invalid="request?.invalid" />
+          <slot name="settings" :worker-limit="workerLimit" :box="box" :revision="revision" :running="!!progress" :input="baseRequest" :invalid="request?.invalid" />
           <details v-if="mode==='underground'||mode==='elite'" class="worker-options" :open="workersOpen" @toggle="workersOpen=$event.target.open">
             <summary>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
@@ -236,7 +236,7 @@ const notice=computed(()=>{
           <BoxTieNotice v-if="report.tieImpact && teamIndex===0" :impact="report.tieImpact" :box="box" />
           <BoxDayCareNotice v-if="mainPlan" :box="box" :order="mainPlan.order" />
           <TeamSimulationLink v-if="simulation" :request="simulation" class="simulate-plan" />
-          <slot name="result" :report="report" :box="box" :revision="revision" :simulation="simulation" :team-index="teamIndex" :input="request" />
+          <slot name="result" :worker-limit="workerLimit" :report="report" :box="box" :revision="revision" :simulation="simulation" :team-index="teamIndex" :input="request" />
         </div>
       </template>
     </div>

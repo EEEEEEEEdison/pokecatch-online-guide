@@ -7,8 +7,6 @@ article ol {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;p
 article li {background:var(--tint);border-radius:8px;min-width:0;margin:0;padding:7px 4px;text-align:center;}
 article li.ug-guest {box-shadow:inset 0 0 0 2px var(--accent);}
 article li :deep(.ps-card) {padding:0 2px;border:0;box-shadow:none;background:transparent;}
-.ug-training {margin-top:5px;line-height:1.45;}
-.ug-training :deep(.box-move-setting) {margin-inline:auto;}
 
 header,.ug-cave-title,.ug-cave-title span {display:flex;flex-wrap:wrap;align-items:center;gap:4px;}
 .ug-cave-title {column-gap:9px;}

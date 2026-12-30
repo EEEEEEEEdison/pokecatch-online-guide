@@ -53,7 +53,8 @@ function record(input,trips,replay){
   }
 }
 const priority = ref('balanced');
-rememberFields('underground',{dispatchPlan,priority});
+const loanCount=ref(0);
+rememberFields('underground',{dispatchPlan,priority,loanCount});
 function prioritize(value) {
   priority.value = value;
 }
@@ -74,20 +75,21 @@ function remember(state) {
         :report="!log&&!issue?report:null" :plan="dispatchPlan" :target="query.target"
         :running="running" :active="alternateRevision===revision" @change="alternateRevision=$event?revision:null" />
     </template>
-    <template #settings="{box, revision, running, input, invalid}">
-      <UndergroundBoxSettings :key="revision" ref="settings" :box="box" :revision="revision"
+    <template #settings="{box, revision, running, input, invalid, workerLimit}">
+      <UndergroundBoxSettings v-model:loan-count="loanCount" :key="revision" ref="settings" :box="box" :revision="revision"
         :priority="priority" :day-minutes="planMinutes" :playing="!!log" @prioritize="prioritize"
         :saved="saved" :running="running" @remember="remember" @change="query=$event" />
       <UndergroundVisit v-if="log || issue || invalid" :log="log" :issue="issue||invalid"
         :input="input" :running="running" :optimizing="optimize" @optimize="optimize=!optimize"
         @store="store" @collect="record(input)" />
-      <UndergroundReplay v-if="replaying" :input="input" :log="log" @send="record" />
+      <UndergroundReplay v-if="replaying" :loan-count="loanCount" :worker-limit="workerLimit" :input="input" :log="log" @send="record" />
     </template>
     <template #steps="{steps, progress}">
       <UndergroundBoxSteps :steps="steps" :progress="progress" />
     </template>
-    <template #result="{report, box, revision, input}">
+    <template #result="{report, box, revision, input, workerLimit}">
       <UndergroundBoxResults v-if="!issue && input?.target && report.income && report.revision === revision" v-model:plan="dispatchPlan"
+        :loan-count="loanCount" :worker-limit="workerLimit"
         :remaining="planMinutes-(input.resume?.now??query.context.undergroundResume?.now??0)" :borrow-tier="query.context.borrowTier"
         :report="report" :box="box" :revision="revision" :target="input.target" :night="query.night"
         :live="log" @send="record(input,$event,report.dynamic ? anchor(input,log,dispatchPlan) : null)"
