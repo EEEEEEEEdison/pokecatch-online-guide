@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, shallowRef } from 'vue';
+import { computed, defineAsyncComponent, ref, shallowRef } from 'vue';
 import { boxRevision, readSetting, saveSetting, rememberFields, useGuardedSetting } from '../utils/boxTeam/session';
 import BoxTeamPanel from './BoxTeamPanel.vue';
 import UndergroundBoxSettings from './UndergroundBoxSettings.vue';
@@ -9,6 +9,8 @@ import UndergroundVisit from './UndergroundVisit.vue';
 import {playKey, playRequest, dispatch, claim, checkLog, restoreLog, planMinutes, finished} from '../utils/undergroundPlay.mjs';
 import {anchor} from '../utils/undergroundReplay.mjs';
 import UndergroundReplay from './UndergroundReplay.vue';
+const UndergroundBoxSeed=defineAsyncComponent(()=>import('./UndergroundBoxSeed.vue'));
+const alternateRevision=ref(null);
 
 const source = defineModel('source');
 const settings = ref(null);
@@ -64,8 +66,13 @@ function remember(state) {
 
 <template>
   <BoxTeamPanel v-model:source="source" mode="underground" :dispatch-plan="dispatchPlan" :class="{'ug-replaying':replaying}"
-    :underground-focus="priority" :underground-request="request"
+    :underground-focus="priority" :underground-request="request" :alternate-revision="alternateRevision"
     :target="query.target" :context="query.context" :night="query.night">
+    <template #planner="{box,revision,running,report}">
+      <UndergroundBoxSeed v-if="box.undergroundSeedDay" :key="revision" :box="box" :revision="revision"
+        :report="!log&&!issue?report:null" :plan="dispatchPlan" :target="query.target"
+        :running="running" :active="alternateRevision===revision" @change="alternateRevision=$event?revision:null" />
+    </template>
     <template #settings="{box, revision, running, input, invalid}">
       <UndergroundBoxSettings :key="revision" ref="settings" :box="box" :revision="revision"
         :priority="priority" :day-minutes="planMinutes" :playing="!!log" @prioritize="prioritize"

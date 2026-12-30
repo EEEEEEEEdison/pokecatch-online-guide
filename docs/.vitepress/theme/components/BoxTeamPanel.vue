@@ -22,6 +22,7 @@ const props=defineProps({
   dispatchPlan:String,
   undergroundFocus:String,
   undergroundRequest:Function,
+  alternateRevision:[Number,String],
   context:{type:Object,default:()=>({})},
   night:{type:Boolean,default:undefined}
 });
@@ -165,7 +166,8 @@ const notice=computed(()=>{
         <BoxTeamArena v-if="mode==='elite' || (mode==='bloc' && arenaTarget) || (mode==='candy' && hasResult)"
           :mode="mode" :target="arenaTarget" :night="night" :box="box" :dispatch-plan="dispatchPlan"
           :report="hasResult ? report : null" :team-index="teamIndex" />
-        <div class="setup">
+        <slot name="planner" :box="box" :revision="revision" :running="!!progress" :report="hasResult?report:null" />
+        <div v-show="alternateRevision!==revision" class="setup">
           <slot name="settings" :box="box" :revision="revision" :running="!!progress" :input="baseRequest" :invalid="request?.invalid" />
           <details v-if="mode==='underground'||mode==='elite'" class="worker-options" :open="workersOpen" @toggle="workersOpen=$event.target.open">
             <summary>
@@ -213,7 +215,7 @@ const notice=computed(()=>{
           <p v-if="mode==='underground' && progress" class="run-note">{{ t('可切换攻略页或标签页，返回后查看进度。刷新或关闭会中断计算，浏览器也可能暂停后台任务。','You can browse other guides or tabs and return to check progress. Reloading or closing stops the run. Your browser may pause background work.') }}</p>
           <div v-if="notice" class="message" role="status">{{ notice }}</div>
         </div>
-        <div v-if="hasResult" class="output">
+        <div v-if="hasResult" v-show="alternateRevision!==revision" class="output">
           <div v-if="memoryOnly" class="message" role="status">{{ t('浏览器未能保存方案或设置，关闭后可能需要重算。','Could not save this plan or settings. You may need to recalculate after closing the page.') }}</div>
           <div v-else-if="restored" class="restored" role="status">{{ t('已恢复上次方案','Previous result restored') }}</div>
           <EliteBoxRankings v-if="mode==='elite'" v-model="teamIndex" :plans="report.plans" :box="box" />

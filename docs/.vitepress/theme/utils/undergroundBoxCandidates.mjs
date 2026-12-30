@@ -455,6 +455,15 @@ function spreadOwners(owners,guests,count,pairsOnly=false){
   return parties;
 }
 
+// Preselect all remaining owned teams without rolling any battles. Keep
+// scores for matching this screen while reserving generalists for later.
+export function ownedSlate(members,limit){
+  const ranked=members.map(rate).sort((a,b)=>b.mean-a.mean);
+  const full=spreadOwners(ranked,[],limit);
+  return {teams:full??recoverOwners(ranked,pack(ranked,limit),limit),
+    ratings:new Map(ranked.map(r=>[r.m,r]))};
+}
+
 export function branchPacks(members,limit,opening,starts,quality,templates,offers=[],expand=false,variant){
   const ranked=members.map(rate).sort((a,b)=>b.mean-a.mean);
   const owners=ranked.filter(t=>t.m.source!=='loan'),guests=ranked.filter(t=>t.m.source==='loan');
