@@ -26,7 +26,7 @@ export function conditions(form,box){
   const mismatch=!!box.underground&&slots!==box.underground.extra+1;
   const ready=slots&&levels.length&&link&&(form.simulation||form.unlocked)&&!duplicate&&!mismatch&&visible.every(v=>known.has(v));
   const context={...(form.simulation?{simulation:true}:{unlocked:form.unlocked}),snapshot:'new-day',returnedBeforeStart:form.returned,
-    undergroundPlan:'refresh-branches',undergroundPacking:'owner-exchange-1',
+    undergroundPlan:'refresh-branches',undergroundPacking:slots===4&&!resume?'prefix-regroup-3':'owner-exchange-2',
     ...(!imported&&link?{linkTo:link==='sinnoh'?'sinnoh':null}:{}),
     ...(form.released?{factoryRunning:false}:{}),...(resume?{undergroundResume:resume}:{})};
   // Like the solver's hypothetical guest, assume the Leagues are cleared.
