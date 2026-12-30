@@ -19,7 +19,7 @@ import TrainingRow from './TrainingRow.vue';
 import SimSearch from './SimSearch.vue';
 import SimArena from './SimArena.vue';
 import SimModes,{choices as modeChoices} from './SimModes.vue';
-import BoxMoveSettings from './BoxMoveSettings.vue';
+import BoxMoveSettings, { moveName } from './BoxMoveSettings.vue';
 import SimMoves from './SimMoves.vue';
 import {isGenesectDrive} from '../utils/challengeForms.mjs';
 import {receiveTeam,guideSettings} from '../utils/teamSimulation.mjs';
@@ -169,6 +169,8 @@ const statLabel=m=>{
   return [loanLabel(m),pokeName(m.id),'Lv.'+m.level,'R'+m.rank,m.shiny&&'★ '+bonusLabel(m),
     taste&&t('口味 ','Taste ')+taste].filter(Boolean).join(' ');
 };
+const unitLabel=m=>[statLabel(m), ...(!m.eliteGuest && fixedBonus.value==null
+  ? (m.ban??[]).map(k=>(m.source==='loan'?t('已禁用 ','Disabled '):t('禁用 ','Disable '))+moveName(k,t,typeName)) : [])].join(' · ');
 const bossName=b=>{
   if(guided.value&&b.id===incoming.value.request.target&&incoming.value.request.forme)return pokeName(incoming.value.request.forme);
   if(mode.value==='tower')return startTypes.value||t('本周主题','Weekly theme');
@@ -555,9 +557,8 @@ const count=n=>Math.round(n).toLocaleString('en-US');
           <small v-if="team.length>maxTeam" class="reserve">{{ t('此玩法只计算前 '+maxTeam+' 只。其余队员保留在下方，可用上移按钮换入。','Only the first '+maxTeam+' fight. Move a reserve up to include it.') }}</small>
           <div class="party-deck" :class="{compact:maxTeam===3}">
             <button v-for="(m,i) in team" :key="i" type="button" class="unit" :style="tint(m.id)" :class="{reserveRow:i>=maxTeam,loan:!!loanLabel(m)}"
-              :aria-pressed="selected===i" :aria-label="statLabel(request.team[i]??m)" :aria-describedby="fixedBonus != null && m.shiny ? 'shield-bonus' : undefined" @click="selected=i;chooseSlot(-1)">
+              :aria-pressed="selected===i" :aria-label="unitLabel(request.team[i]??m)" :aria-describedby="fixedBonus != null && m.shiny ? 'shield-bonus' : undefined" @click="selected=i;chooseSlot(-1)">
               <TrainingUnit :member="m" :position="i>=maxTeam?t('候补','Sub'):i+1" :guest="loanLabel(m)" :fixed-bonus="fixedBonus" />
-              <BoxMoveSettings v-if="mode!=='worldboss'&&m.ban?.length" :ban="m.ban"/>
             </button>
             <button v-for="slot in Math.max(0,maxTeam-team.length)" :key="'slot'+slot" type="button" class="unit empty"
               @click="chooseSlot(-1);findMember?.focus()"><b>＋</b>{{ t('添加队员','Add member') }}</button>
@@ -683,7 +684,7 @@ const count=n=>Math.round(n).toLocaleString('en-US');
               <div class="lineup">
                 <div v-for="(m,i) in ready" :key="i">
                   {{ statLabel(m) }}
-                  <BoxMoveSettings v-if="m.ban?.length" :ban="m.ban"/>
+                  <BoxMoveSettings v-if="roster && !performanceRows.some(row=>row.m===m)" :ban="m.ban"/>
                 </div>
               </div>
               <p v-if="roster&&roster.eligible.length>maxTeam">{{ t('开局后备顺序','Opening reserves') }} · {{ opening.slice(maxTeam).map(row=>statLabel(request.team[row.index])).join(' › ') }}</p>
@@ -708,7 +709,7 @@ const count=n=>Math.round(n).toLocaleString('en-US');
           <small v-if="roster">{{ t('显示进入过备战队列、累计伤害最高的前 12 只。入队率按全部挑战计算。','Top 12 by total damage among members that joined the six. Entry rate uses all runs.') }}</small>
           <div class="performance">
             <article v-for="{m,i} in performanceRows" :key="i" :style="tint(m.id)">
-              <TrainingRow :member="m" simulator :guest="!!loanLabel(m)" :fixed-bonus="fixedBonus">
+              <TrainingRow :member="m" simulator :guest="!!loanLabel(m)" :fixed-bonus="fixedBonus" :ban="m.ban">
                 <template #sprite><PokedexSprite :mon-id="m.id" :shiny="m.shiny" alt=""/></template>
                 <small>{{ t('场均伤害','Avg. damage') }} {{ count(result.damage[i]/result.n) }}</small>
               </TrainingRow>
@@ -883,7 +884,6 @@ const count=n=>Math.round(n).toLocaleString('en-US');
 .sim .party-title {gap:8px 16px}
 .sim .member :deep(details.moves) {border:0;margin:0;padding:3px 0 5px}
 .sim .member :deep(details.moves summary) {padding:0;font-size:13px}
-.sim .unit :deep(.box-move-setting) {max-width:100%;font-size:12px;overflow-wrap:anywhere;white-space:normal}
 .sim .workspace {min-width:0}
 .sim .chooser {margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--pc-surface)}
 .rail-filter {display:grid;gap:8px;grid-template-columns:minmax(100px,1fr) minmax(0,3fr);margin-bottom:8px}

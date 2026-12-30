@@ -241,8 +241,8 @@ test('partial team, translated move, measured change and no fabricated reserves'
   assert.doesNotMatch(en,/data-floor="50"/);
   assert.equal((en.match(/role="listitem"/g)??[]).length,1);
   assert.doesNotMatch(en,/Reserve order|Bench in party order|<td>—<\/td>/);
-  const disabled=en.match(/data-action="disable"[^>]*>Disable ([^<]+)/)[1];
-  assert.deepEqual(disabled.toLowerCase().split(' / ').map(move=>move.replaceAll(' ','-')),p.team[0].ban);
+  const disabled=Array.from(en.matchAll(/data-action="disable"[^>]*>Disable ([^<]+)/g),m=>m[1].trim());
+  assert.deepEqual(disabled.map(move=>move.toLowerCase().replaceAll(' ','-')),p.team[0].ban);
   assert(!disabled.includes('Leaf Storm'));
   assert(en.includes('+'+p.delta.xl));
   assert(!en.includes('undefined'));

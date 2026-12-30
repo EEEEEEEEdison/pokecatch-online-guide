@@ -5,6 +5,7 @@ import {createRequire} from 'node:module';
 import {transformSync} from 'esbuild';
 import * as simulation from '../docs/.vitepress/theme/utils/teamSimulation.mjs';
 import * as panel from '../docs/.vitepress/theme/utils/tasteOptions.mjs';
+import dictionary from '../docs/.vitepress/data/en-dict.json' with { type: 'json' };
 
 const require=createRequire(import.meta.url),vue=require('vue'),ssr=require('vue/server-renderer');
 const {parse,compileScript,compileStyle}=require('vue/compiler-sfc');
@@ -38,6 +39,8 @@ export function trainingComponents(locale, overrides={}) {
   const deps = {vue, 'vue/server-renderer':ssr, vitepress:{withBase:path=>'/guide'+path},
     '../utils/i18n':{useLocale:()=>locale},
     '../utils/teamSimulation.mjs':simulation, '../utils/tasteOptions.mjs':panel, ...overrides};
+  deps['../../data/en-dict.json']=dictionary;
+  deps['./BoxMoveSettings.vue']=compileModule('BoxMoveSettings')(key=>deps[key]);
   for(const name of ['TrainingRank','TrainingLevel','TrainingGuest','TrainingShiny','TrainingFlavors','TrainingDetails','TrainingRow','TrainingCard','TrainingUnit']) {
     deps['./'+name+'.vue']=compile(name)(key=>deps[key]);
   }

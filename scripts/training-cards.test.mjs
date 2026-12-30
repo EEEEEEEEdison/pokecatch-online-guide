@@ -9,6 +9,8 @@ import { renderToString } from 'vue/server-renderer';
 import { compileModule, source } from './training-components.mjs';
 import { fixture } from './candy-guide-fixture.mjs';
 import { trainingChanges } from '../docs/.vitepress/theme/utils/eliteTraining.mjs';
+import { dispatchMembers } from '../docs/.vitepress/theme/utils/undergroundBoxLoans.mjs';
+import { boxTripRequest } from '../docs/.vitepress/theme/utils/undergroundSimulation.mjs';
 import { blocPublicRequest } from '../docs/.vitepress/theme/utils/blocPublicSimulation.mjs';
 import blocs from '../docs/.vitepress/data/bloc-boss.json' with { type: 'json' };
 
@@ -19,7 +21,7 @@ const components = ['TrainingCard', 'TrainingDetails', 'TrainingRank', 'Training
 const pages = ['BlocBossView', 'BlocBoxResult', 'CandyBoxResult', 'CandyFactoryView', 'BoxTieNotice',
   'ChapterProgressionExplorer', 'CoreLineups', 'EliteBoxResult', 'GrowthRouteView', 'MyBoxView',
   'LegendBossLookup', 'UndergroundDailyAlternatives', 'UndergroundTraining', 'UndergroundMemberStrip',
-  'UndergroundTripStats', 'UndergroundFloorChart',
+  'UndergroundTripStats', 'UndergroundFloorChart', 'UndergroundBoxResults',
   'WinRateView', 'WorldBossBox'];
 const members = () => [
   { key:'8:0', id:376, source:'under', level:73, rank:2, shiny:true, shinyBonus:6,
@@ -169,6 +171,7 @@ test('same narrow card switches shield → capture → shield without leaking a 
     assert.ok(ui.text().includes(on?'(+10%)':'(+6%)'));
     assert.doesNotMatch(ui.text(),/固定|Fixed/);
     assert.equal(!!ui.find('training-flavors'),!on);
+    assert.equal(!!ui.find('box-moves'),!on);
   }
   ui.unmount();
 });
@@ -220,6 +223,65 @@ test('floor charts open by default and toggle at desktop and narrow widths in bo
 for (const en of [false,true]) {
   const lang=en?'en':'zh';
   const {render,t,locale,box}=page(en);
+  test(lang+' · final underground moves follow their own member, with no assignment messages',async()=>{
+    const mons=[
+      {...members()[0],id:248,level:100,ban:['rock-slide','earthquake']},
+      {...members()[1],level:100,ban:['iron-head','meteor-mash']}
+    ];
+    const input={mons,shinyDex:[],underground:{assignments:{drafts:[[],[0],[],[]],road:[0],raid:[0]}}};
+    const replay={seed:3,night:false};
+    const trip={theme:'volcanic',slot:0,start:0,end:20,claim:20,eq:3,minutes:20,shards:1,geodeEq:2,
+      fromFloor:1,meanFloor:2,trials:1,order:['1:0','loan:1:a:b','1:1'],
+      loan:{id:289,level:100,rank:5,shiny:false,owner:'a',key:'b',ban:['scratch'],up:{},h:'',
+        points:20,regionOk:true,usedToday:false,away:false},
+      bans:[[],['scratch'],[]]};
+    const view=one=>render('UndergroundBoxResults',{report:{seeds:{verify:3},income:{trips:[one],count:1}},
+      revision:1,box:input,target:{themes:[one.theme],maxTrips:10}});
+    const before=structuredClone(input);
+    for (const one of [trip,{...trip,protected:true,replay}]) {
+      const team=dispatchMembers(input,one);
+      assert.deepEqual(team.map(m=>m.ban),one.bans);
+      assert.deepEqual(team[1].restore,[]);
+      const request=boxTripRequest(input,one,replay);
+      assert.deepEqual(request.team.map(m=>[m.id,m.ban]),[[248,[]],[289,['scratch']],[376,[]]]);
+      const html=await view(one);
+      const slots=html.match(/<li\b.*?<\/li>/gs);
+      assert.equal(slots.length,3);
+      assert.match(slots[1],/ug-guest.*training-guest.*Mon289.*data-action="disabled"/s);
+      assert.ok(slots[1].includes(t('已禁用 抓','Disabled Scratch')));
+      assert.doesNotMatch(slots[1],/data-action="(?:disable|restore)"/);
+      assert.doesNotMatch(html,/待命|取回|若仍在出战|团战|assigned to bay|Day Care|still battling|raid lineup|daycare-pickup/i);
+    }
+    // Only the complete settings matter. A discarded edit is not a restore instruction.
+    const mixed=await view({...trip,bans:[['rock-slide','earthquake'],[],['iron-head']],
+      loan:{...trip.loan,ban:[]},changes:[{key:'1:0',restore:['earthquake']}],acceptedGain:0});
+    const [first,guest,last]=mixed.match(/<li\b.*?<\/li>/gs);
+    assert.equal(first.match(/data-action="disable"/g).length,2);
+    assert.ok(first.includes(t('禁用 地震','Disable Earthquake')));
+    assert.doesNotMatch(first,/data-action="restore"/);
+    assert.doesNotMatch(guest,/box-moves|data-action/);
+    assert.match(last,/training-details.*data-action="disable".*data-action="restore"/s);
+    assert.ok(last.includes(t('恢复 彗星拳','Enable Meteor Mash')));
+    assert.deepEqual(input,before);
+  });
+
+  test(lang+' · one label per move, special move names and no controls inside simulator buttons',async()=>{
+    const ban=['judgment-fairy','techno-blast-ice','vice-grip'];
+    const html=await render('BoxMoveSettings',{ban,restore:['earthquake']});
+    for(const name of [t('制裁光砾','Judgment')+' · fairy',t('高科技光炮','Techno Blast')+' · ice',t('夹住','Vise Grip')]){
+      assert.ok(html.includes(name),name);
+    }
+    assert.equal(html.match(/data-action=/g).length,4);
+    assert.doesNotMatch(await render('BoxMoveSettings',{ban:[],restore:[]}),/box-move/);
+    const member={...members()[0],id:289,source:'loan',ban:['scratch']};
+    for(const name of ['TrainingRow','TrainingUnit']){
+      const props={member,guest:name==='TrainingRow'?true:'Loan',ban:member.ban,restore:['scratch']};
+      const locked=await render(name,props);
+      assert.ok(locked.includes(t('已禁用 抓','Disabled Scratch')));
+      assert.doesNotMatch(locked,/<button|<a\b|data-action="restore"/);
+      assert.doesNotMatch(await render(name,{...props,member:{...member,eliteGuest:true}}),/box-moves/);
+    }
+  });
   test(lang+' · level-only, preference-only and growth route references keep their data boundaries',async()=>{
     const lookup=await render('LegendBossLookup');
     assert.equal(lookup.match(/class="training-level"/g)?.length,6);
@@ -274,7 +336,10 @@ for (const en of [false,true]) {
     assert.match(a,/el-lead[^>]*>[^<]*2</);
     assert.match(b,/el-lead[^>]*>[^<]*1·3</);
     assert.ok(b.includes(t('自有','Owned')) && b.includes(t('无禁招','No moves disabled')));
-    assert.ok(a.includes(t('彗星拳','Meteor Mash')));
+    assert.doesNotMatch(a,/box-moves/); // Elite loans always use open moves.
+    const owned=await render('EliteLineup',{team:[members()[0]],compact:true,changes:[['ban']]});
+    assert.match(owned,/box-moves el-changed/);
+    assert.ok(owned.includes(t('彗星拳','Meteor Mash')));
   });
 
   test(lang+' · full Elite report keeps a borrowed copy separate from the same species and preserves meters',async()=>{
@@ -285,6 +350,8 @@ for (const en of [false,true]) {
     const html=await render('EliteBoxResult',{report:{revision:8,plans:[plan,plan]},revision:8,teamIndex:1,
       simulation:{team,seed:1234,autoSwitch:false}});
     assert.ok(html.includes('1234')&&html.includes('02')&&html.includes('data-switch="off"'));
+    assert.equal((html.match(/data-action="disable"/g)??[]).length,1);
+    assert.equal((html.match(/data-action="restore"/g)??[]).length,1);
     const [a,b]=html.match(/<article\b.*?<\/article>/gs);
     assert.match(a,/Mon376.*\(\+6%\).*Lv\.73.*data-action="disable".*data-action="restore".*20\.0%.*10\.0%/);
     assert.doesNotMatch(a,/data-guest-icon|eb-lead/);
@@ -322,7 +389,7 @@ for (const en of [false,true]) {
         assert.doesNotMatch(slots,/\+6%|\+18%|data-stat=|data-action=/);
       } else {
         assert.match(slots,/\(\+6%\).*\+9\.25%.*\+9\.01%.*data-action="restore".*\(\+0%\)/s);
-        assert.doesNotMatch(slots,/Fixed shiny|异色固定|\+18%/);
+        assert.doesNotMatch(slots,/Fixed shiny|异色固定|\+18%|data-action="disable"/);
       }
     }
   });
@@ -333,6 +400,9 @@ for (const en of [false,true]) {
     assert.equal(rows.length,3);
     assert.match(rows[0],/ps-dex-hit.*\(\+6%\).*Lv\.73.*\+9\.25%.*−20%/s);
     assert.ok(rows[0].includes(t('地下通道','Underground')));
+    assert.match(rows[0],/data-action="disable".*location/s);
+    assert.ok(rows[0].includes(t('禁用 彗星拳','Disable Meteor Mash')));
+    assert.doesNotMatch(rows[1],/box-moves/);
     assert.match(rows[1],/R0.*\(\+0%\).*Lv\.49/s);
     assert.ok(rows[1].includes(t('培育屋','Day Care')));
     assert.doesNotMatch(rows[2],/training-dex|\+18%/);

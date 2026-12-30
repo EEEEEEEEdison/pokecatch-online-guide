@@ -1,5 +1,6 @@
 <script setup>
 import PokemonSlot from './PokemonSlot.vue';
+import BoxMoveSettings from './BoxMoveSettings.vue';
 import TrainingDetails from './TrainingDetails.vue';
 import TrainingGuest from './TrainingGuest.vue';
 import TrainingRank from './TrainingRank.vue';
@@ -7,7 +8,7 @@ import TrainingShiny from './TrainingShiny.vue';
 
 defineProps({
   member: { type: Object, required: true }, slotNo: Number, name: String,
-  borrowed: Boolean, compact: Boolean
+  borrowed: Boolean, compact: Boolean, restore: Array
 });
 </script>
 
@@ -21,6 +22,7 @@ defineProps({
     <template #card-shiny><TrainingShiny :bonus="member.shinyBonus" /></template>
     <template #card-training>
       <TrainingDetails :member="member" />
+      <BoxMoveSettings :ban="member.ban" :restore="restore" :locked="member.source === 'loan'" />
       <slot />
     </template>
   </PokemonSlot>
@@ -38,5 +40,4 @@ defineProps({
 .compact :deep(.ps-sprite) { width: 60px; height: 60px; }
 .compact :deep(.ps-name) { font-size: 13px; }
 .compact :deep(.ps-types) { display: none; }
-.compact :deep(.box-move-setting) { max-width: 100%; }
 </style>

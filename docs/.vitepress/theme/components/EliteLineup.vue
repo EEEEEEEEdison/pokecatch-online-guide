@@ -4,13 +4,13 @@ import TrainingDetails from './TrainingDetails.vue';
 import TrainingGuest from './TrainingGuest.vue';
 import TrainingRank from './TrainingRank.vue';
 import TrainingShiny from './TrainingShiny.vue';
-import { moveName } from './BoxMoveSettings.vue';
+import BoxMoveSettings from './BoxMoveSettings.vue';
 import { shinySpriteUrl, pokemonSpriteUrl } from '../utils/sprite';
 import { openQuickDex } from '../utils/quickDex';
 import rules from '../../data/win-rules.json';
 
 const props=defineProps({ team:Array, shield:Boolean, lead:Number, leads:Array, compact:Boolean, changes:Array });
-const { t, pokeName, typeName } = useLocale();
+const { t, pokeName } = useLocale();
 const mark=(i,key)=>props.changes?.[i]?.includes(key)?'el-changed':undefined;
 </script>
 
@@ -34,7 +34,7 @@ const mark=(i,key)=>props.changes?.[i]?.includes(key)?'el-changed':undefined;
       <span v-if="m.shiny === false" :class="mark(i,'dex')">{{ t('普通色','Regular') }}</span>
       <TrainingDetails :member="m" :changes="changes?.[i]" :hide-taste="shield"
         :off-label="compact ? t('口味未开','Taste off') : t('无口味','No flavor')" />
-      <b v-if="!shield && m.ban?.length" class="el-ban" :class="mark(i,'ban')">{{ t('禁用','Disable') }} {{ m.ban.map(k=>moveName(k,t,typeName)).join(' / ') }}</b>
+      <BoxMoveSettings v-if="!shield && !m.eliteGuest && m.ban?.length" :ban="m.ban" :class="mark(i,'ban')" />
       <b v-else-if="!shield && mark(i,'ban')" class="el-changed">{{ t('无禁招','No moves disabled') }}</b>
     </li>
   </ol>
@@ -58,7 +58,6 @@ const mark=(i,key)=>props.changes?.[i]?.includes(key)?'el-changed':undefined;
 .el-profile img {display:block;margin:7px auto 0;width:64px;height:64px;image-rendering:pixelated;object-fit:contain;}
 .el-profile strong {display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:1px 4px;min-height:2.8em;overflow-wrap:anywhere;}
 .el-lead{display:inline-block;background:var(--vp-c-tip-soft);color:var(--vp-c-tip-1);border-radius:5px;padding:0 6px;line-height:1.6}
-.el-ban {display:inline-block;overflow-wrap:anywhere;padding:2px 5px;border-radius:4px;background:var(--vp-c-danger-soft);color:var(--vp-c-danger-1);}
 .el-compact {gap:8px}
 .el-compact .el-member {
   display:flex; flex-direction:column; align-items:center;
@@ -81,7 +80,6 @@ const mark=(i,key)=>props.changes?.[i]?.includes(key)?'el-changed':undefined;
 }
 .el-compact .el-profile strong {min-height:0;text-wrap:balance;max-width:100%}
 .el-compact .training-details {padding-top:5px;border-top:1px solid var(--line);color:var(--ink)}
-.el-compact .el-ban {margin-top:4px}
 .el-compact .el-changed, .el-compact :deep(.training-changed) {
   font-weight:700;outline:1.5px solid var(--blue);outline-offset:1px;border-radius:4px;
   background:color-mix(in srgb,var(--blue) 10%,var(--vp-c-bg));color:var(--ink);

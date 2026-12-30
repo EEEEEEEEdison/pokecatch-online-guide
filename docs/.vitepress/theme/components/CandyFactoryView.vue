@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import data from '../../data/candy-guide-f43.json';
 import { tasteText } from '../utils/teamSimulation.mjs';
-import BoxMoveSettings, { moveName } from './BoxMoveSettings.vue';
+import { moveName } from './BoxMoveSettings.vue';
 import { useLocale } from '../utils/i18n';
 import TrainingCard from './TrainingCard.vue';
 import TeamSimulationLink from './TeamSimulationLink.vue';
@@ -145,7 +145,6 @@ async function copyTeam() {
       <div class="cf-lineup" role="list" :aria-label="t('出战顺序', 'Party order')">
         <TrainingCard v-for="(m, i) in team.team" :key="i" :member="m" :name="names[i]" :slot-no="i + 1" compact role="listitem">
           <small v-if="m.shiny === false">{{ t('普通色', 'Non-shiny') }}</small>
-          <BoxMoveSettings :ban="m.ban" />
         </TrainingCard>
       </div>
       <div v-if="checkpoints.length" class="cf-reach">

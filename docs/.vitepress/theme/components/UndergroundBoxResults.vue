@@ -16,7 +16,7 @@ import { planDepth } from '../utils/undergroundBoxReach.mjs';
 import { evaluate } from '../utils/undergroundGoals.mjs';
 import { useLocale } from '../utils/i18n';
 import { useDomainI18n } from '../utils/domainI18n';
-import { sections, commitWave, tripMembers, waveGroups, dispatchNotes } from '../utils/undergroundBoxPage.mjs';
+import { sections, commitWave, tripMembers, waveGroups } from '../utils/undergroundBoxPage.mjs';
 import { boxMembers } from '../utils/box.mjs';
 import { boxTripRequest } from '../utils/undergroundSimulation.mjs';
 import { goalModel, normalizeGoal } from '../utils/undergroundBoxGoals.mjs';
@@ -25,7 +25,6 @@ import { caveNames, caveTypes } from '../utils/undergroundThemes.mjs';
 import UndergroundTripStats from './UndergroundTripStats.vue';
 import UndergroundTypes from './UndergroundTypes.vue';
 import PokemonSlot from './PokemonSlot.vue';
-import BoxMoveSettings from './BoxMoveSettings.vue';
 
 const props = defineProps(['report','box','revision','target','resume','night','remaining','borrowTier','live','continuation']);
 const emit = defineEmits(['record','send']);
@@ -148,11 +147,7 @@ watch(openings,async (rows,_,cleanup)=>{
 },{immediate:true});
 // The guest needs the borrower's dex. Only owned members have assignment offsets.
 const roster = trip => trip.loan && trip.loanShinyBonus==null ? props.box : stock.value;
-function lineup(trip){
-  return tripMembers(roster(trip),trip).map(m => ({...m,
-    notes:m.source==='loan' ? {} : dispatchNotes(props.box,trip,m.index,now.value)
-  }));
-}
+const lineup = trip => tripMembers(roster(trip),trip);
 const suggestions = computed(() => {
   const groups = new Map();
   for (const trip of dynamic.value?sendRows.value:branch.value?.trips??plan.value.trips) {
@@ -280,13 +275,6 @@ function record() {
             <ol :aria-label="t('编队顺序','Team slots')">
               <li v-for="(m,i) in lineup(trip)" :key="trip.order[i]" :data-member="m.index" :class="{'ug-guest':m.source==='loan'}">
                 <UndergroundTraining :member="m" :name="pokeName(m.id)" :slot-no="i+1" :borrowed="!!trip.protected" />
-                <div class="ug-training">
-                  <strong v-if="m.source==='daycare' && type!=='protected'" class="daycare-pickup">{{ t('组队前从培育屋取回','Collect from Day Care before dispatch') }}</strong>
-                  <strong v-for="bay in m.notes.drafts" :key="bay" class="daycare-pickup">{{ tf('若仍在坑 {n} 待命，先移出','If still assigned to bay {n}, remove it first',{n:bay}) }}</strong>
-                  <strong v-if="m.notes.road" class="daycare-pickup">{{ t('若仍在出战，派出时需确认离队','Confirm removal if still battling') }}</strong>
-                  <strong v-if="m.notes.raid" class="daycare-pickup">{{ t('派出前核对团战队伍','Check the raid lineup before dispatch') }}</strong>
-                  <BoxMoveSettings :ban="m.ban" :restore="m.restore" />
-                </div>
               </li>
             </ol>
             <div class="ug-trip-actions">
@@ -375,7 +363,7 @@ function record() {
 .ug-flow span+span::before {content:'';position:absolute;inset:8px auto auto -12px;width:6px;height:6px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);}
 .ug-choices button[aria-pressed=true] { background:var(--tint); border-color:var(--accent); }
 .ug-choices button:hover { border-color:var(--accent); }
-.ug-choices button[aria-pressed=true] b, .ug-section, .daycare-pickup { color:var(--accent); }
+.ug-choices button[aria-pressed=true] b, .ug-section { color:var(--accent); }
 .ug-plans :is(button,summary):focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
 .ug-plans p { margin:7px 0; line-height:1.5; }
 small, .ug-trip-actions { font-size:13px; color:var(--vp-c-text-2); font-weight:400; }
@@ -406,9 +394,6 @@ header b {color:var(--tone); font-size:16px;}
 .ug-plans li {background:var(--tint);border-radius:8px;min-width:0;margin:0;padding:7px 4px;text-align:center;}
 .ug-plans li.ug-guest {box-shadow:inset 0 0 0 2px var(--accent);}
 .ug-plans li :deep(.ps-card) {padding:0 2px;border:0;box-shadow:none;background:transparent;}
-.ug-training {margin-top:5px;line-height:1.45;}
-.ug-training :deep(.box-move-setting) {margin-inline:auto;}
-li small, .daycare-pickup {display:block;font-size:13px;}
 .ug-breakdown {margin:0;border:0;flex:1 1 130px;}
 .ug-breakdown summary {cursor:pointer;padding:7px 0;color:var(--tone);font-weight:650;}
 @container trip (max-width:410px) {
@@ -416,7 +401,7 @@ li small, .daycare-pickup {display:block;font-size:13px;}
   .ug-plans li :deep(.ps-card) {display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:3px;}
   .ug-plans li :deep(.ps-avatar-box) {grid-column:1;grid-row:2/5;max-width:100%;height:64px;}
   .ug-plans li :deep(.ps-card-top) {grid-column:1/-1;justify-content:flex-start;}
-  .ug-training {padding-inline-start:67px;}
+  .ug-plans li :deep(.box-moves) {grid-column:1/-1;}
   .ug-plans li {padding-inline:6px;}
   .ug-plans li :deep(.ps-sprite) {object-fit:contain;}
 }
