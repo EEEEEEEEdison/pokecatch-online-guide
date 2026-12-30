@@ -67,7 +67,7 @@ dl div:first-child {border:0;padding-inline-start:0;}
 dt {color:var(--vp-c-text-2);font-size:13px;line-height:1.35;font-weight:550;}
 dd {font-size:17px;font-weight:750;color:var(--accent);margin:3px 0 0;line-height:1.25;}
 dl div:first-child dd {color:var(--ug-good);}
-details {border-top:1px solid var(--keyline);padding:7px 0 0;margin:0;}
+.seed-trip details {border:0;border-top:1px solid var(--keyline);padding:7px 0 0;margin:0;background:transparent;}
 summary {cursor:pointer;padding:4px 0;color:var(--tone);font-size:13px;font-weight:650;}
 .drops,.drops span {display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;}
 .drops span {gap:4px;font-size:13px;}

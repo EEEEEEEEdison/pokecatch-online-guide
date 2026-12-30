@@ -49,11 +49,11 @@ function enter(shown,reuse=false){
     <button type="button" data-ug="seed" :aria-pressed="active" :disabled="running" @click="!active&&enter()">
       <UndergroundMine />
       <b><i aria-hidden="true">{{ active?'✓':'' }}</i>{{ t('种子模式','Seed mode') }}</b>
-      <span>{{ t('按出发顺序预测层数与奖励','Predict by launch order') }}</span>
+      <span>{{ t('按种子预测层数与奖励','Predict floors and loot') }}</span>
     </button>
     <button type="button" data-ug="seed-close" :aria-pressed="!active" @click="emit('change',false)">
       <b><i aria-hidden="true">{{ !active?'✓':'' }}</i>{{ t('普通模式','Regular mode') }}</b>
-      <span>{{ t('按模拟结果估算收益','Estimate from simulations') }}</span>
+      <span>{{ t('按模拟结果估算收益','Simulate expected loot') }}</span>
     </button>
   </div>
   <template v-if="active&&complete">

@@ -63,7 +63,7 @@ const issue = computed(() => {
 function duration(ms) {
   const seconds = Math.ceil(ms / 1000);
   const h = Math.floor(seconds / 3600), m = Math.floor(seconds % 3600 / 60), s = seconds % 60;
-  return [h && h + t('时','h'), m && m + t('分','m'), (s || !m && !h) && s + t('秒','s')].filter(Boolean).join(t('', ' '));
+  return [h && h + t('时','h'), (m || h && s) && String(m).padStart(h?2:1,'0') + t('分','m'), (s || !m && !h) && s + t('秒','s')].filter(Boolean).join(t('', ' '));
 }
 async function proceed() {
   const task = collect();
@@ -85,7 +85,7 @@ async function proceed() {
           <small v-if="final">{{ tf('共 {n} 队','{n} teams',{n:total.count}) }}</small>
           <small v-else-if="range?.failed || range?.finished&&!range.values.length">{{ t('暂无完整路线','No full route available') }}</small>
           <small v-else-if="range?.finished" :title="t('仅统计完整样本的最低和最高，实际刷新可能超出范围。','Minimum and maximum across completed samples. Actual results may fall outside this range.')">
-            {{ tf('{n} 条刷新样本范围','Range · {n} refresh samples',{n:range.values.length}) }}
+            {{ tf('刷新样本范围 · {n} 条','Range · {n} refresh samples',{n:range.values.length}) }}
           </small>
           <small v-else-if="range">{{ tf('刷新样本 {n}/{m}','Sampling {n}/{m}',{n:range.done,m:sampleCount}) }}</small>
           <small v-else>{{ t('待本波计算','Awaiting teams') }}</small>
@@ -138,9 +138,9 @@ async function proceed() {
             <small>{{ t('整波预计','Wave estimate') }} {{ duration(waveTime(rows)) }}</small>
           </h3>
           <div class="launch">
-            <strong>{{ filling?t('已派出','Sent'):t('点击出发顺序','Launch order') }}</strong>
+            <strong>{{ filling?t('已派出','Sent'):t('出发顺序','Launch order') }}</strong>
             <span v-for="row in rows" :key="row.number">{{ tf('坑 {n}','Bay {n}',{n:row.slot+1}) }}</span>
-            <small>{{ t('同波并行探索','Teams explore together') }}</small>
+            <small>{{ filling?t('同波并行探索','Teams explore together'):t('按顺序点击，同波并行探索','Launch in order. Teams explore together.') }}</small>
           </div>
           <div class="trips">
             <UndergroundSeedTrip v-for="row in ordered" :key="row.number" :row="row" :duration="duration(row.ms)" :sent="!!filling" />
