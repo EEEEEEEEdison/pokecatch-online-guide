@@ -21,7 +21,7 @@ const title=computed(()=>props.report.missing
 const drops=computed(()=>{
   const r=paid.value;
   const rows=[{label:t('真碎片','Shards', '直接入手するかけら'),tier:'shards',n:r.shards,d:0},
-    ...r.geodes.map((n,k)=>({label:tiers.value[k]+t('晶洞',' geodes', 'のジオード'),tier:k,n,d:digits(k)})),
+    ...r.geodes.map((n,k)=>({label:tiers.value[k]+t('晶洞',' geodes', k===1 || k===2 ? 'ジオード' : 'のジオード'),tier:k,n,d:digits(k)})),
     {label:t('神奇糖果','Rare Candy', 'ふしぎなアメ'),tier:'candy',n:r.candy,d:2}];
   if(r.legendary.credit?.mean>0)rows.push({label:t('传说 · 开洞','Legendary from geodes', '伝説 · ジオードから入手'),n:r.legendary.direct,d:2});
   for(const row of r.targets)if(row.credit.mean>0)rows.push({

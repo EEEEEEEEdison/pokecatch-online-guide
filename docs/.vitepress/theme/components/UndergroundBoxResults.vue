@@ -145,7 +145,7 @@ function openingFor(id){
 const openings=computed(()=>Object.fromEntries(choices.value.map(id=>[id,openingFor(id)])));
 const chosenOpening=computed(()=>openings.value[selected.value]);
 function estimateTitle(n){
-  return tf('开局 {n} 趟预估',n===1?'Opening estimate · 1 trip':'Opening estimate · {n} trips',{n}, '開始時の見込み（{n}回分）');
+  return tf('开局 {n} 趟预估',n===1?'Opening estimate · 1 trip':'Opening estimate · {n} trips',{n}, '初期予想（{n}回分）');
 }
 // Plan identity survives a tab switch or wave change in the session cache.
 // A different calculation (including a cold read) gets its own measurement.
