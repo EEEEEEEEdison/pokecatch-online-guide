@@ -618,7 +618,7 @@ function clearFilters() {
           <div class="dc-unlock"><strong>{{ t('普通：', 'Regular: ', '通常色：') }}</strong>{{ briefSummary(p) }}</div>
           <div class="dc-unlock"><strong>{{ t('异色：', 'Shiny: ', '色違い：') }}</strong>{{ isJa ? guideJa(p.legendInfo.shinyUnlock.zh) : isEn ? p.legendInfo.shinyUnlock.en : p.legendInfo.shinyUnlock.zh }}</div>
         </template>
-        <div v-else :class="p.id === 42101 ? 'dc-unlock' : 'dc-summary'">{{ briefSummary(p) }}</div>
+        <div v-else :class="[42101, 686, 687].includes(p.id) ? 'dc-unlock' : 'dc-summary'">{{ briefSummary(p) }}</div>
       </button>
     </div>
 
