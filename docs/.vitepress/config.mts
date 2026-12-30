@@ -1,8 +1,9 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitepress';
 import { NodeTypes } from '@vue/compiler-core';
 import { resolveGameVersion } from '../../scripts/local-game-version.mjs';
 
-const base = process.env.SITE_BASE || '/';
+const base = (process.env.SITE_BASE || '/').replace(/\/*$/, '/');
 
 // VitePress adds the app's dynamic imports to every page's modulepreload list.
 // Retain static dependencies and let the router request deferred views on use.
@@ -54,6 +55,15 @@ export default defineConfig({
   },
   vite: {
     plugins: [{
+      name: 'guide-language-links',
+      enforce: 'pre',
+      resolveId(source, importer) {
+        if (source === '../composables/langs' && importer?.replace(/\\/g, '/').includes('/theme-default/components/VPNav')
+            && !importer.includes('VPNavBarTitle')) {
+          return fileURLToPath(new URL('./theme/utils/ja-shell.langs.ts', import.meta.url));
+        }
+      }
+    }, {
       name: 'guide-deferred-views',
       apply: 'build',
       generateBundle(_, bundle) {
@@ -126,7 +136,8 @@ export default defineConfig({
         retry.type = 'button';
         retry.className = 'pc-load-retry';
         retry.textContent = document.documentElement.lang.startsWith('zh')
-          ? '加载较慢，点击重新加载' : 'Taking longer than usual. Reload page';
+          ? '加载较慢，点击重新加载' : document.documentElement.lang.startsWith('ja')
+          ? '読み込みに時間がかかっています。再読み込みする' : 'Taking longer than usual. Reload page';
         retry.onclick = () => location.reload();
         document.body.append(retry);
         // Only monitor the DOM on slow loads. A route change or a late
@@ -312,6 +323,74 @@ export default defineConfig({
         sidebarMenuLabel: 'Menu',
         darkModeSwitchLabel: 'Appearance'
       }
+    },
+    ja: {
+      label: '日本語',
+      lang: 'ja-JP',
+      link: '/ja/',
+      title: 'PokeCatch Online 攻略ガイド',
+      description: 'PokeCatch Online の地方別攻略、パーティ編成、放置周回、伝説ポケモンの入手方法とポケモン図鑑。',
+      themeConfig: {
+        siteTitle: 'PokeCatch 攻略',
+        langMenuLabel: '言語を切り替える',
+        nav: [{ text: 'ホーム', link: '/ja/' }],
+        sidebar: [
+          {
+            text: 'パーティ編成',
+            items: [
+              { text: '地方別攻略', link: '/ja/guide/progression-teams' },
+              { text: '伝説ポケモンの入手ルート', link: '/ja/guide/legendary-route' },
+              { text: 'エリートチャレンジ', link: '/ja/guide/legendary-challenges' },
+              { text: 'ポロックボス', link: '/ja/guide/bloc-boss' },
+              { text: '地下通路', link: '/ja/guide/underground' },
+              { text: 'アメ工場', link: '/ja/guide/candy-factory' }
+            ]
+          },
+          {
+            text: '育成の優先度',
+            items: [
+              { text: '育成ルート', link: '/ja/guide/growth-route' },
+              { text: '主力ポケモンの育成', link: '/ja/guide/core-growth' },
+              { text: 'バトルタワーの育成', link: '/ja/guide/tower-priority' },
+              { text: '色違い交換', link: '/ja/guide/shiny-trade' }
+            ]
+          },
+          {
+            text: '便利ツール',
+            items: [
+              { text: 'マイボックス', link: '/ja/tools/box' },
+              { text: 'エリート報酬', link: '/ja/tools/elite-earnings' },
+              { text: '勝率シミュレーター', link: '/ja/tools/win-rate' }
+            ]
+          },
+          {
+            text: 'データ集',
+            items: [
+              { text: 'ポケモン図鑑', link: '/ja/reference/pokedex' },
+              { text: '放置周回', link: '/ja/guide/farming' },
+              { text: 'あまいミツの木', link: '/ja/reference/honey-tree' },
+              { text: 'メガシンカ', link: '/ja/reference/mega' },
+              { text: 'ボスのオーラ', link: '/ja/reference/boss-aura' },
+              { text: '取引市場', link: '/ja/reference/trade-market' },
+              { text: 'ゲームコーナー', link: '/ja/reference/casino' },
+              { text: '謎解き', link: '/ja/reference/secrets' }
+            ]
+          }
+        ],
+        outline: { level: [2, 3], label: 'このページの目次' },
+        docFooter: { prev: '前のページ', next: '次のページ' },
+        lastUpdated: { text: '最終更新' },
+        returnToTopLabel: 'ページ上部へ',
+        sidebarMenuLabel: 'メニュー',
+        darkModeSwitchLabel: '表示モード',
+        lightModeSwitchTitle: 'ライトモードに切り替える',
+        darkModeSwitchTitle: 'ダークモードに切り替える',
+        skipToContentLabel: '本文へ移動',
+        notFound: {
+          title: 'ページが見つかりません', quote: 'リンク先が変更されたか、ページが削除された可能性があります。',
+          linkText: 'ホームに戻る', linkLabel: '日本語のホームに戻る'
+        }
+      }
     }
   },
 
@@ -330,7 +409,7 @@ export default defineConfig({
                 .filter(Boolean);
               for (const part of rawParts) {
                 tokens.push(part);
-                const cjkRuns = part.match(/[\u4e00-\u9fff]+/g);
+                const cjkRuns = part.match(/[\u3040-\u30ff\u4e00-\u9fff]+/g);
                 if (cjkRuns) {
                   for (const run of cjkRuns) {
                     const maxLen = Math.min(run.length, 24);
@@ -359,6 +438,18 @@ export default defineConfig({
                   selectText: '选择',
                   navigateText: '切换',
                   closeText: '关闭'
+                }
+              }
+            }
+          },
+          ja: {
+            translations: {
+              button: { buttonText: '攻略を検索', buttonAriaLabel: '攻略を検索' },
+              modal: {
+                noResultsText: '検索結果がありません', resetButtonTitle: '検索条件をクリア', backButtonTitle: '戻る',
+                footer: {
+                  selectText: '選択', navigateText: '移動', closeText: '閉じる', selectKeyAriaLabel: '決定キー',
+                  navigateUpKeyAriaLabel: '上矢印キー', navigateDownKeyAriaLabel: '下矢印キー', closeKeyAriaLabel: 'Esc キー'
                 }
               }
             }
