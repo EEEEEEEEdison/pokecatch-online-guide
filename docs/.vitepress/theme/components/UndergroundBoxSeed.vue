@@ -24,7 +24,7 @@ const ordinary=computed(()=>{
   const trips=currentWave(currentPlans(report,target.themes)[plan],0);
   return trips.some(t=>t.loan||t.protected)?[]:trips;
 });
-function enter(shown){
+function enter(shown,reuse=false){
   if(shown){
     emit('finish',false);
     const partial=props.box.undergroundSeed;
@@ -35,7 +35,7 @@ function enter(shown){
     waveBox.value=Object.defineProperty({...props.box},'undergroundSeed',{value:seed.value});
   }
   if(!seed.value)return;
-  start.value=ordinary.value;
+  start.value=reuse?ordinary.value:[];
   emit('change',true);
 }
 </script>
@@ -48,9 +48,14 @@ function enter(shown){
       <strong>{{ t('按种子配队','Seeded teams') }}</strong>
       <span>{{ t('按当前四坑和出发顺序，预测层数与奖励','Predict floors and rewards for the current caves and launch order') }}</span>
     </div>
-    <button type="button" data-ug="seed" :disabled="running" @click="enter()">
-      {{ t('查看本波','View this wave') }} <span aria-hidden="true">→</span>
-    </button>
+    <div class="entry-actions">
+      <button v-if="ordinary.length" type="button" class="reuse" :disabled="running" @click="enter(undefined,true)">
+        {{ t('沿用普通首波人选','Keep first-wave roster') }}
+      </button>
+      <button type="button" data-ug="seed" :disabled="running" @click="enter()">
+        {{ ordinary.length?t('重新配队','Start fresh'):t('查看本波','View this wave') }} <span aria-hidden="true">→</span>
+      </button>
+    </div>
   </div>
   <template v-else-if="active">
     <div class="seed-focus">
@@ -86,11 +91,14 @@ function enter(shown){
 .seed-switch{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;
   padding:14px 16px;border:1px solid var(--ug-border);border-radius:12px;background:var(--ug-wash);line-height:1.5}
 .seed-switch strong{display:block;color:var(--ug-tone);font-size:16px;font-weight:750}
-.seed-switch div span{color:var(--vp-c-text-2);font-size:13px}
+.seed-switch div>span{color:var(--vp-c-text-2);font-size:13px}
+.entry-actions{display:flex;gap:8px;flex-wrap:wrap}
+.seed-switch .reuse{border:1px solid var(--ug-tone);background:var(--vp-c-bg);color:var(--ug-tone)}
+.seed-switch .reuse:hover{background:var(--ug-wash)}
 .seed-switch button{min-height:44px;font-weight:650;color:white;background:#125883;border-radius:9px;
   padding:8px 16px;cursor:pointer}
 .seed-switch button:hover{background:#0c476c}
 .seed-switch button:focus-visible{outline:3px solid var(--ug-tone);outline-offset:3px}
 .seed-switch button:disabled{opacity:.6;cursor:wait}
-@container underground (max-width:520px){.seed-switch button{width:100%}}
+@container underground (max-width:520px){.seed-switch button,.entry-actions{width:100%}}
 </style>
