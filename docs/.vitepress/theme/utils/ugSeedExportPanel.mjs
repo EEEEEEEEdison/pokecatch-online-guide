@@ -1,9 +1,9 @@
 import {packTrip,encodeTrip} from './ugSeedPack.mjs';
-import {expandBoxSave,seedForBox,parisDay,dayMaterial,seedRules} from './ugSeedExport.mjs';
+import {expandBoxSave,seedForBox,parisDay,dayMaterial,seedRules,seedSources} from './ugSeedExport.mjs';
 
 // Only record the reason a current seed could not be attached. No player
 // input, external scripts, raw exception text or game state in the message.
-function downloadBox(select,version,unpack,project,dateKey,material,rules,packTrip,encodeTrip){
+function downloadBox(select,version,unpack,project,dateKey,material,rules,sources,packTrip,encodeTrip){
   function failed(message){
     if(!globalThis.document?.body)return;
     const note=document.createElement('p');
@@ -29,11 +29,12 @@ function downloadBox(select,version,unpack,project,dateKey,material,rules,packTr
     try{
       const scripts=Array.from(document.scripts).filter(s=>s.src.startsWith(location.origin+'/bundle/app.'));
       if(!window.BUILD||!scripts.length){box.undergroundSeedIssue='UNAVAILABLE';return;}
-      if(window.BUILD!==rules.build||scripts.length!==1||scripts[0].src!==location.origin+rules.script){
+      const source=sources.find(s=>s.build===window.BUILD&&scripts[0].src===location.origin+s.script);
+      if(scripts.length!==1||!source){
         box.undergroundSeedIssue='VERSION';
         return;
       }
-      const seed=project(save,box,dateKey(Date.now()),visible,rules,material);
+      const seed=project(save,box,dateKey(Date.now()),visible,{...rules,...source},material);
       box.undergroundSeed=seed;
       if(!seed.shown.length)box.undergroundSeedIssue='SCREEN';
       // Pin the optional finite extension independently of today's rows.
@@ -66,7 +67,7 @@ function downloadBox(select,version,unpack,project,dateKey,material,rules,packTr
 }
 
 export function createBookmark(pickBox,version){
-  const args=[pickBox,version,expandBoxSave,seedForBox,parisDay,dayMaterial,seedRules,packTrip,encodeTrip]
+  const args=[pickBox,version,expandBoxSave,seedForBox,parisDay,dayMaterial,seedRules,seedSources,packTrip,encodeTrip]
     .map(x=>typeof x==='function'?x.toString():JSON.stringify(x));
   const script='void ('+downloadBox.toString()+')('+args.join(',')+')';
   return 'javascript:'+encodeURIComponent(script.split(/\r?\n/).map(line=>line.trim()).filter(line=>!line.startsWith('//')).join('\n'));

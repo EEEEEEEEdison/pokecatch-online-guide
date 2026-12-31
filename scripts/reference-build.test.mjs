@@ -38,10 +38,14 @@ const v40 = {
   version:'0.6.40',build:'4e68b45bee',
   sha256:'279cf4daccc126b521cc522d9eab0b46a28fc6f61db3fe986e8ccc383f02138b'
 };
+const v401 = {
+  version:'0.6.401',build:'facbf5cb7b',
+  sha256:'95b6422fe049dd5f13948a18e9efe90ca6c09f76d7edf0008c0235b67ff78336'
+};
 test('verified market releases since 0.6.33 have distinct source identities', () => {
-  for (const ref of [v33, v331, v332, v341, v342, v35, v351, v40]) {
+  for (const ref of [v33, v331, v332, v341, v342, v35, v351, v40, v401]) {
     assert.deepEqual(referenceFeatures(ref), referenceFeatures(v32));
-    for (const other of [v32, v32b, v33, v331, v332, v341, v342, v35, v351, v40]) {
+    for (const other of [v32, v32b, v33, v331, v332, v341, v342, v35, v351, v40, v401]) {
       if (ref === other) continue;
       for (const key of ['version', 'build', 'sha256']) {
         assert.throws(() => referenceFeatures({ ...ref, [key]: other[key] }), /Unknown reference build/);
