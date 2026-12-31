@@ -2,14 +2,18 @@
 import { computed, ref, watch } from 'vue';
 import { useLocale } from '../utils/i18n';
 import { challengeRegion, eliteScope, eliteNight } from '../utils/eliteBoxGate.mjs';
+import { challengeRow } from '../utils/eliteBoxTarget.mjs';
+import { battleEnvironment } from '../utils/winModes.mjs';
 import { sideForSimulation, useBoxClock } from '../utils/boxTeam/simulation.mjs';
 import { rememberFields } from '../utils/boxTeam/session';
-import { cardBonuses, guestAccess, needsReplayChoice } from '../utils/eliteBoxGuest.mjs';
+import { cardBonuses, guestAccess, guestVersion, needsReplayChoice } from '../utils/eliteBoxGuest.mjs';
+import { bossOnlyZone } from '../utils/eliteBoxGoal.mjs';
+import model from '../../data/win-rules.json';
 
 const props = defineProps<{
   box: {linkTo?: string | null; mons: unknown[]};
   revision: number | string;
-  target: {id: number | string; tier: number; encounter?:string};
+  target: {id: number | string; tier: number; encounter?:string; forme?:number};
 }>();
 const emit = defineEmits<{
   change: [value: {ready: boolean; night: boolean; context: Record<string, unknown>}];
@@ -17,6 +21,15 @@ const emit = defineEmits<{
 const { t, tf, regionName } = useLocale();
 const { night } = useBoxClock();
 const phase = computed(() => eliteNight(props.target.id, night.value));
+const bossConditions = computed(() => {
+  if(!bossOnlyZone(props.target))return '';
+  const env=battleEnvironment('zone',challengeRow(props.target),phase.value);
+  const weather:Record<string,string>={
+    clear:t('晴朗','Clear','晴れ'), storm:t('雷暴','Thunderstorm','雷雨'),
+    snow:t('下雪','Snow','雪'), ash:t('火山灰','Volcanic ash','火山灰')
+  };
+  return [env.night?t('夜间','Night','夜'):t('白天','Day','昼'),weather[env.weather]].join(' · ');
+});
 const region = computed(() => challengeRegion(props.target));
 const side = computed(() => sideForSimulation(props.box, region.value));
 const choice = ref('');
@@ -38,13 +51,15 @@ const messages: Record<string,[string,string,string]>={
   region:['借员和目标需在同一侧。','The guest and target must be on the same side of the link.','借りるポケモンと挑戦先は、接続中の2地域のうち同じ側にいる必要があります。']
 };
 const context = computed(() => ({
-  simulation:true, linkTo:link.value, eliteTeamCount:teamCount.value, eliteRoster:borrowing.value?'guest':'own',
+  simulation:true, eliteModel:guestVersion, linkTo:link.value, eliteTeamCount:teamCount.value, eliteRoster:borrowing.value?'guest':'own',
+  eliteGoal:'rate',
   ...best.value!==undefined&&{eliteBest:best.value},
   ...borrowing.value&&{eliteGuest:{rank:rank.value,bonus:bonus.value,taste:taste.value}}
 }));
 const check = computed(() => eliteScope({ ...props, night: phase.value, context: context.value }));
 watch(check, value => emit('change', {
-  ready: value.status === 'ready', night: phase.value, context: context.value
+  ready: value.status === 'ready',
+  night: phase.value, context: context.value
 }), {immediate:true});
 </script>
 
@@ -61,8 +76,13 @@ watch(check, value => emit('change', {
     <div v-if="check.reason === 'NO_LEGAL_TEAM'" role="status" data-elite-issue="NO_LEGAL_TEAM">
       {{ t('这个地区没有可出战的成员，请检查地区归属。','No eligible members here. Check the linked region.', 'この地域に出場できるポケモンがいません。地域の所属を確認してください。') }}
     </div>
+    <div v-else-if="check.reason==='RULE_MISMATCH'" role="status">{{ t('本关资料与战斗模型不匹配，暂停计算。','Encounter data and battle model differ. Calculation unavailable.','ステージ情報とバトルモデルが一致しないため計算できません。') }}</div>
     <div v-else-if="check.status === 'invalid'" role="status">{{ t('请检查目标和 Box 文件。','Check your target and Box file.', '対象とボックスのファイルを確認してください。') }}</div>
     <template v-else-if="check.status==='ready'">
+      <small>{{ t('战斗模型','Battle model','バトルモデル') }} {{ model.version }}<template v-if="model.version!=='0.6.401'"> · {{ t('旧版估算，不适用于 0.6.401','Legacy estimates do not apply to 0.6.401','旧版の推定値は 0.6.401 には適用できません') }}</template></small>
+      <p v-if="bossConditions" data-elite-boss-only>
+        {{ tf('仅估算满血首领战（{env}）。不含前四场野战及其消耗，无法估算完整捕获时间。','Boss only at full HP ({env}). The four wild battles and their effects are excluded. Total catch time is unavailable.',{env:bossConditions},'全員HP満タンでボス戦のみを推定します（{env}）。道中の野生戦4回とその消耗を含まないため、捕獲までの総時間は算出できません。') }}
+      </p>
       <label v-if="askReplay">{{ t('精英 V 挑战类型','Elite V attempt', 'エリート V の挑戦種別') }}
         <select v-model="attempt" class="pc-select" data-guest-previous>
           <option :value="4">{{ t('首次挑战 V','First clear attempt', 'V に初挑戦') }}</option>
@@ -86,10 +106,11 @@ watch(check, value => emit('change', {
           </div>
         </div>
       </div>
+      <p>{{ t('每队比较 1–6 只的合法编队。','Compares legal parties of 1–6 Pokémon.','1〜6匹の編成を比較します。') }}</p>
       <p v-if="reason" data-guest-reason>{{ t(...messages[reason]) }}</p>
       <div v-else-if="enabled" class="guest">
-        <p>{{ t('按已解锁预演，每队借一只。实际可借成员以游戏好友列表为准。',
-          'Assumes the battle is unlocked. Each team uses one guest from your in-game friend list.', '解放済みと仮定し、各チームに1匹借ります。実際に借りられるポケモンはゲーム内のフレンドリストで確認してください。') }}</p>
+        <p>{{ t('按已解锁预演，每队借一只。请在游戏确认好友已挂出、两地联盟已通过且今天可借。',
+          'Assumes access and one guest. Check the friend listing, both regional League clears and daily availability in game.', '解放済みとして1匹借ります。貸出状況、両地方のリーグクリア、当日の利用可否をゲーム内で確認してください。') }}</p>
         <div class="guest-fields">
           <label>{{ t('借员等级 100 · 进阶','Lv. 100 guest · Rank', '借りるポケモン Lv.100・ランク') }}
             <select class="pc-select" v-model="rank" data-guest-rank>
@@ -108,6 +129,7 @@ watch(check, value => emit('change', {
         </label>
         <p>{{ t('借员招式全开。同一好友每天最多借三只。','Guests use all moves. Up to three per friend each day.', '借りるポケモンは全技を使用します。同じフレンドからは1日3匹まで借りられます。') }}
           {{ target.encounter==='chapterRaid'?t('章节团战不消耗借员。','Chapter raids do not spend a use.', '章のレイドでは借用回数を消費しません。'):
+            target.encounter==='league'?t('联盟通关时消耗。','A League clear spends a use.','リーグクリア時に消費します。'):
             target.tier?t('首次通过未记过的阶才消耗。','A new stage clear spends a use.', '各段階の初回クリア時だけ借用回数を消費します。'):
             t('新步骤捕获成功才消耗。','Only a successful catch on a new step spends a use.', '新しい段階で捕獲に成功したときだけ借用回数を消費します。') }}</p>
       </div>
@@ -118,7 +140,7 @@ watch(check, value => emit('change', {
 <style scoped>
 .eb-settings { font-size:14px;color:var(--vp-c-text-2); }
 .eb-settings label { display:grid;gap:5px; }
-.eb-settings select { width:min(100%,320px);min-height:40px; }
+.eb-settings select,.eb-settings input[type=number] { width:min(100%,320px);min-width:0;min-height:40px; }
 .roster {display:grid;grid-template-columns:1fr 1fr;gap:5px;max-width:355px;background:var(--tint);padding:4px;border-radius:10px;margin:4px 0}
 .preferences {display:flex;flex-wrap:wrap;align-items:center;gap:0 22px}
 .preferences > .roster {flex:1 1 260px}
