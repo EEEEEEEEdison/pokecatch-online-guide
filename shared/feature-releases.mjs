@@ -17,6 +17,7 @@ export const releases={
     entry('1.0.0','2026-12-24','用我的 Box 检测 74 个精英目标的 370 个阶位，查看能连续推进到哪一阶、推荐编队和奖励记录。支持暂停和续算。','Check all 370 tiers across 74 Elite targets with My Box. See consecutive clears, suggested teams and recorded rewards. Pause and resume your scan.')
   ],
   'sim/tower':[
+    entry('1.2.1','2026-12-31','按游戏 v0.6.401 更新对战属性和招式。','Updated battle stats and moves for game v0.6.401.'),
     entry('1.2.0','2026-12-30','对战设置和模拟结果支持日语。','Battle settings and simulation results are available in Japanese.'),
     entry('1.1.9','2026-12-30','编队和战报按队员显示实际禁用的招式。','Lineups and battle reports show disabled moves on the relevant team members.'),
     entry('1.1.8','2026-12-30','队员卡统一显示已有的练度信息，方便核对模拟配置。','Member cards use consistent training badges so you can check the simulation setup.'),
@@ -34,6 +35,7 @@ export const releases={
     entry('1.0.0','2026-12-21','可导入我的 Box，用整盒宝可梦模拟连续爬塔，查看通过层数分布和奖励。','Simulate a continuous climb using your full Box and review the distribution of floors cleared and rewards.')
   ],
   'sim/elite':[
+    entry('1.6.1','2026-12-31','首领怒气随场上存活人数变化。普通专区带队转入后可手动估算满血首领战。','Boss rage now follows the number of surviving team members. Run a boss-only estimate manually after importing a normal zone team.'),
     entry('1.6.0','2026-12-30','对战设置和模拟结果支持日语。','Battle settings and simulation results are available in Japanese.'),
     entry('1.5.2','2026-12-30','编队和战报按队员显示实际禁用的招式。','Lineups and battle reports show disabled moves on the relevant team members.'),
     entry('1.5.1','2026-12-30','队员卡统一显示已有的练度信息，方便核对模拟配置。','Member cards use consistent training badges so you can check the simulation setup.'),
@@ -52,6 +54,7 @@ export const releases={
     ...baseline('按首领和难度估算队伍胜率。','Estimate win rates for a specific boss and tier.')
   ],
   'sim/mega':[
+    entry('1.6.1','2026-12-31','修正减员后的怒气增长，分开估算普通与异色超级进化形态的捕捉次数。','Fixed rage gain after a teammate faints and estimated normal and Shiny Mega catches separately.'),
     entry('1.6.0','2026-12-30','对战设置和模拟结果支持日语。','Battle settings and simulation results are available in Japanese.'),
     entry('1.5.4','2026-12-30','编队和战报按队员显示实际禁用的招式。','Lineups and battle reports show disabled moves on the relevant team members.'),
     entry('1.5.3','2026-12-30','队员卡统一显示已有的练度信息，方便核对模拟配置。','Member cards use consistent training badges so you can check the simulation setup.'),
@@ -69,6 +72,7 @@ export const releases={
     ...baseline('分别查看超级团体战的击败和捕捉概率。','Compare victory and capture chances in a Mega Raid.')
   ],
   'sim/chapterRaid':[
+    entry('1.5.1','2026-12-31','按游戏 v0.6.401 更新章节首领的体力和伤害。','Updated chapter boss HP and damage for game v0.6.401.'),
     entry('1.5.0','2026-12-30','对战设置和模拟结果支持日语。','Battle settings and simulation results are available in Japanese.'),
     entry('1.4.3','2026-12-30','编队和战报按队员显示实际禁用的招式。','Lineups and battle reports show disabled moves on the relevant team members.'),
     entry('1.4.2','2026-12-30','队员卡统一显示已有的练度信息，方便核对模拟配置。','Member cards use consistent training badges so you can check the simulation setup.'),
@@ -85,6 +89,7 @@ export const releases={
     ...baseline('选择章节超级团体战对手，模拟队伍表现。','Test a team against a Chapter Mega Raid opponent.')
   ],
   'sim/bloc':[
+    entry('1.3.1','2026-12-31','按游戏 v0.6.401 更新对战属性和招式。','Updated battle stats and moves for game v0.6.401.'),
     entry('1.3.0','2026-12-30','对战设置和模拟结果支持日语。','Battle settings and simulation results are available in Japanese.'),
     entry('1.2.7','2026-12-30','编队和战报按队员显示实际禁用的招式。','Lineups and battle reports show disabled moves on the relevant team members.'),
     entry('1.2.6','2026-12-30','队员卡统一显示已有的练度信息，方便核对模拟配置。','Member cards use consistent training badges so you can check the simulation setup.'),
@@ -100,6 +105,7 @@ export const releases={
     ...baseline('模拟整场计时战斗，查看奖励档位和普通、虹色方块收益。','Run the full timed battle and check reward tiers, regular blocks and rainbow blocks.')
   ],
   'sim/worldboss':[
+    entry('1.2.1','2026-12-31','按游戏 v0.6.401 更新对战属性和招式。','Updated battle stats and moves for game v0.6.401.'),
     entry('1.2.0','2026-12-30','对战设置和模拟结果支持日语。','Battle settings and simulation results are available in Japanese.'),
     entry('1.1.1','2026-12-30','破盾队员卡用星标和百分比显示异色加成，固定规则可在提示中查看。','Shield team cards show the Shiny bonus as a star and percentage. The tooltip explains the fixed bonus.'),
     entry('1.1.0','2026-12-27','可从世界首领直接带入当天任一破盾队及对应伤害目标。','Import any daily shield team from World Boss with its damage goal.'),
@@ -109,6 +115,7 @@ export const releases={
     ...baseline('模拟世界首领护盾战，查看伤害与达标率。','Estimate damage and the chance of reaching the World Boss shield target.')
   ],
   'sim/worldCatch':[
+    entry('1.5.1','2026-12-31','按游戏 v0.6.401 更新对战属性和招式。','Updated battle stats and moves for game v0.6.401.'),
     entry('1.5.0','2026-12-30','对战设置和模拟结果支持日语。','Battle settings and simulation results are available in Japanese.'),
     entry('1.4.2','2026-12-30','编队和战报按队员显示实际禁用的招式。','Lineups and battle reports show disabled moves on the relevant team members.'),
     entry('1.4.1','2026-12-30','队员卡统一显示已有的练度信息，方便核对模拟配置。','Member cards use consistent training badges so you can check the simulation setup.'),
@@ -125,6 +132,7 @@ export const releases={
     ...baseline('估算世界首领捕捉战的表现。','Estimate the outcome of World Boss capture battles.')
   ],
   'sim/chapter':[
+    entry('1.2.1','2026-12-31','按游戏 v0.6.401 更新对战属性和招式。','Updated battle stats and moves for game v0.6.401.'),
     entry('1.2.0','2026-12-30','对战设置和模拟结果支持日语。','Battle settings and simulation results are available in Japanese.'),
     entry('1.1.6','2026-12-30','编队和战报按队员显示实际禁用的招式。','Lineups and battle reports show disabled moves on the relevant team members.'),
     entry('1.1.5','2026-12-30','队员卡统一显示已有的练度信息，方便核对模拟配置。','Member cards use consistent training badges so you can check the simulation setup.'),
@@ -138,6 +146,7 @@ export const releases={
     ...baseline('模拟地区开荒，查看队伍在哪一战止步。','Find which battle stops a regional run.')
   ],
   'sim/league':[
+    entry('1.5.1','2026-12-31','按游戏 v0.6.401 更新对战属性和招式。','Updated battle stats and moves for game v0.6.401.'),
     entry('1.5.0','2026-12-30','对战设置和模拟结果支持日语。','Battle settings and simulation results are available in Japanese.'),
     entry('1.4.3','2026-12-30','编队和战报按队员显示实际禁用的招式。','Lineups and battle reports show disabled moves on the relevant team members.'),
     entry('1.4.2','2026-12-30','队员卡统一显示已有的练度信息，方便核对模拟配置。','Member cards use consistent training badges so you can check the simulation setup.'),
@@ -154,6 +163,7 @@ export const releases={
     ...baseline('模拟联盟连战，逐场检查队伍表现。','Review individual battles in a League run.')
   ],
   'sim/candy':[
+    entry('1.4.1','2026-12-31','按游戏 v0.6.401 更新对战属性和招式。','Updated battle stats and moves for game v0.6.401.'),
     entry('1.4.0','2026-12-30','对战设置和模拟结果支持日语。','Battle settings and simulation results are available in Japanese.'),
     entry('1.3.2','2026-12-30','编队和战报按队员显示实际禁用的招式。','Lineups and battle reports show disabled moves on the relevant team members.'),
     entry('1.3.1','2026-12-30','队员卡统一显示已有的练度信息，方便核对模拟配置。','Member cards use consistent training badges so you can check the simulation setup.'),
@@ -169,6 +179,7 @@ export const releases={
     ...baseline('查看连续挑战的通过层数及糖果奖励。','See floors cleared and candy rewards in a continuous run.')
   ],
   'sim/underground':[
+    entry('1.6.1','2026-12-31','按游戏 v0.6.401 更新对战属性和招式。','Updated battle stats and moves for game v0.6.401.'),
     entry('1.6.0','2026-12-30','对战设置和模拟结果支持日语。','Battle settings and simulation results are available in Japanese.'),
     entry('1.5.2','2026-12-30','编队和战报按队员显示实际禁用的招式。','Lineups and battle reports show disabled moves on the relevant team members.'),
     entry('1.5.1','2026-12-30','队员卡统一显示已有的练度信息，方便核对模拟配置。','Member cards use consistent training badges so you can check the simulation setup.'),
@@ -187,6 +198,7 @@ export const releases={
     ...baseline('模拟地下探索，回看最高与最低层数对应的战斗。','Replay the highest and lowest Underground runs.')
   ],
   'sim/duel':[
+    entry('1.2.1','2026-12-31','按游戏 v0.6.401 更新对战属性和招式。','Updated battle stats and moves for game v0.6.401.'),
     entry('1.2.0','2026-12-30','对战设置和模拟结果支持日语。','Battle settings and simulation results are available in Japanese.'),
     entry('1.1.7','2026-12-30','编队和战报按队员显示实际禁用的招式。','Lineups and battle reports show disabled moves on the relevant team members.'),
     entry('1.1.6','2026-12-30','队员卡统一显示已有的练度信息，方便核对模拟配置。','Member cards use consistent training badges so you can check the simulation setup.'),
@@ -226,6 +238,7 @@ export const releases={
     ...baseline('在本机导入和管理 Box，保留个体练度和禁用招式。','Import a Box locally with individual training levels and disabled moves.')
   ],
   'tools/win-rate':[
+    entry('1.9.1','2026-12-31','适配游戏 v0.6.401。修正队员倒下后首领的怒气增长。普通专区按满血首领战估算，不含此前四场野战。','Updated for game v0.6.401. Fixed boss rage after a teammate faints. Normal zones start at the full-health boss and exclude the four wild encounters.'),
     entry('1.9.0','2026-12-30','支持用日语选择对手、组队和查看战报。','Choose opponents, build teams and read battle reports in Japanese.'),
     entry('1.8.2','2026-12-30','模拟队伍和战报在对应成员下显示禁用招式，点选成员时也能核对。','Check disabled moves on the relevant team member in the simulator and battle reports.'),
     entry('1.8.1','2026-12-30','编队与战报使用同一套练度标记，便于对照进阶、异色加成和口味。','Team setup and battle reports use matching badges for rank, Shiny bonuses and tastes.'),
@@ -310,6 +323,7 @@ export const releases={
     entry('1.0.0','2026-12-14','提供 R0 和 R5 两档核心队伍。','Added core teams for R0 and R5.')
   ],
   'guide/legendary-challenges':[
+    entry('1.12.1','2026-12-31','我的 Box 使用与模拟器相同的 v0.6.401 战斗规则重新配队。普通专区只比较满血首领战，大众队伍保留历史结果。','My Box now builds teams with the same v0.6.401 rules as the simulator. Normal zones compare full-health boss fights. Public teams retain their historical results.'),
     entry('1.12.0','2026-12-30','新增日语。7 支队伍可切换好友卡的异色图鉴加成，查看对应练度与实测胜率。','Added Japanese. Switch the loan’s Shiny Dex bonus on seven teams to compare builds and measured win rates.'),
     entry('1.11.1','2026-12-30','配队和战报按成员列出禁用与恢复招式，借员保留原有招式规则。','Lineups and battle reports show disabled moves and moves to restore per member. Guest move rules are unchanged.'),
     entry('1.11.0','2026-12-30','617 个场景按四个胜率区间展示 100 级阵容。切换同队配置可对照进阶、异色图鉴、口味和借员变化。我的 Box 可按胜率或打赢一次的预计战斗用时排序，用时包含失败重试。','Browse level 100 teams across 617 encounters in four win-rate bands. Switch builds to see changes to ranks, Shiny Dex bonuses, tastes and loans. Sort My Box teams by win rate or expected battle time per win, including retries.'),
