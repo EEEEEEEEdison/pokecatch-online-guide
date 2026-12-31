@@ -72,7 +72,7 @@ test('one download keeps occupied and packed inventory and excludes loans and hi
 test('unavailable Underground adds only an allowlisted reason, never a popup',async()=>{
   for(const [reason,edit,options] of [
     ['LOCKED',s=>delete s.under],['DATE',s=>s.under.day='2026-12-29'],['VERSION',()=>{},{build:'other'}],
-    ['VERSION',()=>{},{script:'/bundle/app.other.js'}],['UNAVAILABLE',()=>{},{build:null}],
+    ['VERSION',()=>{},{script:'/bundle/app.other.js'}],['VERSION',()=>{},{script:seedRules.script+'?stale'}],['UNAVAILABLE',()=>{},{build:null}],
     ['DONE',s=>s.under.sent=10],['COUNTER',s=>delete s.under.n],['POOL',s=>delete s.dex[696]],
     ['COUNTER',s=>delete s.trainer],['UNAVAILABLE',s=>s.under.next[1]=s.under.next[0]]
   ]){
@@ -126,7 +126,7 @@ test('one to ten remaining, no extra rows, no guesses for spent or missing entri
 test('bad or excessive fields are isolated from the ordinary import',()=>{
   const s=raw(),box=pickBox(s);
   const seed=seedForBox(s,box,parisDay(time),()=>s.under.next,seedRules,dayMaterial);
-  for(const mutate of [v=>v.version++,v=>v.game='other',v=>v.build='wrong',v=>v.day='2026-02-30',
+  for(const mutate of [v=>v.version++,v=>v.day='2026-02-30',
     v=>v.uid=1,v=>v.sent++,v=>v.n=-1,v=>v.n=2**53,v=>v.shown[1]=v.shown[0],v=>v.shown[2]='other',
     v=>v.plates.push('other'),v=>v.plates.push('fire'),v=>v.used.push(1),v=>v.used.push(9),v=>v.rows.reverse(),
     v=>v.rows.pop(),v=>v.rows[0].token='private',v=>v.rows[0].plan[1]=-1,v=>v.rows[1].fight[0]=2**32,
@@ -137,6 +137,13 @@ test('bad or excessive fields are isolated from the ordinary import',()=>{
     assert.equal(parsed.undergroundSeedIssue,'INVALID');
     assert.equal(parsed.undergroundSeed,undefined);
     assert.deepEqual(parsed.mons,box.mons);
+  }
+  for(const change of [{game:'other'},{build:'wrong'},{script:'/bundle/app.other.js'},{script:undefined},
+    {game:'0.6.354',build:'94ea9c5723',script:undefined}]){
+    const old=read({...box,undergroundSeed:{...seed,...change}});
+    assert.equal(old.undergroundSeedIssue,'VERSION');
+    assert.equal(old.undergroundSeed,undefined);
+    assert.deepEqual(old.mons,box.mons);
   }
   assert.throws(()=>read({...box,mons:[],undergroundSeed:seed}),/Invalid Box/);
 });

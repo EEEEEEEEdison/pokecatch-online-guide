@@ -53,7 +53,7 @@ const drops = computed(() => {
     </header>
     <dl>
       <div><dt>{{ t('预计到达','Predicted', '予想到達階') }}</dt><dd>F{{ row.floor }}</dd></div>
-      <div><dt>{{ t('起始层','Start', '開始階') }}</dt><dd>F{{ row.fromFloor }}</dd></div>
+      <div><dt>{{ t('起始层','Start', '開始階') }}</dt><dd><strong class="seed-start">F{{ row.fromFloor }}</strong></dd></div>
       <div><dt>{{ t('预计耗时','Est. time', '予想時間') }}</dt><dd>{{ duration }}</dd></div>
       <div><dt :title="t('至尊晶洞','Supreme', '至高のジオード')">{{ t('至尊晶洞','Supreme', '至高') }}</dt><dd>{{ row.geodes[4] }}</dd></div>
     </dl>
@@ -87,6 +87,10 @@ const drops = computed(() => {
     </details>
   </article>
 </template>
+
+<style scoped>
+.seed-start {display:inline-block;padding:0 6px;border-radius:5px;color:#873600;background:#fff0cf;font-weight:800}
+</style>
 
 <style scoped src="./undergroundBoxTrip.css"></style>
 <style scoped>

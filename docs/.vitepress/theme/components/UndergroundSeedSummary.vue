@@ -44,7 +44,6 @@ const kinds=computed(()=>[
 ]);
 const number=new Intl.NumberFormat(undefined,{maximumFractionDigits:2,useGrouping:false});
 function span(samples,get,format=number.format){
-  if(!samples.length)return '—';
   const values=samples.map(get);
   const lo=format(Math.min(...values)),hi=format(Math.max(...values));
   return lo===hi?lo:lo+'–'+hi;
@@ -70,7 +69,7 @@ const oneDigit=n=>n.toFixed(1);
           <span>{{ t('用时','Time', '所要時間') }} <b>{{ span(card.samples,w=>w.ms,duration) }}</b></span>
         </div>
       </header>
-      <div class="rewards">
+      <div v-if="card.samples.length" class="rewards">
         <div v-for="[tier,label] in kinds" :key="tier" class="reward" :data-resource="tier">
           <span><UndergroundResourceIcon :tier="tier" :label="label" /><span>{{ label }}</span></span>
           <b :data-ug="tier===4 && card.id==='day'?'seed-bound':undefined">{{ span(card.samples,w=>typeof tier==='number'?w.geodes[tier]:w[tier]) }}</b>
