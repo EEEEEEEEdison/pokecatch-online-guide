@@ -70,14 +70,19 @@ async function inspect(input){
   }
   showSummary();
 }
-function accept(){
-  if(save(preview.value)){preview.value=null;query.value='';filter.value='all';}
+const saving=ref(false);
+async function accept(){
+  if(saving.value)return;
+  saving.value=true;
+  if(await save(preview.value)){preview.value=null;query.value='';filter.value='all';}
   else notice.value=error.value;
+  saving.value=false;
   showSummary();
 }
-function clear(){
+async function clear(){
+  if(saving.value)return;
   if(!confirm(t('清除此浏览器中的 Box 和配队方案？游戏存档不受影响。','Clear My Box and team plans in this browser? Your game save is unaffected.','このブラウザのボックスと編成プランを削除しますか？ゲームのセーブデータには影響しません。')))return;
-  if(save(null)){preview.value=null;notice.value=t('已清除本机 Box。','Local Box cleared.','この端末のボックスを削除しました。');}
+  if(await save(null)){preview.value=null;notice.value=t('已清除本机 Box。','Local Box cleared.','この端末のボックスを削除しました。');}
 }
 function backup(){
   const a=document.createElement('a');
@@ -148,12 +153,14 @@ function backup(){
       <p v-if="snapshot.factoryIndices">{{ t('导出时糖果工厂正在进行，配队按本趟结束后计算。','A Candy Factory run was active at export. Teams assume the run has ended.','書き出し時はアメ工場に挑戦中でした。今回の挑戦が終わった状態で編成します。') }}</p>
       <p v-else-if="snapshot.linkTo===undefined">{{ t('旧书签未记录工厂占用，配队按工厂已结束计算。','Older bookmarks omit Factory assignments. Teams assume the run has ended.','旧ブックマークには工場への参加情報がないため、挑戦終了後として編成します。') }}</p>
       <div v-if="preview" class="bar">
-        <button class="cta" @click="accept">{{ box?t('替换本机 Box','Replace local Box','端末のボックスを入れ替える'):t('确认导入','Confirm import','取込を確定') }}</button>
+        <button class="cta" @click="accept" :disabled="saving">{{ box?t('替换本机 Box','Replace local Box','端末のボックスを入れ替える'):t('确认导入','Confirm import','取込を確定') }}</button>
         <button @click="preview=null;showSummary()">{{ t('取消','Cancel','キャンセル') }}</button>
       </div>
     </div>
     <details :open="!box&&!preview" class="instructions">
       <summary>{{ t('从游戏导出 Box 或更新书签','Export from the game or update your bookmark','ゲームからの書き出しとブックマークの更新') }}<span v-if="!snapshot"> · v{{ bookmarkVersion }}</span></summary>
+      <p class="seed-export"><strong>{{ t('种子模式请在游戏「地下通道 → 探险」页使用书签','For Seed mode, use the bookmark on the Underground exploration screen','シードモードではゲームの「地下通路 → 探検」画面でブックマークを実行') }}</strong>
+        {{ t('收回全部队伍，等四个空闲洞窟显示后再导出。普通 Box 可在其他游戏页面导出。','Collect all teams and wait until all four idle caves appear. Regular Box exports work on other game screens too.','全チームを回収し、空き枠の洞窟が4つ表示されてから書き出してください。通常のボックスは他のゲーム画面でも書き出せます。') }}</p>
       <div class="device" role="group" :aria-label="t('选择导出设备','Choose export device','書き出す端末を選択')">
         <button type="button" :aria-pressed="!mobile" @click="mobile=false">{{ t('电脑','Desktop','パソコン') }}</button>
         <button type="button" :aria-pressed="mobile" @click="mobile=true">{{ t('安卓手机','Android','Androidスマホ') }}</button>
@@ -186,7 +193,7 @@ function backup(){
         <p>{{ t('iOS 尚未验证。也可以用电脑导出，再将文件传到手机导入。','iOS is untested. You can also export on a computer and transfer the file to your phone.','iOSでの動作は未確認です。パソコンで書き出したファイルをスマホに転送して取り込むこともできます。') }}</p>
       </div>
 
-      <small>{{ t('只读书签提取自有宝可梦、派遣与寄养、普通与异色图鉴显示状态、异色登记、自动换人、地区连接、精英通关和奖励、地下进度和可用的当日输入、工厂占用。文件请勿分享。本站备份不含当日输入，不能恢复游戏存档。','The read-only bookmark exports owned Pokémon, assignments, Day Care, normal and Shiny Pokédex display states, Shiny Dex entries, auto-switch, region link, Elite clears and rewards, Underground progress and available daily inputs, and Factory occupancy. Keep this file private. Site backups exclude daily inputs and cannot restore a game save.','読み取り専用のブックマークで、所持ポケモン、派遣・預け入れ、通常色と色違いの図鑑表示、色違いの登録状況、自動交代、地方の連携、エリートのクリア状況と報酬、地下通路の進行状況と取得可能な当日分の情報、工場への参加状況を書き出します。ファイルは共有しないでください。当サイトのバックアップには当日分の情報が含まれず、ゲームのセーブデータも復元できません。') }}</small>
+      <small>{{ t('只读书签提取自有宝可梦、派遣与寄养、普通与异色图鉴显示状态、异色登记、自动换人、地区连接、精英通关和奖励、地下进度和有限趟数的出发数据、工厂占用。文件请勿分享。本站备份不含出发数据，不能恢复游戏存档。','The read-only bookmark exports owned Pokémon, assignments, Day Care, normal and Shiny Pokédex display states, Shiny Dex entries, auto-switch, region link, Elite clears and rewards, Underground progress and a limited number of trip inputs, and Factory occupancy. Keep this file private. Site backups exclude trip inputs and cannot restore a game save.','読み取り専用のブックマークで、所持ポケモン、派遣・預け入れ、通常色と色違いの図鑑表示、色違いの登録状況、自動交代、地方の連携、エリートのクリア状況と報酬、地下通路の進行状況と一定回数分の出発データ、工場への参加状況を書き出します。ファイルは共有しないでください。当サイトのバックアップには出発データが含まれず、ゲームのセーブデータも復元できません。') }}</small>
 
     </details>
     <details v-if="!preview">
@@ -274,6 +281,8 @@ function backup(){
 .collection {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(137px,45%),1fr));gap:10px}
 .collection .training-card {border-bottom:3px solid var(--ps-accent);border-radius:12px;padding:8px 5px}
 .location {margin-top:5px;font-weight:650;font-size:12px;color:var(--vp-c-brand-1)}
+.seed-export {padding:10px 14px;border-inline-start:4px solid var(--vp-c-brand-1);background:var(--vp-c-brand-soft);border-radius:6px;line-height:1.6}
+.seed-export strong {display:block;color:var(--vp-c-brand-1)}
 .more {display:block;margin:15px auto}
 @media(max-width:650px){
   .box-tool .summary {padding:15px 14px 19px;font-size:14px}

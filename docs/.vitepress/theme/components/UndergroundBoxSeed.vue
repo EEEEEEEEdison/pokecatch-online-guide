@@ -1,27 +1,51 @@
 <script setup>
-import {computed,defineAsyncComponent,onMounted,shallowRef} from 'vue';
+import {computed,defineAsyncComponent,onMounted,onBeforeUnmount,shallowRef} from 'vue';
 import {useLocale} from '../utils/i18n';
 import {currentPlans,currentWave} from '../utils/undergroundPlay.mjs';
 import {runSeedWave} from '../utils/ugSeedClient.mjs';
+import {seedDay} from '../utils/ugSeedUi.mjs';
 import {guestCounts} from '../utils/ugSeedUiCycle.mjs';
 
 import UndergroundMine from './UndergroundMine.vue';
 const Panel=defineAsyncComponent(()=>import('./UndergroundSeedPanel.vue'));
 const Prompt=defineAsyncComponent(()=>import('./UndergroundSeedPrompt.vue'));
-const props=defineProps(['box','revision','running','active','report','plan','target','asking','ready','boxPath']);
+const props=defineProps(['box','revision','running','active','report','plan','target','asking','ready','boxPath','threads']);
 const emit=defineEmits(['change','finish','request']);
 const {t}=useLocale();
 const seed=shallowRef(props.box.undergroundSeed);
 const waveBox=shallowRef(props.box);
 const start=shallowRef([]);
 const complete=computed(()=>seed.value?.shown.length===4);
-onMounted(()=>{if(complete.value&&!props.running&&!props.active)enter();});
+function checkDate(){
+  if(seed.value&&seed.value.day!==seedDay()){
+    seed.value=undefined;
+    waveBox.value=props.box;
+  }
+}
+let clock;
+onMounted(()=>{
+  checkDate();
+  if(complete.value&&!props.running&&!props.active)enter();
+  clock=window.setInterval(checkDate,30000);
+  window.addEventListener('focus',checkDate);
+});
+onBeforeUnmount(()=>{
+  window.clearInterval(clock);
+  window.removeEventListener('focus',checkDate);
+});
 const goal={stones:[3,4],candy:true};
 const focus=shallowRef('stones');
 const tier=shallowRef(null);
 const loanCount=shallowRef(0);
 const points=[0,1,15,40,80];
-const runWave=args=>runSeedWave({...args,borrowTier:tier.value});
+const workerLimit=computed({get:()=>props.threads.limit,set:value=>props.threads.set(value)});
+const forecastJob=shallowRef(null);
+function runWave(args){
+  const job=runSeedWave({...args,borrowTier:tier.value,workerLimit:workerLimit.value});
+  if(!args.forecastState)return job;
+  forecastJob.value=job;
+  return job.finally(()=>{if(forecastJob.value===job)forecastJob.value=null;});
+}
 const ordinary=computed(()=>{
   const {report,revision,target,plan}=props;
   if(!report?.dynamic||report.revision!==revision||seed.value?.sent!==0||
@@ -29,6 +53,13 @@ const ordinary=computed(()=>{
   const trips=currentWave(currentPlans(report,target.themes)[plan],0);
   return trips.some(t=>t.loan||t.protected)?[]:trips;
 });
+function resume(next){
+  emit('finish',false);
+  seed.value=next;
+  waveBox.value=Object.defineProperty({...props.box},'undergroundSeed',{value:next});
+  start.value=[];
+  emit('change',true);
+}
 function enter(shown,reuse=false){
   if(shown){
     emit('finish',false);
@@ -45,7 +76,7 @@ function enter(shown,reuse=false){
 </script>
 
 <template>
-  <Prompt v-if="asking" :box="box" :box-path="boxPath" :ready="ready" :opening="target?.themes"
+  <Prompt v-if="asking" :revision="revision" @resume="resume" :box="box" :box-path="boxPath" :ready="ready" :opening="target?.themes"
     @finish="emit('finish',$event)" @regular="emit('change',false);emit('finish',ready)" @fill="enter" />
   <div class="modes" role="group" :aria-label="t('配队模式','Team mode', '編成モード')">
     <button type="button" data-ug="seed" :aria-pressed="active" :disabled="running" @click="!active&&enter()">
@@ -80,6 +111,12 @@ function enter(shown,reuse=false){
         <select v-model.number="loanCount" data-ug="seed-loan-count">
           <option :value="0">{{ t('0 · 关闭','0 · Off', '0 · オフ') }}</option>
           <option v-for="n in guestCounts" :key="n" :value="n">{{ n }}</option>
+        </select>
+      </label>
+      <label>{{ t('全天预估线程','Forecast workers','1日の予測スレッド数') }}
+        <select v-model="workerLimit" data-ug="seed-workers" :disabled="!!forecastJob">
+          <option value="auto">{{ threads.automatic }}</option>
+          <option v-for="n in threads.choices" :key="n" :value="n">{{ n }}</option>
         </select>
       </label>
       <small v-if="tier!=null">{{ t('按 30 位假设好友筛选。请核对借员练度和亲密度。','Uses 30 hypothetical friends. Check guest stats and friendship before sending.', 'フレンド30人を想定しています。借りるポケモンの育成状況と友情を確認してください。') }}</small>
@@ -123,7 +160,7 @@ function enter(shown,reuse=false){
   .modes button{padding:11px 9px;align-content:start}.modes b{font-size:16px;gap:5px}.modes i{width:15px;height:15px;font-size:11px}
   .modes span{font-size:12px}.modes svg{display:none}
   .seed-focus label{display:grid;gap:4px;font-size:13px}.seed-focus select{width:100%;min-width:0;padding:7px 4px}
-  .seed-focus .guest-count{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .seed-focus label:last-of-type:nth-child(3){grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .seed-focus small{grid-column:1/-1}
 }
 </style>

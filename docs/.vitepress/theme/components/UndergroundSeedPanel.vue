@@ -16,8 +16,9 @@ const props = defineProps({
 });
 const { t, tf } = useLocale();
 const { trUgTheme } = useDomainI18n();
-const { state, seed, rows, draws, filling, editing, running, progress, error, blocked,
+const { state, seed, rows, draws, filling, editing, calculation, error, blocked,
   calculate, cancel, mismatch, sendWave, history, range, editBays, collect, cycle } = useSeedWave(props);
+const progress = computed(() => calculation.value?.progress);
 const { menus, indices, phase, switching, advance, cancelChange, prepare } = cycle;
 const pricing = computed(() => switching.value >= 0);
 const panel = ref(null);
@@ -59,7 +60,17 @@ async function proceed() {
 <template>
   <section ref="panel" class="seed-panel" data-ug="seed" tabindex="-1" :aria-label="t('种子模式', 'Seed mode', 'シードモード')">
     <p v-if="issue" role="alert" class="warning">{{ issue }}</p>
-    <template v-if="state && !blocked">
+    <div v-if="calculation" class="working" role="status" :data-stage="calculation.stage">
+      <span>
+        <template v-if="calculation.stage==='wave'">{{ t('正在计算本波', 'Calculating this wave', '今回の編成を計算中') }}</template>
+        <template v-else-if="calculation.stage==='guests'">{{ t('正在准备备选借员','Finding guest options', 'レンタル候補を準備中') }}</template>
+        <template v-else>{{ t('正在估算全天资源', 'Estimating daily rewards', '1日の報酬を計算中') }}</template>
+        <b v-if="progress">{{ progress.done }} / {{ progress.total }}</b>
+      </span>
+      <progress :value="progress?.done" :max="progress?.total" :aria-label="t('已完成','Completed', '完了')" />
+      <button type="button" data-ug="seed-cancel" @click="cancel">{{ t('取消', 'Cancel', 'キャンセル') }}</button>
+    </div>
+    <template v-else-if="state && !blocked">
       <UndergroundSeedSummary v-if="rows.length || history.length" :rows="rows" :history="history"
         :sent="seed.sent" :range="range" :pricing="pricing" :loading="phase==='loading'" :duration="duration" />
       <p v-if="done" class="finish" data-ug="seed-done">{{ t('今日派遣已完成。','All teams collected today.', '今日の派遣は完了しました。') }}</p>
@@ -74,14 +85,7 @@ async function proceed() {
             <span><UndergroundTypes :types="caveTypes[key]" /></span>
           </div>
         </div>
-        <div v-if="running" class="working" role="status">
-          <span>{{ t('正在计算本波', 'Calculating this wave', '今回の編成を計算中') }}
-            <template v-if="progress">{{ progress.done }} / {{ progress.total }}</template>
-          </span>
-          <progress v-if="progress" :value="progress.done" :max="progress.total" :aria-label="t('已完成','Completed', '完了')" />
-          <button type="button" data-ug="seed-cancel" @click="cancel">{{ t('取消', 'Cancel', 'キャンセル') }}</button>
-        </div>
-        <div v-else-if="!editing && !state.pending.length && !rows.length" class="actions">
+        <div v-if="!editing && !state.pending.length && !rows.length" class="actions">
           <button type="button" class="primary" data-ug="seed-run" :disabled="!runWave" @click="$event.detail < 2 && calculate()">
             {{ t('生成推荐','Generate recommendations', 'おすすめを作成') }}
           </button>
@@ -104,7 +108,7 @@ async function proceed() {
                 </svg>
                 {{ t('务必按此顺序出发','Launch in this exact order', '必ずこの順に出発') }}
               </strong>
-              <span>{{ t('换序会改变种子，层数和奖励可能不同。','Changing the order can change the seeds, floors and rewards.', '順番が違うとシードが変わり、到達階や報酬が予測とずれることがあります。') }}</span>
+              <span>{{ t('逐队核对起始层。换序或改起始层都会影响层数和奖励。','Check each starting floor. Changing the order or starting floor can change the outcome.', '各チームの開始階を確認してください。出発順や開始階が変わると、到達階や報酬も変わります。') }}</span>
             </div>
             <ol :aria-label="t('游戏内点击顺序','Launch order in game', 'ゲームでタップする順番')">
               <li v-for="row in rows" :key="row.number" :data-bay="row.slot+1">{{ bay(row) }}</li>

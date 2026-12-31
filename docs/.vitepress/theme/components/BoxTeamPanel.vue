@@ -182,6 +182,7 @@ const notice=computed(()=>{
           :mode="mode" :target="arenaTarget" :night="night" :box="box" :dispatch-plan="dispatchPlan"
           :report="hasResult ? report : null" :team-index="teamIndex" />
         <slot name="planner" :box="box" :revision="revision" :running="!!progress" :report="hasResult?report:null"
+          :threads="{limit:workerLimit,choices:workerChoices,automatic:automaticLimit,set:value=>workerLimit=value}"
           :asking="asking===revision" :finish="finishPrompt" :askSeed="()=>asking=revision" :ready="!!request?.target" :boxPath="boxPath" />
         <div v-show="alternateRevision!==revision" class="setup">
           <slot name="settings" :worker-limit="workerLimit" :box="box" :revision="revision" :running="!!progress" :input="baseRequest" :invalid="request?.invalid" />

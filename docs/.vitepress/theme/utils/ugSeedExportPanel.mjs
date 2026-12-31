@@ -1,8 +1,9 @@
+import {packTrip,encodeTrip} from './ugSeedPack.mjs';
 import {expandBoxSave,seedForBox,parisDay,dayMaterial,seedRules} from './ugSeedExport.mjs';
 
 // Only record the reason a current seed could not be attached. No player
 // input, external scripts, raw exception text or game state in the message.
-function downloadBox(select,version,unpack,project,dateKey,material,rules){
+function downloadBox(select,version,unpack,project,dateKey,material,rules,packTrip,encodeTrip){
   function failed(message){
     if(!globalThis.document?.body)return;
     const note=document.createElement('p');
@@ -28,14 +29,21 @@ function downloadBox(select,version,unpack,project,dateKey,material,rules){
     try{
       const scripts=Array.from(document.scripts).filter(s=>s.src.startsWith(location.origin+'/bundle/app.'));
       if(!window.BUILD||!scripts.length){box.undergroundSeedIssue='UNAVAILABLE';return;}
-      if(window.BUILD!==rules.build||scripts.length!==1||new URL(scripts[0].src).pathname!==rules.script){
+      if(window.BUILD!==rules.build||scripts.length!==1||scripts[0].src!==location.origin+rules.script){
         box.undergroundSeedIssue='VERSION';
         return;
       }
       const seed=project(save,box,dateKey(Date.now()),visible,rules,material);
       box.undergroundSeed=seed;
       if(!seed.shown.length)box.undergroundSeedIssue='SCREEN';
+      // Pin the optional finite extension independently of today's rows.
+      const first=seed.n+seed.rows.length;
+      if(Number.isSafeInteger(first+19)){
+        box.undergroundReserve={version:1,game:seed.game,build:seed.build,script:seed.script,first,
+          rows:Array.from({length:20},(_,i)=>encodeTrip(packTrip(material(save.trainer,first+i))))};
+      }
     }catch(error){
+      if(box.undergroundSeed)return; // Optional reserve failed. The daily projection is still valid.
       const known=['LOCKED','BUSY','DATE','COUNTER','DONE','POOL','UNAVAILABLE'];
       box.undergroundSeedIssue=error instanceof RangeError&&known.includes(error.message)?error.message:'UNAVAILABLE';
     }
@@ -58,7 +66,7 @@ function downloadBox(select,version,unpack,project,dateKey,material,rules){
 }
 
 export function createBookmark(pickBox,version){
-  const args=[pickBox,version,expandBoxSave,seedForBox,parisDay,dayMaterial,seedRules]
+  const args=[pickBox,version,expandBoxSave,seedForBox,parisDay,dayMaterial,seedRules,packTrip,encodeTrip]
     .map(x=>typeof x==='function'?x.toString():JSON.stringify(x));
   const script='void ('+downloadBox.toString()+')('+args.join(',')+')';
   return 'javascript:'+encodeURIComponent(script.split(/\r?\n/).map(line=>line.trim()).filter(line=>!line.startsWith('//')).join('\n'));
