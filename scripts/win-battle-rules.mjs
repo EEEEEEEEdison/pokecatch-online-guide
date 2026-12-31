@@ -31,7 +31,7 @@ export function combatRules(g){
     // 0.6.32 and 0.6.33 use the host sort. Keep old generated files
     // readable as historical snapshots with their legacy approximations.
     battle:{scopedNight:typeof g.WEATHER.nightHere==='function',
-      jointSwitch:['0.6.33','0.6.332','0.6.341','0.6.342','0.6.40'].includes(c.VERSION),trainerChance:c.COINS.trainerChance},
+      jointSwitch:['0.6.33','0.6.332','0.6.341','0.6.342','0.6.40','0.6.401'].includes(c.VERSION),trainerChance:c.COINS.trainerChance},
     signature:c.SIGNATURE_POWER,
     // The mean is for the game's auto-team heuristic only, never a live hit.
     ...(c.POWER_HP?{

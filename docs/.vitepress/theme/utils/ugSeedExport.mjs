@@ -28,15 +28,23 @@ export function expandBoxSave(s){
   return s;
 }
 
+// The 0.6.401 export has its own provenance. Its regenerated Underground
+// tables match the signed 0.6.40 model, which keeps its original identity.
+const modelSource={game:'0.6.40',build:'4e68b45bee',script:'/bundle/app.279cf4dacc.js'};
+export const seedSources=[
+  {game:'0.6.401',build:'facbf5cb7b',script:'/bundle/app.95b6422fe0.js'},
+  modelSource
+];
 export const seedRules={
-  game:'0.6.40',build:'4e68b45bee',script:'/bundle/app.279cf4dacc.js',
+  ...modelSource,
   themes:['flooded','volcanic','crystal','dark','ancient','galleries','lush','industrial','frozen','ossuary','hideout','meteor'],
   plates:['fire','water','grass','electric','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy']
 };
 // The same layout can carry inputs for incompatible rules or a different
 // bundle of the same build. All three source fields must travel with it.
 export function matchesSeedVersion(value){
-  return value?.version===1&&value.game===seedRules.game&&value.build===seedRules.build&&value.script===seedRules.script;
+  return value?.version===1&&seedSources.some(source=>value.game===source.game&&
+    value.build===source.build&&value.script===source.script);
 }
 export function parisDay(ms){
   return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(ms);

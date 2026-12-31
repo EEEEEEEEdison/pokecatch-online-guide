@@ -12,7 +12,8 @@ const daysBetween=(a,b)=>(Date.parse(b)-Date.parse(a))/86400000;
 
 export function attachReserve(input,box){
   const data=input.undergroundReserve,seed=box.undergroundSeed;
-  if(!matchesSeedVersion(seed)||!matchesSeedVersion(data))return;
+  if(!matchesSeedVersion(seed)||!matchesSeedVersion(data)||
+    seed.build!==data.build||seed.script!==data.script||seed.game!==data.game)return;
   const {first,rows}=data;
   if(Object.keys(data).length!==6||first!==seed.n+seed.rows.length||
     !Array.isArray(rows)||rows.length<1||rows.length>70-seed.rows.length||!integer(first+rows.length))return;

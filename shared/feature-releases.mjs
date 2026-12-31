@@ -202,6 +202,7 @@ export const releases={
   ],
 
   'tools/box':[
+    entry('1.10.1','2026-12-31','修复游戏 v0.6.401 下只导出普通库存的问题。请将导出书签更新到 v1.2.1，收齐队伍后在游戏的地下通道探险页重新导出。','Bookmark v1.2.1 fixes missing Underground data in game v0.6.401. Replace your bookmark, collect all teams and export again from the Underground exploration screen.'),
     entry('1.10.0','2026-12-31','导出书签更新至 v1.2.0。使用种子模式前，请先收齐队伍，在游戏的地下通道探险页使用新版书签。数据足够时，次日可填入昨日派遣趟数和今天的四个洞窟继续计算。','Export bookmark v1.2.0 supports multi-day planning. For seed mode, collect all teams and use the new bookmark on the Underground exploration screen in the game. If enough trip data remains, enter yesterday’s dispatch count and today’s four caves to continue.'),
     entry('1.9.0','2026-12-30','支持用日语导入和查看 Box，核对宝可梦、招式和练度。','Import and review your Box in Japanese, including moves and training details.'),
     entry('1.8.0','2026-12-30','导出书签 v1.1.0 一键下载 Box，自动附带能核对的地下通道数据。队伍在外时也可更新普通 Box。收藏卡在口味下显示已禁用的招式。','Bookmark v1.1.0 downloads My Box in one click and includes available Underground data automatically. You can still update your Box while teams are out. Collection cards show disabled moves below flavors.'),
@@ -248,6 +249,7 @@ export const releases={
     ...baseline('配置队伍与对战条件，比较多次模拟的结果。各玩法的更新记录在对战场景标题旁。','Configure teams and conditions and compare simulation results. Each mode has its own history beside the arena title.')
   ],
   'guide/underground':[
+    entry('2.4.1','2026-12-31','种子模式支持游戏 v0.6.401，保留对 v0.6.40 完整导出文件的支持。当天和跨日数据须来自同一游戏构建。','Seed mode accepts game v0.6.401 and still supports complete v0.6.40 exports. Daily and reserve data must come from the same game build.'),
     entry('2.4.0','2026-12-31','我的 Box 适配游戏 v0.6.40 的战斗和掉落规则，包括第 250 层起的晶洞掉落。种子模式会比较出发顺序，进阶石优先还会比较已解锁的起始层。请按标注的起始层和顺序派队。全天预估可设置线程数，计算完成后一起显示资源和队伍。','My Box uses the battle and loot rules from game v0.6.40, including geode drops from floor 250. Seed mode compares launch orders. Gems first also compares unlocked starting floors. Match the starting floors and launch order shown. Choose a worker limit for the daily forecast and see rewards and teams together when it finishes.'),
     entry('2.3.0','2026-12-30','大众推荐和我的 Box 均支持日语，包括种子模式的出发顺序和补洞提示。','Public and My Box plans now support Japanese, including the dispatch order and cave updates in seed mode.'),
     entry('2.2.0','2026-12-30','我的 Box 新增种子模式。查看本波配队与层数。全天和本波分行展示五档晶洞、神奇糖果和真碎片，刷新采样结束后一次显示预估范围。请按标注顺序在游戏中连续派出各队，换序可能改变结果。整波确认，收齐后填入新洞继续配队。两种模式均可为每队选择 1、3、5 或 10 个备选借员，默认关闭。点击借员卡轮换。种子模式保留两名自有队员与出发顺序，重新计算本波奖励和后续预估。队员卡集中显示禁用和恢复招式。','Seed mode in My Box shows teams and floors. Separate daily and wave rows show all five geode tiers, Rare Candy and shards. Daily ranges appear once refresh sampling finishes. Launch teams back to back in the order shown. Changing the order may change the results. Confirm the wave and enter new caves after collection. In either mode, select 1, 3, 5 or 10 alternates per team and tap a guest card to cycle through them. Alternates are off by default. Seed mode keeps both owned teammates and the launch order, then updates the wave rewards and forecast. Member cards show disabled moves and moves to restore.'),
