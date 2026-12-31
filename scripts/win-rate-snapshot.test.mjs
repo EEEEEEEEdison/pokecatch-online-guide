@@ -3,11 +3,11 @@ import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { simulatorImport } from './simulator-snapshot.mjs';
 import reference from '../docs/.vitepress/data/simulator/win-reference.json' with {type:'json'};
-import {bossOnly as legacyBossOnly,winModel as legacyModel} from '../docs/.vitepress/theme/utils/winModes.mjs';
+import {bossOnly as publicBossOnly,winModel as publicModel} from '../docs/.vitepress/theme/utils/winModes.mjs';
 
 // Run the same import mapping as Vite in this test process. The entry points
 // are intentionally different from the other consumers of the combat code.
-test('simulator worker and editor share the verified table set and leave guide teams on their own rules', async t => {
+test('simulator and public models agree on the new tables and reject pre-update messages', async t => {
   const hooks=registerHooks({resolve(source,context,next){
     return next(simulatorImport(source,context.parentURL)??source,context);
   }});
@@ -16,8 +16,9 @@ test('simulator worker and editor share the verified table set and leave guide t
   const load=path=>import(new URL(simulatorImport(path,editor.href),editor));
   const {winModel,bossOnly,defaultMember}=await load('../utils/winModes.mjs');
   assert.ok(bossOnly && winModel.includes(reference.sha256) && winModel.endsWith(':active'));
-  assert.equal(legacyBossOnly,false);
-  assert.notEqual(winModel,legacyModel);
+  assert.equal(publicBossOnly,true);
+  assert.equal(winModel,publicModel);
+  const legacyModel='win/1:0.6.342:89eb0ac82c:9cd34683c1bceb74f19f53de068e52e0629d502dc4a2f80499b1b9dacac8727b:fixed';
   assert.equal(simulatorImport('./winRate.mjs','/theme/utils/eliteBox.mjs'),undefined);
   const {pityCounter}=await load('../utils/captureClock.mjs');
   assert.equal(pityCounter('zone',150),'legTries');
