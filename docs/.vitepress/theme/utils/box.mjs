@@ -1,3 +1,4 @@
+import {attachDevice} from './ugSeedDevice.mjs';
 import {attachReserve} from './ugSeedDays.mjs';
 import {createBookmark} from './ugSeedExportPanel.mjs';
 import {expandBoxSave,restoreSeed,parisDay} from './ugSeedExport.mjs';
@@ -257,7 +258,9 @@ export function parseBox(text){
       result.underground.assignments={road:owned(a.road),raid:owned(a.raid),drafts:a.drafts.map(owned)};
     }
   }
-  restoreSeed(box,result);
+  const paired=Object.hasOwn(box,'undergroundDevice');
+  if(!paired)restoreSeed(box,result);
+  let remap;
   // Validate offsets against the file first. Keep locked helpers in the
   // collection, outside every planner's roster, including simulated pickups.
   // The bookmark appends Day Care last, after all PC-only assignments.
@@ -270,14 +273,15 @@ export function parseBox(text){
       offsets.set(i,offsets.size);
       return true;
     });
-    const remap=ids=>ids.filter(i=>offsets.has(i)).map(i=>offsets.get(i));
+    remap=ids=>ids.filter(i=>offsets.has(i)).map(i=>offsets.get(i));
     if(result.factoryIndices)result.factoryIndices=remap(result.factoryIndices);
     const a=result.underground?.assignments;
     if(a)result.underground.assignments={road:remap(a.road),raid:remap(a.raid),drafts:a.drafts.map(remap)};
     const seed=result.undergroundSeed;
     if(seed)result.undergroundSeed={...seed,used:remap(seed.used)};
   }
-  attachReserve(box,result);
+  if(paired)attachDevice(box,result,remap);
+  else attachReserve(box,result);
   return result;
 }
 

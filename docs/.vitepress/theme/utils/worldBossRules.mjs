@@ -44,6 +44,7 @@ export function nextStep({sinnoh,open,caught,forms,bar,underground,tier,shiny}){
   if(!sinnoh)return 'sinnoh';
   if(!open)return 'closed';
   if(!caught&&forms<18)return 'capture';
+  if(caught===false&&forms===18&&bar===0)return 'capture';
   if(!bar)return 'wait';
   if(bar<4)return 'second';
   if(!underground)return 'underground';

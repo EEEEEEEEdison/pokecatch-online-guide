@@ -39,6 +39,12 @@ test('the 18-form exception counts owned regular forms, including temporary assi
   assert.equal(normalForms([...almost,almost[1],{...forms[0],shiny:true},{...forms[0],source:'loan'}]),17);
   assert.equal(normalForms([...almost,{...forms[0],source:'under'}]),18);
   assert.equal(nextStep({...context,forms:17,caught:false}),'capture');
+  const full={...context,forms:18,caught:false,bar:0};
+  assert.equal(nextStep(full),'capture');
+  assert.equal(nextStep({...full,bar:''}),'wait');
+  assert.equal(nextStep({...full,caught:true}),'wait');
+  assert.equal(nextStep({...full,open:false}),'closed');
+  assert.equal(nextStep({...full,sinnoh:false}),'sinnoh');
   assert.equal(nextStep({...context,forms:18,caught:false}),'second');
   assert.equal(nextStep({...context,forms:18,caught:false,bar:4}),'elite');
 });

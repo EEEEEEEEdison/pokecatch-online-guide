@@ -95,6 +95,7 @@ export const releases={
     ...baseline('选择章节超级团体战对手，模拟队伍表现。','Test a team against a Chapter Mega Raid opponent.')
   ],
   'sim/bloc':[
+    entry('1.3.3','2027-01-01','从我的 Box 带入的方块队伍按整盒 R5 阿尔宙斯形态数计算属性。','Pokéblock teams imported from My Box now use the full collection of R5 Arceus forms for battle stats.'),
     entry('1.3.2','2027-01-01','同步游戏 v0.6.41 的战斗数据和换人规则。','Updated battle data and switching rules for v0.6.41.'),
     entry('1.3.1','2026-12-31','按游戏 v0.6.401 更新对战属性和招式。','Updated battle stats and moves for game v0.6.401.'),
     entry('1.3.0','2026-12-30','对战设置和模拟结果支持日语。','Battle settings and simulation results are available in Japanese.'),
@@ -228,6 +229,7 @@ export const releases={
   ],
 
   'tools/box':[
+    entry('1.13.0','2027-01-01','新版书签可与当前浏览器配对。在游戏的地下通道探险页收齐队伍，导出并在当天导入一次，以后可跨日续用。换存档或队员状态变化时请重新导出。','Pair the new bookmark with this browser. Collect all teams on the Underground expedition screen, then export and import on the same game day. Export again if your save or team changes.'),
     entry('1.12.0','2027-01-01','书签支持游戏 v0.6.41。区分百变怪产蛋位和培育屋辅助位，按导出时的状态判断能否取回。','The bookmark supports v0.6.41. My Box now distinguishes the Ditto egg slot from Day Care support slots and checks availability at export.'),
     entry('1.11.0','2026-12-31','显示培育屋寄放和取回条件，更新好友借出与交换占用判断。','Check Day Care pickup conditions, loans to friends and trade commitments.'),
     entry('1.10.1','2026-12-31','修复游戏 v0.6.401 下只导出普通库存的问题。请将导出书签更新到 v1.2.1，收齐队伍后在游戏的地下通道探险页重新导出。','Bookmark v1.2.1 fixes missing Underground data in game v0.6.401. Replace your bookmark, collect all teams and export again from the Underground exploration screen.'),
@@ -254,6 +256,7 @@ export const releases={
     ...baseline('在本机导入和管理 Box，保留个体练度和禁用招式。','Import a Box locally with individual training levels and disabled moves.')
   ],
   'tools/win-rate':[
+    entry('1.9.3','2027-01-01','从方块首领带队模拟时保留阿尔宙斯的形态加成。更换成员或切换玩法时清除对应加成。','Teams imported from Pokéblock Bosses retain the Arceus form bonus. Replacing that member or switching modes clears it.'),
     entry('1.9.2','2027-01-01','战斗模拟更新至 v0.6.41，按新版首领威力计算伤害，普通专区仍只估算满血首领战。','The simulator uses v0.6.41 boss power. Normal zone estimates still cover only the battle against a full-health boss.'),
     entry('1.9.1','2026-12-31','适配游戏 v0.6.401。修正队员倒下后首领的怒气增长。普通专区按满血首领战估算，不含此前四场野战。','Updated for game v0.6.401. Fixed boss rage after a teammate faints. Normal zones start at the full-health boss and exclude the four wild encounters.'),
     entry('1.9.0','2026-12-30','支持用日语选择对手、组队和查看战报。','Choose opponents, build teams and read battle reports in Japanese.'),
@@ -279,6 +282,7 @@ export const releases={
     ...baseline('配置队伍与对战条件，比较多次模拟的结果。各玩法的更新记录在对战场景标题旁。','Configure teams and conditions and compare simulation results. Each mode has its own history beside the arena title.')
   ],
   'guide/underground':[
+    entry('2.6.0','2027-01-01','使用配对书签导入后，次日生成种子推荐时，核对昨天成功派出的队数和今天的四个洞窟。召回也算，未出发的推荐不算。仍支持旧书签的有限续用。','After importing with a paired bookmark, confirm yesterday’s successful departures and today’s four caves when generating a seed plan. Count recalled teams but exclude unused suggestions. Older bookmarks still work while reserves last.'),
     entry('2.5.1','2027-01-01','我的 Box 支持 v0.6.41 的种子导出和跨日续算。不同游戏版本的记录不能混用。大众推荐沿用历史数据。','My Box supports v0.6.41 seed exports and planning across days. Keep each game version’s records together. Public plans still use historical data.'),
     entry('2.5.0','2026-12-31','种子模式可核对之前各波已派队伍的资源合计。普通模式修正前三坑反复选低练度个体的问题。大众推荐标明历史版本，并校验同色阿尔宙斯的当日占用。','Seed mode shows totals for earlier waves. Normal mode fixes repeated low-level picks in the first three slots. Public teams show their source version and check daily Arceus use by color.'),
     entry('2.4.1','2026-12-31','种子模式支持游戏 v0.6.401，保留对 v0.6.40 完整导出文件的支持。当天和跨日数据须来自同一游戏构建。','Seed mode accepts game v0.6.401 and still supports complete v0.6.40 exports. Daily and reserve data must come from the same game build.'),
@@ -374,6 +378,7 @@ export const releases={
     entry('1.0.1','2026-12-18','按捕捉队伍展示已实测的最低异色图鉴要求。','Show the lowest tested shiny Pokédex requirement for each capture team.')
   ],
   'guide/bloc-boss':[
+    entry('1.6.2','2027-01-01','我的 Box 配队和带队模拟会计入整盒已达 R5 的阿尔宙斯形态加成。培育屋辅助位计入持有数，不能上场。','My Box and team simulations now count all owned R5 Arceus forms. Day Care helpers count toward the bonus but stay off the team.'),
     entry('1.6.1','2026-12-31','更新首领和奖励档位，修正 Box 选招并标注历史成绩版本。','Update bosses, reward tiers and Box move selection. Older scores show their source version.'),
     entry('1.6.0','2026-12-30','方块首领的配队与奖励明细支持日语。','Team recommendations and reward details are now available in Japanese.'),
     entry('1.5.6','2026-12-30','我的 Box 配队把禁用及需恢复的招式列在对应成员的口味下方。','My Box lists disabled moves and moves to restore below each member’s flavors.'),
@@ -442,6 +447,7 @@ export const releases={
     ...baseline('查看养成阶段和路线建议。','Review progression stages and route recommendations.')
   ],
   'guide/legendary-route':[
+    entry('1.2.0','2027-01-01','常规 58 关改为一条路线。从普通色 R0 的班基拉斯、劈斩司令和骑士蜗牛起步，途中无需补练。保留捕获进度，9 项特殊收官沿用旧版数据。','The 58 regular encounters now follow one route. Start with regular R0 Tyranitar, Bisharp and Escavalier. No extra training is needed. Your catch progress is kept. The nine finale encounters still use the earlier data.'),
     entry('1.1.0','2026-12-30','传说宝可梦的获取路线支持日语。','Legendary Pokémon routes are available in Japanese.'),
     entry('1.0.1','2026-12-22','区分首通、捕获与本地进度，突出低胜率挑战的重试需求。','Track first clears, catches and local progress separately, with clearer retry guidance for low win rates.'),
     ...baseline('从起步阶段规划传说宝可梦获取顺序。','Plan the order of legendary encounters from the start.')
@@ -485,6 +491,7 @@ export const releases={
     ...baseline('按属性比较宝可梦强度。','Compare Pokémon by type.')
   ],
   'guide/world-boss':[
+    entry('1.3.1','2027-01-01','集齐普通色阿尔宙斯的 18 种形态后，若本轮尚未捕获、全服仍在等待首捕，满足条件时仍可捕获。修复大众推荐和未导入 Box 时页面无法打开的问题。','If you own all 18 regular Arceus forms and have yet to catch one this raid, you can still qualify for a catch before the first server-wide catch. Fixed loading public teams and opening the page without a Box.'),
     entry('1.3.0','2026-12-31','更新阿尔宙斯的破盾、捕获窗口、第二道护盾和精英准入规则，可核对队员占用。','Check Arceus shield phases, catch windows, Elite requirements and team availability.'),
     entry('1.2.0','2026-12-30','世界首领的配队和奖励条件支持日语。','World Boss teams and reward conditions are available in Japanese.'),
     entry('1.1.3','2026-12-30','个人捕捉队按成员显示需恢复的招式，破盾队沿用固定规则。','Catch teams show which moves to restore on each member. Shield teams keep their fixed rules.'),
