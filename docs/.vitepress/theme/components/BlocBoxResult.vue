@@ -23,7 +23,8 @@ type Report = {
   };
 };
 
-type Stock = { mons: Pick<Member, 'id' | 'rank' | 'shiny' | 'source'>[] };
+type Owned = Pick<Member, 'id' | 'rank' | 'shiny' | 'source'>;
+type Stock = { mons: Owned[]; heldSupports?: Owned[] };
 const props = defineProps<{ report: Report; box?: Stock }>();
 const { t, tf, pokeName } = useLocale();
 const plan = computed(() => props.report.recommended);
@@ -39,7 +40,8 @@ const waitingForForm = computed(() => {
 const missingFormBonus = computed(() => {
   const member = arceus.value;
   if (!member || !props.box) return false;
-  const count = new Set(props.box.mons.filter(m => beingOf(m) === 493 && m.rank === 5).map(m => m.id)).size;
+  const owned = props.box.mons.concat(props.box.heldSupports ?? []);
+  const count = new Set(owned.filter(m => beingOf(m) === 493 && m.rank === 5).map(m => m.id)).size;
   const used = 'arceus' in rules ? member.arceusR5 ?? Number(member.rank === 5) : 0;
   return count > used;
 });

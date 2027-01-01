@@ -346,6 +346,7 @@ function selectTarget(id){
 }
 function changeMode(next){
   if(next===mode.value)return;
+  if(mode.value==='bloc')for(const m of team.value)delete m.arceusR5;
   // A loan belongs to the imported mode. Restore uses the untouched incoming team.
   for(const m of team.value)if(m.source==='loan'){
     delete m.source;
@@ -366,6 +367,7 @@ function add(id) {
   if (team.value.some(m=>m.id===id)) return;
   if (editing.value>=0) {
     const next={...team.value[editing.value],id,ban:[]};
+    delete next.arceusR5;
     if(mode.value==='underground'&&next.source==='loan')delete next.source;
     if(!canBeShiny(id)){next.shiny=false;next.shinyBonus=0;}
     team.value[editing.value]=next;

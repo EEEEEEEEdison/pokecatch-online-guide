@@ -21,22 +21,27 @@ const stock=computed(()=>members.value.map((m,key)=>({...m,key})));
 const forms=computed(()=>normalForms(stock.value));
 const eligible=computed(()=>stock.value.filter(m=>m.source==='box'&&worldEligible(m,props.stage,box.value?.linkTo)));
 const history=ref({shield:[],second:[]});
-const bar=ref(0),types=ref(['','','']),tier=ref(0),shiny=ref(false);
+const bar=ref(''),types=ref(['','','']),tier=ref(0),shiny=ref(false);
 const caught=ref(false),full=ref(false),sinnoh=ref(false),underground=ref(false),live=ref(false);
 const fall=ref(''),now=ref(Date.now()),day=ref(1),percent=ref(0);
 const broken=computed(()=>bar.value===4);
 const windowInfo=computed(()=>fall.value?captureWindow(Date.parse(fall.value),broken.value,now.value):null);
 const current=computed(()=>bar.value>0&&!broken.value?types.value[bar.value-1]:undefined);
+const formCount=computed(()=>mine.value?forms.value:full.value?18:0);
 const progress=computed(()=>nextStep({sinnoh:sinnoh.value,open:windowInfo.value?.open??live.value,
-  caught:caught.value,forms:mine.value?forms.value:full.value?18:0,bar:bar.value,
+  caught:caught.value,forms:formCount.value,bar:bar.value,
   underground:underground.value,tier:tier.value,shiny:shiny.value}));
 const reward=computed(()=>eliteReward(Math.min(tier.value+1,5),types.value));
 const names=keys=>keys.map(key=>typeName(key)).join(' / ');
 const tips=computed(()=>({
   sinnoh:t('先通关神奥联盟。','Clear the Sinnoh League first.','まずシンオウリーグを制覇しましょう。'),
   closed:t('在游戏中确认捕获窗口仍开放。过期需等下轮。','Confirm that the capture window is open. If it ended, wait for the next raid.','捕獲期間中か確認してください。終了後は次回を待ちましょう。'),
-  capture:t('先捕获本轮普通色阿尔宙斯。','Catch regular Arceus in this raid first.','まず今回の通常色のアルセウスを捕まえましょう。'),
-  wait:t('等待全服首次捕获，确认二盾进度。','Wait for the first global catch and check the second shield.','全プレイヤーの初捕獲後、第2シールドを確認しましょう。'),
+  capture:formCount.value===18
+    ?t('全服首捕前仍可捕获普通色阿尔宙斯。二盾出现后无需重捕。','You can still catch regular Arceus before the first global catch. Once the second shield appears, you can skip the catch.','サーバー初の捕獲前でも通常色のアルセウスに挑戦できます。第2シールド出現後は再捕獲不要です。')
+    :t('先捕获本轮普通色阿尔宙斯。','Catch regular Arceus in this raid first.','まず今回の通常色のアルセウスを捕まえましょう。'),
+  wait:bar.value===''&&!caught.value
+    ?t('请先确认二盾进度。','Check the second shield status first.','まず第2シールドの状況を確認してください。')
+    :t('等待全服首次捕获，确认二盾进度。','Wait for the first global catch and check the second shield.','全プレイヤーの初捕獲後、第2シールドを確認しましょう。'),
   second:t('按当前已揭示的属性打二盾。','Attack the visible bar of the second shield.','第2シールドの現在のタイプに合わせて攻撃しましょう。'),
   underground:t('二盾已破。解锁地下通道后可挑战精英。','Second shield down. Unlock the Underground to enter Elite.','第2シールド突破。地下通路を解放するとエリートに挑戦できます。'),
   elite:t('可挑战精英','Next Elite tier','次のエリート')+' '+(eliteStages[tier.value]??''),
@@ -44,14 +49,14 @@ const tips=computed(()=>({
   done:t('本轮异色已捕获，记得选定永久属性。','Shiny caught this raid. Choose its permanent type.','今回は色違いを捕獲済みです。タイプを確定しましょう。')
 })[progress.value]);
 function resetPlayer(){
-  const access=mine.value&&box.value.eliteProgress?.access;
+  const access=mine.value?box.value.eliteProgress?.access:undefined;
   sinnoh.value=!!access?.regions.includes('sinnoh');underground.value=!!access?.underground;
   caught.value=full.value=shiny.value=false;tier.value=0;
 }
 function reset(){
   resetPlayer();live.value=false;
   history.value={shield:[],second:[]};types.value=['','',''];
-  bar.value=0;fall.value='';boost.value=day.value=1;percent.value=0;
+  bar.value='';fall.value='';boost.value=day.value=1;percent.value=0;
 }
 watch([revision,box],reset,{immediate:true});
 watch(()=>props.personal,resetPlayer);
@@ -126,6 +131,7 @@ onUnmounted(()=>{clearInterval(timer);document.removeEventListener('visibilitych
         <div v-if="windowInfo">{{ t('截止','Ends','終了') }} {{ new Date(windowInfo.end).toLocaleString(t('zh-CN','en-US','ja-JP')) }}</div>
         <label>{{ t('二盾进度','Second shield','第2シールド') }}
           <select v-model="bar" class="pc-select" data-bar>
+            <option value="">{{ t('未确认','Not checked','未確認') }}</option>
             <option :value="0">{{ t('等待首捕','Awaiting first catch','初捕獲待ち') }}</option>
             <option v-for="n in 3" :key="n" :value="n">{{ t('当前盾条','Active bar','現在のゲージ') }} {{ n }} / 3</option>
             <option :value="4">{{ t('已按时击破','Broken in time','時間内に突破') }}</option>
