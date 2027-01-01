@@ -22,7 +22,7 @@ const pages = ['BlocBossView', 'BlocBoxResult', 'CandyBoxResult', 'CandyFactoryV
   'ChapterProgressionExplorer', 'CoreLineups', 'EliteBoxResult', 'GrowthRouteView', 'MyBoxView',
   'LegendBossLookup', 'UndergroundDailyAlternatives', 'UndergroundTraining', 'UndergroundMemberStrip',
   'UndergroundTripStats', 'UndergroundFloorChart', 'UndergroundBoxResults',
-  'WinRateView', 'WorldBossBox'];
+  'WinRateView', 'WorldBossBox', 'SnowballRouteTracker'];
 const members = () => [
   { key:'8:0', id:376, source:'under', level:73, rank:2, shiny:true, shinyBonus:6,
     up:{atk:8.244602,spa:8}, h:'spe', ban:['meteor-mash'] },
@@ -89,6 +89,22 @@ test('all changed templates and scoped styles compile for client and SSR',()=>{
   assert.match(source('TrainingCard'),/focus-visible/);
   assert.doesNotMatch(source('TrainingUnit'),/<button|<a\b/);
   assert.match(source('TrainingRank'),/var\(--vp-c-text-1\)/);
+});
+
+test('the three snowball starters show their own regular build before the route rules', async () => {
+  const html = await page(false).render('SnowballRouteTracker');
+  const opening = html.split('<details', 1)[0];
+  const starters = opening.split(/class="[^"]*\btraining-card\b[^"]*"/).slice(1);
+  assert.equal(starters.length, 3);
+  for (const [i,id] of [248,625,589].entries()) {
+    const card = starters[i];
+    assert.ok(card.includes(`src="normal/${id}"`));
+    assert.match(card, /ps-dex-hit/);
+    assert.doesNotMatch(card, /ps-shiny-icon|training-guest/);
+    for (const label of ['Lv.100', 'R0', '无口味', '无异色']) {
+      assert.ok(plain(card).includes(label), `${id} missing ${label}`);
+    }
+  }
 });
 
 // Use Vue's client renderer and native event bindings without a DOM, server or browser.

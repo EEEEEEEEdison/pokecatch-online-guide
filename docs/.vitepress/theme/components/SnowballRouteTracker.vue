@@ -12,6 +12,7 @@ import { routeJapanese, jaSpawnCondition } from '../utils/ja-route.mjs';
 import { pokemonSpriteUrl } from '../utils/sprite';
 import PokemonSlot from './PokemonSlot.vue';
 import TeamAvatarStrip from './TeamAvatarStrip.vue';
+import TrainingCard from './TrainingCard.vue';
 
 const { isEn, t, tf, localePath, pokeName, regionName } = useLocale();
 const { jaSpawnPlace, jaRouteTerm } = routeJapanese(useDomainI18n().trTerm);
@@ -548,14 +549,16 @@ function resetProgress() {
     <section class="sn-route-head">
       <div class="sn-opening" role="group" aria-labelledby="sn-opening-label">
         <strong id="sn-opening-label">{{ t('先备齐', 'Prepare', '最初にそろえる') }}</strong>
-        <button v-for="id in currentPlan.starters.ids" :key="id" type="button" @click="openQuickDex(id)">
-          <img :src="pokemonSpriteUrl(id)" width="72" height="72" alt="" />
-          <span>{{ pokeName(id) }}</span>
-        </button>
+        <TrainingCard
+          v-for="id in currentPlan.starters.ids" :key="id" compact
+          :name="pokeName(id)" :member="{ id, level: 100, rank: 0, shiny: false, taste: '' }"
+        >
+          <span class="sn-color">{{ t('无异色', 'Non-Shiny', '通常色') }}</span>
+        </TrainingCard>
       </div>
       <details class="sn-starters sn-rules">
-        <summary>{{ t('常规战用普通色 Lv.100 · R0 · 无口味、无树果加成', 'Regular Lv. 100 · R0 · no flavor or Berry buffs', '通常戦は通常色Lv.100・R0・味の好みときのみの補正なし') }} · v{{ regular.game }}</summary>
-        <div>{{ t('实测起点已通关六区联盟、到达第 102 章，尚无神兽。常规路线异色加成 0%，途中无需补练。', 'Tested after all six Leagues at Ch. 102, with no legendaries or shiny bonus. No further training on the regular route.', '6地方のリーグ制覇後、第102章で伝説・幻のポケモンを持たずに開始。色違い補正は0%で、通常ルートでは追加育成不要です。') }}</div>
+        <summary>{{ t('常规战规则', 'Regular battle rules', '通常戦のルール') }} · v{{ regular.game }}</summary>
+        <div>{{ t('实测起点已通关六区联盟、到达第 102 章，尚无神兽。常规战均用普通色 Lv.100、R0，无口味和树果加成，异色加成 0%，途中无需补练。', 'Tested after all six Leagues at Ch. 102 with no legendaries. Regular battles use non-Shiny Lv. 100 Pokémon at R0, with no taste or Berry buffs and a 0% shiny bonus. No further training is needed.', '6地方のリーグ制覇後、第102章で伝説・幻のポケモンを持たずに開始。通常戦は通常色のLv.100・R0で、味の好みときのみの補正なし。色違い補正は0%で、追加育成は不要です。') }}</div>
         <div>{{ t('按编号编队，实际首发和换人由游戏决定。胜率仅指对战，捕获后再勾选。', 'Use the numbered slots. The game picks the lead and switches. Win rates cover battles only. Tick after catching.', '番号順に編成します。先発と交代はゲームが決めます。勝率はバトルのみの数値です。捕まえてからチェックしてください。') }}</div>
         <div>{{ t('专区需要借员时按标记借一只，游走全自有。收官沿用旧版阵容，前置挑战需另备队员。', 'Borrow a guest only where marked. Use your own team for roamers. The legacy finale requires separate prerequisite teams.', '専用エリアでは印のある1匹を借り、徘徊戦は手持ちのみで挑みます。旧版の最終段階では前提戦の編成を別途用意してください。') }}</div>
       </details>
@@ -1123,59 +1126,43 @@ function resetProgress() {
 .plan-switcher .pc-seg-btn span { font-size: var(--pc-fs-xs); font-weight: 500; }
 .sn-opening {
   container: starters / inline-size;
-  display: flex;
-  flex-wrap: wrap;
-  background: var(--tint);
-  border: 1px solid var(--keyline);
-  border-radius: 6px;
-  line-height: 1.25;
-}
-.sn-opening strong {
   display: grid;
-  place-items: center;
-  padding: 6px 26px 6px 18px;
-  background: var(--ink);
-  color: white;
-  font-size: 17px;
-  font-weight: 800;
-  border-radius: 5px 0 0 5px;
-  clip-path: polygon(0 0, calc(100% - 10px) 0, calc(100% - 10px) 25%, calc(100% - 5px) 25%,
-    calc(100% - 5px) 40%, 100% 40%, 100% 60%, calc(100% - 5px) 60%,
-    calc(100% - 5px) 75%, calc(100% - 10px) 75%, calc(100% - 10px) 100%, 0 100%);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(5px, 1vw, 12px);
 }
-.sn-opening button {
-  flex: 1 1 0;
-  min-width: 0;
+.sn-opening > strong {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 2px 6px;
-  font-size: clamp(17px, 2cqi, 20px);
-  font-weight: 750;
-  color: var(--vp-c-text-1);
+  gap: 10px;
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 800;
 }
-.sn-opening button + button {
-  border-left: 1px solid;
-  border-image: linear-gradient(transparent 18%, var(--keyline) 18% 82%, transparent 82%) 1;
+.sn-opening > strong::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  background: var(--keyline);
 }
-.sn-opening img { flex: none; image-rendering: pixelated; }
-.sn-opening button:is(:hover, :focus-visible) { color: var(--accent); background: var(--tint); }
-.sn-opening button:is(:hover, :focus-visible) span { text-decoration: underline; text-underline-offset: 3px; }
-@container starters (max-width: 730px) {
-  .sn-opening button { flex-direction: column; gap: 0; padding: 2px 2px 9px; font-size: clamp(14px, 4.5cqi, 17px); }
-  .sn-opening img { width: 64px; height: 64px; }
-  .sn-opening span { max-width: 100%; overflow-wrap: anywhere; }
+.sn-color {
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
 }
-@container starters (max-width: 450px) {
-  .sn-opening strong {
-    flex-basis: 100%;
-    padding: 5px 8px 0;
-    color: var(--accent);
-    background: none;
-    clip-path: none;
-    font-size: 15px;
+.sn-opening :deep(.ps-name) { font-size: clamp(13px, 4cqi, 17px); }
+@container starters (min-width: 720px) {
+  .sn-opening .training-card {
+    display: grid;
+    grid-template-columns: clamp(76px, 9cqi, 96px) minmax(0, 1fr) auto;
+    column-gap: 6px;
+    padding: 8px;
   }
+  .sn-opening :deep(.ps-card-top) { grid-area: 1 / 3 / 4; align-self: start; }
+  .sn-opening :deep(.ps-avatar-box) { grid-area: 1 / 1 / 4; height: 76px; margin: 0; }
+  .sn-opening :deep(.ps-sprite) { width: 72px; height: 72px; }
+  .sn-opening :deep(.training-details) { margin-top: 0; gap: 0; }
 }
 .sn-missing { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
 .sn-missing button { text-decoration: underline; color: var(--accent); }
