@@ -1,5 +1,5 @@
 import {tripLimit} from './boxTeam/request.mjs';
-import {deviceSource} from './ugSeedExport.mjs';
+import {progressSourceFor} from './ugSeedExportProgress.mjs';
 import {matchesSeed} from './ugSeedRules.mjs';
 import {themeKeys} from './undergroundBranches.mjs';
 import rules from '../../data/box-rules.json' with {type:'json'};
@@ -12,7 +12,7 @@ const requireSlot=(ok,code)=>{if(!ok)throw new RangeError(code);};
 // The caller has already verified the import, source and revision. The separate
 // projection only describes progress. It cannot replace or extend the ticket.
 function checkProgress(box,seed,p){
-  requireSlot(matchesSeed(seed)&&Object.keys(deviceSource).every(k=>seed[k]===deviceSource[k]),'SEED_VERSION');
+  requireSlot(matchesSeed(seed)&&progressSourceFor(seed),'SEED_VERSION');
   requireSlot(p?.v===1&&Object.keys(p).sort().join()==='done,fossils,open,plate,side,v'&&
     consecutive(p.open)&&consecutive(p.done)&&p.open>=15&&p.done>=7&&
     p.done<=p.open&&(p.open>>>1)<=p.done&&mask(p.fossils,15)&&

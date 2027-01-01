@@ -10,7 +10,8 @@ const json = path => JSON.parse(readFileSync(file(path)));
 const dex = json('../docs/.vitepress/data/pokedex-full.json');
 const builds = {
   '0.6.401': ['facbf5cb7b', '95b6422fe049dd5f13948a18e9efe90ca6c09f76d7edf0008c0235b67ff78336'],
-  '0.6.41': ['8d943327fc', 'b24eef46296f786b553799317c35bab96ca95d9cb3f69efde312d363ecf2bde9']
+  '0.6.41': ['8d943327fc', 'b24eef46296f786b553799317c35bab96ca95d9cb3f69efde312d363ecf2bde9'],
+  '0.6.42': ['25df107092', '5af94fde344872f0a30bde49125fdb702b36acd4be675f5190cf3ba27773d36e']
 };
 const current = builds[dex.dexRules?.version];
 const ids = new Map(dex.list.map(p => [p.id, p]));

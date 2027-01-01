@@ -30,7 +30,7 @@ const src = readFileSync(join(cacheDir, 'app.js'), 'utf8');
 const reference = verifyReferenceBuild(src);
 const { version, build, sha256 } = reference;
 const { shinySystemOffers, shinyPlayerOffers, tradeMarket, separateNormalCapture } = referenceFeatures(reference);
-const scalarPop = ['4683d5b759', 'ab134b0fa7', 'facbf5cb7b', '8d943327fc'].includes(build);
+const scalarPop = ['4683d5b759', 'ab134b0fa7', 'facbf5cb7b', '8d943327fc', '25df107092'].includes(build);
 const hasMystery = scalarPop || ['2211e63b0a', '89eb0ac82c'].includes(build);
 const decaying = hasMystery || ['3590dc75ba', 'e2057e16bb'].includes(build);
 const series33 = decaying || build === '85caf67db8';
@@ -148,7 +148,7 @@ test('神秘异色需求显示在 0.6.35 改为单阈值，旧版保留双阈值
     assert.deepEqual(pools.map(ids => g.WorldTrade.mystDemand(mon, ids)), scalarPop ? [2, 2, 3, 3] : [1, 2, 3, 3]);
   }
   const prior = special.marketSnapshot('89eb0ac82c');
-  const newer = ['4683d5b759', 'ab134b0fa7', 'facbf5cb7b', '8d943327fc'].map(key => special.marketSnapshot(key));
+  const newer = ['4683d5b759', 'ab134b0fa7', 'facbf5cb7b', '8d943327fc', '25df107092'].map(key => special.marketSnapshot(key));
   assert.deepEqual(prior.rules.SHINY_MYST.POP, [1 / 3, 2 / 3]);
   for (const snapshot of newer) {
     assert.equal(snapshot.rules.SHINY_MYST.POP, 2 / 3);
@@ -672,7 +672,7 @@ test('解密摘要与 9 个天气首领、6 颗定点石、8 场传说团体战�
   const capture = separateCapture
     ? { stage: 7, battleTier: 1, ballsPerWin: 1, rate: 0.01, unlocksTier: 1 }
     : { tier: 1, ballsPerWin: 1, rate: 0.01, retryTier: 1 };
-  if (['facbf5cb7b', '8d943327fc'].includes(build)) capture.pity = { firstBoostThrow: 251, increment: 0.001, separateColors: true };
+  if (['facbf5cb7b', '8d943327fc', '25df107092'].includes(build)) capture.pity = { firstBoostThrow: 251, increment: 0.001, separateColors: true };
   assert.deepEqual(megaGuide.mechanics.normalCapture, capture);
   assert.deepEqual(extractNormalCapture(src, g.CONFIG), capture);
 });
@@ -828,6 +828,41 @@ test('解密页按构建分开系统报价与玩家挂单，七档接受提示�
 });
 
 // The nursery uses a separate configuration and is not part of exchange acceptance.
+if (build === '25df107092') {
+  test('0.6.42 产蛋专属位只收普通百变怪，新放入的异色辅助有四小时取回限制', () => {
+    const G = g.Game, state = G.freshState();
+    state.mons = [false, true].map(shiny => ({ id: 132, uid: String(shiny), shiny, level: 5, reg: 'kanto' }));
+    G.sandbox(state, () => {
+      assert.ok(G.toLay('true').error);
+      assert.equal(G.toPension('true', 0, true).mon.uid, 'true');
+      assert.equal(G.pensionDitto().uid, 'true');
+      assert.equal(G.support('eggs'), 1.05);
+      assert.ok(G.fromPension('true').error);
+      assert.equal(g.CONFIG.PENSION.SUPPORTS.eggs.hold, 4);
+      assert.equal(G.toLay('false').mon.uid, 'false');
+      assert.equal(G.penSupports().length, 1);
+      assert.equal(G.support('eggs'), 1.05);
+    });
+  });
+
+  test('0.6.42 旧专属位异色百变怪优先转到辅助位，否则回电脑', () => {
+    const G = g.Game;
+    for (const full of [false, true]) {
+      const state = G.freshState();
+      const mon = { id: 132, uid: 'ditto', shiny: true, level: 5, reg: 'kanto' };
+      state.pension.mons.push({ mon, sup: 1, lay: 1, candy: 0 });
+      if (full) state.pension.mons.push({ mon: { ...mon, id: 113, uid: 'chansey' }, sup: 1, candy: 0 });
+      G.sandbox(state, () => {
+        G.pensionTick();
+        assert.equal(G.penLay(), null);
+        assert.equal(G.penSupports()[0].mon.uid, full ? 'chansey' : 'ditto');
+        assert.equal(state.mons.includes(mon), full);
+        if (!full) assert.equal(G.supportLeft(mon.uid), 0);
+      });
+    }
+  });
+}
+
 test('解密页的刺刺耳皮丘与培育屋栏位价格对应原版', async () => {
   for (const en of [false, true]) {
     const location = { href: 'https://example.invalid/reference/secrets#col-spiky-pichu' };
@@ -838,7 +873,7 @@ test('解密页的刺刺耳皮丘与培育屋栏位价格对应原版', async ()
     assert.equal(prices.includes('id="day-care-prices"'), correctedHelp);
     const oldPrices = en ? '50,000, 500,000 and 2,500,000' : '5 万、50 万、250 万';
     const pension = g.CONFIG.PENSION;
-    if (['facbf5cb7b', '8d943327fc'].includes(build)) {
+    if (['facbf5cb7b', '8d943327fc', '25df107092'].includes(build)) {
       assert.equal(pension.SLOT_SHOP, undefined);
       assert.deepEqual(Array.from(pension.SPIKY_PICHU.parents), [25, 26]);
       assert.equal(pension.SPIKY_PICHU.rate, 0.01);
@@ -850,7 +885,7 @@ test('解密页的刺刺耳皮丘与培育屋栏位价格对应原版', async ()
       });
       for (const html of [nursery, prices]) {
         assert.ok(!html.includes(oldPrices));
-        if (build === '8d943327fc') {
+        if (['8d943327fc', '25df107092'].includes(build)) {
           assert.match(html, en ? /Ditto.*(?:own|dedicated|separate|special)(?: laying)? slot/is : /百变怪.*专属/s);
           assert.match(html, en ? /Shiny Ditto/i : /异色百变怪/);
         } else assert.ok(html.includes(en ? 'Ditto in a support slot' : '百变怪放在辅助位'));
@@ -881,7 +916,7 @@ test('中英文区分章节胜场、定点判定、野生击败、传说胜利�
       : [...(modern ? ['24.87 胜', '第 223 胜', '15.46 胜', '第 106 胜', '40.06 次有效判定', '第 232 次']
         : ['23.91 胜', '第 127 胜', '13.15 胜', '第 102 胜', '37.60 次有效判定', '第 228 次']),
         '15 场战斗', '0.5 个百分点', '出现时立即清零', '符合条件的击败', '游戏内活动页', '独立的异色捕获战'];
-    if (['facbf5cb7b', '8d943327fc'].includes(build)) {
+    if (['facbf5cb7b', '8d943327fc', '25df107092'].includes(build)) {
       markers.push(...(en ? ['1 throw at a base rate of 1%', 'throw 251', '0.1 percentage points', 'separately across weeks']
         : ['每胜投 1 球', '基础捕获率 1%', '第 251 球', '0.1 个百分点', '分开累计，跨周保留']));
       assert.doesNotMatch(steps, /重打捕获战，没有保底|There is no guaranteed catch/);
@@ -896,7 +931,7 @@ test('中英文区分章节胜场、定点判定、野生击败、传说胜利�
       assert.doesNotMatch(steps, /28\.73|68\.81|8\.06|12 只官方推荐|12 official suggestions/);
     }
     if (separateNormalCapture) {
-      const current = ['facbf5cb7b', '8d943327fc'].includes(build);
+      const current = ['facbf5cb7b', '8d943327fc', '25df107092'].includes(build);
       markers.push(...(en
         ? [current ? 'separate normal-form capture battle (Elite I battle stats)' : 'separate capture battle using Elite I battle stats',
           'Retry the capture battle', 'unlocks Elite I.', 'Elite I, II and IV']

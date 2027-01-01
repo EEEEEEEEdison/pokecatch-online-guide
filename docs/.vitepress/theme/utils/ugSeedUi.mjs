@@ -47,22 +47,43 @@ export function startSeedDay(input, today = seedDay()) {
 export const nextNumber = (seed, state) => seed.n + state.sent - seed.sent;
 export const waveTime = rows => Math.max(0, ...rows.map(row => row.ms));
 
+// A visible-screen correction is local to this reviewed day. Keep the ticket
+// itself intact (including its receipt identity) and never trust a wire flag.
+const corrections = new WeakMap();
+export function correctionFor(seed, shown) {
+  const correction = corrections.get(shown);
+  if (correction?.seed === seed) return correction;
+}
+
+export function correctScreen(seed, state, draws) {
+  const {shown, pending} = state;
+  assert(state.sent < state.limit && pending.length < shown.length, 'WAIT');
+  assert(unique(draws) && draws.length === shown.length && draws.every(k => themeKeys.includes(k)) &&
+    pending.every(({slot}) => draws[slot] === shown[slot]), 'DRAW');
+  const screen = Object.freeze([...draws]);
+  // A busy bay's next cave was drawn at launch, before the idle reroll.
+  const sentScreen = pending.length ? state.sentScreen ?? shown : null;
+  corrections.set(screen, {seed, sentScreen});
+  return { ...state, shown:screen, last:null, ...(sentScreen && {sentScreen}) };
+}
+
 export function waveInput(input, state, signal, onProgress) {
-  const { box, seed, revision, initialTrips = [], goal, focus, night, friendship } = input;
+  const { box, seed, revision, initialTrips = [], night, friendship } = input;
   const { sent, shown, used, plates, pending } = state;
   const {slots,limit} = seedSlots(input);
   assert(!pending.length && sent < limit && shown.length === slots, 'WAIT');
-  const initial = sent === seed.sent && initialTrips?.length <= Math.min(slots, limit - sent) && initialTrips.every(t =>
+  const corrected = correctionFor(seed, shown);
+  const initial = !corrected && sent === seed.sent &&
+    initialTrips?.length <= Math.min(slots, limit - sent) && initialTrips.every(t =>
     !t.protected && shown[t.slot] === t.theme &&
     (!t.loan || tiers.includes(friendship) && (t.borrowTier === undefined || tiers[t.borrowTier] === friendship)) &&
     t.order.every(key =>
       key.startsWith('loan:' + revision + ':') || key.startsWith(revision + ':') && !used.includes(+key.split(':')[1])));
   // Candidates from currentWave may contain Vue proxies inside plain rows.
   // Detach only this small JSON menu, never serialize the import or its tickets.
-  return { box, seed, revision, ...(input.progress && {progress:input.progress}), shown: [...shown], used: [...used], plates: [...plates], sent,
+  return { box, seed, revision, ...(input.progress && {progress:input.progress}),
+    shown: corrected ? shown : [...shown], used: [...used], plates: [...plates], sent,
     trips: initial ? JSON.parse(JSON.stringify(initialTrips)) : [],
-    goal: goal ? { stones: [...goal.stones], candy: goal.candy } : { stones: [3, 4], candy: true },
-    focus: focus ?? 'stones',
     elapsedMs:state.elapsed,priorLoans:state.guests,
     night: !!night, friendship, signal, onProgress };
 }
@@ -142,7 +163,8 @@ export function confirmTrip(seed, state, row) {
 
 export const refreshBays = state => state.shown.map((key, i) =>
   state.pending.some(row => row.slot === i) ? '' : key);
-export const refreshOptions = state => themeKeys.filter(key => !state.shown.includes(key));
+export const refreshOptions = state => themeKeys.filter(key =>
+  !state.shown.includes(key) && !state.sentScreen?.includes(key));
 
 export function collectWave(state, draws) {
   const { shown, pending, sent } = state;
@@ -153,9 +175,19 @@ export function collectWave(state, draws) {
     assert(unique(draws) && draws.length === shown.length &&
       draws.every((key, i) => bays[i] ? key === bays[i] : choices.includes(key)), 'DRAW');
   }
-  return { ...state, shown: more ? [...draws] : shown,
-    elapsed: state.elapsed + waveTime(pending), pending: [],
-    last: more ? { shown, pending } : null };
+  return finishWave(state, more ? [...draws] : shown, more ? { shown, pending,
+    ...(state.sentScreen && {sentScreen:state.sentScreen}) } : null);
+}
+
+function finishWave({sentScreen, ...state}, shown, last) {
+  return { ...state, shown, last, elapsed:state.elapsed + waveTime(state.pending), pending:[] };
+}
+
+// Collection and a subsequent in-game reroll may both have happened before
+// the player returns. Only this explicit action replaces the whole screen.
+export function collectChangedScreen(seed, state, draws) {
+  assert(state.pending.length, 'WAIT');
+  return correctScreen(seed, finishWave(state, state.shown, null), draws);
 }
 
 // Editable until the next successful dispatch. This never releases a day

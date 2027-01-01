@@ -1,4 +1,4 @@
-import {checkLayout} from './ugSeedExportProgress.mjs';
+import {checkLayout,progressSources} from './ugSeedExportProgress.mjs';
 // The bookmark serializes these functions. Keep their dependencies explicit.
 export function expandBoxSave(s){
   if(s?.fmt===undefined&&!s?.mz)return s;
@@ -30,14 +30,16 @@ export function expandBoxSave(s){
 }
 
 // Ticket provenance is distinct from the pinned 0.6.40 battle model.
-// Both newer bundles retain the same Underground schedules and draw layout.
+// Supported exports share the same material layout, not necessarily all battle rules.
 const modelSource={game:'0.6.40',build:'4e68b45bee',script:'/bundle/app.279cf4dacc.js'};
-// Long-lived records are tied to this exact game, not every finite input.
-export const deviceSource={game:'0.6.41',build:'8d943327fc',script:'/bundle/app.b24eef4629.js'};
+// Pre-progress 1.3.x credentials are tied to 0.6.41 only.
+const tuple=({game,build,script})=>({game,build,script});
+export const deviceSource=tuple(progressSources[0]);
 export const seedSources=[
   deviceSource,
   {game:'0.6.401',build:'facbf5cb7b',script:'/bundle/app.95b6422fe0.js'},
-  modelSource
+  modelSource,
+  tuple(progressSources[1])
 ];
 export const seedRules={
   ...modelSource,
@@ -153,7 +155,7 @@ export function validatedHeader(seed,box,allowFinished=false,layout){
   need(matchesSeedVersion(seed)&&typeof day==='string'&&
     /^\d{4}-\d\d-\d\d$/.test(day)&&Number.isFinite(Date.parse(day))&&new Date(day).toISOString().slice(0,10)===day);
   const access=box.eliteProgress?.access;
-  const {slots,limit}=layout?checkLayout(layout,box):{slots:4,limit:10};
+  const {slots,limit}=layout?checkLayout(layout,box,seed):{slots:4,limit:10};
   need(box.ownedOnly&&!box.mons.some(m=>m.source==='under'));
   if(!layout)need(box.underground?.extra===3&&box.linkTo===null&&access?.underground&&access.regions.length===6);
   need(Number.isInteger(sent)&&sent>=0&&(sent<limit||allowFinished&&sent===limit)&&Number.isSafeInteger(n)&&n>=sent&&n<=Number.MAX_SAFE_INTEGER-limit);

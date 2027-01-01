@@ -11,7 +11,7 @@ import db from '../../data/win-rules.json' with {type:'json'};
 
 export const boxKey='pokecatch-guide:box:v1';
 // Independent of the game build, site release and pc-box-1 storage format.
-export const bookmarkVersion='1.2.2';
+export const bookmarkVersion='1.2.3';
 
 // Also runs inside the user's game tab as a bookmark. Keep it self-contained.
 // A game save never leaves that tab when using the bookmark.
@@ -36,9 +36,11 @@ export function pickBox(s){
   // Unmarked backups have no game build. A bookmark version alone cannot
   // identify the running game or shorten a legacy helper's hold.
   const origin='https://pokecatch-online.app';
-  const scripts=globalThis.window?.BUILD==='8d943327fc'&&globalThis.location?.origin===origin
+  const build=globalThis.window?.BUILD;
+  const app=build==='8d943327fc'?'b24eef4629':build==='25df107092'?'5af94fde34':null;
+  const scripts=app&&globalThis.location?.origin===origin
     ?Array.from(document.scripts).filter(s=>s.src.startsWith(origin+'/bundle/app.')):[];
-  const updated=scripts.length===1&&scripts[0].src===origin+'/bundle/app.b24eef4629.js';
+  const updated=scripts.length===1&&scripts[0].src===origin+'/bundle/app.'+app+'.js';
   // Use only time witnessed by the save. A backup opened later cannot unlock a member.
   const tick=s.lastTick??s.pension?.tick;
   function pickup(item){

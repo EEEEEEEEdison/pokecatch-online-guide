@@ -21,7 +21,7 @@ const sameLedger=(a,b)=>sameSource(a,b)&&JSON.stringify(a.layout)===JSON.stringi
 function dimensions(record){
   if(!Object.hasOwn(record,'layout'))return {slots:4,limit:10};
   need(record.grant,'VERSION');
-  return checkLayout(record.layout);
+  return checkLayout(record.layout,undefined,record);
 }
 
 export function attachReserve(input,box){
@@ -39,7 +39,7 @@ export function attachReserve(input,box){
 export function initialRecord(seed,revision,count){
   need(matchesSeedVersion(seed),'VERSION');
   return {revision,version:seed.version,build:seed.build,game:seed.game,script:seed.script,day:seed.day,first:seed.n,count,
-    ...seed.layout&&{layout:structuredClone(checkLayout(seed.layout))},
+    ...seed.layout&&{layout:structuredClone(checkLayout(seed.layout,undefined,seed))},
     ...seed.out&&{out:{teams:seed.out.length,guests:seed.out.filter(row=>row.includes(null)).length},returned:false},
     n:seed.n,sent:seed.sent,confirmed:seed.sent,plates:seed.plates.slice(),pending:false,seq:0};
 }
@@ -85,8 +85,11 @@ export function countForm(record,today=parisDay(Date.now())){
     remaining,next,day,confirmed,plates:record.plates,pending:record.pending};
 }
 
-export function advance(record,today,value,shown,verified){
+export function advance(record,today,value,shown,verified,rerolled=false){
   const form=countForm(record,today);
+  // Only an explicit same-day correction can replace a known, idle screen.
+  // countForm also checks the source, outstanding sends and the daily cap.
+  if(rerolled)need(rerolled===true&&form.same&&form.paired&&!form.out&&form.shown.length,'SCREEN');
   if(form.same&&!form.paired)return record;
   need(verified,'VERIFY');
   need(integer(value)&&value>=form.min&&value<=form.max,'COUNTER');
@@ -94,7 +97,10 @@ export function advance(record,today,value,shown,verified){
   if(form.finished)return {...record,shown:[],returned:true};
   need(distinct(shown,seedRules.themes)&&shown.length===slots,'SCREEN');
   if(form.same){
-    need(form.shown.every((v,i)=>v===shown[i]),'SCREEN');
+    if(!form.shown.every((v,i)=>v===shown[i])){
+      need(rerolled,'SCREEN');
+      return {...record,shown:[...shown],seq:record.seq+1};
+    }
     return {...record,shown:[...shown],...form.out&&{returned:true}};
   }
   const extra=form.gap?value:value-record.confirmed;
@@ -234,13 +240,13 @@ export function inspectDays(revision){
     return {record,form:countForm(record),today:parisDay(Date.now())};
   });
 }
-async function pairedDay(previous,today,value,shown,verified,box){
+async function pairedDay(previous,today,value,shown,verified,box,rerolled){
   const {record,pair,read}=await transact((store,latest,installation)=>{
     need(hasDays(previous.revision)&&latest?.revision===previous.revision&&latest.seq===previous.seq&&
       latest.grant===previous.grant&&installation,'STALE');
     need(sameLedger(previous,latest),'VERSION');
     checkGrant(latest);
-    const record=advance(latest,today,value,shown,verified);
+    const record=advance(latest,today,value,shown,verified,rerolled);
     return {record,pair:installation.pair,read:store.get('sealed')};
   },{installation:true});
   need(read.result,'PAIR');
@@ -258,11 +264,12 @@ async function pairedDay(previous,today,value,shown,verified,box){
   });
   return {record,seed};
 }
-export async function beginDay(previous,value,shown,verified,box,expectedDay){
+export async function beginDay(previous,value,shown,verified,box,expectedDay,rerolled=false){
   need(matchesSeedVersion(previous),'VERSION');
   const today=parisDay(Date.now());
   if(expectedDay)need(today===expectedDay,'DATE');
-  if(previous.grant)return pairedDay(previous,today,value,shown,verified,box);
+  if(rerolled)need(previous.grant&&expectedDay===today,'SCREEN');
+  if(previous.grant)return pairedDay(previous,today,value,shown,verified,box,rerolled);
   const {record,reads}=await transact((store,latest)=>{
     need(hasDays(previous.revision)&&latest&&!latest.grant&&latest.revision===previous.revision&&latest.seq===previous.seq,'STALE');
     need(sameLedger(previous,latest),'VERSION');

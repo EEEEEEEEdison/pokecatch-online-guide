@@ -1,9 +1,19 @@
 // Paired bookmark. The complete progress snapshot is bound to its header.
-export const progressVersion='1.4.0';
+export const progressVersion='1.4.1';
 export const progressDigest='b24eef46296f786b553799317c35bab96ca95d9cb3f69efde312d363ecf2bde9';
 
-// Serialized as a replacement *projector* only in the candidate bookmark.
-// The 1.2.2 / 1.3.2 serialized functions and their source gates stay intact.
+// Keep the installed 1.4.0 tuple intact, including its original digest.
+// The bookmark must observe both the build and its unique app URL.
+export const progressSources=[
+  {game:'0.6.41',build:'8d943327fc',script:'/bundle/app.b24eef4629.js',sha256:progressDigest},
+  {game:'0.6.42',build:'25df107092',script:'/bundle/app.5af94fde34.js',
+    sha256:'5af94fde344872f0a30bde49125fdb702b36acd4be675f5190cf3ba27773d36e'}
+];
+export function progressSourceFor(value){
+  return progressSources.find(s=>value?.game===s.game&&value.build===s.build&&value.script===s.script);
+}
+
+// Serialized into the progress bookmark only.
 export function projectProgress(save,box,day,readVisible,rules,_material,_finished,slotDay){
   const need=(ok,reason)=>{if(!ok)throw new RangeError(reason);};
   const access=box.eliteProgress?.access,u=save.under,a=save.adv;
@@ -97,8 +107,9 @@ export function projectProgress(save,box,day,readVisible,rules,_material,_finish
 const regions=['kanto','johto','hoenn','sinnoh','unova','kalos'];
 const integer=(v,max)=>Number.isInteger(v)&&v>=0&&v<=max;
 const requireLayout=(ok,reason='PROGRESS')=>{if(!ok)throw new RangeError(reason);};
-export function checkLayout(layout,box){
-  requireLayout(layout?.sha256===progressDigest,'VERSION');
+export function checkLayout(layout,box,source=progressSources[0]){
+  const expected=progressSourceFor(source);
+  requireLayout(expected&&layout?.sha256===expected.sha256,'VERSION');
   const {slots,limit,progress:p}=layout;
   requireLayout(Object.keys(layout).length===5&&typeof layout.trainerRoll==='boolean');
   requireLayout(integer(slots,4)&&slots>0&&limit===[0,8,9,10,10][slots],'SLOTS');

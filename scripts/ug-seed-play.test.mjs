@@ -19,8 +19,7 @@ test('an empty first menu still asks the injected planner with the selected cont
   assert.equal(args.seed, input.seed);
   assert.equal(args.box, input.box);
   assert.deepEqual(args.trips, []);
-  assert.deepEqual(args.goal, {stones:[3,4], candy:true});
-  assert.equal(args.focus, 'stones');
+  assert.equal('goal' in args || 'focus' in args, false);
   assert.equal(args.signal.aborted, false);
   const { trips } = waveInput({ ...input, initialTrips:wave.trips, night:true }, state);
   assert.deepEqual(trips, wave.trips);
@@ -52,7 +51,7 @@ test('reactive currentWave rows stay transferable and independent of planner wri
   const goal=reactive({stones:[3,4],candy:true});
   const args=waveInput({...input,initialTrips,goal},state);
   assert.deepEqual(structuredClone(args.trips),wave.trips);
-  assert.deepEqual(structuredClone(args.goal),{stones:[3,4],candy:true});
+  assert.equal('goal' in args,false);
   args.trips[0].order.reverse();
   assert.notDeepEqual(wave.trips[0].order,args.trips[0].order);
 });
@@ -236,7 +235,7 @@ test('the response uses dispatch settings, assignments and raw floor results, ne
   const { input,state,wave }=setup();
   const request={...input,night:true,goal:{stones:[3,4],candy:false},focus:'balanced'};
   const args=waveInput(request,state);
-  assert.deepEqual([args.goal,args.focus,args.night],[request.goal,'balanced',true]);
+  assert.deepEqual([args.goal,args.focus,args.night],[undefined,undefined,true]);
   input.box.underground.assignments={road:[0],raid:[1],drafts:[[0],[],[0],[]]};
   Object.assign(wave.trips[0],{meanFloor:123,minutes:0,candy:300,shards:300});
   Object.assign(wave.trips[0].seedResult,{floor:1000,cleared:1000});

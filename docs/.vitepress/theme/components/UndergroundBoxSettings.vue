@@ -59,6 +59,10 @@ const root = ref(null);
 const active = computed(() => pending.value?.trips.filter(row => row.claim > pending.value.now) ?? []);
 const frozen = computed(() => !!(pending.value || form.resume));
 const needsNew = i => pending.value && collected.value.includes(i);
+function occupiedBay(i) {
+  const prefix = pending.value ?? form.resume;
+  return !needsNew(i) && prefix.trips.some(t => t.slot === i && t.claim > prefix.now);
+}
 const canApply = computed(() => pending.value && collected.value.length && state.value.target &&
   (form.slots<3 || collected.value.length===active.value.length) &&
   elapsed.value > pending.value.now && elapsed.value < dayLimit.value);
@@ -196,7 +200,7 @@ defineExpose({record});
     <div v-if="frozen" class="ug-row caves">
       <UndergroundCaveSelect v-for="i in form.slots" :key="i" :bay="i-1" v-model="form.themes[i-1]"
         :label="tf('坑 {i}', 'Bay {i}', {i}, '枠{i}') + (needsNew(i-1) ? t(' · 新主题', ' · new cave', ' · 新しい洞窟') : '')"
-        :disabled="running || !needsNew(i-1)" />
+        :disabled="running || occupiedBay(i-1)" />
     </div>
     <p v-if="state.duplicate" role="alert">{{ t('当前洞窟不能重复，请核对坑位。', 'Current caves must be distinct. Check the bays.', '同じ洞窟を複数の枠に選べません。各枠を確認してください。') }}</p>
     <p v-if="state.mismatch" role="alert">{{ t('坑数与扩格记录不一致，请重新导入。', 'Bay count and expansions conflict. Please reimport.', '枠数が拡張記録と一致しません。読み込み直してください。') }}</p>

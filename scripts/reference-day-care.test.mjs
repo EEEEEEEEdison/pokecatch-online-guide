@@ -11,7 +11,7 @@ test('0.6.351 keeps the shop branch without adding levels to its JSON', () => {
   assert.deepEqual(dayCareProgress('ab134b0fa7', previous), {});
 });
 
-for (const [version, build] of [['0.6.401', 'facbf5cb7b'], ['0.6.41', '8d943327fc']]) {
+for (const [version, build] of [['0.6.401', 'facbf5cb7b'], ['0.6.41', '8d943327fc'], ['0.6.42', '25df107092']]) {
   test(version + ' opens three kinds of slots on the same cumulative point scale', () => {
     const { dayCare } = dayCareProgress(build, current);
     assert.deepEqual(dayCare.points, current.POINTS);

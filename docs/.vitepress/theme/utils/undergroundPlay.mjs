@@ -87,6 +87,18 @@ export function claim(input,log,minute){
   const state=session(input,log,log.minute);
   return snapshot(collect(state,log.draws,minute));
 }
+// The player has collected the wave and independently changed caves. Keep
+// every actual departure, drop the obsolete graph and validate the full log.
+export function changedVisit(input,log,shown){
+  if(sentCount(log)>=10)throw new RangeError('DAY_EXPIRED');
+  const last=log.history.at(-1);
+  const minute=log.pending?log.minute+(last.duration??waveDuration(last.trips)):log.minute;
+  const wave={...last,end:log.pending?minute:last.end,next:[...shown],rerolled:true};
+  const next={revision:log.revision,opening:log.opening,minute,pending:false,
+    history:log.history.with(-1,wave)};
+  command(session(input,next,minute));
+  return next;
+}
 export const refreshChoices=log=>themeKeys.filter(t=>!visible(log).includes(t));
 
 // A dynamic graph has conditional edges. Display only the current decision.

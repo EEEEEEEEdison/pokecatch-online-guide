@@ -2,6 +2,7 @@ import data from '../../data/ug-seed-progress.json' with {type:'json'};
 import dex from '../../data/pokemon-index.json' with {type:'json'};
 import {box as model,targets} from './ugBoxModel.mjs';
 import {seedRules} from './ugSeedExport.mjs';
+import {progressSourceFor} from './ugSeedExportProgress.mjs';
 
 const tiers=[0,1,15,40,80];
 const valid=(x,cap)=>Number.isInteger(x)&&x>=0&&x<=cap;
@@ -24,8 +25,12 @@ function subPools({open,fossils,plate}){
 // legacy ticket, or a completed collection. This is not an import validator.
 // The caller verifies provenance, day, rows, physical locks and prior loans.
 export function seedProgress({source,box,progress,borrowTier,plates}){
-  requirePool(Object.entries(data.source).every(([k,v])=>source?.[k]===v)&&
-    data.model===targets.sha256,'WRONG_SOURCE');
+  // F285 verified these encounters against 0.6.42. A newly supported
+  // bookmark alone must never authorize another game's encounter tables.
+  const verified=progressSourceFor(source),table=progressSourceFor(data.source);
+  const compatible=verified?.game==='0.6.42'&&table?.game==='0.6.41';
+  requirePool(verified&&verified.sha256===source.sha256&&table&&table.sha256===data.source.sha256&&
+    (verified===table||compatible)&&data.model===targets.sha256,'WRONG_SOURCE');
   requirePool(progress?.v===1&&Object.keys(progress).sort().join()==='done,fossils,open,plate,side,v','PROGRESS');
   const {open,done,fossils,plate,side}=progress;
   const access=box.eliteProgress?.access,depth=box.underground,link=box.linkTo;

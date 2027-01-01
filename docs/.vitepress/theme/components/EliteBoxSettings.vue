@@ -8,7 +8,8 @@ import { sideForSimulation, useBoxClock } from '../utils/boxTeam/simulation.mjs'
 import { rememberFields } from '../utils/boxTeam/session';
 import { cardBonuses, guestAccess, guestVersion, needsReplayChoice } from '../utils/eliteBoxGuest.mjs';
 import { bossOnlyZone, captureAccess } from '../utils/eliteBoxGoal.mjs';
-import { pityCounter, throwBudget } from '../utils/captureClock.mjs';
+import { throwBudget } from '../utils/captureClock.mjs';
+import { pityCounter } from '../utils/eliteBoxClock.mjs';
 import { eliteSource } from '../utils/eliteBoxStages.mjs';
 import targets from '../../data/win-targets.json';
 import model from '../../data/win-rules.json';

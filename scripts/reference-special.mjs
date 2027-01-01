@@ -151,7 +151,11 @@ const trade041 = {
   ...trade0401, sourceVersion: '0.6.41', build: '8d943327fc',
   sha256: 'b24eef46296f786b553799317c35bab96ca95d9cb3f69efde312d363ecf2bde9'
 };
-const markets = [trade029, trade0292, trade031, trade0311, trade0313, trade032, trade033, trade0331, trade0332, trade0341, trade0342, trade035, trade0351, trade0401, trade041];
+const trade042 = {
+  ...trade041, sourceVersion: '0.6.42', build: '25df107092',
+  sha256: '5af94fde344872f0a30bde49125fdb702b36acd4be675f5190cf3ba27773d36e'
+};
+const markets = [trade029, trade0292, trade031, trade0311, trade0313, trade032, trade033, trade0331, trade0332, trade0341, trade0342, trade035, trade0351, trade0401, trade041, trade042];
 // A build alone selects the published snapshot. The first .332 had a distinct SHINY_NEW.
 const trade0332Before = { ...trade0332, sha256: '6c8ff59690b3d37b59ad5ceb15d233ccaf3992e8e46c1346df2325d122954367' };
 const alternateMarkets = new Map([
@@ -186,12 +190,14 @@ snapshots.set(trade0401.build, {
   lastRegionIds: verified351.lastRegionIds, shinyScores: verified351.shinyScores,
   noShiny: verified351.noShiny, quest: verified351.quest, noRequest: verified351.noRequest
 });
-// Rebuilt from the 0.6.41 engine. The 769 species and all rules match .401.
-// Keep the snapshot independent of the live table and compare every field at sync.
-snapshots.set(trade041.build, {
-  ...snapshots.get(trade0401.build), version: trade041.sourceVersion, build: trade041.build, sha256: trade041.sha256
-});
-if (![trade0342, trade035, trade0351, trade0401, trade041].some(rule => rule.build === publishedMarket.build &&
+// Both engines match the .401 prices and timing rules for all 769 species.
+// The .42 change to the outgoing Pokémon selector isn't a pricing rule.
+for (const rule of [trade041, trade042]) {
+  snapshots.set(rule.build, {
+    ...snapshots.get(trade0401.build), version: rule.sourceVersion, build: rule.build, sha256: rule.sha256
+  });
+}
+if (![trade0342, trade035, trade0351, trade0401, trade041, trade042].some(rule => rule.build === publishedMarket.build &&
     rule.sourceVersion === publishedMarket.version && rule.sha256 === publishedMarket.sha256)) {
   throw new Error('交易市场：发布快照来源不符。');
 }

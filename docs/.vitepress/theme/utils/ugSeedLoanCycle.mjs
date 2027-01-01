@@ -1,7 +1,6 @@
 import {formRoster} from './ugSeedArceus.mjs';
 import {available} from './winModes.mjs';
 import {rateLoan} from './undergroundBoxCandidates.mjs';
-import {normalizeGoal} from './undergroundBoxGoals.mjs';
 import {guestTemplates,withGuest} from './ugSeedPlanner.mjs';
 import {stateRows,initialTeams,credited,aggregate,select,materialize} from './ugSeedSearch.mjs';
 import {readWave} from './ugSeedUi.mjs';
@@ -54,7 +53,7 @@ function resolveChoices(input,groups,selected){
 
 export async function seedLoanCycle(input,{predict,onProgress,cancelled}){
   const {box,revision,seed,shown,used,sent,plates,priorLoans=[],elapsedMs=0,
-    borrowTier,friendship,night=false,focus='stones',loanCycle:{base,count,selected}}=input;
+    borrowTier,friendship,night=false,loanCycle:{base,count,selected}}=input;
   const stats={predictCalls:0,overTime:0};
   const check=()=>{
     if(cancelled?.())throw new DOMException('Aborted','AbortError');
@@ -75,7 +74,6 @@ export async function seedLoanCycle(input,{predict,onProgress,cancelled}){
   const groups=teams(base);
   const roster=formRoster(box);
   readWave(input,state,{trips:base});
-  const goal=normalizeGoal(input.goal??{stones:[3,4],candy:true});
   async function quote(group,held){
     check();
     const {index,team,trip:{slot,theme,fromFloor,loan}}=group;
@@ -99,7 +97,7 @@ export async function seedLoanCycle(input,{predict,onProgress,cancelled}){
       onProgress?.({done:legs.length,total:ordered.length});
     }
     check();
-    const plan=aggregate(legs,goal);
+    const plan=aggregate(legs);
     if(elapsedMs+plan.ms>=dayMs)throw new RangeError('DAY_LIMIT');
     const trips=materialize(plan,start);
     readWave(input,state,{trips});
@@ -120,13 +118,13 @@ export async function seedLoanCycle(input,{predict,onProgress,cancelled}){
     const plans=[];
     for(const group of options){
       const leg=await quote(group,held);
-      if(elapsedMs+leg.result.ms<dayMs)plans.push(aggregate([leg],goal));
+      if(elapsedMs+leg.result.ms<dayMs)plans.push(aggregate([leg]));
       else stats.overTime++;
       onProgress?.({done:stats.predictCalls,total});
     }
     const otherMs=Math.max(0,...base.filter((_,j)=>j!==i).map(t=>t.seedResult.ms));
     while(plans.length&&menus[i].length<count){
-      const next=select(plans,goal,focus);
+      const next=select(plans);
       plans.splice(plans.indexOf(next),1);
       const [trip]=materialize({...next,ms:Math.max(otherMs,next.ms)},start);
       menus[i].push({...trip,dispatchOrder:i});

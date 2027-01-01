@@ -56,7 +56,14 @@ export function validate(state){
       // already in the past, so exclude it from the future objective.
       trips.push({...thin(t),eq:t.eq??0,wave,start:w.start,end:w.end,claim:w.end,protected:true})
     }
-    if(w.next)visible=visibleAfter(visible,w.trips,w.next)
+    if(w.rerolled===true){
+      // This is the observed screen after a manual change, not a child
+      // of the previous forecast. Only a collected wave can own it.
+      if(!Array.isArray(w.next)||w.next.length!==4||trips.length>=10||
+        (state.pending&&wave===history.length-1))fail('INVALID_REFRESH')
+      screenKey(w.next)
+      visible=w.next
+    }else if(w.next)visible=visibleAfter(visible,w.trips,w.next)
     else if(trips.length!==10&&(!state.pending||wave!==history.length-1))fail('MISSING_REFRESH')
     last=w.end
   }

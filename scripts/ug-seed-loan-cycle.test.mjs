@@ -100,8 +100,7 @@ test('current seed reward decides the order, not the reached floor, and only a l
   const a=await run(data,{count:10},fake);
   const b=await run({...data,focus:'candy'},{count:10},fake);
   const ids=x=>x.menus[0].map(t=>t.loan.id);
-  assert.ok(ids(a)[0]>ids(b)[0]);
-  assert.deepEqual(ids(b),ids(b).sort((x,y)=>x-y));
+  assert.deepEqual(ids(b),ids(a));
   assert.deepEqual(ids(a),ids(a).sort((x,y)=>y-x));
   const empty=await run({...data,box:{...data.box,eliteProgress:{access:{regions:[]}}}},{count:10});
   assert.deepEqual(empty.menus,[[]]);

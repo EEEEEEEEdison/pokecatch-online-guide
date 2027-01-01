@@ -40,7 +40,7 @@ test('0.6.41 runs the real bookmark with the game build and its matching app, no
   const input=raw(helper(113,5*hour),helper(531));
   const update=await download(input);
   assert.deepEqual(states(update),['ready','ready']);
-  assert.equal(update.bookmarkVersion,'1.2.2');
+  assert.equal(update.bookmarkVersion,'1.2.3');
   assert.deepEqual(ids(read(update)),[25,113,531]);
   assert.deepEqual(await download(compressed(input)),update);
   const old=await download(input,previous);

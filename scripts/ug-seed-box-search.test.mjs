@@ -4,7 +4,6 @@ import test from 'node:test';
 import { searchSeedWave } from '../docs/.vitepress/theme/utils/ugSeedSearch.mjs';
 import { dispatchMembers } from '../docs/.vitepress/theme/utils/undergroundBoxLoans.mjs';
 import { partyIssue } from '../docs/.vitepress/theme/utils/boxTeam/party.mjs';
-import { evaluate } from '../docs/.vitepress/theme/utils/undergroundGoals.mjs';
 
 const caves=['industrial','crystal','flooded','volcanic'];
 const opening=50;
@@ -17,7 +16,8 @@ function example(size=1){
   const box={mons,shinyDex:[],linkTo:null,underground:{slots:4,extra:3,best:150,top:150},undergroundSeed:seed};
   const trips=Array.from({length:size},(_,i)=>({order:[0,1,2].map(k=>'7:'+(i*3+k)),theme:caves[i],slot:i,
     fromFloor:150,bans:[[],[],[]],dispatchOrder:i}));
-  return {box,revision:7,trips,predict:()=>result()};
+  // Isolate fixed-start cell accounting here. Joint floor selection has its own suite.
+  return {box,revision:7,trips,compareStarts:false,predict:()=>result()};
 }
 function loan(t,i,owner='assumed_'+(i+1),tier=1) {
   const key='guest_'+(i+1);
@@ -91,21 +91,21 @@ test('ties keep internal dispatch and original pits, inferior swaps never displa
   assert.deepEqual(r.trips.map(t=>t.order),q.trips.slice().reverse().map(t=>t.order));
 });
 
-test('ordered goals use direct stones, one conversion and candy, never rank by floor',async()=>{
+test('legacy mixed priorities cannot change the first direct Supreme winner',async()=>{
   const q=example();
   const scores=[result(4),result(3,{candy:7}),result(0,{candy:10}),result(0,{floor:999,cleared:998})];
-  for(const [focus,expected] of [['stones',0],['balanced',1],['candy',2]]){
+  for(const focus of ['stones','balanced','candy']){
     const r=await call({...q,focus},({theme})=>scores[caves.indexOf(theme)]);
-    assert.equal(r.trips[0].slot,expected);
+    assert.equal(r.trips[0].slot,0);
   }
   const geodes=[2,5,7,1,1],shards=99;
   const r=await call(q,({theme})=>theme===caves[1]?result(1,{geodes,shards}):result(1,{candy:100}));
-  assert.equal(r.trips[0].slot,1);
-  assert.deepEqual(r.scores,evaluate({geodes,shards},[3,4]).scores);
+  assert.equal(r.trips[0].slot,0);
+  assert.deepEqual(r.scores,[1]);
   const candy=await call({...q,goal:{stones:[],candy:true}},({theme})=>scores[caves.indexOf(theme)]);
-  assert.equal(candy.trips[0].slot,2);
+  assert.equal(candy.trips[0].slot,0);
   const stones=await call({...q,goal:{stones:[0,1,2,3,4],candy:false}},()=>result(1,{geodes,shards}));
-  assert.deepEqual(stones.scores,evaluate({geodes,shards}).scores);
+  assert.deepEqual(stones.scores,[1]);
 });
 
 test('plate reservations are prefix-specific and split settlement reuses exactly one combat per cell',async()=>{

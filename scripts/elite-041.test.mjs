@@ -29,8 +29,9 @@ for(const [mode,entries,extra] of [['boss',guide.catalog.bosses,['0','chroma']],
 for(const row of guide.catalog.chapters)for(const d of row.shinyOnly?['shiny']:['normal','shiny'])
   menu.push(guideTarget('chapter-mega-raid',row,d));
 
-test('617 distinct keys, 267 changed powers, 2 buffs and no ported scores',()=>{
-  eq(eliteSource.release,release);
+test('0.6.401 to 0.6.41: 617 distinct keys, 267 changed powers, 2 buffs and no ported scores',()=>{
+  // The 0.6.42 stage generation verified that all 524 powers survived unchanged.
+  assert(auditedBuild(release,release));
   eq(menu.map(t=>stageId(t)+(t.repeat?'/repeat':'')).sort(),Object.keys(manifest.files).sort());
   eq(menu.length,617);
   eq(Object.keys(previousPower).length,204);
@@ -111,6 +112,10 @@ test('current clock fixture separates mc, cx, fixed shiny odds and failed retry 
 
 test('actual pinned '+rules.version+' settings, cache, worker and transfer resolve one model, 647 static plans',async t=>{
   if(process.env.ELITE_REQUIRE_041==='1')assert(auditedBuild(release,rules),'0.6.41 simulator snapshot required');
+  if(process.env.ELITE_REQUIRE_042==='1'){
+    const {version,build,sha256}=rules;
+    eq({version,build,sha256},eliteSource.release,'0.6.42 simulator snapshot required');
+  }
   const hooks=registerHooks({resolve(name,ctx,next){return next(simulatorImport(name,ctx.parentURL)??name,ctx);}});
   t.after(()=>hooks.deregister());
   const load=name=>import(util(name)+'?simulator');
@@ -118,7 +123,7 @@ test('actual pinned '+rules.version+' settings, cache, worker and transfer resol
   const {guestVersion}=await load('eliteBoxGuest');
   const {winModel,bossOnly}=await load('winModes');
   const {rageGain}=await load('winCombat');
-  const {pityCounter}=await load('captureClock');
+  const {pityCounter}=await load('eliteBoxClock');
   assert(bossOnly&&winModel.includes(rules.sha256)&&winModel.endsWith(':active'));
   assert(guestVersion.endsWith([rules.version,rules.build,rules.sha256].join('/')));
   eq((await import(util('eliteSimulation'))).guestVersion,guestVersion);

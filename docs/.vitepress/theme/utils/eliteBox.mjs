@@ -1,5 +1,5 @@
 import {boxKey} from './box.mjs';
-import {pityCounter} from './captureClock.mjs';
+import {pityCounter} from './eliteBoxClock.mjs';
 import {simulateBatch} from './winRate.mjs';
 import * as combat from './winCombat.mjs';
 import rules from '../../data/win-rules.json' with {type:'json'};
@@ -114,7 +114,7 @@ export function createEliteSolver({workerFactory,events=globalThis.window}={}){
     const roster=input.context?.eliteRoster;
     const requested=input.context?.eliteGoal;
     const goal=requested??'rate';
-    // Both audited snapshots use the living front line, including for short teams.
+    // All supported snapshots use the living front line, including for short teams.
     if(requested){
       const gain=Reflect.get(combat,'rageGain');
       if(!rules.battle?.activeRage||!rules.battle.jointSwitch||typeof gain!=='function'||gain(rules,6,2)!==3)

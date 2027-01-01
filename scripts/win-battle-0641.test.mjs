@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 import {simulatorImport} from './simulator-snapshot.mjs';
 import {chapterArchive,validateReferenceInputs,checkGymTrace} from './win-battle-source.mjs';
-import {usesActiveRage} from './win-battle-rules.mjs';
+import {battle42,usesActiveRage} from './win-battle-rules.mjs';
 import previous from '../docs/.vitepress/data/win-rules.json' with {type:'json'};
 import rules from '../docs/.vitepress/data/simulator/win-rules.json' with {type:'json'};
 import targets from '../docs/.vitepress/data/simulator/win-targets.json' with {type:'json'};
@@ -13,7 +13,8 @@ import wild from '../docs/.vitepress/data/simulator/elite-wild.json' with {type:
 import meta from '../docs/.vitepress/data/simulator/meta.json' with {type:'json'};
 import dex from '../docs/.vitepress/data/simulator/pokemon-index.json' with {type:'json'};
 
-const current={version:'0.6.41',build:'8d943327fc',sha256:'b24eef46296f786b553799317c35bab96ca95d9cb3f69efde312d363ecf2bde9'};
+const release41={version:'0.6.41',build:'8d943327fc',sha256:'b24eef46296f786b553799317c35bab96ca95d9cb3f69efde312d363ecf2bde9'};
+const current=rules.version===battle42.version?battle42:release41;
 const hook=registerHooks({resolve(s,ctx,next){return next(simulatorImport(s,ctx.parentURL)??s,ctx);}});
 const {compatibleTables,available,challengeStage,battlePlan,defaultMember,bossOnly}=
   await import('../docs/.vitepress/theme/utils/winModes.mjs?simulator');
@@ -21,7 +22,7 @@ const {prepare}=await import('../docs/.vitepress/theme/utils/winRate.mjs?simulat
 hook.deregister();
 const team=[defaultMember(7)];
 
-test('The 0.6.41 simulator loads all seven inputs and rejects a stale ability or source',()=>{
+test('The '+current.version+' simulator loads all seven inputs and rejects a stale ability or source',()=>{
   for(const {version,build,sha256} of [targets,rules,ref,box,wild.game])assert.deepEqual({version,build,sha256},current);
   assert.deepEqual([meta.gameVersion,meta.build],[current.version,current.build]);
   assert.equal(Object.keys(dex).length,910);
