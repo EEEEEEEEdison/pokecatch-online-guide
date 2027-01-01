@@ -57,7 +57,7 @@ test('only verified version and build pairs pass, even when slots match the clai
   const releases = new Map([
     ['0.6.32', 'd26d21e3d6'], ['0.6.33', '85caf67db8'], ['0.6.332', 'e2057e16bb'],
     ['0.6.341', '2211e63b0a'], ['0.6.342', '89eb0ac82c'], ['0.6.35', '4683d5b759'],
-    ['0.6.351', 'ab134b0fa7'], ['0.6.401', 'facbf5cb7b'], ['0.6.41', '8d943327fc']
+    ['0.6.351', 'ab134b0fa7'], ['0.6.401', 'facbf5cb7b'], ['0.6.41', '8d943327fc'], ['0.6.42', '25df107092']
   ]);
   for (const version of [...releases.keys(), '0.6.40', 'unknown']) {
     for (const build of [...releases.values(), '4e68b45bee', 'unknown']) {
@@ -88,7 +88,7 @@ test('active snapshot keeps all four hourly levels, multipliers and the one-off 
 
 test('a verified provider cannot return a slot from another verified snapshot', () => {
   const now = Date.parse('2026-12-19T15:59Z');
-  for (const [version, build] of [['0.6.351', 'ab134b0fa7'], ['0.6.401', 'facbf5cb7b'], ['0.6.41', '8d943327fc']]) {
+  for (const [version, build] of [['0.6.351', 'ab134b0fa7'], ['0.6.401', 'facbf5cb7b'], ['0.6.41', '8d943327fc'], ['0.6.42', '25df107092']]) {
     const provider = { ...market033, TRADE_MARKET_VERSION: version, TRADE_MARKET_BUILD: build };
     assert.equal(marketWindow(now, provider), null);
   }

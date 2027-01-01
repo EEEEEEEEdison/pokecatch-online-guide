@@ -10,7 +10,8 @@ const verifiedMarkets = [
   ['0.6.35', '4683d5b759'],
   ['0.6.351', 'ab134b0fa7'],
   ['0.6.401', 'facbf5cb7b'],
-  ['0.6.41', '8d943327fc']
+  ['0.6.41', '8d943327fc'],
+  ['0.6.42', '25df107092']
 ];
 
 // Only expose forecasts from a verified release. Invalid or stale hours never become normal markets.

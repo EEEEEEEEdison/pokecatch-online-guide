@@ -1,5 +1,6 @@
 <script setup>
-import {seedSources,deviceSource} from '../utils/ugSeedExport.mjs';
+import {progressSources} from '../utils/ugSeedExportProgress.mjs';
+import {seedSources} from '../utils/ugSeedExport.mjs';
 import {hasDays,unavailableDays,inspectDays,beginDay,bindDay} from '../utils/ugSeedDays.mjs';
 import * as device from '../utils/ugSeedDevice.mjs';
 import {reviewedWaveClient} from '../utils/ugSeedClient.mjs';
@@ -23,7 +24,14 @@ const canFill=computed(()=>!!form.value||(slots===4&&key.value==='SCREEN'&&props
 const invalid=computed(()=>form.value&&(!form.value.same||form.value.out)&&(!Number.isSafeInteger(value.value)||value.value<form.value.min||value.value>form.value.max));
 const short=computed(()=>form.value&&!form.value.same&&!invalid.value&&form.value.remaining-(form.value.gap?value.value:value.value-form.value.confirmed)<limit);
 const shown=ref(props.opening?.length===slots?[...props.opening]:Array(slots).fill(''));
+const pairedGames=progressSources.map(s=>s.game).join(' / ');
 const supported=seedSources.map(s=>s.game).join(' / ');
+const rerolled=ref(false);
+function changeCaves(){
+  rerolled.value=!rerolled.value;
+  verified.value=false;
+  shown.value=rerolled.value?Array(slots).fill(''):[...form.value.shown];
+}
 let reviewDay;
 const reasons={
   OVERNIGHT:['导出时仍在派遣的队伍已跨日。请领回后重新导出。','Pending teams crossed a game day. Collect and export again.','派遣中のまま日付が変わりました。全員回収後にもう一度書き出してください。'],
@@ -41,7 +49,7 @@ const reasons={
   PAIRED_DONE:['今天的次数已用完。下一游戏日再核对出发次数。','No trips left today. Check your count next game day.','本日の派遣は終了です。次のゲーム日に回数を確認してください。'],
   DONE:['导出时今天的次数已用完。下个游戏日再导出，即可计算新一轮。','All trips for today were used at export. Export again on the next game day.','エクスポート時点で今日の分はすべて派遣済みです。ゲーム内の日付が変わったら、もう一度エクスポートしてください。'],
   COUNTER:['缺少可靠的出发序号、已派次数或队员占用记录。请在游戏中核对派遣状态后重新导出。','The launch counter, trip count or used team members could not be verified. Check your dispatches and export again.','出発番号、派遣回数、使用済みのポケモンを確認できません。ゲームで派遣状況を確認し、もう一度エクスポートしてください。'],
-  VERSION:[`书签与当前游戏版本不匹配。本机配对支持 ${deviceSource.game}，有限文件支持 ${supported}。请更新书签，在游戏的地下通道探险页重新导出。若游戏已更新到其他版本，请等待适配。`,`The bookmark and game versions do not match. Paired bookmarks require ${deviceSource.game}. Finite files support ${supported}. Update the bookmark and export again on the Underground exploration screen. Other builds need verification.`,`ブックマークとゲームのバージョンが一致しません。このブラウザ専用のブックマークは ${deviceSource.game}、回数制限付きファイルは ${supported} に対応しています。ブックマークを更新し、地下通路の探検画面で再度エクスポートしてください。その他のバージョンは対応をお待ちください。`],
+  VERSION:[`书签与当前游戏版本不匹配。本机配对支持 ${pairedGames}，有限文件支持 ${supported}。请更新书签，在游戏的地下通道探险页重新导出。若游戏已更新到其他版本，请等待适配。`,`The bookmark and game versions do not match. Paired bookmarks support ${pairedGames}. Finite files support ${supported}. Update the bookmark and export again on the Underground exploration screen. Other builds need verification.`,`ブックマークとゲームのバージョンが一致しません。このブラウザ専用のブックマークは ${pairedGames}、回数制限付きファイルは ${supported} に対応しています。ブックマークを更新し、地下通路の探検画面で再度エクスポートしてください。その他のバージョンは対応をお待ちください。`],
   UNAVAILABLE:['书签没有读到完整的地下状态。请重新打开游戏的地下派遣页，再导出一次。','The bookmark could not read the Underground state. Reopen the dispatch screen and export again.','ブックマークで地下通路の状態をすべて取得できませんでした。ゲームで派遣画面を開き直し、もう一度エクスポートしてください。'],
   LEGACY:['这份 Box 缺少当天的出发数据。旧书签、普通备份或直接导入的存档可能不包含这些信息。请用新版书签重新导出。','Daily launch data is missing. Older bookmarks, regular backups and direct saves may omit it. Export with the latest bookmark.','今日の出発データがありません。古いブックマーク、通常のバックアップ、セーブデータの直接読み込みでは含まれない場合があります。最新のブックマークで再度エクスポートしてください。'],
   EXPIRED:['这份 Box 的出发数据属于上个游戏日，今日序号和队员占用需要重新确认。请重新导出。','Launch data belongs to an earlier game day. Export again for today’s counter and available Pokémon.','出発データが前日以前のものです。今日の出発番号と使えるポケモンを確認するため、もう一度エクスポートしてください。'],
@@ -57,7 +65,7 @@ async function proceed(){
   loading.value=true;
   try{
     const box=toRaw(props.box);
-    const {seed,record}=await beginDay(previous.value,value.value,[...shown.value],verified.value,box,reviewDay);
+    const {seed,record}=await beginDay(previous.value,value.value,[...shown.value],verified.value,box,reviewDay,rerolled.value);
     if(record.revision!==props.revision||!hasDays(props.revision))throw new Error('STALE');
     if(!seed){stopped(new Error('PAIRED_DONE'));return;}
     if((seed.progress!==undefined||seed.priorGuests!==undefined||form.value.out)&&!record.grant)
@@ -124,11 +132,15 @@ onMounted(async()=>{
       {{ t('每队算一趟，召回也算，失败不算。错一趟就会错位。','Count each team, including recalls. Exclude failed starts. One missed trip shifts the results.','1チームで1回。呼び戻しも含め、出発失敗は除きます。1回違うと結果がずれます。') }}</p>
       <p v-if="invalid||short" role="alert">{{ short?t(...reasons.EMPTY):t('请填写范围内的整数','Enter a whole number in range','範囲内の整数を入力してください') }}</p>
     </template>
-    <p v-else-if="form?.paired">{{ t('今天已派','Dispatched today','本日の派遣') }} {{ form.sent }}/{{ limit }} · {{ t('核对当前坑位，有变化请重导。','Check the current bays. Reimport if changed.','現在の枠を確認し、変更があれば再度読み込んでください。') }}</p>
+    <p v-else-if="form?.paired">{{ t('今天已派','Dispatched today','本日の派遣') }} {{ form.sent }}/{{ limit }} · {{ t('请按坑号核对当前洞窟。','Check the current cave in each bay.','枠ごとに現在の洞窟を確認してください。') }}</p>
     <p v-else-if="!loading">{{ t(...(reasons[key]??reasons.INVALID)) }}</p>
+    <button v-if="form?.same && form.paired && form.shown.length" type="button" data-ug="day-reroll"
+      :disabled="loading" @click="changeCaves">
+      {{ rerolled?t('恢复原洞窟','Restore saved caves','記録した洞窟に戻す'):t('游戏中已换洞，重新填写','Update caves after a reroll','ゲーム内で変更した洞窟を入力') }}
+    </button>
     <div v-if="canFill&&shown.length" class="draws" :style="{'--columns':Math.min(2,slots)}">
       <label v-for="(_,i) in shown" :key="i">{{ t('坑 ','Bay ', '枠') }}{{i+1}}
-        <select v-model="shown[i]" :disabled="!!form?.shown?.length">
+        <select v-model="shown[i]" :disabled="loading || !!form?.shown?.length && !rerolled" @change="verified=false">
           <option value="">{{ t('选择洞窟','Select cave', '洞窟を選ぶ') }}</option>
           <option v-for="(name,id) in caveNames" :key="id" :value="id"
             :disabled="shown.includes(id)&&shown[i]!==id">{{ trUgTheme(name) }}</option>
@@ -140,7 +152,7 @@ onMounted(async()=>{
       <label class="verify"><input type="checkbox" v-model="verified" data-ug="day-verified" />
         {{ form.out?t('已全部领取，派出数与库存、石板和解锁状态均已核对。','All teams collected. I checked the count, roster, plates and unlocks.','全員回収し、派遣回数・手持ち・プレート・解放状況を確認しました。'):
           form.same?t('今天实际派出数和坑位与上方一致。存档、队员、占用、石板和解锁均与记录相符。','Today’s trips and caves match the values above. The save, team, availability, plates and unlocks still match.','今日の派遣回数と探索枠は上記のとおりです。セーブ・手持ち・使用状況・プレート・解放条件が記録と一致します。'):t('已全部领取，今天还未派出。同一存档，队员练度、招式、图鉴、占用、石板及解锁均与记录相符。','All collected, no trips today. Same save, team stats, moves, dex, availability, plates and unlocks match.','全員回収済みで今日は未派遣。同じセーブで、育成・技・図鑑・使用状況・プレート・解放条件が記録と一致します。')}}</label>
-      <p>{{ t('章节、徽章、地区连接、坑位或化石进度有变化，或记不清时，请重新导出并导入。','Export and import again if your chapter, badges, region link, bays or fossils changed, or if unsure.','章・バッジ・地方の連携・探索枠・化石に変化がある場合や不明な場合は、再度書き出して取り込んでください。') }}</p>
+      <p>{{ t('章节、徽章、地区连接、坑位数或化石进度有变化，或记不清时，请重新导出并导入。','Export and import again if your chapter, badges, region link, number of bays or fossils changed, or if unsure.','章・バッジ・地方の連携・探索枠数・化石に変化がある場合や不明な場合は、再度書き出して取り込んでください。') }}</p>
     </template>
     <a v-if="!loading&&(!canFill||form)&&!['DONE','PAIRED_DONE','LOCKED','POOL'].includes(key)" :href="boxPath">{{ t('前往我的 Box','Manage My Box', 'マイボックスへ') }} →</a>
     <footer>

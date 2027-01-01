@@ -3,7 +3,7 @@ import targets from '../../data/win-targets.json' with {type:'json'};
 import wild from '../../data/elite-wild.json' with {type:'json'};
 import box from '../../data/box-rules.json' with {type:'json'};
 import {battlePlan,sameBuild} from './winModes.mjs';
-import {auditedBuild} from './captureClock.mjs';
+import {currentEliteTable,sameEliteRelease} from './eliteBoxRelease.mjs';
 import {eliteSource} from './eliteBoxStages.mjs';
 import {previousPower} from './eliteBoxPrevious.mjs';
 import {stageId} from './eliteCore.mjs';
@@ -32,16 +32,14 @@ export function matchesElitePlan(target,plan,version=eliteSource.release.version
 }
 
 export function eliteModelReady(target,night=false){
-  if(!sameBuild||!auditedBuild(rules,targets))return false;
-  // The bulk worker can still be on the signed 0.6.401 public tables.
-  // Never infer the model from a tier number or an unaudited release.
-  if(rules.version!=='0.6.401'&&!auditedBuild(rules,eliteSource.release))return false;
-  if(!auditedBuild(rules,box))return false;
-  if(rules.version===eliteSource.release.version&&
+  if(!sameBuild||!sameEliteRelease(rules,targets)||!sameEliteRelease(rules,box))return false;
+  // The legacy table layout omits the party reference from sameBuild.
+  if(currentEliteTable(rules)&&!rules.powerHp)return false;
+  if(rules.version!=='0.6.401'&&
      (!rules.battle?.activeRage||!rules.battle.jointSwitch||!rules.rageTeam))return false;
   if(target.encounter==='zone'){
     const approach=eliteSource.approach.includes(target.id);
-    if(approach!==!!wild.zones[target.id]||approach&&(!auditedBuild(rules,wild.game)||wild.count!==4))return false;
+    if(approach!==!!wild.zones[target.id]||approach&&(!sameEliteRelease(rules,wild.game)||wild.count!==4))return false;
   }
   const {id,...stage}=target;
   const plan=battlePlan({...stage,mode:'elite',target:id,night,team:[{shiny:true,level:100,rank:5}]});

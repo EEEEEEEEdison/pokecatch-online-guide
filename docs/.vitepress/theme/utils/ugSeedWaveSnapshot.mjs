@@ -28,19 +28,18 @@ function trip(t){
 }
 
 export function waveSnapshot(args,source,trainerRoll){
-  const {box,seed,progress,goal,forecastState:state,loanCycle:cycle}=args;
+  const {box,seed,progress,forecastState:state,loanCycle:cycle}=args;
   // Preserve the full day index required by stateRows, but disclose finite
   // row material only for departures this request can actually price.
   const start=(state??args).sent-seed.sent;
   const end=state?seed.rows.length:start+(cycle?.base.length??box.underground.slots);
   const rows=seed.rows.map((r,i)=>i>=start&&i<end?pick(r,['n','plan','fight','loot53']):{n:r.n});
   const data={
-    ...pick(args,['revision','borrowTier','friendship','night','focus']),
+    ...pick(args,['revision','borrowTier','friendship','night']),
     source:pick(source,['game','build','script','sha256']),trainerRoll,
     progress:pick(progress,['v','open','done','fossils','plate','side']),
     seed:{...pick(seed,['version','game','build','script','n',...prefix]),rows},
-    box:stock(box),
-    goal:goal&&pick(goal,['stones','candy'])
+    box:stock(box)
   };
   if(state){
     data.forecastState={...pick(state,[...prefix,'elapsed']),guests:state.guests.map(anonymous),

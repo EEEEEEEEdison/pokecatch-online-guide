@@ -9,8 +9,17 @@ export function pinBattleClock(g,time='2026-12-20T12:00:00+08:00'){
   return time;
 }
 
+// The FightSim search API is not the live battle loop. Require the inspected
+// Adventure build and its actual damage/selection inputs together.
+export const battle42=Object.freeze({
+  version:'0.6.42',build:'25df107092',
+  sha256:'5af94fde344872f0a30bde49125fdb702b36acd4be675f5190cf3ba27773d36e'
+});
+export const matches42=id=>id?.version===battle42.version&&id.build===battle42.build&&id.sha256===battle42.sha256;
+
 // RAGE_TEAM also exists on builds that scale by the initial roster.
 export function usesActiveRage(identity){
+  if(matches42(identity))return true;
   if(identity?.version==='0.6.41')return identity.build==='8d943327fc'&&
     identity.sha256==='b24eef46296f786b553799317c35bab96ca95d9cb3f69efde312d363ecf2bde9';
   return identity?.version==='0.6.401'&&identity.build==='facbf5cb7b'&&
@@ -20,6 +29,11 @@ export function usesActiveRage(identity){
 // Extract numbers from the same verified engine as the encounter tables.
 export function combatRules(g,identity){
   const c=g.CONFIG,dex=Object.values(g.Game.DEX);
+  const current=c.VERSION===battle42.version;
+  if(current&&(!matches42(identity)||g.BUILD!==identity.build||c.LEGEND_ZONE.RAGE_TEAM!==true||
+      c.TEAM_SIZE!==6||c.LEGEND_ZONE.RAGE!==8||typeof g.Adventure?.fightKit?.faceOff!=='function'||
+      g.Adventure.fightKit.WEAK?.[4]!==1.5||g.Adventure.fightKit.WEAK?.[2]!==.5))
+    throw Error('Unaudited 0.6.42 party rules');
   const stats = Object.fromEntries(dex.map(p => [p.id, {
     base:p.stats,types:p.types,learn:g.Game.DEX[p.id].learnAll.map(([level,key])=>[level,key])
   }]));
@@ -40,7 +54,7 @@ export function combatRules(g,identity){
     // readable as historical snapshots with their legacy approximations.
     battle:{scopedNight:typeof g.WEATHER.nightHere==='function',
       ...(usesActiveRage(identity)?{activeRage:true}:{}),
-      jointSwitch:['0.6.33','0.6.332','0.6.341','0.6.342','0.6.40','0.6.401','0.6.41'].includes(c.VERSION),trainerChance:c.COINS.trainerChance},
+      jointSwitch:current||['0.6.33','0.6.332','0.6.341','0.6.342','0.6.40','0.6.401','0.6.41'].includes(c.VERSION),trainerChance:c.COINS.trainerChance},
     signature:c.SIGNATURE_POWER,
     // The mean is for the game's auto-team heuristic only, never a live hit.
     ...(c.POWER_HP?{
@@ -92,7 +106,7 @@ export function zoneRules(g,stats){
     if(!node.chromaOf){
       z.tiers=c.ELITE.TIERS.map(n=>g.LegendZones.eliteKnobs(z.id,z.eliteId,n,0));
       z.chroma=g.LegendZones.eliteKnobs(z.id,z.eliteId,5,2);
-    }else if(c.VERSION==='0.6.41'){
+    }else if(c.VERSION==='0.6.41'||c.VERSION===battle42.version){
       // A drive uses the parent's stage unlock, but can override its shiny power.
       // There is no corresponding Elite I–V series for these zones.
       z.chroma=legends.eliteKnobs(z.id,z.id,5,2);

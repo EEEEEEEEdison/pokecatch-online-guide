@@ -6,9 +6,7 @@ import { availability } from './boxTeam/request.mjs';
 import { loanIssue } from './boxTeam/loans.mjs';
 import { dispatchMembers, overQuota } from './undergroundBoxLoans.mjs';
 import { seedSlots, stateRows, checkLoanRegion } from './ugSeedSlots.mjs';
-import { normalizeGoal } from './undergroundBoxGoals.mjs';
 import { friendBonus, geodeValue } from './undergroundBoxLoot.mjs';
-import { evaluate } from './undergroundGoals.mjs';
 
 const tiers = [0, 1, 15, 40, 80];
 const dayMs = 86400000;
@@ -71,15 +69,10 @@ function* trades(a,b) {
   }
 }
 
-function exchanges(original, baseline) {
-  const [a,b] = baseline.legs.slice().sort((l,r) => l.result.floor - r.result.floor ||
-    l.group.index - r.group.index).map(l => l.group);
-  return Array.from(trades(a,b),([x,y])=>{
-    const variant=original.slice();
-    variant[a.index]=x;
-    variant[b.index]=y;
-    return variant;
-  });
+function exchanges(original, baseline, byOrder) {
+  const [a,b] = baseline ? baseline.legs.slice()
+    .sort((l,r) => l.result.geodes[4] - r.result.geodes[4]).map(l=>l.group) : byOrder;
+  return Array.from(trades(a,b),([x,y])=>original.with(a.index,x).with(b.index,y));
 }
 
 function orders(items, size) {
@@ -99,7 +92,7 @@ function credited(raw, n, friendship, held) {
     adjustedShards:shards*(1+fb), adjustedCandy:candy*(1+fb), bonusEstimated:fb>0};
 }
 
-function aggregate(legs, goal) {
+function aggregate(legs) {
   const geodes = [0,0,0,0,0];
   let shards=0, candy=0, ms=0;
   for (const {result:r} of legs) {
@@ -108,36 +101,15 @@ function aggregate(legs, goal) {
     candy+=r.adjustedCandy;
     ms=Math.max(ms,r.ms);
   }
-  const scores = goal.stones.length ? evaluate({shards,geodes},goal.stones).scores : [];
-  return {legs,geodes,shards,candy,ms,scores};
+  return {legs,geodes,shards,candy,ms,scores:[geodes[4]]};
 }
 
-// Deterministic observations have zero sampling margin. Mirror chooseGoal's priority
-// and max-min retention without building a quadratic frontier over every permutation.
-function select(plans, goal, focus) {
-  const mixed = goal.candy && goal.stones.length;
-  let stone=0, candy=0;
-  if (mixed && focus === 'balanced') for (const p of plans) {
-    stone=Math.max(stone,p.scores[0]);
-    candy=Math.max(candy,p.candy);
-  }
-  function vector(p) {
-    const v = [...p.scores];
-    if (goal.candy) {
-      if (focus === 'candy') v.unshift(p.candy);
-      else v.push(p.candy);
-    }
-    if (mixed && focus === 'balanced') {
-      v.unshift(Math.min(stone ? p.scores[0]/stone : 1, candy ? p.candy/candy : 1));
-    }
-    v.push(-p.ms);
-    return v;
-  }
-  let best, top;
-  for (const p of plans) {
-    const v=vector(p);
-    const i=best ? v.findIndex((n,j)=>Math.abs(n-top[j])>1e-9) : -1;
-    if (!best || (i>=0 && v[i]>top[i])) { best=p; top=v; }
+// Direct Supreme drops only. Other rewards and the wave clock are for
+// display and feasibility, never a tie-breaker.
+function select(plans) {
+  let best;
+  for (const plan of plans) {
+    if (!best || plan.geodes[4]>best.geodes[4]) best=plan;
   }
   return best;
 }
@@ -165,9 +137,9 @@ function materialize(plan, start) {
 // No cached predictor input, private seed row or previous wave escapes this invocation.
 export async function searchSeedWave({
   box, seed=box.undergroundSeed, revision, shown=seed.shown, used=seed.used, plates=seed.plates,
-  sent=seed.sent, trips, goal={stones:[3,4],candy:true}, focus='stones', night=false, friendship=0,
+  sent=seed.sent, trips, night=false, friendship=0,
   predict, onProgress, cancelled, priorLoans=[], elapsedMs, swap=true, keepSlots=false, guestOptions,
-  dispatchSearch='joint',compareStarts=false,progress
+  dispatchSearch='joint',compareStarts=true,progress
 }) {
   function check() {
     if (cancelled?.()) throw new DOMException('Aborted','AbortError');
@@ -176,8 +148,6 @@ export async function searchSeedWave({
   const layout=seedSlots({box,seed,progress});
   requireState(trips?.length>0 && trips.length<=layout.slots,'INVALID_TRIP');
   requireState(tiers.includes(friendship),'INVALID_FRIENDSHIP');
-  requireState(['stones','balanced','candy'].includes(focus),'INVALID_GOAL');
-  goal=normalizeGoal(goal);
   const n=trips.length, rows=stateRows(seed,shown,used,plates,sent,n,layout);
   const startMs=elapsedMs ?? Math.round((trips[0].start??0)*60000);
   requireState(Number.isSafeInteger(startMs) && startMs>=0 && startMs<dayMs,'DAY_LIMIT');
@@ -227,23 +197,47 @@ export async function searchSeedWave({
   // Publish progress only on this bounded search, never partial team recommendations.
   const perGroup=teams.length*bays.length;
   let total=perGroup*(swap && n>1?10:1);
-  let fastest;
+  const levels=compareStarts ? undergroundStarts(box.underground) : [];
+  const starts=new WeakMap();
+  function options(group) {
+    if(!starts.has(group))starts.set(group,[group,...levels
+      .filter(f=>f!==group.trip.fromFloor)
+      .map(fromFloor=>({...group,trip:{...group.trip,fromFloor}}))]);
+    return starts.get(group);
+  }
+
+  // For a fixed assignment the next ticket depends on the plate set, not
+  // earlier floors. Every leg must fit the same remaining wave time (max).
+  // Keep the first highest count per distinct prefix, in encounter order.
+  async function price(layout) {
+    let states=[{held:plates,legs:[],count:0}];
+    for(const [i,leg] of layout.entries()){
+      const next=new Map();
+      for(const state of states)for(const group of options(leg.group)){
+        const {slot}=leg;
+        const result=await quote(group,i,slot,state.held);
+        if(startMs+result.ms>=dayMs)continue;
+        const held=[...state.held,...result.plates];
+        const key=i===n-1?'':held.slice().sort().join(',');
+        const count=state.count+result.geodes[4];
+        const prior=next.get(key);
+        if(prior && prior.count>=count)continue;
+        if(prior)next.delete(key);
+        next.set(key,{held,count,legs:[...state.legs,{group,slot,theme:shown[slot],result}]});
+      }
+      if(!next.size)return;
+      states=[...next.values()];
+    }
+    return aggregate(states[0].legs);
+  }
+
   async function visit(groups) {
     for (const order of teams) for (const pits of bays) {
       check();
-      const legs=[],held=[...plates];
-      for (const [i,g] of order.entries()) {
-        const group=groups[g],slot=pits[i],result=await quote(group,i,slot,held);
-        held.push(...result.plates);
-        legs.push({group,slot,theme:shown[slot],result});
-      }
-      const plan=aggregate(legs,goal);
+      const plan=await price(order.map((g,i)=>({group:groups[g],slot:pits[i]})));
       stats.layouts++;
-      if (startMs+plan.ms<dayMs) plans.push(plan);
-      else {
-        stats.overTime++;
-        if (!fastest || plan.ms<fastest.ms) fastest=plan;
-      }
+      if (plan) plans.push(plan);
+      else stats.overTime++;
       if (performance.now()-tick>=16) {
         onProgress?.({done:stats.layouts,total});
         await new Promise(resolve=>setTimeout(resolve,0));
@@ -253,31 +247,24 @@ export async function searchSeedWave({
   }
   onProgress?.({done:0,total});
   await visit(original);
-  // If every intact plan missed the deadline the fastest one may still
-  // nominate a pair for exchange. It can never win without meeting the limit.
-  const baseline=select(plans,goal,focus) ?? fastest;
   if (swap && n>1) {
-    const variants=exchanges(original,baseline);
+    // With no legal intact layout, try the first pair without ranking
+    // infeasible layouts by time.
+    const variants=exchanges(original,select(plans),byOrder);
     stats.swaps=variants.length;
     total=perGroup*(1+variants.length);
     for (const groups of variants) await visit(groups);
   }
   check();
   requireState(plans.length>0,'DAY_LIMIT');
-  let selected=select(plans,goal,focus);
-  // Each alternative starts from the same confirmed history. Keep the
-  // unchanged prefix and reprice every successor against its new plates.
+  let selected=select(plans);
+  // Changing a late team can make a different earlier plate prefix win.
   async function compareFixed(base, changes, candidates) {
     check();
-    const first=changes[0][0], legs=base.legs.slice();
+    const legs=base.legs.slice();
     for(const [i,group] of changes)legs[i]={...legs[i],group};
-    const held=[...plates];
-    for(const [i,leg] of legs.entries()){
-      if(i>=first)legs[i]={...leg,result:await quote(leg.group,i,leg.slot,held)};
-      held.push(...legs[i].result.plates);
-    }
-    const plan=aggregate(legs,goal);
-    if(startMs+plan.ms<dayMs)candidates.push(plan);
+    const plan=await price(legs);
+    if(plan)candidates.push(plan);
     else stats.refineOverTime++;
     stats.refinements++;
     if(performance.now()-tick>=16){
@@ -301,7 +288,7 @@ export async function searchSeedWave({
            overQuota({},[...others,choice.trip]))continue;
         await compareFixed(selected,[[i,choice]],candidates);
       }
-      selected=select(candidates,goal,focus);
+      selected=select(candidates);
     }
     return selected;
   }
@@ -315,7 +302,7 @@ export async function searchSeedWave({
         }
       }
     }
-    return compareGuests(select(candidates,goal,focus),true);
+    return compareGuests(select(candidates),true);
   }
 
   // Permute whole (team, bay) pairs. A new row and a different plate
@@ -324,25 +311,18 @@ export async function searchSeedWave({
     const candidates=[base];
     for(const order of orders(base.legs,n).slice(1)){
       check();
-      const held=[...plates],legs=[];
-      for(const [i,leg] of order.entries()){
-        const result=await quote(leg.group,i,leg.slot,held);
-        held.push(...result.plates);
-        legs.push({...leg,result});
-      }
-      const plan=aggregate(legs,goal);
+      const plan=await price(order);
       stats.orders++;
-      if(startMs+plan.ms<dayMs)candidates.push(plan);
+      if(plan)candidates.push(plan);
       else stats.orderOverTime++;
     }
-    return select(candidates,goal,focus);
+    return select(candidates);
   }
 
   const first=await compareGuests(selected,false);
   selected=await refine(first);
-  // Keep the incumbent first on ties. Compare both directions only for
-  // stone-priority searches. No party is reassigned to a different cave.
-  if(swap && n>1 && focus==='stones' && goal.stones.length && dispatchSearch!=='fixed'){
+  // Keep the incumbent first while comparing both refinement directions.
+  if(swap && n>1 && dispatchSearch!=='fixed'){
     const choices=[selected];
     let after;
     if(dispatchSearch!=='before'){
@@ -353,40 +333,9 @@ export async function searchSeedWave({
       const prior=first===selected && after ? after : await reorder(first);
       if(prior!==first)choices.push(prior,await refine(prior));
     }
-    selected=select(choices,goal,focus);
+    selected=select(choices);
   }
-  // A lower starting floor changes both the encounter stream and the
-  // number of draws at every wall. Keep the winning teams, bays and launch
-  // order fixed. Reprice later legs against each prefix's actual plates.
-  const changedTeam=selected.legs.some(l=>l.group!==original[l.group.index]);
-  if(compareStarts && focus==='stones' && goal.stones.includes(4)){
-    const levels=undergroundStarts(box.underground);
-    const choices=[selected];
-    const options=selected.legs.map(({group})=>[group,...levels
-      .filter(f=>f!==group.trip.fromFloor)
-      .map(fromFloor=>({...group,trip:{...group.trip,fromFloor}}))]);
-    async function visitStarts(legs,held){
-      check();
-      const i=legs.length;
-      if(i===n){
-        choices.push(aggregate(legs,goal));
-        return;
-      }
-      const {slot,theme}=selected.legs[i];
-      for(const group of options[i]){
-        const result=await quote(group,i,slot,held);
-        if(startMs+result.ms>=dayMs)continue;
-        await visitStarts([...legs,{group,slot,theme,result}],[...held,...result.plates]);
-      }
-    }
-    if(levels.length>1){
-      await visitStarts([],plates);
-      // Keep the existing recommendation when lowering the start would
-      // only farm more common items at the cost of additional time.
-      const improved=select(choices,goal,focus);
-      if(improved.geodes[4]>selected.geodes[4])selected=improved;
-    }
-  }
+  const changedTeam=selected.legs.some(l=>l.group.team!==original[l.group.index].team);
   onProgress?.({done:total,total});
   check();
   return {trips:materialize(selected,startMs/60000),ms:selected.ms,

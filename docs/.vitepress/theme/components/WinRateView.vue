@@ -35,7 +35,7 @@ import ClimbReport from './ClimbReport.vue';
 
 import {canBeShiny} from '../utils/specialForms.mjs';
 import { available, battleEnvironment, battlePlan, bossOnly, challengeStage, challengeRosters, climbing, defaultMember, modeLimit, sameBuild, validMember, winModel } from '../utils/winModes.mjs';
-const { t, pokeName, regionName, typeName, isEn, isJa, localePath } = useLocale();
+const { t, tf, pokeName, regionName, typeName, isEn, isJa, localePath } = useLocale();
 const { trUgTheme, trTerm } = useDomainI18n();
 const chooserOpen=ref(false),selected=ref(0),report=ref(null);
 const mode=ref('elite'),target=ref(150),stage=ref(0),tier=ref(0),night=ref(false),region=ref(''),filter=ref('');
@@ -217,7 +217,7 @@ const hint=computed(()=>({
   chapterRaid:t('只计算单次遭遇的击败率，未计入出现率和进化石掉落。','Single encounter only. Spawn and drop rates are excluded.','1回の遭遇で倒せる確率を計算します。出現率と進化の石のドロップ率は含みません。'),
   league:t('每战前回复全队，连续赢下所有场次才算通关。','Your team heals before each battle. Win all battles to clear.','毎戦前に全員が回復します。全試合に連勝するとクリアです。'),
   chapter:rules.chapterArchive
-    ?t('每章抽取 12 条路线之一，1 条来自 0.6.41，11 条沿用 0.6.401。按 0.6.41 规则战斗，不升级、不收编。','Each chapter draws from one 0.6.41 route and 11 archived 0.6.401 routes. Battles use 0.6.41 rules, with no leveling or recruiting.','各章で0.6.41の1ルートと0.6.401の11ルートから抽選します。戦闘は0.6.41の仕様で、レベルアップや仲間の追加はありません。')
+    ?tf('每章抽取 12 条路线之一，1 条来自 {game}，11 条沿用 {archive}。按 {game} 规则战斗，不升级、不收编。','Each chapter draws from one {game} route and 11 archived {archive} routes. Battles use {game} rules, with no leveling or recruiting.',{game:rules.version,archive:rules.chapterArchive.version},'各章で{game}の1ルートと{archive}の11ルートから抽選します。戦闘は{game}の仕様で、レベルアップや仲間の追加はありません。')
     :t('按原版引擎生成的 12 条路线抽样，保留训练家队伍和回复点。全程固定等级，不捕捉入队。','Samples 12 engine-generated routes with trainer parties and healing stops. No leveling or recruiting.','ゲームのエンジンで生成した12ルートから抽選し、トレーナーの手持ちと回復地点を再現します。レベルは固定で、捕獲による加入はありません。'),
   bloc:t('连战至全员倒下或 150 秒结束。原版同日同队的结果固定，这里用不同种子估计波动。','Runs end at a team knockout or 150 seconds. The game fixes the result for a given day and team. Here each trial uses a different seed.','全滅するか150秒経過するまで連戦します。ゲームでは同じ日・同じチームなら結果は固定ですが、ここではシードを変えてばらつきを推定します。'),
   worldboss:t('按队伍攻击力计算 20–80 秒的个人输出。护盾战中异色固定加成 10%，不受图鉴、口味影响。','Personal damage over 20–80 seconds based on party power. The shield uses a fixed 10% shiny bonus and ignores dex and taste.','チームの攻撃力から20～80秒間の個人ダメージを計算します。シールド戦の色違いボーナスは10%固定で、図鑑と味は影響しません。'),
@@ -232,7 +232,7 @@ const climbHint=computed(()=>forecast.value
     ?t('从已解锁的起始层连续挑战，直到战败或通过第 1,000 层。','Choose an unlocked start and continue until defeat or floor 1,000 is cleared.','解放済みの開始階から、敗北するか1,000階をクリアするまで連戦します。')
     :t('连续挑战到战败，模拟最多计算到第 1,000 层。','Run until defeat. The simulator stops at floor 1,000.','敗北するまで連戦します。計算は最大1,000階までです。')
   :t('区间试算假设从起始层满血出战，包含首尾两层，不计此前战斗的消耗。','Range tests include both endpoints and assume full HP at the start, ignoring damage from earlier floors.','区間指定では開始階でHP満タンとし、開始階と終了階の両方を含めます。それ以前の消耗は考慮しません。'));
-const compatible=sameBuild&&(!(bossOnly||['0.6.401','0.6.41'].includes(meta.gameVersion))||
+const compatible=sameBuild&&(!(bossOnly||['0.6.401','0.6.41','0.6.42'].includes(meta.gameVersion))||
   (meta.gameVersion===targets.version&&meta.build===targets.build));
 const mismatch=t('模拟数据版本不一致，请刷新页面。','Simulation data versions differ. Reload the page.','シミュレーションデータのバージョンが一致しません。ページを再読み込みしてください。');
 const directZone=computed(()=>bossOnly&&battleMode.value==='zone');

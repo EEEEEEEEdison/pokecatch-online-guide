@@ -6,7 +6,7 @@ import UndergroundBoxSettings from './UndergroundBoxSettings.vue';
 import UndergroundBoxResults from './UndergroundBoxResults.vue';
 import UndergroundBoxSteps from './UndergroundBoxSteps.vue';
 import UndergroundVisit from './UndergroundVisit.vue';
-import {playKey, playRequest, dispatch, claim, checkLog, restoreLog, planMinutes, finished} from '../utils/undergroundPlay.mjs';
+import {playKey, playRequest, dispatch, claim, changedVisit, checkLog, restoreLog, planMinutes, finished} from '../utils/undergroundPlay.mjs';
 import {anchor} from '../utils/undergroundReplay.mjs';
 import UndergroundReplay from './UndergroundReplay.vue';
 const UndergroundBoxSeed=defineAsyncComponent(()=>import('./UndergroundBoxSeed.vue'));
@@ -38,11 +38,12 @@ function request(input){
     return {...input,target:null,invalid:e.message};
   }
 }
-function record(input,trips,replay){
+function record(input,trips,replay,screen){
   // Two clicks can arrive before Vue replaces the dispatch/collection button.
   // The first successful write already moved this wave to the other state.
-  if(dispatchSetting.stale.value || (trips?log.value?.pending:!log.value?.pending))return;
+  if(dispatchSetting.stale.value || (!screen && (trips?log.value?.pending:!log.value?.pending)))return;
   try{
+    if(screen)return store(changedVisit(input,log.value,screen));
     const next=trips?dispatch(input,log.value,trips):claim(input,log.value);
     const pin=trips?replay:log.value.replay;
     if(pin)next.replay=pin;
@@ -81,7 +82,7 @@ function remember(state) {
         :saved="saved" :running="running" @remember="remember" @change="query=$event" />
       <UndergroundVisit v-if="log || issue || invalid" :log="log" :issue="issue||invalid"
         :input="input" :running="running" :optimizing="optimize" @optimize="optimize=!optimize"
-        @store="store" @collect="record(input)" />
+        @store="store" @collect="record(input)" @reroll="record(input,null,null,$event)" />
       <UndergroundReplay v-if="replaying" :loan-count="loanCount" :worker-limit="workerLimit" :input="input" :log="log" @send="record" />
     </template>
     <template #steps="{steps, progress}">

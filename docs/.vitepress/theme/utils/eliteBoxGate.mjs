@@ -1,6 +1,8 @@
 import {requestContext} from './boxTeam/request.mjs';
 import {eliteModelReady} from './eliteBoxCompat.mjs';
 import {guestVersion} from './eliteBoxGuest.mjs';
+import {currentEliteTable} from './eliteBoxRelease.mjs';
+import rules from '../../data/win-rules.json' with {type:'json'};
 import {challengeRow,raidBase} from './eliteBoxTarget.mjs';
 export {challengeRegion,raidBase} from './eliteBoxTarget.mjs';
 
@@ -15,7 +17,8 @@ const invalid=reason=>({status:'invalid',reason});
 export function eliteScope(input){
   const {box,target,context={}}=input;
   if(!box)return invalid('NO_BOX');
-  if(context.eliteModel!==undefined&&context.eliteModel!==guestVersion)return invalid('RULE_MISMATCH');
+  const interactive=context.eliteGoal!==undefined&&currentEliteTable(rules);
+  if((interactive||context.eliteModel!==undefined)&&context.eliteModel!==guestVersion)return invalid('RULE_MISMATCH');
   // The Box solver receives no chapter, hourly weather or carried HP. Never
   // silently downgrade an explicit request for a full route to a boss fight.
   if(target?.encounter==='zone'&&(input.zoneApproach||target.zoneApproach||context.zoneApproach))

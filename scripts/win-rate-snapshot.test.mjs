@@ -19,7 +19,7 @@ test('simulator runs its own verified snapshot and rejects pre-update messages',
   const {winModel,bossOnly,defaultMember}=await load('../utils/winModes.mjs');
   assert.ok(bossOnly && winModel.includes(reference.sha256) && winModel.endsWith(':active'));
   assert.equal(publicBossOnly,true);
-  assert.equal(reference.version,'0.6.41');
+  assert.ok(['0.6.41','0.6.42'].includes(reference.version));
   assert.ok(publicModel.includes(oldReference.sha256));
   assert.notEqual(winModel,publicModel);
   const legacyModel='win/1:0.6.342:89eb0ac82c:9cd34683c1bceb74f19f53de068e52e0629d502dc4a2f80499b1b9dacac8727b:fixed';

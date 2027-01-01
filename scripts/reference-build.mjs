@@ -132,6 +132,11 @@ const references = [
     version: '0.6.41', build: '8d943327fc',
     sha256: 'b24eef46296f786b553799317c35bab96ca95d9cb3f69efde312d363ecf2bde9',
     features: features29
+  },
+  {
+    version: '0.6.42', build: '25df107092',
+    sha256: '5af94fde344872f0a30bde49125fdb702b36acd4be675f5190cf3ba27773d36e',
+    features: features29
   }
 ];
 

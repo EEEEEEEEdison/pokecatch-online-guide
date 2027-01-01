@@ -74,7 +74,7 @@ const referenceApp = fs.readFileSync(path.join(SITE_ROOT, '..', 'cache', 'app.js
 const manifest = getCacheManifest();
 if (!manifest?.build || !manifest.appUrl) throw new Error('Incomplete reference manifest');
 const dexReference = verifyReferenceBuild(referenceApp, manifest);
-const modernForms = ['facbf5cb7b', '8d943327fc'].includes(dexReference.build);
+const modernForms = ['facbf5cb7b', '8d943327fc', '25df107092'].includes(dexReference.build);
 const eng = await createEngine({ autoUpdate: false });
 const g = eng.g;
 g.Game.load();
@@ -2599,7 +2599,7 @@ for (const [srcRel, dstName, transform] of referenceOnly ? [] : refTransforms) {
   }
   writeJson('pokedex-full.json', {
     total: fullList.length, list: fullList, habitatQuests,
-    ...(dexReference.build === '8d943327fc' && { dayCare: dexDayCare(g) }),
+    ...(['8d943327fc', '25df107092'].includes(dexReference.build) && { dayCare: dexDayCare(g) }),
     ...(modernForms && { powerNotes: dexPowerNotes(g, moveMap) }),
     ...(dexRules.rules && { dexRules: dexRules.rules })
   });

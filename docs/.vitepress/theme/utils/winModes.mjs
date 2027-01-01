@@ -26,11 +26,16 @@ export function challengeStage(boss, stage) {
 }
 // Hotfixes can keep the same version and build while changing the battle tables.
 export function compatibleTables(targets,combat,reference,party){
+  const modern=targets.version==='0.6.42';
+  if(modern&&(targets.build!=='25df107092'||targets.sha256!=='5af94fde344872f0a30bde49125fdb702b36acd4be675f5190cf3ba27773d36e'||
+    combat?.battle?.jointSwitch!==true||combat.size!==6||combat.rage!==8||
+    ![64901,64902,64903,64904].every(id=>targets.shinyTargets?.includes(id)&&
+      targets.zones?.some(z=>z.id===id&&z.chroma?.hp>0&&z.chroma.power>0&&!z.tiers))))return false;
   const release=targets.version==='0.6.41';
   if(release&&(targets.build!=='8d943327fc'||targets.sha256!=='b24eef46296f786b553799317c35bab96ca95d9cb3f69efde312d363ecf2bde9'||
     combat?.battle?.jointSwitch!==true))return false;
   if(targets.version==='0.6.401'&&(targets.build!=='facbf5cb7b'||targets.sha256!=='95b6422fe049dd5f13948a18e9efe90ca6c09f76d7edf0008c0235b67ff78336'))return false;
-  if((release||targets.version==='0.6.401')&&(
+  if((modern||release||targets.version==='0.6.401')&&(
     !combat?.powerHp||combat.rageTeam!==true||combat.battle?.activeRage!==true))return false;
   const tables=combat?.powerHp?[combat,reference,party]:[combat,reference];
   return tables.every(table=>table?.version===targets.version&&table.build===targets.build&&table.sha256===targets.sha256);
@@ -38,7 +43,7 @@ export function compatibleTables(targets,combat,reference,party){
 export const sameBuild=compatibleTables(data,rules,ref,box);
 // The approach depends on the return chapter, time and field. A region's
 // first chapter cannot stand in for the player's actual pre-boss fights.
-export const bossOnly=['0.6.401','0.6.41'].includes(data.version);
+export const bossOnly=['0.6.401','0.6.41','0.6.42'].includes(data.version);
 export const winModel=sameBuild?['win/1',data.version,data.build,data.sha256,rules.battle?.activeRage?'active':'fixed'].join(':'):null;
 export const gyms=data.gyms.filter(g=>sameBuild && ref.hp[g.id]?.length===g.team.length);
 export const available={
@@ -127,7 +132,7 @@ export function battlePlan(q,variant=0){
     const wild=['chapterRaid','roam'].includes(mode);
     const zone=!wild&&!['event','raid'].includes(mode);
     let {hp,power}=row;
-    if(drive&&!row.chroma&&data.version!=='0.6.41')({hp,power}=available.chroma.find(x=>x.id===649).chroma);
+    if(drive&&!row.chroma&&!['0.6.41','0.6.42'].includes(data.version))({hp,power}=available.chroma.find(x=>x.id===649).chroma);
     else if(tier)({hp,power}=mode==='chroma'?row.chroma:row.tiers[tier-1]);
     if(forme!==undefined){
       const form=row.forms?.[forme];

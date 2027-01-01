@@ -44,8 +44,6 @@ onBeforeUnmount(()=>{
   window.clearInterval(clock);
   window.removeEventListener('focus',checkDate);
 });
-const goal={stones:[3,4],candy:true};
-const focus=shallowRef('stones');
 const tier=shallowRef(null);
 const canBorrow=computed(()=>waveBox.value.eliteProgress?.access?.regions.includes('sinnoh')&&
   !['sinnoh','kanto'].includes(waveBox.value.linkTo));
@@ -102,13 +100,7 @@ function enter(shown,reuse=false){
   </div>
   <template v-if="active&&complete">
     <div class="seed-focus">
-      <label>{{ t('奖励偏好','Priority', '報酬の優先度') }}
-        <select v-model="focus">
-          <option value="stones">{{ t('进阶石优先','Gems first', 'ジュエル優先') }}</option>
-          <option value="balanced">{{ t('兼顾两项','Balanced', 'バランス重視') }}</option>
-          <option value="candy">{{ t('糖果优先','Candy first', 'アメ優先') }}</option>
-        </select>
-      </label>
+      <strong data-ug="seed-objective">{{ t('本波只看至尊晶洞数量','This wave: Supreme Geodes only','今回は至高のジオードの数のみ') }}</strong>
       <label>{{ t('借位','Guests', 'レンタル') }}
         <select v-model="tier" data-ug="seed-tier" :disabled="!canBorrow">
           <option :value="null">{{ t('全自有','Owned only', '自分のポケモンのみ') }}</option>
@@ -134,7 +126,7 @@ function enter(shown,reuse=false){
       <small v-else-if="tier!=null">{{ t('按 30 位假设好友筛选。请核对借员练度和亲密度。','Uses 30 hypothetical friends. Check guest stats and friendship before sending.', 'フレンド30人を想定しています。借りるポケモンの育成状況と友情を確認してください。') }}</small>
     </div>
     <Panel :box="waveBox" :revision="revision" :seed="seed" :initial-trips="start"
-      :goal="goal" :focus="focus" :night="false" :friendship="points[tier]"
+      :night="false" :friendship="points[tier]"
       :loan-count="tier==null?0:loanCount" :run-wave="runWave" />
   </template>
   <button v-else-if="active" type="button" class="generate" data-ug="seed-request" @click="emit('request')">
@@ -147,6 +139,7 @@ function enter(shown,reuse=false){
 
 <style scoped>
 .seed-focus{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap}
+.seed-focus strong{font-size:14px;color:var(--ug-tone)}
 .seed-focus label{display:flex;align-items:center;gap:10px;font-weight:650;flex-wrap:wrap}
 .seed-focus small{color:var(--vp-c-text-2);font-size:13px}
 .seed-focus select{appearance:auto;border:1px solid var(--ug-border);border-radius:8px;color:var(--ug-tone);background:var(--ug-wash);padding:8px 12px;min-height:42px}
@@ -167,7 +160,8 @@ function enter(shown,reuse=false){
   .modes button{padding:11px 9px}.modes b{font-size:16px}
   .modes span{font-size:12px}.modes svg{display:none}
   .seed-focus label{display:grid;gap:4px;font-size:13px}.seed-focus select{width:100%;min-width:0;padding:7px 4px}
-  .seed-focus label:last-of-type:nth-child(3){grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .seed-focus strong,.seed-focus .guest-count+label{grid-column:1/-1}
+  .seed-focus .guest-count+label{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .seed-focus small{grid-column:1/-1}
 }
 </style>

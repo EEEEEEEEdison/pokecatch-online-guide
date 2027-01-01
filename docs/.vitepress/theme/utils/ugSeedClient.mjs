@@ -1,4 +1,5 @@
 import { poolLimit } from './boxTeam/blockPool.mjs';
+import { correctionFor } from './ugSeedUi.mjs';
 import { seedSlots } from './ugSeedSlots.mjs';
 import { cursors } from './ugSeedDays.mjs';
 import { waveSnapshot } from './ugSeedWaveSnapshot.mjs';
@@ -34,16 +35,25 @@ export function reviewedWaveClient({box:original,seed,roster,revision},device){
 
 // Each refresh route is independent. Keep all waves of a route in one
 // worker, and merge contiguous slices in sample order, never finish order.
-export async function runSeedWave({signal,onProgress,box,seed,workerLimit,...options}){
+export async function runSeedWave({signal,onProgress,box,seed,workerLimit,goal,focus,...options}){
   if(options.source!==undefined||options.trainerRoll!==undefined||seed?.progress!==undefined)
     throw new RangeError('UNSUPPORTED_PROGRESS');
   const {undergroundSeed,undergroundDevice,undergroundReserve,...stock}=box;
-  return dispatch({...options,box:stock,seed},{signal,onProgress,workerLimit});
+  return dispatch({...options,box:stock,seed},{signal,onProgress,workerLimit,seed});
 }
 
-async function dispatch(request,{signal,onProgress,workerLimit}){
+async function dispatch(request,{signal,onProgress,workerLimit,seed}){
   if(signal?.aborted)throw new DOMException('Aborted','AbortError');
   const payload=JSON.parse(JSON.stringify(request));
+  // Only the detached planning copy uses an explicitly confirmed opening.
+  // stateRows still rejects any other mismatch at the first dispatch.
+  const state=request.forecastState??request;
+  const correction=correctionFor(seed,state.shown);
+  if(correction){
+    if(state.sent-(state.pending?.length??0)===seed.sent)payload.seed.shown=[...state.shown];
+    if(payload.forecastState && correction.sentScreen)
+      payload.forecastState.sentScreen=[...correction.sentScreen];
+  }
   const sampleCount=payload.forecastState?seedSlots(payload).samples:1;
   const width=payload.forecastState?Math.min(sampleCount,poolLimit(workerLimit)):1;
   if(width===1)return runWorker(payload,signal,onProgress);

@@ -13,7 +13,7 @@ const reference = verifyReferenceBuild(read('../../cache/app.js'), { ...manifest
 // Keep the three generations of expectations independent of the generated dex.
 // Holiday Pikachu builds retain both the Kalos palette and the split learnsets.
 const holiday = ['d26d21e3d6', '85caf67db8', '3590dc75ba', 'e2057e16bb', '2211e63b0a',
-  '89eb0ac82c', 'ab134b0fa7', 'facbf5cb7b', '8d943327fc'].includes(reference.build);
+  '89eb0ac82c', 'ab134b0fa7', 'facbf5cb7b', '8d943327fc', '25df107092'].includes(reference.build);
 const pinkKalos = holiday || ['725f2cd2bb', '921f27e475', '34d9d7d808', '3414d6b575',
   '3d4b31f6fd', '9e78ef7b17'].includes(reference.build);
 const target = pinkKalos || ['289ea66b06', 'b1a1792659'].includes(reference.build);
@@ -21,7 +21,7 @@ const { Game } = g;
 Game.load();
 const dex = JSON.parse(read('../docs/.vitepress/data/pokedex-full.json'));
 const byId = new Map(dex.list.map(p => [p.id, p]));
-if (reference.build === '8d943327fc') test('displayed sizes and Day Care roles match each form, including gated supports', () => {
+if (['8d943327fc', '25df107092'].includes(reference.build)) test('displayed sizes and Day Care roles match each form, including gated supports', () => {
   const { roles, hold, forest, wish, shinyEgg } = dex.dayCare;
   const state = Game.freshState();
   state.adv = { badges: [] };

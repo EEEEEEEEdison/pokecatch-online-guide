@@ -11,13 +11,13 @@ import UndergroundCaveSelect from './UndergroundCaveSelect.vue';
 import UndergroundSeedTrip from './UndergroundSeedTrip.vue';
 
 const props = defineProps({
-  box: Object, revision: [Number, String], seed: Object, initialTrips: Array, goal: Object,
-  focus: String, night: Boolean, friendship: Number, loanCount: Number, runWave: Function
+  box: Object, revision: [Number, String], seed: Object, initialTrips: Array,
+  night: Boolean, friendship: Number, loanCount: Number, runWave: Function
 });
 const { t, tf } = useLocale();
 const { trUgTheme } = useDomainI18n();
 const { state, seed, rows, draws, filling, editing, calculation, error, blocked,
-  calculate, cancel, mismatch, sendWave, history, range, editBays, collect, cycle } = useSeedWave(props);
+  calculate, cancel, mismatch, sendWave, history, range, editBays, stopEditing, collect, cycle } = useSeedWave(props);
 const progress = computed(() => calculation.value?.progress);
 const { menus, indices, phase, switching, advance, cancelChange, prepare } = cycle;
 const pricing = computed(() => switching.value >= 0);
@@ -25,8 +25,17 @@ const panel = ref(null);
 const done = computed(() => state.value && state.value.sent === state.value.limit && !state.value.pending.length);
 const bay = row=>tf('坑 {n}','Bay {n}',{n:row.slot+1}, '枠{n}');
 const launchOrder = count=>rows.value.slice(0,count).map(bay).join(' → ');
-const returning = computed(() => editing.value ? state.value.last : state.value);
-const changed = i => returning.value.pending.some(row => row.slot === i);
+const returning = computed(() => editing.value==='refill' ? state.value.last : state.value);
+const currentScreen = computed(() => editing.value==='idle' || editing.value==='returned');
+function editable(i) {
+  const busy = returning.value.pending.some(row => row.slot === i);
+  return editing.value==='returned' || (editing.value==='idle' ? !busy : busy);
+}
+async function edit(mode) {
+  editBays(mode);
+  await nextTick();
+  panel.value?.querySelector('.draws :is(button,select):not(:disabled,[inert])')?.focus();
+}
 const issue = computed(() => {
   switch (blocked.value || error.value) {
     case 'IMPORT': return t('无法核对今日坑位数据。请在游戏中收齐队伍，用新版书签重新导出并导入 Box。', 'Could not verify today’s bays. Collect all teams, export with the latest bookmark and import the new Box.', '今日の探索枠を確認できません。ゲームで全チームを回収し、最新のブックマークでボックスを再度エクスポートして読み込んでください。');
@@ -90,7 +99,7 @@ async function proceed() {
           <button type="button" class="primary" data-ug="seed-run" :disabled="!runWave" @click="$event.detail < 2 && calculate()">
             {{ t('生成推荐','Generate recommendations', 'おすすめを作成') }}
           </button>
-          <button v-if="state.last" type="button" data-ug="seed-edit" @click="editBays">{{ t('更正补洞','Correct new caves', '洞窟の入力を訂正') }}</button>
+          <button v-if="state.last" type="button" data-ug="seed-edit" @click="edit('refill')">{{ t('更正补洞','Correct new caves', '洞窟の入力を訂正') }}</button>
           <span v-if="!runWave" role="alert">{{ t('本页暂不能计算种子结果，可先使用普通模式。', 'Seed results are unavailable here. Use regular mode for now.', 'このページでは現在シードによる計算ができません。通常モードをご利用ください。') }}</span>
         </div>
 
@@ -154,22 +163,39 @@ async function proceed() {
               </button>
             </details>
             <button type="button" data-ug="seed-run" @click="calculate()">{{t('重新计算本波','Recalculate wave', '今回の編成を再計算')}}</button>
-            <button v-if="state.last" type="button" data-ug="seed-edit" @click="editBays">{{t('更正补洞','Correct new caves', '洞窟の入力を訂正')}}</button>
+            <button v-if="state.last" type="button" data-ug="seed-edit" @click="edit('refill')">{{t('更正补洞','Correct new caves', '洞窟の入力を訂正')}}</button>
           </div>
         </template>
+        <div v-if="!editing && state.sent < state.limit" class="actions">
+          <button v-if="state.pending.length < state.shown.length" type="button" data-ug="seed-screen" @click="edit('idle')">
+            {{ filling ? t('校正空闲坑','Update idle bays','空き枠の洞窟を修正') : t('校正当前洞窟','Update current caves','現在の洞窟を修正') }}
+          </button>
+          <button v-if="filling" type="button" data-ug="seed-returned" @click="edit('returned')">
+            {{ t('已收齐并换洞','Collected all and rerolled','全員回収後に洞窟を変更済み') }}
+          </button>
+        </div>
         <div v-if="filling || editing" class="return" data-ug="seed-return">
           <template v-if="state.sent < state.limit">
-            <strong>{{ editing ? t('更正上波补洞','Correct last wave’s caves', '前回の洞窟入力を訂正') : t('整波收齐后，按坑号填新洞','After collection, enter new caves by bay', '全チームを回収したら、枠番号に合わせて新しい洞窟を入力') }}</strong>
+            <strong v-if="currentScreen">{{ editing==='returned' ?
+              t('填写收齐并换洞后的全部洞窟','Enter all caves after collection and rerolling','全員回収・変更後の洞窟をすべて入力') :
+              t('按游戏坑号填写空闲洞窟，已派队伍不变','Match idle bays to the game. Sent teams stay in place.','ゲームと同じ枠に空き洞窟を入力。派遣済みのチームは変わりません。') }}</strong>
+            <strong v-else>{{ editing ? t('更正上波补洞','Correct last wave’s caves', '前回の洞窟入力を訂正') : t('整波收齐后，按坑号填新洞','After collection, enter new caves by bay', '全チームを回収したら、枠番号に合わせて新しい洞窟を入力') }}</strong>
             <div class="draws" :style="{'--bays':draws.length}">
               <UndergroundCaveSelect v-for="(key,i) in draws" :key="i" :bay="i" :opening="draws" :model-value="key"
-                :label="tf('坑 {n}', 'Bay {n}', {n:i+1}, '枠{n}')" :disabled="!changed(i)" :choices="refreshOptions(returning)"
+                :label="tf('坑 {n}', 'Bay {n}', {n:i+1}, '枠{n}')" :disabled="!editable(i)" :choices="currentScreen ? undefined : refreshOptions(returning)"
                 @update:model-value="draws[i]=$event" />
             </div>
           </template>
-          <button type="button" data-ug="seed-collect" class="primary" :disabled="state.sent < state.limit && draws.includes('')" @click="proceed">
+          <button v-if="currentScreen" type="button" data-ug="seed-apply-screen" class="primary" :disabled="draws.includes('')" @click="proceed">
+            {{ editing==='returned' ? t('确认收齐并计算下一波','Confirm collection and calculate next wave','回収を確定して次の陣を計算') :
+              filling ? t('更新空闲坑，保留在途队伍','Update idle bays and keep active teams','派遣中のチームを残して空き枠を更新') :
+              t('按当前洞窟重算','Recalculate with current caves','現在の洞窟で再計算') }}
+          </button>
+          <button v-else type="button" data-ug="seed-collect" class="primary" :disabled="state.sent < state.limit && draws.includes('')" @click="proceed">
             {{ state.sent === state.limit ? t('末波已收齐，完成今日派遣', 'Last wave collected · Finish day', '最終陣を回収済み · 今日の派遣を完了') :
               editing ? t('按更正后的洞窟重算','Recalculate with corrected caves', '訂正した洞窟で再計算') : t('本波已收齐，计算下一波','Wave collected · Calculate next wave', '全チーム回収済み · 次の陣を計算') }}
           </button>
+          <button v-if="editing" type="button" data-ug="seed-cancel-edit" @click="stopEditing">{{ t('取消','Cancel','キャンセル') }}</button>
         </div>
         <details class="correction">
           <summary>{{ t('实际洞窟、顺序或队伍不同？', 'Different caves, order or teams?', '実際の洞窟・順番・編成が違う場合') }}</summary>

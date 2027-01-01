@@ -5,7 +5,7 @@ import {runInNewContext} from 'node:vm';
 import {parseProgressBox,parseBox,pickBox,boxKey,readBox,storeBox,boxMembers,undergroundStarts} from '../docs/.vitepress/theme/utils/box.mjs';
 import {seedRules,deviceSource,parisDay} from '../docs/.vitepress/theme/utils/ugSeedExport.mjs';
 import {createBookmark,createProgressBookmark} from '../docs/.vitepress/theme/utils/ugSeedExportPanel.mjs';
-import {progressDigest,progressVersion,checkLayout,projectProgress} from '../docs/.vitepress/theme/utils/ugSeedExportProgress.mjs';
+import {progressSources,progressDigest,progressVersion,checkLayout,projectProgress} from '../docs/.vitepress/theme/utils/ugSeedExportProgress.mjs';
 import {generatePair,installCode,deviceVersion,prepareDevice,waveRoster,deviceSeed,progressSource,isDeviceImport} from '../docs/.vitepress/theme/utils/ugSeedDevice.mjs';
 import {initialRecord,countForm,advance,recordEvent,beginDay,inspectDays,replaceDays,deviceImport,bindDay,confirmDay,marker} from '../docs/.vitepress/theme/utils/ugSeedDays.mjs';
 import {reviewedWaveClient} from '../docs/.vitepress/theme/utils/ugSeedClient.mjs';
@@ -51,7 +51,7 @@ function collected(save){
   return fresh;
 }
 function stamp(save){return projectProgress(save,pickBox(save),day(0),()=>[],{...seedRules,...source},null,null,parisDay);}
-async function download(pair,save,{visible=true,at=now,version=progressVersion,build=deviceSource.build}={}){
+async function download(pair,save,{visible=true,at=now,version=progressVersion,build=deviceSource.build,script=deviceSource.script}={}){
   const pub=await installCode(pair);
   const url=version===progressVersion?createProgressBookmark(pickBox,pub):createBookmark(pickBox,version,pub);
   const origin='https://pokecatch-online.app';
@@ -63,7 +63,7 @@ async function download(pair,save,{visible=true,at=now,version=progressVersion,b
     const cave=save.under.next[index];
     return cave?{querySelector:key=>key==='.ug-scene.t-'+cave}:null;
   }};
-  const document={body:{append:assert.fail},scripts:[{src:origin+deviceSource.script}],
+  const document={body:{append:assert.fail},scripts:[{src:origin+script}],
     querySelector:()=>visible?board:null,createElement:()=>({click(){clicks++;resolve();}})};
   runInNewContext(decodeURIComponent(url.slice(11)),{
     window,location:{origin},document,crypto,TextEncoder,Blob,btoa,atob,Date:class extends Date{static now(){return at;}},
@@ -90,10 +90,10 @@ function view(box,seed){
     plates:seed.plates,progress:seed.progress,shown:seed.shown,prior:seed.sent,n:seed.n};
 }
 
-for(const b of [1,2,3,4])test('receipt and fresh export agree on all remaining rows and identities, bays '+b,async()=>{
+for(const source of progressSources)for(const b of [1,2,3,4])test(source.game+' receipt and fresh export agree on all remaining rows and identities, bays '+b,async()=>{
   const limit=expected[b],pair=await generatePair(),s=fixture(b),idle=collected(s);
   assert.equal(tripLimit(b),limit);
-  const text=await download(pair,s),box=parseProgressBox(text);
+  const text=await download(pair,s,source),box=parseProgressBox(text);
   assert.equal(box.mons.length,39);
   assert.equal(box.mons.filter(m=>m.source==='under').length,2*b);
   assert(!('progress' in box)&&!('layout' in box));
@@ -113,7 +113,7 @@ for(const b of [1,2,3,4])test('receipt and fresh export agree on all remaining r
   assert.deepEqual(seed.progress,{v:1,open:31,done:15,fossils:3,plate:true,side:null});
   assert.equal(seed.priorGuests,b);
   assert.equal(Object.keys(seed).includes('priorGuests'),false);
-  const directBox=parseProgressBox(await download(pair,idle));
+  const directBox=parseProgressBox(await download(pair,idle,source));
   const direct=await generate(pair,await open(pair,directBox),directBox,shown);
   assert.deepEqual(view(box,seed),view(directBox,direct));
   assert.equal(view(box,seed).free.length,38-2*b);
@@ -128,7 +128,7 @@ for(const b of [1,2,3,4])test('receipt and fresh export agree on all remaining r
   assert.equal(view(box,tomorrow).free.length,38);
   const next=collected(s);
   Object.assign(next.under,{day:day(1),sent:0,used:{}});
-  const at=now+86400000,again=parseProgressBox(await download(pair,next,{at}));
+  const at=now+86400000,again=parseProgressBox(await download(pair,next,{...source,at}));
   const fresh=await generate(pair,await open(pair,again,at),again,shown,1);
   assert(JSON.stringify(fresh.rows)===JSON.stringify(tomorrow.rows));
   assert.deepEqual(view(box,tomorrow),view(again,fresh));

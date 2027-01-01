@@ -3,10 +3,14 @@ import {readFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {routesPerChapter} from './win-battle-tables.mjs';
-import {usesActiveRage} from './win-battle-rules.mjs';
+import {battle42,matches42,usesActiveRage} from './win-battle-rules.mjs';
 import {verifyReferenceBuild} from './reference-build.mjs';
 
 const languages = {
+ '0.6.42': {
+  zhUrl: ['lang-zh-Hans.js','d052c2470a67aeef6b0bf185e63164b907faa7463bae2ebd4b053f6bdd1ff3fe'],
+  enUrl: ['lang-en.js','2f1b887b5dff0126d18410cb23bc6f05c34b05fa4d28fccd608b1cbbf743cc1c']
+ },
  '0.6.41': {
   zhUrl: ['lang-zh-Hans.js','1c9d54a1fae25cd367fac00836c3e330bff3efd973fc78040056f57d450b7b26'],
   enUrl: ['lang-en.js','34346e2aaf577376d21a225cc0c7ad26d81689379e4477dc0e73d40f8d798966']
@@ -53,7 +57,7 @@ export function battlePaths(env=process.env){
 export function chapterArchive(identity,previous){
   const {version,build,sha256,chapterRoutes}=previous;
   const digest=createHash('sha256').update(JSON.stringify(chapterRoutes)).digest('hex');
-  if(identity.version!=='0.6.41'||version!=='0.6.401'||build!=='facbf5cb7b'||
+  if((identity.version!=='0.6.41'&&!matches42(identity))||version!=='0.6.401'||build!=='facbf5cb7b'||
      sha256!=='95b6422fe049dd5f13948a18e9efe90ca6c09f76d7edf0008c0235b67ff78336'||
      digest!=='b0dcc6527bdbb7db3b14682d2682423a93302fc67a8fec87a369067d60536911')
     throw Error('Unexpected chapter archive');
@@ -95,7 +99,9 @@ export function validateReferenceInputs(identity,targets,rules,box){
   // The earlier generator emitted the same upstream identity without this capability.
   if((rules.battle?.activeRage??false)!==usesActiveRage(identity))
     throw Error('Boss rage rule mismatch. Run build-win-rate first.');
-  if(identity.version==='0.6.41'&&(!rules.battle.jointSwitch||!rules.rageTeam))
+  if(identity.version===battle42.version&&(!matches42(identity)||!rules.powerHp||rules.rage!==8||rules.size!==6))
+    throw Error('Unverified battle source or rage limits');
+  if((identity.version==='0.6.41'||matches42(identity))&&(rules.battle.jointSwitch!==true||rules.rageTeam!==true))
     throw Error('Missing active party rules. Run build-win-rate first.');
 }
 

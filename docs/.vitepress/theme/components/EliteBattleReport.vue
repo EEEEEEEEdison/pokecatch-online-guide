@@ -8,7 +8,7 @@ export function battleRate({wins,n}){
 <script setup>
 import {computed} from 'vue';
 import {useLocale} from '../utils/i18n';
-import {captureMetrics} from '../utils/captureClock.mjs';
+import {captureMetrics} from '../utils/eliteBoxClock.mjs';
 import {pokemonSpriteId,shinySpriteUrl} from '../utils/sprite';
 import {data as shinyFiles} from '../utils/shinySprites.data';
 import meta from '../../data/meta.json';

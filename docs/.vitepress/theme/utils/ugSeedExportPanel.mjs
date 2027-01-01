@@ -1,4 +1,4 @@
-import {progressVersion,progressDigest,projectProgress} from './ugSeedExportProgress.mjs';
+import {progressVersion,progressSources,projectProgress} from './ugSeedExportProgress.mjs';
 import {sealDevice} from './ugSeedDevice.mjs';
 import {packTrip,encodeTrip} from './ugSeedPack.mjs';
 import {expandBoxSave,seedForBox,parisDay,dayMaterial,seedRules,seedSources,deviceSource} from './ugSeedExport.mjs';
@@ -22,6 +22,9 @@ function downloadBox(select,version,unpack,project,dateKey,material,rules,source
     if(!board)return [];
     return [0,1,2,3].map(i=>{
       const cell=board.querySelector('.ug-bay.idle[data-bay="'+i+'"]');
+      // During a reroll the save already has the new theme. The tile
+      // still displays the old scene until the game finishes its animation.
+      if(cell?._roll)return;
       return rules.themes.find(key=>cell?.querySelector('.ug-scene.t-'+key));
     });
   }
@@ -81,16 +84,16 @@ function downloadBox(select,version,unpack,project,dateKey,material,rules,source
 }
 
 export function createBookmark(pickBox,version,publicCode){
-  return serializeBookmark(pickBox,version,publicCode,seedForBox,seedRules);
+  return serializeBookmark(pickBox,version,publicCode,seedForBox,publicCode?[deviceSource]:seedSources);
 }
 
 // No fallback to the mature-player projector for missing progress.
 export function createProgressBookmark(pickBox,publicCode){
   if(!publicCode)throw new RangeError('PAIR');
-  return serializeBookmark(pickBox,progressVersion,publicCode,projectProgress,{...seedRules,sha256:progressDigest});
+  return serializeBookmark(pickBox,progressVersion,publicCode,projectProgress,progressSources);
 }
-function serializeBookmark(pickBox,version,publicCode,project,rules){
-  const args=[pickBox,version,expandBoxSave,project,parisDay,publicCode?null:dayMaterial,rules,publicCode?[deviceSource]:seedSources,
+function serializeBookmark(pickBox,version,publicCode,project,sources){
+  const args=[pickBox,version,expandBoxSave,project,parisDay,publicCode?null:dayMaterial,seedRules,sources,
     publicCode?null:packTrip,publicCode?null:encodeTrip,publicCode?sealDevice:null,publicCode||null]
     .map(x=>typeof x==='function'?x.toString():JSON.stringify(x));
   const script='void ('+downloadBox.toString()+')('+args.join(',')+')';

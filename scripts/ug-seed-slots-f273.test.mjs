@@ -59,10 +59,10 @@ test('partial wave near the daily limit uses the matching row suffix at every ba
     const calls=[];
     const answer=await searchSeedWave({...input,trips,keepSlots:true,predict:q=>{
       assert.deepEqual(q.progress,input.progress);
-      calls.push(q.row.n);
+      calls.push([q.row.n,q.fromFloor]);
       return raw();
     }});
-    assert.deepEqual(calls,[input.seed.n]);
+    assert.deepEqual(calls,[150,1,25,50,75,100].map(floor=>[input.seed.n,floor]));
     assert.equal(answer.trips[0].slot,size-1);
     assert.equal(waveCandidates(input).length,1);
   }

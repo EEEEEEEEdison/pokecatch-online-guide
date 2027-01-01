@@ -5,15 +5,15 @@ import { readFileSync } from 'node:fs';
 import { marketSnapshot, tradeInfoFor } from './reference-special.mjs';
 
 const dex = JSON.parse(readFileSync(new URL('../docs/.vitepress/data/pokedex-full.json', import.meta.url)));
-const current = dex.dexRules?.build === '8d943327fc';
+const current = { '8d943327fc': '0.6.41', '25df107092': '0.6.42' }[dex.dexRules?.build];
 const byId = new Map(dex.list.map(p => [p.id, p]));
 const sizes = [
   [48701, 6.9, 650], [49201, 0.4, 5.2], [64101, 1.4, 63], [64201, 3, 61],
   [64501, 1.3, 68], [64601, 3.3, 325], [64602, 3.6, 325], [72001, 6.5, 490]
 ];
 
-test('0.6.41 keeps base sizes distinct from the eight corrected forms', { skip: !current }, () => {
-  assert.equal(dex.dexRules.version, '0.6.41');
+test('0.6.41 and 0.6.42 keep base sizes distinct from the eight corrected forms', { skip: !current }, () => {
+  assert.equal(dex.dexRules.version, current);
   assert.equal(byId.size, 910);
   for (const [id, height, weight] of sizes) {
     const form = byId.get(id);

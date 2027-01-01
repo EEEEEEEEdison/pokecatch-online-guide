@@ -1,4 +1,4 @@
-import {progressVersion,checkLayout} from './ugSeedExportProgress.mjs';
+import {progressVersion,progressSourceFor,checkLayout} from './ugSeedExportProgress.mjs';
 import {parisDay,deviceSource,validatedHeader} from './ugSeedExport.mjs';
 
 // Only the public part enters the bookmark. The private key is a
@@ -35,10 +35,11 @@ export async function sealDevice(tr,box,header,publicCode,created){
 
 // Keep the on-disk envelope outside the ordinary projection, even in preview.
 const incoming=new WeakMap();
+const isProgressVersion=v=>v==='1.4.0'||v===progressVersion;
 export function attachDevice(input,box,remap,allowProgress=false){
   const {undergroundDevice:cap,...raw}=input;
   const supported=['1.3.0','1.3.1',deviceVersion].includes(raw.bookmarkVersion)||
-    (allowProgress&&raw.bookmarkVersion===progressVersion);
+    (allowProgress&&isProgressVersion(raw.bookmarkVersion));
   if(raw.undergroundSeed||raw.undergroundReserve||raw.undergroundSeedIssue||
     !supported||typeof cap?.sealed!=='string'||cap.sealed.length!==344||
     !Number.isSafeInteger(cap.created)||!cap.header){
@@ -56,7 +57,10 @@ function localLabel(box,revision,grant,header){
   return labelFor(['ug-local-1',projection,revision,grant,header]);
 }
 export function checkDeviceSource(base){
-  need(base?.version===1&&base.game===deviceSource.game&&base.script===deviceSource.script&&base.build===deviceSource.build,'VERSION');
+  const source=progressSourceFor(base);
+  need(base?.version===1&&source,'VERSION');
+  // A 0.6.42 device checkpoint must carry its own reviewed layout.
+  need(base.layout?base.layout.sha256===source.sha256:source.game===deviceSource.game,'VERSION');
 }
 // Only the approved Underground session sees returned members. Keep the
 // imported Box and the projection bound to its grant exactly as exported.
@@ -75,9 +79,10 @@ function returnedRoster(box){
 }
 function checkHeader(header,box,version){
   const {out,guests=0,layout,...base}=header;
-  const candidate=version===progressVersion;
+  const candidate=isProgressVersion(version);
+  if(version!==progressVersion)need(base.game===deviceSource.game,'VERSION');
   need(candidate===Object.hasOwn(header,'layout'),'VERSION');
-  const {slots}=candidate?checkLayout(layout,box):{slots:4};
+  const {slots}=candidate?checkLayout(layout,box,base):{slots:4};
   const busyCapable=candidate||version===deviceVersion;
   if(candidate&&guests)need((layout.progress.done&8)&&box.linkTo!=='sinnoh'&&box.linkTo!=='kanto','INVALID');
   need((!guests||busyCapable)&&Number.isInteger(guests)&&guests>=0&&guests<=base.sent&&
@@ -164,6 +169,7 @@ export async function deviceSeed(pair,secret,box,record){
   checkDeviceSource(header);
   const {revision,version,game,build,script,day,n,shown,plates,sent}=record;
   checkDeviceSource(record);
+  need(game===header.game&&build===header.build&&script===header.script,'VERSION');
   need(pair&&record.grant===grant&&day>=header.day&&n>=header.n,'STALE');
   if(day===header.day)need(sent===header.sent&&n===header.n,'STALE');
   if(header.out)need(record.returned,'BUSY');
@@ -204,6 +210,7 @@ export function checkProgressReceipt(seed,record){
 export function progressSource(box,seed){
   const receipt=reviewed.get(seed);
   need(receipt?.layout&&receipt.box===box,'STALE');
-  checkDeviceSource(seed);
-  return {...deviceSource,sha256:receipt.layout.sha256};
+  const source=progressSourceFor(seed);
+  need(seed.version===1&&source?.sha256===receipt.layout.sha256,'VERSION');
+  return {...source};
 }

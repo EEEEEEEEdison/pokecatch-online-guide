@@ -5,10 +5,15 @@ import UndergroundMemberStrip from './UndergroundMemberStrip.vue';
 import {refreshChoices,sentCount,finished} from '../utils/undergroundPlay.mjs';
 import UndergroundCaveSelect from './UndergroundCaveSelect.vue';
 const props=defineProps(['log','input','running','issue','optimizing']);
-const emit=defineEmits(['store','collect','optimize']);
+const emit=defineEmits(['store','collect','optimize','reroll']);
 const {t,tf}=useLocale();
 const clear=ref(false),root=ref(null);
 const sent=computed(()=>sentCount(props.log));
+const screen=ref(null);
+function applyScreen(){
+  emit('reroll',screen.value.slice());
+  screen.value=null;
+}
 const active=i=>props.log.history.at(-1).trips.some(t=>t.slot===i);
 function pick(i,key){const draws=props.log.draws.slice();draws[i]=key;emit('store',{...props.log,draws});}
 function reload(){window.location.reload();}
@@ -32,6 +37,17 @@ onMounted(()=>{if(props.log?.pending)root.value.focus();});
         </div>
       </details>
       <p v-if="finished(log)" data-ug="finished">{{t('今日十趟已全部收齐。','All ten trips collected today.', '今日の10回分はすべて回収済みです。')}}</p>
+      <template v-else-if="screen">
+        <p>{{t('按坑号填写收齐后实际看到的洞窟。已派队伍不变。','Enter the caves visible after collection. Sent teams stay recorded.','回収後に表示された洞窟を枠ごとに入力してください。派遣記録は残ります。')}}</p>
+        <div class="bays">
+          <UndergroundCaveSelect v-for="(_,i) in screen" :key="i" :bay="i" :opening="screen" v-model="screen[i]"
+            :label="tf('坑 {n}','Bay {n}',{n:i+1}, '枠{n}')" />
+        </div>
+        <button type="button" class="collect" data-ug="visit-apply" :disabled="running || !input.target || screen.includes('')" @click="applyScreen">
+          {{ log.pending?t('确认已收齐并更新洞窟','Confirm collection and update caves','回収を確定して洞窟を更新'):t('更新当前洞窟','Update current caves','現在の洞窟を更新') }}
+        </button>
+        <button type="button" @click="screen=null">{{ t('取消','Cancel','キャンセル') }}</button>
+      </template>
       <template v-else-if="log.pending">
         <p>{{sent===10?t('末波收齐后确认完成。','Confirm after collecting the last wave.', '最終陣をすべて回収したら完了してください。'):t('整波收齐后，按坑选择新洞窟。未派的坑位已保留。','Collect the wave and enter the new caves. Idle bays stay unchanged.', '全チームを回収したら、枠ごとに新しい洞窟を選んでください。派遣しなかった枠はそのまま残ります。')}}</p>
         <div v-if="sent<10" class="bays">
@@ -47,6 +63,9 @@ onMounted(()=>{if(props.log?.pending)root.value.focus();});
           {{optimizing?t('返回原方案','Back to original plan', '元のプランに戻る'):t('改为重新优化剩余行程','Switch to reoptimizing remaining trips', '残りの派遣を組み直す')}}
         </button>
       </template>
+      <button v-if="!screen && sent<10" type="button" data-ug="visit-reroll" :disabled="running" @click="screen=Array(4).fill('')">
+        {{ log.pending?t('已收齐并换洞','Collected all and rerolled','全員回収後に洞窟を変更済み'):t('校正当前洞窟','Update current caves','現在の洞窟を修正') }}
+      </button>
     </template>
     <template v-if="issue!=='STALE_DISPATCH'">
       <button v-if="!clear" type="button" :disabled="running" @click="clear=true">{{t('清除派遣记录','Clear dispatch history', '派遣記録を消す')}}</button>

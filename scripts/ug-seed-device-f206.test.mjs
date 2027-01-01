@@ -90,7 +90,7 @@ test('same inputs as fresh export on days 1, 4, 9 and after a gap, including Par
     const fresh=structuredClone(s);
     fresh.under.day=day(i);fresh.under.n=n;
     const direct=parseBox(await download(null,fresh,true,deviceSource,at));
-    assert.equal(direct.bookmarkVersion,'1.2.2');
+    assert.equal(direct.bookmarkVersion,'1.2.3');
     assert.equal(direct.undergroundReserve.length,20);
     const {rows:directRows,...directHeader}=direct.undergroundSeed;
     const {rows,...header}=seed;
@@ -236,7 +236,7 @@ test('0.6.41 paired compressed inventory remaps daily locks around the helper an
   const original=await receive(pair,await download(pair,s));
   assert.deepEqual(original.header,secret.header);
   assert.equal(box.bookmarkVersion,deviceVersion);
-  assert.equal(bookmarkVersion,'1.2.2');
+  assert.equal(bookmarkVersion,'1.2.3');
   assert.deepEqual(box.heldSupports.map(m=>m.id),[113]);
   assert.equal(box.mons[32].lay,true);
   assert.equal(box.mons[33].support,'ready');

@@ -176,7 +176,7 @@ function localizedSteps(steps: Pair[]) {
   return { method: steps.map(s => s.zh), methodEn: steps.map(s => s.en) };
 }
 
-const arceusSteps = localizedSteps(['facbf5cb7b', '8d943327fc'].includes(megaGuide.build) ? [
+const arceusSteps = localizedSteps(['facbf5cb7b', '8d943327fc', '25df107092'].includes(megaGuide.build) ? [
   { zh: '只有普通色本体可以使用石板。选择“给予石板”会消耗石板并永久改变形态。普通色每种形态限持有一只。',
     en: 'Only non-Shiny base Arceus can use a Plate. Give Plate consumes the Plate and permanently changes its form. You can own one non-Shiny Arceus of each form.' },
   { zh: '解锁地下通道后，当届已捕获本体或持有全 18 种普通色形态，即可在第二盾击破后挑战精英 I–V。第二盾及时击破，捕获期延长 24 小时。',
@@ -1280,9 +1280,9 @@ function japanese(item: SecretItem) {
   };
 }
 const layingTip = computed(() => t(
-  '。把百变怪放进专属产蛋位，留出蛋位。要提高异色率，可改把异色百变怪放在辅助位，需停留 4 小时。',
-  ' Put Ditto in its dedicated laying slot and leave room for an egg. For higher shiny odds, use shiny Ditto in a support slot instead for at least 4 hours.',
-  '。メタモンを専用枠に入れ、タマゴ枠を空けます。色違い確率を上げるなら、代わりに色違いのメタモンをサポートにして4時間以上置きます。'
+  '。留出蛋位。普通色百变怪放进专属产蛋位。异色百变怪只能放在辅助位来产蛋并提高异色率，新放入后需停留 4 小时。',
+  ' Leave room for an egg. Use regular Ditto in its dedicated laying slot or Shiny Ditto in a support slot. Only the latter boosts Shiny odds and must stay for 4 hours after placement.',
+  '。タマゴ枠を空け、通常色のメタモンは専用枠に、色違いのメタモンはサポート枠に入れます。色違いならタマゴの色違い確率が上がり、配置後4時間は引き取れません。'
 ));
 const activeCategory = secretCategory;
 const revealed = ref<Record<string, number>>({});

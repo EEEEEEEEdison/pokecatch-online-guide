@@ -11,7 +11,8 @@ import {startSeedDay,nextNumber} from '../docs/.vitepress/theme/utils/ugSeedUi.m
 const model={version:1,game:'0.6.40',build:'4e68b45bee',script:'/bundle/app.279cf4dacc.js'};
 const previous={version:1,game:'0.6.401',build:'facbf5cb7b',script:'/bundle/app.95b6422fe0.js'};
 const current={version:1,game:'0.6.41',build:'8d943327fc',script:'/bundle/app.b24eef4629.js'};
-const sources=[model,previous,current];
+const nextGame={version:1,game:'0.6.42',build:'25df107092',script:'/bundle/app.5af94fde34.js'};
+const sources=[model,previous,current,nextGame];
 const today='2026-12-30',tomorrow='2026-12-31',now=Date.parse(today+'T12:00Z');
 const shown=['industrial','crystal','flooded','volcanic'];
 const parse=o=>parseBox(JSON.stringify(o));
@@ -46,8 +47,8 @@ async function download(s,{screen=true,build=current.build,app=current.script,re
   return JSON.parse(text);
 }
 
-test('0.6.41 compressed save keeps the remaining launch, twenty reserve rows and exact source through two new days',async()=>{
-  const s=save(),file=await download(pack(s)),box=parse(file);
+for(const current of [sources[2],nextGame])test(current.game+' compressed save keeps the remaining launch, twenty reserve rows and exact source through two new days',async()=>{
+  const s=save(),file=await download(pack(s),{build:current.build,app:current.script}),box=parse(file);
   assert.equal(box.undergroundSeedIssue,undefined);
   const seed=box.undergroundSeed;
   assert.equal(seed.rows.length,1);
@@ -74,7 +75,7 @@ test('0.6.41 compressed save keeps the remaining launch, twenty reserve rows and
     for(const row of result.rows)assert(JSON.stringify(row)===JSON.stringify(dayMaterial(s.trainer,row.n)));
   }
   assert.throws(()=>advance(last,'2027-01-02',10,shown,true),/EMPTY/);
-  for(const other of [previous,model]){
+  for(const other of sources.filter(x=>x!==current)){
     const mixed=parse({...file,undergroundReserve:{...file.undergroundReserve,...other}});
     assert.equal(mixed.undergroundReserve,undefined);
     assert.equal(mixed.undergroundSeed.game,current.game);
@@ -90,7 +91,7 @@ test('exact triples only, including independently valid bundles and modified pat
     assert.equal(matchesSeed(tuple),expected);
     if(expected)accepted++;
   }
-  assert.equal(accepted,3);
+  assert.equal(accepted,4);
   for(const fields of [{version:2},{script:current.script+'?v=2'},{build:undefined},{game:'0.6.410'}])
     assert(!matchesSeedVersion({...current,...fields}));
   for(const options of [{build:previous.build},{app:model.script},{app:current.script+'?v=2'},{repeat:true},{build:'invalid'}]){

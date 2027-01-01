@@ -1,4 +1,4 @@
-import {captureClock} from './captureClock.mjs';
+import {captureMetrics} from './eliteBoxClock.mjs';
 import {expectedWinSeconds} from './eliteBoxRanking.mjs';
 import {eliteSource} from './eliteBoxStages.mjs';
 
@@ -30,9 +30,9 @@ export function objectiveSeconds(goal,condition,stats){
   if(goal!=='capture'||bossOnlyZone(condition))return null;
   const {n,wins,steps,avgSteps,directDefeats}=stats;
   if(directDefeats!=null&&(!Number.isInteger(directDefeats)||directDefeats<0||directDefeats>n-wins))return null;
-  const clock=captureClock(condition,{...stats,rate:wins/n,avgSteps:steps==null?avgSteps:steps/n},
-    {speed:4,misses:condition.misses??0});
-  return clock.status==='continuous'&&Number.isFinite(clock.expectedSeconds)?clock.expectedSeconds:null;
+  const clock=captureMetrics(condition,{...stats,rate:wins/n,avgSteps:steps==null?avgSteps:steps/n},
+    {misses:condition.misses??0});
+  return clock.scope==='continuous'&&Number.isFinite(clock.totalSeconds)?clock.totalSeconds:null;
 }
 
 // Negative means a is better. A missing time never beats a measured time.

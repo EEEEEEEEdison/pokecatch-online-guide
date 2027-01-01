@@ -51,7 +51,8 @@ async function render({ lang = 'zh-CN', now = null, pair = {}, picker } = {}) {
 
 test('三语静态首屏无过时倒计时，收集工具链接保留语言和站点前缀', async () => {
   assert.equal(TRADE_MARKET_BUILD, {
-    '0.6.342': '89eb0ac82c', '0.6.35': '4683d5b759', '0.6.351': 'ab134b0fa7', '0.6.401': 'facbf5cb7b', '0.6.41': '8d943327fc'
+    '0.6.342': '89eb0ac82c', '0.6.35': '4683d5b759', '0.6.351': 'ab134b0fa7', '0.6.401': 'facbf5cb7b', '0.6.41': '8d943327fc',
+    '0.6.42': '25df107092'
   }[TRADE_MARKET_VERSION]);
   const zh = await render();
   const en = await render({ lang: 'en-US' });
@@ -96,6 +97,18 @@ test('三语静态首屏无过时倒计时，收集工具链接保留语言和�
   assert.doesNotMatch(en, /[\u4e00-\u9fff]/);
   assert.doesNotMatch(zh + en, /role="timer"|SHINY_ASK|undefined|NaN/);
   for (const phrase of ['到期未成交', '巴黎当地午夜', '3 个挂单位置', '18 种常规花纹', '系统报价', '普通登记', '家族容量', '地区联通']) assert.ok(zh.includes(phrase), phrase);
+});
+
+test('0.6.42 distinguishes the offered individual from the requested species, reserved trades and capped duplicates', async () => {
+  for (const [lang, region, quota, duplicate] of [
+    ['zh-CN', /送出的个体要属于这一侧.*物种来自别区.*想换入的物种仍要符合/, /变灰.*挂单占用额度.*换日/, /全家族都已满级.*没有经验/],
+    ['en-US', /obtained on that side.*species comes from elsewhere.*species you request/, /grayed-out.*reserves.*next day/, /level cap.*neither another Pokémon nor XP/],
+    ['ja-JP', /その側で手に入れた.*別の地方の種.*欲しい種/, /灰色.*出品.*日付/, /レベル上限.*経験値も入りません/]
+  ]) {
+    const html = await render({ lang });
+    for (const pattern of [region, quota, duplicate]) assert.match(html, pattern);
+    assert.doesNotMatch(html, /双方物种也要|both species must qualify|双方の種類が/);
+  }
 });
 
 test('系统报价收货失败和重复转经验分开说明，玩家待结算提示重试', async () => {
