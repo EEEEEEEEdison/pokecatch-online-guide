@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, withBase } from 'vitepress';
 import pokemonIndex from '../../data/pokemon-index.json';
 import megaGuide from '../../data/mega-guide.json';
+import care from '../../data/farming-day-care.json';
 import { secondEgg, eggColor } from '../../../../shared/manaphy-egg.mjs';
 import {
   deoxysForms, deoxysSteps, genesectDrives, genesectSteps, hasGuideFixes, patternRegions, patternWeights,
@@ -71,14 +72,8 @@ type Pair = { zh: string; en: string };
 const { worldTrade, tradeSteps, systemOfferSteps, playerOfferSteps } = tradeInfoFor(megaGuide.gameVersion, megaGuide.build);
 const guideFixes = hasGuideFixes(megaGuide);
 function dayCareNote() {
-  if (megaGuide.build !== 'facbf5cb7b') return {
-    note: '培育屋第 1 个寄存栏免费，第 2 至 4 个依次为 5 万、50 万、250 万金币。0.6.27 只修正了帮助说明，实际价格未变。',
-    noteEn: 'The first Day Care slot is free. Slots 2–4 cost 50,000, 500,000 and 2,500,000 ₽ respectively. Version 0.6.27 corrected the help text only. Prices are unchanged.'
-  };
-  const { slots, points, xpMinutes } = (megaGuide.mechanics as typeof megaGuide.mechanics & {
-    dayCare: { slots: { points: number }[]; xpMinutes: number; points: { xp: number; berry: number; egg: number } }
-  }).dayCare;
-  const [second, third, fourth] = slots.map(s => s.points.toLocaleString('en-US'));
+  const { slots, points, xpMinutes } = care;
+  const [second, third, fourth] = slots.map(n => n.toLocaleString('en-US'));
   return {
     note: `寄放栏起初有 1 格。培育屋累计达到 ${second}、${third}、${fourth} 点时，依次开放第 2、3、4 格。寄放每只每 ${xpMinutes} 分钟 ${points.xp} 点，树果按标示的加速时长每分钟 ${points.berry} 点，孵蛋每颗 ${points.egg} 点。旧档已购买的栏位保留。`,
     noteEn: `Start with 1 deposit slot. Slots 2, 3 and 4 open at ${second}, ${third} and ${fourth} total Day Care points. Earn ${points.xp} point per Pokémon every ${xpMinutes} minutes, ${points.berry} per minute listed on a berry used to speed up egg production, and ${points.egg} per egg hatched. Previously purchased slots stay open.`
@@ -181,7 +176,7 @@ function localizedSteps(steps: Pair[]) {
   return { method: steps.map(s => s.zh), methodEn: steps.map(s => s.en) };
 }
 
-const arceusSteps = localizedSteps(megaGuide.build === 'facbf5cb7b' ? [
+const arceusSteps = localizedSteps(['facbf5cb7b', '8d943327fc'].includes(megaGuide.build) ? [
   { zh: '只有普通色本体可以使用石板。选择“给予石板”会消耗石板并永久改变形态。普通色每种形态限持有一只。',
     en: 'Only non-Shiny base Arceus can use a Plate. Give Plate consumes the Plate and permanently changes its form. You can own one non-Shiny Arceus of each form.' },
   { zh: '解锁地下通道后，当届已捕获本体或持有全 18 种普通色形态，即可在第二盾击破后挑战精英 I–V。第二盾及时击破，捕获期延长 24 小时。',
@@ -748,26 +743,22 @@ const SECRETS: SecretItem[] = [
     regionEn: 'Johto / Day Care',
     location: '培育屋孵蛋（皮卡丘 / 雷丘亲代）',
     locationEn: 'Day Care Hatching (Pikachu / Raichu Parent)',
-    prereq: megaGuide.build === 'facbf5cb7b' ? '寄放皮卡丘或雷丘，把百变怪放在辅助位，并留出蛋位' : '在培育屋放入皮卡丘（#025）或雷丘（#026）',
-    prereqEn: megaGuide.build === 'facbf5cb7b' ? 'Deposit Pikachu or Raichu, put Ditto in a support slot and keep an egg slot open.' : 'Place Pikachu (#025) or Raichu (#026) in Day Care',
+    prereq: '在培育屋放入皮卡丘（#025）或雷丘（#026）',
+    prereqEn: 'Deposit Pikachu (#025) or Raichu (#026) at Day Care.',
     statusTag: { label: '单存档限 1 只 · 不可交易', labelEn: '1 Per Save · Untradeable', tone: 'warn' },
     method: [
       '皮卡丘（#025）或雷丘（#026）在培育屋产下的皮丘蛋，每次有 1% 概率孵出刺刺耳皮丘（#17201）。',
       '刺刺耳皮丘不可进化，也不能在培育屋产蛋。',
-      megaGuide.build === 'facbf5cb7b' ? '每份存档只能持有 1 只，不可在线交易。重复孵出时转为家族经验。'
-        : 'v0.6.21 规则：单存档限持有 1 只（CONFIG.PENSION.ONE_ONLY），不可在线交易（已加入 CONFIG.ONLINE_TRADE.QUEST）；已持有后再孵出的重复刺刺耳皮丘蛋会直接转为家族经验。'
+      '每份存档只能持有 1 只，不可在线交易。重复孵出时转为家族经验。'
     ],
     methodEn: [
       'Pichu eggs laid by Pikachu (#025) or Raichu (#026) at Day Care have a 1% chance to hatch Spiky-eared Pichu (#17201).',
       'Spiky-eared Pichu cannot evolve and cannot lay eggs at Day Care.',
-      megaGuide.build === 'facbf5cb7b' ? 'You can keep one per save and cannot trade it online. Duplicate hatches give family XP.'
-        : 'v0.6.21 rules: limited to 1 per save (CONFIG.PENSION.ONE_ONLY) and untradeable online (in CONFIG.ONLINE_TRADE.QUEST); any duplicate Spiky-eared Pichu egg hatched while already owned converts directly into family XP.'
+      'You can keep one per save and cannot trade it online. Duplicate hatches give family XP.'
     ],
-    ...(guideFixes ? {
-      noteId: 'day-care-prices',
-      ...dayCareNote()
-    } : {}),
-    pokemonIds: [17201, 25, 26]
+    noteId: 'day-care-prices',
+    ...dayCareNote(),
+    pokemonIds: [17201, 25, 26, 132]
   },
   {
     id: 'col-manaphy',
@@ -928,8 +919,6 @@ const SECRETS: SecretItem[] = [
       '• Rippling Water (Lake/Beach): Alomomola (#594).',
       '• Illusion: Wild Zorua (#570) & Zoroark (#571) disguise themselves as another local non-Legendary until hit.'
     ],
-    note: '差不多娃娃（#531）通关卡洛斯联盟后留在培育屋累计孵任意 25 颗蛋可得差不多娃娃进化石；v0.6.21 起单独与百变怪配对恢复产自己蛋，仅同屋有其他亲代且未获石时照看孵蛋（n / 25）。',
-    noteEn: 'After the Kalos League, keeping Audino (#531) at Day Care while hatching 25 eggs awards Audinite; since v0.6.21, Audino lays its own eggs again when alone with Ditto and only watches over births (n / 25) when another parent is present until earned.',
     pokemonIds: [531, 587, 529, 530, 580, 581, 594, 570, 571]
   },
   {
@@ -1244,6 +1233,57 @@ const SECRETS: SecretItem[] = [
 ];
 
 const query = ref('');
+// New rules carry their own Japanese copy, independently of the shared reference dictionary.
+const wish: SecretItem = {
+  id: 'jirachi-wish', category: 'mechanics', pokemonIds: [385],
+  title: '基拉祈（#385）的每日心愿', titleEn: 'Jirachi (#385) · Daily wish',
+  region: '每天一次', regionEn: 'Once a day',
+  location: '巴黎时间零点刷新', locationEn: 'Resets at midnight in Paris',
+  prereq: '拥有基拉祈即可许愿，不占培育屋辅助位。', prereqEn: 'Own Jirachi. No Day Care support slot is needed.',
+  method: [
+    '点屏幕上飞过的基拉祈，或打开它的资料页点「许愿」。关闭动态效果时直接用资料页。',
+    '原先担任辅助的基拉祈会保留等阶回到电脑。多只也只能每天许愿一次，按最高等阶随机获得一份奖励。资料页可查看当前奖池和概率。',
+    'R1 起可能获得晶洞（需森林徽章），R2 起有神奇糖果，R3 起可能让正在孵化的蛋立即就绪，R4 起有机会获得异色宝可梦。',
+    '许愿前先检查培育屋。升级只作用于未封顶的寄放者，加速孵化只作用于已有的蛋。'
+  ],
+  methodEn: [
+    'Tap Jirachi as it flies by, or make a wish on its profile. Use the profile when animations are off.',
+    'Jirachi returns from a support slot to the PC with its rank intact. All copies share one random daily reward. The highest rank counts. See the current prizes and odds on the profile.',
+    'Possible rewards include a geode from R1 (Forest Badge required), Rare Candies from R2, instant hatch readiness from R3 and a shiny Pokémon from R4.',
+    'Check Day Care before wishing. Level gains only affect guests below their caps. Instant hatching only affects eggs already incubating.'
+  ]
+};
+const wishJa = {
+  title: 'ジラーチ（#385）の毎日の願い', region: '1日1回', location: 'パリ時間の午前0時に更新',
+  prereq: 'ジラーチを持っていれば願い事ができます。育て屋のサポート枠は使いません。',
+  method: [
+    '画面を飛ぶジラーチをタップするか、詳細画面で願い事をします。演出をオフにしている場合は詳細画面から行います。',
+    'サポートだったジラーチはランクを保ってボックスに戻ります。報酬は毎日ランダムに1つ。何匹持っていても1日1回で、最高ランクが適用されます。報酬の候補と確率は詳細画面で確認できます。',
+    'R1からジオード（フォレストバッジが必要）、R2からふしぎなアメ、R3からタマゴの即時ふか準備、R4から色違いのポケモンが候補に加わります。',
+    '願う前に育て屋を確認しましょう。レベルアップは上限未満の預けたポケモンだけ、ふか時間の短縮は既にあるタマゴだけが対象です。'
+  ]
+};
+const entries = [...SECRETS, wish];
+function displayNote(item: SecretItem) {
+  if (item.id === 'col-phenomena') return t(
+    '通关卡洛斯联盟后，让差不多娃娃（#531）在培育屋寄放或担任辅助。累计孵出任意 25 枚蛋可获对应颜色的差不多娃娃进化石。想产自己的蛋，先把它设为唯一寄放者，再让百变怪负责产蛋。',
+    'After the Kalos League, keep Audino (#531) as a guest or support while hatching any 25 eggs for the matching color of Audinite. For its own eggs, make Audino the only guest and use Ditto for laying.',
+    'カロスリーグ制覇後、タブンネ（#531）を預けるかサポートにしてタマゴを計25個かえすと、同じ色のタブンネナイトを入手できます。タブンネのタマゴを狙うなら、預けるのはタブンネだけにしてメタモンをセットします。'
+  );
+  return isJa?.value ? guideJa(item.note || '') : isEn.value ? item.noteEn || item.note : item.note;
+}
+function japanese(item: SecretItem) {
+  if (item === wish) return wishJa;
+  return {
+    title:guideJa(item.title), region:guideJa(item.region), location:guideJa(item.location),
+    prereq:guideJa(item.prereq), method:item.method.map(guideJa)
+  };
+}
+const layingTip = computed(() => t(
+  '。把百变怪放进专属产蛋位，留出蛋位。要提高异色率，可改把异色百变怪放在辅助位，需停留 4 小时。',
+  ' Put Ditto in its dedicated laying slot and leave room for an egg. For higher shiny odds, use shiny Ditto in a support slot instead for at least 4 hours.',
+  '。メタモンを専用枠に入れ、タマゴ枠を空けます。色違い確率を上げるなら、代わりに色違いのメタモンをサポートにして4時間以上置きます。'
+));
 const activeCategory = secretCategory;
 const revealed = ref<Record<string, number>>({});
 
@@ -1254,7 +1294,7 @@ const visibleGroups = computed(() => {
   const terms = searchTerms.value;
   return CATEGORIES.filter((cat) => activeCategory.value === 'all' || activeCategory.value === cat.key)
     .map((cat) => {
-      const items = SECRETS.filter((item) => {
+      const items = entries.filter((item) => {
         if (item.category !== cat.key) return false;
         if (!terms.length) return true;
         const haystack = [
@@ -1282,18 +1322,28 @@ const visibleGroups = computed(() => {
           item.noteEn || '',
           ...item.method,
           ...item.methodEn,
-          ...(isJa?.value ? [item.title, item.region, item.location, item.prereq, item.note || '', item.cipherMeaning || '',
-            ...item.method].map(guideJa).concat(item.pokemonIds.map(jaName)) : [])
+          ...(item.id === 'col-spiky-pichu' ? [layingTip.value] : []),
+          displayNote(item),
+          ...(isJa?.value ? [...Object.values(japanese(item)).flat(),
+            guideJa(item.cipherMeaning || ''),...item.pokemonIds.map(jaName)] : [])
         ]
           .join(' ')
           .toLowerCase();
         return terms.every(term => haystack.includes(term));
-      }).map(item => ({
-        ...item,
-        titleMatch: terms.some(term => (item.title + ' ' + item.titleEn + (isJa?.value ? ' ' + guideJa(item.title) : '')).toLowerCase().includes(term)),
-        steps: isJa?.value ? item.method.map(guideJa) : isEn.value ? item.methodEn : item.method,
-        shown: revealed.value[item.id] ?? 0
-      }));
+      }).map(item => {
+        const ja = isJa?.value ? japanese(item) : undefined;
+        return {
+          ...item,
+          titleMatch: terms.some(term => [item.title, item.titleEn, ja?.title].join(' ').toLowerCase().includes(term)),
+          title: ja?.title ?? (isEn.value ? item.titleEn : item.title),
+          region: ja?.region ?? (isEn.value ? item.regionEn : item.region),
+          location: ja?.location ?? (isEn.value ? item.locationEn : item.location),
+          prereq: ja?.prereq ?? (isEn.value ? item.prereqEn : item.prereq),
+          steps: ja?.method ?? (isEn.value ? item.methodEn : item.method),
+          note: displayNote(item),
+          shown: revealed.value[item.id] ?? 0
+        };
+      });
       items.sort((a, b) => Number(b.titleMatch) - Number(a.titleMatch));
       return { ...cat, items };
     })
@@ -1322,7 +1372,7 @@ async function showLinkedEntry() {
   const id = Number(searchParams.get('id'));
   requestedId.value = Number.isSafeInteger(id) && id > 0 ? id : undefined;
   const anchor = hash.slice(1);
-  const item = SECRETS.find(entry => entry.id === anchor || entry.noteId === anchor);
+  const item = entries.find(entry => entry.id === anchor || entry.noteId === anchor);
   if (!item) return;
   clearSearch();
   revealed.value[item.id] = item.method.length;
@@ -1377,7 +1427,7 @@ function clearSearch() {
     <div v-if="!resultCount" class="secrets-empty">
       {{ t('没有匹配的目标。', 'No matching entries.', '一致する項目がありません。') }}
       <button type="button" @click="clearSearch(); searchInput?.focus()">
-        {{ tf('清空筛选，查看全部 {n} 项', 'Clear filters and show all {n} entries', { n: SECRETS.length }, '条件をクリアして全{n}件を見る') }}
+        {{ tf('清空筛选，查看全部 {n} 项', 'Clear filters and show all {n} entries', { n: entries.length }, '条件をクリアして全{n}件を見る') }}
       </button>
     </div>
 
@@ -1389,9 +1439,9 @@ function clearSearch() {
       <article v-for="item in group.items" :key="item.id" class="secret-card" :aria-labelledby="item.id">
         <header>
           <div>
-            <h3 :id="item.id" class="sc-title">{{ isJa ? guideJa(item.title) : isEn ? item.titleEn : item.title }}</h3>
+            <h3 :id="item.id" class="sc-title">{{ item.title }}</h3>
             <div class="location">
-              {{ isJa ? guideJa(item.region) : isEn ? item.regionEn : item.region }} · {{ isJa ? guideJa(item.location) : isEn ? item.locationEn : item.location }}
+              {{ item.region }} · {{ item.location }}
             </div>
           </div>
           <div v-if="item.pokemonIds.length" class="sc-mons">
@@ -1400,7 +1450,7 @@ function clearSearch() {
         </header>
         <div class="sc-prereq">
           <strong>{{ t('前置条件', 'Requirements', '前提条件') }}</strong>
-          <span>{{ isJa ? guideJa(item.prereq) : isEn ? item.prereqEn : item.prereq }}</span>
+          <span>{{ item.prereq }}{{ item.id === 'col-spiky-pichu' ? layingTip : '' }}</span>
           <strong v-if="item.statusTag" :class="item.statusTag.tone">
             {{ isJa ? guideJa(item.statusTag.label) : isEn ? item.statusTag.labelEn : item.statusTag.label }}
           </strong>
@@ -1454,7 +1504,7 @@ function clearSearch() {
             </p>
           </details>
           <div v-if="item.note && item.shown === item.steps.length" :id="item.noteId" class="note">
-            {{ isJa ? guideJa(item.note) : isEn ? item.noteEn || item.note : item.note }}
+            {{ item.note }}
           </div>
         </div>
         <div class="step-actions" role="group" :aria-labelledby="item.id">

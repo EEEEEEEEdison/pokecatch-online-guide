@@ -10,7 +10,7 @@ import db from '../../data/win-rules.json' with {type:'json'};
 
 export const boxKey='pokecatch-guide:box:v1';
 // Independent of the game build, site release and pc-box-1 storage format.
-export const bookmarkVersion='1.2.1';
+export const bookmarkVersion='1.2.2';
 
 // Also runs inside the user's game tab as a bookmark. Keep it self-contained.
 // A game save never leaves that tab when using the bookmark.
@@ -18,7 +18,7 @@ export function pickBox(s){
   const mons=[],factoryIndices=[],indices=new Map();
   const run=s.candy?.run;
   const stats=['atk','spa','def','spd','spe'];
-  function add(m,source,support){
+  function add(m,source,support,lay){
     // Loan copies in an expedition never become owned when it returns.
     if(m.lent)return;
     if(source==='box'&&m.uid!=null)indices.set(m.uid,mons.length);
@@ -27,27 +27,51 @@ export function pickBox(s){
     const up={};
     for(const k of stats)if(m.taste?.up?.[k])up[k]=Number(m.taste.up[k]);
     mons.push({id:Number(m.id),level:Number(m.level),rank:Number(m.rank??0),shiny:!!m.shiny,
-      source,...support&&{support},away:reg===s.link?.to,up,h:stats.includes(m.taste?.h)?m.taste.h:'',
+      source,...support&&{support},...lay&&{lay:true},away:reg===s.link?.to,up,h:stats.includes(m.taste?.h)?m.taste.h:'',
       ban:(m.ban??[]).filter(k=>/^[a-z0-9-]+$/.test(k)&&typeof k==='string')});
   }
   for(const m of s.mons)add(m,'box');
   for(const slot of s.under?.slots??[])for(const m of slot.mons??[])add(m,'under');
+  // Unmarked backups have no game build. A bookmark version alone cannot
+  // identify the running game or shorten a legacy helper's hold.
+  const origin='https://pokecatch-online.app';
+  const scripts=globalThis.window?.BUILD==='8d943327fc'&&globalThis.location?.origin===origin
+    ?Array.from(document.scripts).filter(s=>s.src.startsWith(origin+'/bundle/app.')):[];
+  const updated=scripts.length===1&&scripts[0].src===origin+'/bundle/app.b24eef4629.js';
   // Use only time witnessed by the save. A backup opened later cannot unlock a member.
   const tick=s.lastTick??s.pension?.tick;
   function pickup(item){
     if(!item.at)return 'ready'; // Migrated Ditto has no timer.
-    const wish=item.mon.id===385,wished=s.pension.prep?.wishAt;
+    const id=item.mon.id;
+    if(updated){
+      // Game.supportLeft uses the effect's hours, ignoring any legacy hold.
+      const timed=[132,113,440,242,241,115,517,765,494].includes(id)||
+        id===719&&s.adv?.badges?.includes('Forêt');
+      if(!timed)return 'ready';
+      if(!Number.isFinite(tick)||!Number.isFinite(item.at))return 'unknown';
+      return tick>=item.at+4*3600000?'ready':'locked';
+    }
+    const wish=id===385,wished=s.pension.prep?.wishAt;
     if(wish&&!wished)return 'ready';
     const hold=item.hold||6*3600000;
     if(!Number.isFinite(tick)||!Number.isFinite(item.at)||!Number.isFinite(hold))return 'unknown';
     if(wish&&tick>=wished+24*3600000)return 'ready';
     return tick>=item.at+hold?'ready':'locked';
   }
-  for(const item of s.pension?.mons??[]){
-    // Old invalid helpers are returned to the PC by the game. A returned
-    // individual takes precedence over a stale copy, never over a namesake.
-    if(item.sup&&item.mon.uid&&indices.has(item.mon.uid))continue;
-    add(item.mon,'daycare',item.sup?pickup(item):undefined);
+  const deposits=s.pension?.mons??[];
+  const seen=new Set();
+  for(const item of deposits){
+    const {mon:m,sup,lay}=item;
+    // A returned individual takes precedence over a stale deposit. A shiny
+    // Ditto acting as a helper and a separate egg layer can share a species.
+    if(m.lent)continue;
+    if((sup||lay)&&m.uid!=null){
+      if(indices.has(m.uid)||seen.has(m.uid))continue;
+      // supportLeft looks up the non-laying record by UID even during overlap.
+      if(lay&&deposits.some(d=>d.sup&&!d.lay&&!d.mon.lent&&d.mon.uid===m.uid))continue;
+      seen.add(m.uid);
+    }
+    add(m,'daycare',sup&&!lay?pickup(item):undefined,lay);
   }
   // Only definite Shiny requests. Never export an offer, a wish list or a mystery outcome.
   const pendingShiny=[...new Set([s.tradeOut,...s.worldOuts??[]]
@@ -140,21 +164,23 @@ export function parseBox(text){
     return [...new Set(ids.filter(id=>Object.hasOwn(db.stats,id)))];
   };
   const shinyDex=dexIds(box.shinyDex);
-  const member=({id,level,rank,shiny,source,away,up,h,ban,support})=>{
+  const member=({id,level,rank,shiny,source,away,up,h,ban,support,lay})=>{
     check(Number.isInteger(id)&&Object.hasOwn(db.stats,id)&&int(level,100)&&level>0&&int(rank,db.maxRank)&&
       typeof shiny==='boolean'&&(!shiny||canBeShiny(id))&&typeof away==='boolean'&&['box','under','daycare'].includes(source)&&
       (h===''||stat(h))&&up&&typeof up==='object'&&!Array.isArray(up)&&
       Object.keys(up).length<=rules.taste.raised&&
       Object.entries(up).every(([k,v])=>stat(k)&&k!==h&&Number.isFinite(v)&&v>0&&v<=rules.taste.max)&&
       Array.isArray(ban)&&ban.every(k=>typeof k==='string'&&Object.hasOwn(db.moves,k)));
+    if(lay!==undefined)check(lay===true&&source==='daycare'&&id===132&&support===undefined);
     if(support!==undefined){
       check(source==='daycare'&&['ready','locked','unknown'].includes(support));
       // A pre-migration save cannot establish the returned Mega's current location.
       if(beingOf({id})==='mega')support='unknown';
     }
-    return {id,level,rank,shiny,source,away,up,h,ban:[...new Set(ban)],...support&&{support}};
+    return {id,level,rank,shiny,source,away,up,h,ban:[...new Set(ban)],...support&&{support},...lay&&{lay}};
   };
   const mons=box.mons.map(member);
+  check(mons.filter(m=>m.lay).length<=1);
   const held=m=>m.support==='locked'||m.support==='unknown';
   const result={format:box.format,autoSwitch:box.autoSwitch,shinyDex,mons};
   if(box.pendingShiny!==undefined)result.pendingShiny=dexIds(box.pendingShiny);

@@ -33,6 +33,26 @@ export function dexPowerNotes(g, moveMap) {
 // Call with the result of verifyReferenceBuild, never a version from the page.
 const families = [421, 521, 666, 668, 669, 670, 671];
 
+// Project eligible forms, not the raw support roster (it includes #765,
+// which has no Dex entry). Badge gates are shown separately from the effect.
+export function dexDayCare(g) {
+  const { PENSION, WISH } = g.CONFIG;
+  const roles = {}, hold = {}, forest = [];
+  const state = g.Game.freshState();
+  state.adv = { badges: ['Forêt'] };
+  g.Game.sandbox(state, () => {
+    for (const { id } of g.POKEDEX) {
+      const key = g.Game.supportKey(id);
+      if (key) roles[id] = key;
+    }
+  });
+  for (const [key, rule] of Object.entries(PENSION.SUPPORTS)) {
+    if (rule.hold) hold[key] = rule.hold;
+    if (rule.badge === 'Forêt') forest.push(key);
+  }
+  return { roles, hold, forest, wish: WISH.mon, shinyEgg: PENSION.SUPPORTS.eggs.v.slice(0, 6) };
+}
+
 export function buildDexRules(g, reference, raw) {
   const { version, build } = reference;
   // Validate the version, build and digest together, including both 0.6.26 clients.

@@ -9,6 +9,7 @@ import { rememberFields } from '../utils/boxTeam/session';
 import { cardBonuses, guestAccess, guestVersion, needsReplayChoice } from '../utils/eliteBoxGuest.mjs';
 import { bossOnlyZone, captureAccess } from '../utils/eliteBoxGoal.mjs';
 import { pityCounter, throwBudget } from '../utils/captureClock.mjs';
+import { eliteSource } from '../utils/eliteBoxStages.mjs';
 import targets from '../../data/win-targets.json';
 import model from '../../data/win-rules.json';
 
@@ -95,7 +96,7 @@ watch([check,invalidMisses,blocked], ([value]) => emit('change', {
     <div v-else-if="check.reason==='RULE_MISMATCH'" role="status">{{ t('本关资料与战斗模型不匹配，暂停计算。','Encounter data and battle model differ. Calculation unavailable.','ステージ情報とバトルモデルが一致しないため計算できません。') }}</div>
     <div v-else-if="check.status === 'invalid'" role="status">{{ t('请检查目标和 Box 文件。','Check your target and Box file.', '対象とボックスのファイルを確認してください。') }}</div>
     <template v-else-if="check.status==='ready'">
-      <small>{{ t('战斗模型','Battle model','バトルモデル') }} {{ model.version }}<template v-if="model.version!=='0.6.401'"> · {{ t('旧版估算，不适用于 0.6.401','Legacy estimates do not apply to 0.6.401','旧版の推定値は 0.6.401 には適用できません') }}</template></small>
+      <small data-elite-model>{{ t('战斗模型','Battle model','バトルモデル') }} {{ model.version }}<template v-if="model.version!==eliteSource.release.version"> · {{ tf('旧版估算，不适用于 {v}','Legacy estimates do not apply to {v}',{v:eliteSource.release.version},'旧版の推定値は {v} には適用できません') }}</template></small>
       <div class="goal" role="group" :aria-label="t('配队目标','Search goal','編成の目標')">
         <button type="button" data-elite-goal="rate" :aria-pressed="goal==='rate'" @click="goal='rate'">{{ t('胜率最高','Highest win rate','勝率優先') }}</button>
         <button type="button" data-elite-goal="time" :aria-pressed="goal==='time'" @click="goal='time'">{{ t('最快打赢一次','Fastest win','最短で1勝') }}</button>

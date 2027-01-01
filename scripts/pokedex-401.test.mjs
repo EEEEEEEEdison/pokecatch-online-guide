@@ -8,14 +8,18 @@ import { extractNormalCapture } from './mega-rules.mjs';
 const file = path => new URL(path, import.meta.url);
 const json = path => JSON.parse(readFileSync(file(path)));
 const dex = json('../docs/.vitepress/data/pokedex-full.json');
-const current = dex.dexRules?.version === '0.6.401';
+const builds = {
+  '0.6.401': ['facbf5cb7b', '95b6422fe049dd5f13948a18e9efe90ca6c09f76d7edf0008c0235b67ff78336'],
+  '0.6.41': ['8d943327fc', 'b24eef46296f786b553799317c35bab96ca95d9cb3f69efde312d363ecf2bde9']
+};
+const current = builds[dex.dexRules?.version];
 const ids = new Map(dex.list.map(p => [p.id, p]));
 const index = json('../docs/.vitepress/data/pokemon-index.json');
 const available = existsSync(file('../../cache/app.js'));
 const capture = json('../docs/.vitepress/data/mega-guide.json').mechanics.normalCapture;
 
 test('0.6.401 dex and index agree on all forms and revised stats', { skip: !current }, () => {
-  assert.equal(dex.dexRules.build, 'facbf5cb7b');
+  assert.equal(dex.dexRules.build, current[0]);
   assert.equal(ids.size, 910);
   for (const [id, p] of ids) {
     assert.deepEqual([index[id].nameZh, index[id].nameEn, index[id].bst], [p.nameZh, p.nameEn, p.bst], String(id));
@@ -67,7 +71,7 @@ if (current && available) {
   const { g, manifest } = await createEngine({ autoUpdate: false, indexStoryForSimulation: false });
   g.Game.load();
   const app = readFileSync(file('../../cache/app.js'), 'utf8');
-  assert.equal(verifyReferenceBuild(app, manifest).sha256, '95b6422fe049dd5f13948a18e9efe90ca6c09f76d7edf0008c0235b67ff78336');
+  assert.equal(verifyReferenceBuild(app, manifest).sha256, current[1]);
   test('Mega throws 249, 250, 251 and cap use separate per-boss counters', () => {
     assert.deepEqual(extractNormalCapture(app, g.CONFIG), capture);
     for (const id of g.MegaRaid.BOSSES) {
@@ -83,7 +87,8 @@ if (current && available) {
       }
     }
     const mutated = app.replace(/\.MegaRaid\.odds\(([\w$]+\.zone),!0\)/, '.MegaRaid.odds($1)');
-    assert.throws(() => extractNormalCapture(mutated, g.CONFIG), /shiny pity/);
+    assert.notEqual(mutated, app);
+    assert.throws(() => extractNormalCapture(mutated, g.CONFIG), /missing or ambiguous shiny throw/);
   });
   test('learnAll uses the exact Mega, trim or base ID', () => {
     const level = (id, move) => g.Game.learnAllOf({ id }).find(([, key]) => key === move)?.[0];

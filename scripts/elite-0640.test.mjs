@@ -84,9 +84,12 @@ test('new shiny encounters require 15%, and rotating forms require the actual ti
   assert(!matchesElitePlan(t,plan(38602,3.54,2.4)));
   assert(!matchesElitePlan({...t,tier:2},plan(38602,2.9646,2.506)));
   const cx={...t,encounter:'chroma',tier:0};
-  assert(matchesElitePlan(cx,plan(38602,1.5008112,4.603599,15)));
-  assert(!matchesElitePlan(cx,plan(38602,1.5008112,4.603599,10)));
-  assert(!matchesElitePlan(cx,plan(386,1.5008112,4.603599,15)));
+  for(const [version,power] of [['0.6.401',4.603599],['0.6.41',5.152648]]){
+    assert(matchesElitePlan(cx,plan(38602,1.5008112,power,15),version));
+    assert(!matchesElitePlan(cx,plan(38602,1.5008112,power,10),version));
+    assert(!matchesElitePlan(cx,plan(386,1.5008112,power,15),version));
+  }
+  assert(!matchesElitePlan(cx,plan(38602,1.5008112,4.603599,15)));
 });
 
 test('append keeps short order, loan identity, bans and single Mega; replay and roaming stay owned',()=>{
