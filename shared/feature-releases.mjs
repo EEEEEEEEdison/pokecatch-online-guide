@@ -229,6 +229,7 @@ export const releases={
   ],
 
   'tools/box':[
+    entry('1.14.0','2027-01-01','用 v1.4.0 配对书签在游戏的地下通道探险页导出。队伍出发后也能更新 Box，领齐后可核对进度并继续派遣。','Export from the Underground expedition screen with paired bookmark v1.4.0. You can update your Box while teams are away, then confirm progress after collecting all teams.'),
     entry('1.13.0','2027-01-01','新版书签可与当前浏览器配对。在游戏的地下通道探险页收齐队伍，导出并在当天导入一次，以后可跨日续用。换存档或队员状态变化时请重新导出。','Pair the new bookmark with this browser. Collect all teams on the Underground expedition screen, then export and import on the same game day. Export again if your save or team changes.'),
     entry('1.12.0','2027-01-01','书签支持游戏 v0.6.41。区分百变怪产蛋位和培育屋辅助位，按导出时的状态判断能否取回。','The bookmark supports v0.6.41. My Box now distinguishes the Ditto egg slot from Day Care support slots and checks availability at export.'),
     entry('1.11.0','2026-12-31','显示培育屋寄放和取回条件，更新好友借出与交换占用判断。','Check Day Care pickup conditions, loans to friends and trade commitments.'),
@@ -282,6 +283,7 @@ export const releases={
     ...baseline('配置队伍与对战条件，比较多次模拟的结果。各玩法的更新记录在对战场景标题旁。','Configure teams and conditions and compare simulation results. Each mode has its own history beside the arena title.')
   ],
   'guide/underground':[
+    entry('2.7.0','2027-01-01','种子推荐支持 1 至 4 个洞窟，按已解锁的坑位和徽章计算。领齐队伍后，核对已派次数和当前洞窟即可继续。资料不足时仍可用普通推荐。','Seed plans now support one to four caves and account for unlocked slots and badges. After collecting all teams, confirm your departures and current caves to continue. Standard plans remain available if information is missing.'),
     entry('2.6.0','2027-01-01','使用配对书签导入后，次日生成种子推荐时，核对昨天成功派出的队数和今天的四个洞窟。召回也算，未出发的推荐不算。仍支持旧书签的有限续用。','After importing with a paired bookmark, confirm yesterday’s successful departures and today’s four caves when generating a seed plan. Count recalled teams but exclude unused suggestions. Older bookmarks still work while reserves last.'),
     entry('2.5.1','2027-01-01','我的 Box 支持 v0.6.41 的种子导出和跨日续算。不同游戏版本的记录不能混用。大众推荐沿用历史数据。','My Box supports v0.6.41 seed exports and planning across days. Keep each game version’s records together. Public plans still use historical data.'),
     entry('2.5.0','2026-12-31','种子模式可核对之前各波已派队伍的资源合计。普通模式修正前三坑反复选低练度个体的问题。大众推荐标明历史版本，并校验同色阿尔宙斯的当日占用。','Seed mode shows totals for earlier waves. Normal mode fixes repeated low-level picks in the first three slots. Public teams show their source version and check daily Arceus use by color.'),

@@ -1,7 +1,9 @@
 // Interface between the seed planner and the dispatch panel. No RNG, search,
 // save access or ordinary plan cache here. A returned wave is only a proposal.
 import { undergroundStarts } from './box.mjs';
-import { availability } from './boxTeam/request.mjs';
+import { seedSlots, checkLoanRegion } from './ugSeedSlots.mjs';
+import { reviewedGuests } from './ugSeedDevice.mjs';
+import { tripLimit, availability } from './boxTeam/request.mjs';
 import { loanIssue } from './boxTeam/loans.mjs';
 import { partyIssue } from './boxTeam/party.mjs';
 import { themeKeys } from './undergroundBranches.mjs';
@@ -20,19 +22,26 @@ const assert = (valid, code = 'MISMATCH') => {
   if (!valid) throw new RangeError(code);
 };
 
-export function startSeedDay({ box, revision, seed }, today = seedDay()) {
+export function startSeedDay(input, today = seedDay()) {
+  const { box, revision, seed, progress, priorGuests = reviewedGuests(seed) } = input;
   assert(matchesSeed(seed) &&
-    box?.mons?.length && revision != null && box.underground?.slots === 4 &&
-    box.underground.extra === 3 && box.eliteProgress?.access?.underground !== false, 'IMPORT');
+    box?.mons?.length && revision != null && box.eliteProgress?.access?.underground !== false &&
+    box.underground?.slots === box.underground?.extra + 1, 'IMPORT');
+  // Progress and prior guests are supplied separately by the reviewed session.
+  // Extra fields on a legacy import cannot authorize a different layout.
+  assert(seed.progress === progress && (seed.priorGuests ?? 0) === priorGuests, 'IMPORT');
+  const {slots,limit,samples} = seedSlots(input);
   assert(seed.day === today, 'EXPIRED');
   const { n, sent, shown, used, plates, rows } = seed;
   // Row payloads are validated by the importer and stay on the original seed.
-  assert(count(sent) && sent <= 10 && count(n) && Array.isArray(rows) &&
-    rows.length === 10 - sent && rows.every((row, i) => row.n === n + i) &&
-    unique(shown) && shown.length === 4 && shown.every(k => themeKeys.includes(k)) &&
+  assert(count(sent) && sent <= limit && count(priorGuests) && priorGuests <= sent && count(n) && Array.isArray(rows) &&
+    rows.length === limit - sent && rows.every((row, i) => row.n === n + i) &&
+    unique(shown) && shown.length === slots && shown.every(k => themeKeys.includes(k)) &&
     unique(used) && used.every(i => count(i) && i < box.mons.length) && unique(plates), 'IMPORT');
-  return { sent, shown: [...shown], used: [...used], plates: [...plates],
-    elapsed: 0, pending: [], guests: [], last: null };
+  const guests = Array.from({length:priorGuests}, (_,i) =>
+    ({owner:'assumed_'+(i+1), key:'guest_'+(i+1)}));
+  return { sent, limit, samples, shown: [...shown], used: [...used], plates: [...plates],
+    elapsed: 0, pending: [], guests, last: null };
 }
 
 export const nextNumber = (seed, state) => seed.n + state.sent - seed.sent;
@@ -41,15 +50,16 @@ export const waveTime = rows => Math.max(0, ...rows.map(row => row.ms));
 export function waveInput(input, state, signal, onProgress) {
   const { box, seed, revision, initialTrips = [], goal, focus, night, friendship } = input;
   const { sent, shown, used, plates, pending } = state;
-  assert(!pending.length && sent < 10, 'WAIT');
-  const initial = sent === seed.sent && initialTrips?.length <= 10 - sent && initialTrips.every(t =>
+  const {slots,limit} = seedSlots(input);
+  assert(!pending.length && sent < limit && shown.length === slots, 'WAIT');
+  const initial = sent === seed.sent && initialTrips?.length <= Math.min(slots, limit - sent) && initialTrips.every(t =>
     !t.protected && shown[t.slot] === t.theme &&
     (!t.loan || tiers.includes(friendship) && (t.borrowTier === undefined || tiers[t.borrowTier] === friendship)) &&
     t.order.every(key =>
       key.startsWith('loan:' + revision + ':') || key.startsWith(revision + ':') && !used.includes(+key.split(':')[1])));
   // Candidates from currentWave may contain Vue proxies inside plain rows.
   // Detach only this small JSON menu, never serialize the import or its tickets.
-  return { box, seed, revision, shown: [...shown], used: [...used], plates: [...plates], sent,
+  return { box, seed, revision, ...(input.progress && {progress:input.progress}), shown: [...shown], used: [...used], plates: [...plates], sent,
     trips: initial ? JSON.parse(JSON.stringify(initialTrips)) : [],
     goal: goal ? { stones: [...goal.stones], candy: goal.candy } : { stones: [3, 4], candy: true },
     focus: focus ?? 'stones',
@@ -79,14 +89,15 @@ export function readWave(input, state, output) {
   const { shown, sent } = state;
   const trips = output?.trips;
   assert(Array.isArray(trips) && trips.length > 0, 'EMPTY');
-  assert(!state.pending.length && trips.length <= Math.min(4, 10 - sent) && unique(trips.map(t => t.slot)));
+  const {slots,limit} = seedSlots(input);
+  assert(shown.length === slots && !state.pending.length && trips.length <= Math.min(slots, limit - sent) && unique(trips.map(t => t.slot)));
   const used = new Set(state.used), held = new Set(state.plates), guests = [...state.guests];
   const colours = restingColours(box.mons, state.used);
   const starts = undergroundStarts(box.underground);
   const rows = trips.map((trip, i) => {
     const { slot, theme, fromFloor, order, bans, seedResult: result } = trip;
     const number = sent + i + 1;
-    assert(count(slot) && slot < 4 && theme === shown[slot] && starts.includes(fromFloor) &&
+    assert(count(slot) && slot < slots && theme === shown[slot] && starts.includes(fromFloor) &&
       order.length === 3 && Array.isArray(bans) && result?.n === nextNumber(seed, state) + i);
     const { n, ms, floor, cleared, geodes, shards, candy, plates } = result;
     assert(Number.isFinite(ms) && ms >= 0 && count(floor) && floor >= fromFloor && floor <= 1000 &&
@@ -96,6 +107,7 @@ export function readWave(input, state, output) {
     for (const key of plates) held.add(key);
     const members = tripMembers(box, trip);
     assert(!partyIssue('underground', members));
+    if (trip.loan && input.progress) checkLoanRegion(box, trip.loan);
     const guest = guestSource(trip, number, guests, friendship, box.linkTo);
     if (guest) guests.push(guest);
     const own = [];
@@ -120,7 +132,8 @@ export function readWave(input, state, output) {
 // every untouched bay and never reserves its rejected members or plates.
 export function confirmTrip(seed, state, row) {
   assert(matchesSeed(seed), 'SEED_VERSION');
-  assert(row.n === nextNumber(seed, state) && row.number === state.sent + 1, 'ORDER');
+  assert(row.n === nextNumber(seed, state) && row.number === state.sent + 1 &&
+    row.number <= tripLimit(state.shown.length) && !state.pending.some(r=>r.slot===row.slot), 'ORDER');
   return { ...state, sent: row.number, used: state.used.concat(row.own),
     guests: row.guest ? state.guests.concat(row.guest) : state.guests,
     plates: state.plates.concat(row.plates),
@@ -134,14 +147,15 @@ export const refreshOptions = state => themeKeys.filter(key => !state.shown.incl
 export function collectWave(state, draws) {
   const { shown, pending, sent } = state;
   assert(pending.length, 'WAIT');
-  if (sent < 10) {
+  const more = sent < tripLimit(shown.length);
+  if (more) {
     const bays = refreshBays(state), choices = refreshOptions(state);
-    assert(unique(draws) && draws.length === 4 &&
+    assert(unique(draws) && draws.length === shown.length &&
       draws.every((key, i) => bays[i] ? key === bays[i] : choices.includes(key)), 'DRAW');
   }
-  return { ...state, shown: sent < 10 ? [...draws] : shown,
+  return { ...state, shown: more ? [...draws] : shown,
     elapsed: state.elapsed + waveTime(pending), pending: [],
-    last: sent < 10 ? { shown, pending } : null };
+    last: more ? { shown, pending } : null };
 }
 
 // Editable until the next successful dispatch. This never releases a day

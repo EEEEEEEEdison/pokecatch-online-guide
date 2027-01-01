@@ -1,9 +1,9 @@
 <script setup>
 import { computed } from 'vue';
-import { deviceVersion } from '../utils/ugSeedDevice.mjs';
+import { progressVersion } from '../utils/ugSeedExportProgress.mjs';
 import { useLocale } from '../utils/i18n';
 
-const props = defineProps({ latest: { type: String, default: deviceVersion }, box: { type: Object, required: true } });
+const props = defineProps({ latest: { type: String, default: progressVersion }, box: { type: Object, required: true } });
 const { t } = useLocale();
 const saved = computed(() => props.box.boxSource === 'save');
 const version = computed(() => props.box.bookmarkVersion);

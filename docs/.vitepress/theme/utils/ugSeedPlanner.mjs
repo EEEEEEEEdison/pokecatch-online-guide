@@ -5,6 +5,7 @@ import {partyIssue} from './boxTeam/party.mjs';
 import {loanPool} from './undergroundLoanPool.mjs';
 import {loanMembers} from './boxTeam/loans.mjs';
 import {shortlistLoans,ownedSlate,rateLoan} from './undergroundBoxCandidates.mjs';
+import {seedSlots,checkScreen} from './ugSeedSlots.mjs';
 
 // Assign distinct teams to the visible bays. Skipping a team keeps its
 // all-cave mean in reserve. No future cave, loot draw or battle is inspected.
@@ -47,6 +48,7 @@ export function guestTemplates({box,revision},include){
 export function guestPool(input){
   const {box,revision,shown,used,borrowTier}=input;
   if(borrowTier==null)return [];
+  checkScreen(shown,seedSlots(input).slots);
   const stock=inventory(revision,box);
   const guests=guestTemplates(input);
   const owners=representatives(freeMembers(stock,used),shown,restingColours(stock.members,used));
@@ -99,11 +101,14 @@ export function guestOptions(input,pool,group){
 
 export function waveCandidates(input,pool=[]){
   const {box,revision,shown,used,sent,trips=[]}=input;
+  const {slots,limit:daily}=seedSlots(input);
+  checkScreen(shown,slots);
+  if(!Number.isInteger(sent)||sent<0||sent>=daily)throw new RangeError('NO_SEED_TEAM');
   const stock=inventory(revision,box);
   const colours=restingColours(stock.members,used);
   const claimed=colours && new Set(colours);
   const eligible=freeMembers(stock,used);
-  const remaining=stock.underground.maxTrips-sent;
+  const remaining=daily-sent;
   const starts=stock.underground.starts;
   // Ordinary plans can include hypothetical guests, recalled members or a
   // different opening. Only inherit an executable, disjoint owned wave.

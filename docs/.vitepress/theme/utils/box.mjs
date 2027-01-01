@@ -151,7 +151,11 @@ export const bookmark=createBookmark(pickBox,bookmarkVersion);
 const check=ok=>{if(!ok)throw new RangeError('Invalid Box file');};
 const stat=k=>['atk','spa','def','spd','spe'].includes(k);
 const int=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max;
-export function parseBox(text){
+export function parseBox(text){return parseInput(text,false);}
+// Reserved for integration with the progress-aware planner. Normal imports
+// keep their old device allowlist and only retain the ordinary inventory.
+export function parseProgressBox(text){return parseInput(text,true);}
+function parseInput(text,allowProgress){
   const input=expandBoxSave(JSON.parse(text));
   check(input && Array.isArray(input.mons) && (input.mons.length||input.heldSupports?.length||input.under?.slots?.length||input.pension?.mons?.length));
   if(input.format===undefined){
@@ -280,7 +284,7 @@ export function parseBox(text){
     const seed=result.undergroundSeed;
     if(seed)result.undergroundSeed={...seed,used:remap(seed.used)};
   }
-  if(paired)attachDevice(box,result,remap);
+  if(paired)attachDevice(box,result,remap,allowProgress);
   else attachReserve(box,result);
   return result;
 }

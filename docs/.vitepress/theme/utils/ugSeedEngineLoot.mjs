@@ -37,9 +37,9 @@ export function decodeLoot(text){
   };
 }
 
-export function freePlates(plates){
+export function freePlates(plates,reserved=[]){
   if(!Array.isArray(plates)||plates.some(p=>!plateOrder.includes(p)))throw new RangeError('INVALID_SEED_PLATES');
-  return plateOrder.filter(p=>!plates.includes(p));
+  return plateOrder.filter(p=>!plates.includes(p)&&!reserved.includes(p));
 }
 
 function table(items,weight){
@@ -53,24 +53,45 @@ function table(items,weight){
     return items.at(-1);
   };
 }
-function buildBands(){
+function buildBands(flags){
   return checkedLoot().bands.map((_,i)=>{
     const pick=guard=>{
-      const select=table(drawPool(loot,i,guard),entry=>entry.weight);
+      const select=table(drawPool(loot,i,guard,flags),entry=>entry.weight);
       return r=>select(r).item;
     };
     return {wall:pick(false),guard:pick(true)};
   });
 }
-let bands;
+let fullBands;
+const byProfile=new WeakMap();
+export function seedLootBands(profile){
+  if(profile===undefined)return fullBands??=buildBands();
+  if(!byProfile.has(profile))byProfile.set(profile,buildBands(profile.flags));
+  return byProfile.get(profile);
+}
+
+// A sub-pool costs one draw even when only one entry remains. The
+// aggregate does not credit a fossil as a candy or as a geode.
+export function seedSubdrop(profile,item,roll){
+  const list=item.kind==='fossil'?profile.fossils:profile.of[item.id];
+  return list[Math.floor(roll*list.length)];
+}
+
+// The fallback is reserved only if an actual plate was available.
+export function takeSeedPlate(available,theme,next){
+  if(!available.length)return;
+  const type=table(available,k=>theme.types.includes(k)?loot.plateTheme:1)(next());
+  available.splice(available.indexOf(type),1);
+  next();
+  return type;
+}
 
 // Reprice from the first dug floor whenever the prefix changes. Exhausting
 // the plates skips two draws and can change later loot on the same floor.
-export function seedRewards(sample,theme,fromFloor,cleared,available){
-  bands??=buildBands();
+export function seedRewards(sample,theme,fromFloor,cleared,available,profile){
+  const bands=seedLootBands(profile);
   const multiplier=undergroundMultiplier(fromFloor);
   const result={geodes:[0,0,0,0,0],shards:0,candy:0,plates:[]};
-  const weight=type=>theme.types.includes(type)?loot.plateTheme:1;
   let band,index,floor;
   const next=()=>sample(floor,index++);
   function pick(select,guard){
@@ -82,18 +103,17 @@ export function seedRewards(sample,theme,fromFloor,cleared,available){
         break;
       case 'geode':result.geodes[item.tier]++;break;
       case 'item':
-      case 'fossil':
-        next(); // Sub-pool draw even for a single item.
-        if(item.id==='rare-candy')result.candy++;
+      case 'fossil':{
+        const roll=next();
+        const selected=profile?seedSubdrop(profile,item,roll):item.id;
+        if(selected==='rare-candy')result.candy++;
         break;
-      case 'plate':
-        if(available.length){
-          const type=table(available,weight)(next());
-          available.splice(available.indexOf(type),1);
-          result.plates.push(type);
-          next(); // Reserve a fallback tier. It is not a direct geode.
-        }
+      }
+      case 'plate':{
+        const type=takeSeedPlate(available,theme,next);
+        if(type)result.plates.push(type);
         break;
+      }
       default:throw new RangeError('UNSUPPORTED_SEED_LOOT');
     }
   }

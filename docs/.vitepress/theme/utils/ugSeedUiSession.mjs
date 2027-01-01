@@ -1,6 +1,6 @@
 import {hasDays,confirmDay,spentId,marker,cursors} from './ugSeedDays.mjs';
 import { computed, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, toRaw, watch } from 'vue';
-import { sampleCount, summarize } from './ugSeedRange.mjs';
+import { summarize } from './ugSeedRange.mjs';
 import { useGuestCycle } from './ugSeedUiCycle.mjs';
 import { matchesSeed } from './ugSeedRules.mjs';
 import { collectWave, confirmTrip, correctBays, readWave, refreshBays, seedDay, startSeedDay, waveInput } from './ugSeedUi.mjs';
@@ -15,13 +15,22 @@ export function useSeedWave(props) {
   const history = shallowRef([]), range = shallowRef(null);
   const progress = shallowRef(null), error = ref(''), blocked = ref('');
   const running = ref(false), editing = ref(false);
-  const seed = computed(() => props.seed ?? props.box?.undergroundSeed);
+  // All day cursors, confirmations and in-memory snapshots share this WeakMap key.
+  const seed = computed(() => toRaw(props.seed ?? props.box?.undergroundSeed));
   const filling = computed(() => state.value?.pending.length && rows.value.length === state.value.pending.length);
-  const input = () => ({
-    box: toRaw(props.box), seed: toRaw(seed.value), revision: props.revision,
-    initialTrips: toRaw(props.initialTrips), focus: props.focus, goal: toRaw(props.goal),
-    night: props.night, friendship: props.friendship
-  });
+  function input() {
+    const source = seed.value;
+    // Only beginDay + bindDay associate an approved paired seed with this revision.
+    // Never promote a progress-shaped property from an ordinary imported object.
+    const cursor = cursors.get(source);
+    const reviewed = cursor?.grant && cursor.revision === props.revision;
+    return {
+      box: toRaw(props.box), seed: source, revision: props.revision,
+      ...(reviewed && {progress:source.progress, priorGuests:source.priorGuests}),
+      initialTrips: toRaw(props.initialTrips), focus: props.focus, goal: toRaw(props.goal),
+      night: props.night, friendship: props.friendship
+    };
+  }
   let controller, timer, estimate;
   function stopEstimate(keepFinished = false) {
     if (keepFinished && range.value?.finished) return;
@@ -42,21 +51,25 @@ export function useSeedWave(props) {
     if (!rows.value.length || filling.value || cycle.switching.value >= 0 ||
         range.value?.finished || range.value?.failed) return null;
     if (cycle.phase.value === 'loading') return { stage:'guests' };
-    if (state.value.sent + rows.value.length === 10) return null;
-    return { stage:'day', progress:{ done:range.value?.done ?? 0, total:sampleCount } };
+    if (state.value.sent + rows.value.length === state.value.limit) return null;
+    return { stage:'day', progress:{ done:range.value?.done ?? 0, total:state.value.samples } };
   });
   async function estimateDay() {
     stopEstimate();
     const request = input();
     const projected = rows.value.slice(state.value.pending.length)
       .reduce((s,row)=>confirmTrip(request.seed,s,row),state.value);
-    if (projected.sent === 10) return;
+    if (projected.sent === state.value.limit) return;
     const job = estimate = new AbortController();
-    range.value = {done:0};
+    range.value = {done:0,total:state.value.samples};
     try {
       const result = await props.runWave({...request, initialTrips:undefined, forecastState:projected,
         signal:job.signal, onProgress:update=>{if(estimate===job) range.value=update;}});
-      if (estimate===job && valid()) range.value = {...result,finished:true};
+      if (estimate===job && valid()) {
+        const remaining = state.value.limit - projected.sent;
+        const paths = result.paths.filter(p => p.count === remaining);
+        range.value = {...result,paths,finished:true};
+      }
     } catch {
       if (estimate===job) range.value = {failed:true};
     } finally {
@@ -87,7 +100,7 @@ export function useSeedWave(props) {
       try {
         const spent = localStorage.getItem(spentKey) === spentId(seed.value,props.revision);
         if(cursors.has(seed.value)&&!hasDays(props.revision))pause('STALE');
-        if (spent && sessions.get(toRaw(seed.value))?.state !== state.value) pause('STALE');
+        if (spent && sessions.get(seed.value)?.state !== state.value) pause('STALE');
       } catch { pause('STORAGE'); }
     }
     return !blocked.value;
@@ -116,7 +129,7 @@ export function useSeedWave(props) {
     } catch (e) { pause(e.message === 'EXPIRED' ? 'EXPIRED' : 'IMPORT'); }
   }
   function remember() {
-    if (state.value.sent > seed.value.sent) sessions.set(toRaw(seed.value), {
+    if (state.value.sent > seed.value.sent) sessions.set(seed.value, {
       revision: props.revision, state: state.value, history: history.value, confirmed: rows.value.slice(0, state.value.pending.length)
     });
   }
@@ -140,7 +153,7 @@ export function useSeedWave(props) {
     if(committing)return;
     if(hasDays(props.revision)&&state.value&&!await persist(state.value,'mismatch'))return;
     if (markSpent()) {
-      sessions.delete(toRaw(seed.value));
+      sessions.delete(seed.value);
       pause('STALE');
     }
   }
@@ -152,7 +165,7 @@ export function useSeedWave(props) {
   }
 
   async function calculate() {
-    if (!valid() || running.value || state.value.pending.length || state.value.sent === 10) return;
+    if (!valid() || running.value || state.value.pending.length || state.value.sent >= state.value.limit) return;
     if (!props.runWave) return;
     cycle.clear();
     stopEstimate();
@@ -189,7 +202,7 @@ export function useSeedWave(props) {
   }
   async function sendWave(count) {
     if (committing || !valid() || calculation.value || cycle.switching.value >= 0 || state.value.pending.length ||
-      count<1 || count>rows.value.length) return;
+      !Number.isInteger(count) || count<1 || count>rows.value.length) return;
     const selected = rows.value.slice(0,count);
     const next = selected.reduce((s,row)=>confirmTrip(seed.value,s,row),state.value);
     if(hasDays(props.revision)&&!await persist(next,'send'))return;
@@ -223,7 +236,7 @@ export function useSeedWave(props) {
     error.value = '';
     rows.value = [];
     remember();
-    if (state.value.sent < 10) return calculate();
+    if (state.value.sent < state.value.limit) return calculate();
   }
 
   watch([() => props.box, () => props.revision, seed], reset);

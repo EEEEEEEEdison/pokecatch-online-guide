@@ -1,3 +1,4 @@
+import {progressVersion,progressDigest,projectProgress} from './ugSeedExportProgress.mjs';
 import {sealDevice} from './ugSeedDevice.mjs';
 import {packTrip,encodeTrip} from './ugSeedPack.mjs';
 import {expandBoxSave,seedForBox,parisDay,dayMaterial,seedRules,seedSources,deviceSource} from './ugSeedExport.mjs';
@@ -37,7 +38,7 @@ function downloadBox(select,version,unpack,project,dateKey,material,rules,source
       }
       if(publicCode){
         const now=Date.now();
-        const header=project(save,box,dateKey(now),visible,{...rules,...source},()=>null);
+        const header=project(save,box,dateKey(now),visible,{...rules,...source},()=>null,true,dateKey);
         delete header.rows;
         return seal(save.trainer,box,header,publicCode,now)
           .then(value=>{box.undergroundDevice=value;},()=>{box.undergroundSeedIssue='PAIR';});
@@ -80,7 +81,16 @@ function downloadBox(select,version,unpack,project,dateKey,material,rules,source
 }
 
 export function createBookmark(pickBox,version,publicCode){
-  const args=[pickBox,version,expandBoxSave,seedForBox,parisDay,publicCode?null:dayMaterial,seedRules,publicCode?[deviceSource]:seedSources,
+  return serializeBookmark(pickBox,version,publicCode,seedForBox,seedRules);
+}
+
+// No fallback to the mature-player projector for missing progress.
+export function createProgressBookmark(pickBox,publicCode){
+  if(!publicCode)throw new RangeError('PAIR');
+  return serializeBookmark(pickBox,progressVersion,publicCode,projectProgress,{...seedRules,sha256:progressDigest});
+}
+function serializeBookmark(pickBox,version,publicCode,project,rules){
+  const args=[pickBox,version,expandBoxSave,project,parisDay,publicCode?null:dayMaterial,rules,publicCode?[deviceSource]:seedSources,
     publicCode?null:packTrip,publicCode?null:encodeTrip,publicCode?sealDevice:null,publicCode||null]
     .map(x=>typeof x==='function'?x.toString():JSON.stringify(x));
   const script='void ('+downloadBox.toString()+')('+args.join(',')+')';

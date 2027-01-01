@@ -3,6 +3,7 @@ import {computed,defineAsyncComponent,onMounted,onBeforeUnmount,shallowRef} from
 import {useLocale} from '../utils/i18n';
 import {currentPlans,currentWave} from '../utils/undergroundPlay.mjs';
 import {runSeedWave} from '../utils/ugSeedClient.mjs';
+import {hasDays} from '../utils/ugSeedDays.mjs';
 import {seedDay} from '../utils/ugSeedUi.mjs';
 import {guestCounts} from '../utils/ugSeedUiCycle.mjs';
 
@@ -14,18 +15,28 @@ const emit=defineEmits(['change','finish','request']);
 const {t}=useLocale();
 const seed=shallowRef(props.box.undergroundSeed);
 const waveBox=shallowRef(props.box);
+let requestWave=runSeedWave;
 const start=shallowRef([]);
-const complete=computed(()=>seed.value?.shown.length===4);
+const paired=()=>props.box.undergroundSeedIssue==='DEVICE'&&hasDays(props.revision);
+// Only a reviewed day can supply a progress projection. A raw import keeps
+// the existing four-bay gate, including when the file has extra properties.
+const complete=computed(()=>{
+  const current=seed.value,ug=waveBox.value.underground;
+  if(!current||!ug||ug.slots!==ug.extra+1||current.shown.length!==ug.slots)return false;
+  if(current.progress===undefined&&current.priorGuests===undefined)return ug.slots===4;
+  return waveBox.value!==props.box&&current===waveBox.value.undergroundSeed;
+});
 function checkDate(){
   if(seed.value&&seed.value.day!==seedDay()){
     seed.value=undefined;
     waveBox.value=props.box;
+    requestWave=runSeedWave;
   }
 }
 let clock;
 onMounted(()=>{
   checkDate();
-  if(complete.value&&!props.running&&!props.active)enter();
+  if((complete.value||paired())&&!props.running&&!props.active)enter();
   clock=window.setInterval(checkDate,30000);
   window.addEventListener('focus',checkDate);
 });
@@ -36,27 +47,30 @@ onBeforeUnmount(()=>{
 const goal={stones:[3,4],candy:true};
 const focus=shallowRef('stones');
 const tier=shallowRef(null);
+const canBorrow=computed(()=>waveBox.value.eliteProgress?.access?.regions.includes('sinnoh')&&
+  !['sinnoh','kanto'].includes(waveBox.value.linkTo));
 const loanCount=shallowRef(0);
 const points=[0,1,15,40,80];
 const workerLimit=computed({get:()=>props.threads.limit,set:value=>props.threads.set(value)});
 const forecastJob=shallowRef(null);
 function runWave(args){
-  const job=runSeedWave({...args,borrowTier:tier.value,workerLimit:workerLimit.value});
+  const job=requestWave({...args,borrowTier:tier.value,workerLimit:workerLimit.value});
   if(!args.forecastState)return job;
   forecastJob.value=job;
   return job.finally(()=>{if(forecastJob.value===job)forecastJob.value=null;});
 }
 const ordinary=computed(()=>{
   const {report,revision,target,plan}=props;
-  if(!report?.dynamic||report.revision!==revision||seed.value?.sent!==0||
-    !target?.themes.every((theme,i)=>theme===seed.value.shown[i]))return [];
+  if(!complete.value||!report?.dynamic||report.revision!==revision||seed.value?.sent!==0||
+    target?.themes.length!==seed.value.shown.length||!target.themes.every((theme,i)=>theme===seed.value.shown[i]))return [];
   const trips=currentWave(currentPlans(report,target.themes)[plan],0);
   return trips.some(t=>t.loan||t.protected)?[]:trips;
 });
-function resume(next){
+function resume(next,session){
   emit('finish',false);
   seed.value=next;
-  waveBox.value=Object.defineProperty({...props.box},'undergroundSeed',{value:next});
+  waveBox.value=session.box;
+  requestWave=session.runWave??runSeedWave;
   start.value=[];
   emit('change',true);
 }
@@ -64,7 +78,8 @@ function enter(shown,reuse=false){
   if(shown){
     emit('finish',false);
     const partial=props.box.undergroundSeed;
-    if(!partial||partial.shown.length||props.box.undergroundSeedIssue!=='SCREEN')return;
+    if(!partial||partial.shown.length||props.box.undergroundSeedIssue!=='SCREEN'||
+       partial.progress!==undefined||partial.priorGuests!==undefined||shown.length!==4)return;
     seed.value={...partial,shown};
     // Keep the imported file unchanged. The panel and its identity check
     // both see this same copy, with only the user-supplied bays filled in.
@@ -78,15 +93,11 @@ function enter(shown,reuse=false){
 <template>
   <Prompt v-if="asking" :revision="revision" @resume="resume" :box="box" :box-path="boxPath" :ready="ready" :opening="target?.themes"
     @finish="emit('finish',$event)" @regular="emit('change',false);emit('finish',ready)" @fill="enter" />
-  <div class="modes" role="group" :aria-label="t('配队模式','Team mode', '編成モード')">
-    <button type="button" data-ug="seed" :aria-pressed="active" :disabled="running" @click="!active&&enter()">
+  <div v-if="!active" class="modes">
+    <button type="button" data-ug="seed" :disabled="running" @click="emit('request')">
       <UndergroundMine />
-      <b><i aria-hidden="true">{{ active?'✓':'' }}</i>{{ t('种子模式','Seed mode', 'シードモード') }}</b>
-      <span>{{ t('按种子预测层数与奖励','Predict floors and loot', 'シードから到達階と報酬を予測') }}</span>
-    </button>
-    <button type="button" data-ug="seed-close" :aria-pressed="!active" @click="emit('change',false)">
-      <b><i aria-hidden="true">{{ !active?'✓':'' }}</i>{{ t('普通模式','Regular mode', '通常モード') }}</b>
-      <span>{{ t('按模拟结果估算收益','Simulate expected loot', 'シミュレーションで報酬を見積もる') }}</span>
+      <b>{{ t('种子模式','Seed mode', 'シードモード') }}</b>
+      <span>{{ t('用配对书签核对进度，预测本波层数和奖励','Check progress and predict this wave with the paired bookmark','ペアリング済みのブックマークで進行状況を確認し、今回の到達階と報酬を予測') }}</span>
     </button>
   </div>
   <template v-if="active&&complete">
@@ -99,7 +110,7 @@ function enter(shown,reuse=false){
         </select>
       </label>
       <label>{{ t('借位','Guests', 'レンタル') }}
-        <select v-model="tier" data-ug="seed-tier">
+        <select v-model="tier" data-ug="seed-tier" :disabled="!canBorrow">
           <option :value="null">{{ t('全自有','Owned only', '自分のポケモンのみ') }}</option>
           <option v-for="(bonus,i) in [0,3,6,10,15]" :key="i" :value="i">
             {{ t('自由借位','Allow guests', 'レンタル可') }} +{{ bonus }}%
@@ -119,14 +130,15 @@ function enter(shown,reuse=false){
           <option v-for="n in threads.choices" :key="n" :value="n">{{ n }}</option>
         </select>
       </label>
-      <small v-if="tier!=null">{{ t('按 30 位假设好友筛选。请核对借员练度和亲密度。','Uses 30 hypothetical friends. Check guest stats and friendship before sending.', 'フレンド30人を想定しています。借りるポケモンの育成状況と友情を確認してください。') }}</small>
+      <small v-if="!canBorrow">{{ t('通关神奥联盟并合流后可借位。','Guests unlock after clearing the Sinnoh League and joining regions.','シンオウリーグをクリアし、地方を合流するとレンタルできます。') }}</small>
+      <small v-else-if="tier!=null">{{ t('按 30 位假设好友筛选。请核对借员练度和亲密度。','Uses 30 hypothetical friends. Check guest stats and friendship before sending.', 'フレンド30人を想定しています。借りるポケモンの育成状況と友情を確認してください。') }}</small>
     </div>
     <Panel :box="waveBox" :revision="revision" :seed="seed" :initial-trips="start"
       :goal="goal" :focus="focus" :night="false" :friendship="points[tier]"
       :loan-count="tier==null?0:loanCount" :run-wave="runWave" />
   </template>
   <button v-else-if="active" type="button" class="generate" data-ug="seed-request" @click="emit('request')">
-    {{ t('生成推荐','Generate recommendations', 'おすすめを作成') }}
+    {{ t('核对出发次数和洞窟','Check trips and caves','派遣回数と洞窟を確認') }}
   </button>
   <button v-else-if="ordinary.length" type="button" class="reuse" :disabled="running" @click="enter(undefined,true)">
     {{ t('沿用普通首波人选进入种子模式','Use these first-wave teams in seed mode', '通常モードの第1陣でシードモードを開始') }} →
@@ -138,26 +150,21 @@ function enter(shown,reuse=false){
 .seed-focus label{display:flex;align-items:center;gap:10px;font-weight:650;flex-wrap:wrap}
 .seed-focus small{color:var(--vp-c-text-2);font-size:13px}
 .seed-focus select{appearance:auto;border:1px solid var(--ug-border);border-radius:8px;color:var(--ug-tone);background:var(--ug-wash);padding:8px 12px;min-height:42px}
-.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.modes{display:grid;grid-template-columns:minmax(0,1fr);margin-bottom:18px}
 .modes button{position:relative;isolation:isolate;overflow:hidden;text-align:left;padding:14px 18px;line-height:1.45;
   background:var(--pc-surface);border:1px solid var(--ug-border);border-radius:12px;color:var(--ug-tone);cursor:pointer}
-.modes button[aria-pressed=true]{background:linear-gradient(110deg,#123c68,#126b89);color:white;border-color:#145475}
 .modes button:hover{border-color:var(--ug-tone)}
-.modes svg{position:absolute;right:0;bottom:0;width:58%;height:100%;z-index:-1;mask-image:linear-gradient(90deg,transparent,black 60%)}
-.modes [aria-pressed=false] svg{opacity:.22}
-.modes b{font-size:19px;font-weight:750;display:flex;align-items:center;gap:9px}
-.modes i{width:18px;height:18px;display:grid;place-items:center;border:1.5px solid currentColor;border-radius:50%;font:900 13px/1 system-ui}
-.modes [aria-pressed=true] i{color:#143458;background:#ffdc87;border-color:#ffdc87}
-.modes span{display:block;margin:3px 0 0 27px;font-size:13px}
+.modes svg{position:absolute;right:0;bottom:0;width:58%;height:100%;opacity:.22;z-index:-1;mask-image:linear-gradient(90deg,transparent,black 60%)}
+.modes b{font-size:19px;font-weight:750}
+.modes span{display:block;margin-top:3px;font-size:13px}
 .modes button:disabled{opacity:.6;cursor:wait}
 .modes button:focus-visible,.generate:focus-visible,.reuse:focus-visible{outline:3px solid var(--ug-tone);outline-offset:3px}
 .generate,.reuse{display:block;min-height:44px;border-radius:9px;font-weight:650;padding:9px 16px;cursor:pointer}
 .generate{background:#125883;color:white;width:100%}
 .reuse{background:var(--ug-wash);color:var(--ug-tone);margin-bottom:12px}
-@container underground (max-width:830px){.modes svg{opacity:.23}.modes span{margin-left:0}}
 @container underground (max-width:540px){
-  .modes,.seed-focus{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .modes button{padding:11px 9px;align-content:start}.modes b{font-size:16px;gap:5px}.modes i{width:15px;height:15px;font-size:11px}
+  .seed-focus{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .modes button{padding:11px 9px}.modes b{font-size:16px}
   .modes span{font-size:12px}.modes svg{display:none}
   .seed-focus label{display:grid;gap:4px;font-size:13px}.seed-focus select{width:100%;min-width:0;padding:7px 4px}
   .seed-focus label:last-of-type:nth-child(3){grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
