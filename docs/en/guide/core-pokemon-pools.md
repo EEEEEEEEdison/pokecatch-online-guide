@@ -76,4 +76,4 @@ Meet the requirement in the last column. These checks alone need no ranks or fla
   </tbody>
 </table>
 
-[Core Training](./core-growth.md) · [Snowball Legendaries](./legendary-route.md) · [Growth Route](./growth-route.md)
+[Core Training](./core-growth.md) · [Snowball Legendaries](./legendary-route.md)

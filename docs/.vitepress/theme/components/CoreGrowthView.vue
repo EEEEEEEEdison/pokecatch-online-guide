@@ -125,7 +125,6 @@ const total = computed(() => sections.value.reduce((count, section) => count + s
             'Regular Mega Evolutions share a slot with their base form. Separately caught legendary Megas and Primal forms count individually. The two pools cover 96 members and 100 forms. Regular and Shiny variants may require separate catches.', '通常のメガシンカは元のポケモンと共用します。別途捕まえる伝説のメガシンカとゲンシカイキは個別に数えます。両グループで96匹、100フォルム。通常色と色違いを別々に捕まえる場合もあります。') }}</p>
           <p>{{ t('池 2 只列这条获取路线额外用到的成员。起始阵容按 54 个普通 Lv.100、R0、未开味的成员计算。12 个出战成员中有 6 个也用于解锁，只计一次。',
             'Pool 2 covers extra prerequisites for this route, assuming a starting roster of 54 regular Lv.100 R0 Pokémon without flavor training. Six of the 12 battlers also unlock encounters and count once.', 'グループ2はこの入手ルートで追加で使うポケモンです。最初の手持ちは通常色のLv.100・R0・味未解放の54匹を想定。出場する12匹のうち6匹は解放条件も兼ね、重複して数えません。') }}</p>
-          <a :href="withBase(localePath('/guide/growth-route'))">{{ t('查看养成路线', 'View Growth Route', '育成ルートを見る') }}</a>
         </div>
       </details>
     </div>

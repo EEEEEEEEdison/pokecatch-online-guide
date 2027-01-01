@@ -159,4 +159,4 @@ import CorePoolLinks from '../.vitepress/theme/components/CorePoolLinks.vue'
 | 土地云 | #645 | 历史起始池已有 | 合众 14 号道路现形镜掉落门槛；也是土地云灵兽形态的持有门槛 |
 | 胡帕（惩戒形态） | #720 | 起始池外 | 先打惩戒胡帕精英 I 拿壶，再解锁解放胡帕 |
 
-[查看核心养成](./core-growth.md) · [查看从零神兽](./legendary-route.md) · [查看养成路线](./growth-route.md)
+[查看核心养成](./core-growth.md) · [查看从零神兽](./legendary-route.md)

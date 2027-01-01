@@ -1,57 +1,46 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { resolveConfig } from 'vitepress';
-import { themeForPage } from '../docs/.vitepress/theme/utils/homeSidebar.mjs';
 
 const docs = new URL('../docs/', import.meta.url);
 const { site } = await resolveConfig(fileURLToPath(docs));
-const links = theme => theme.sidebar.flatMap(group => group.items.map(item => item.link));
+const dist = process.env.HOME_SIDEBAR_DIST;
 
 for (const locale of ['root', 'en', 'ja']) {
   const prefix = locale === 'root' ? '' : locale + '/';
   const guide = '/' + prefix + 'guide/';
-  const route = guide + 'growth-route';
-  const theme = site.locales[locale].themeConfig;
+  const { nav, sidebar } = site.locales[locale].themeConfig;
 
-  test(locale + ' homepage omits only Growth Route, preserving sibling order and groups', () => {
-    const original = links(theme);
-    assert.equal(original.filter(link => link === route).length, 1);
-    const home = themeForPage(theme, prefix + 'index.md');
-    assert.deepEqual(links(home), original.filter(link => link !== route));
-    assert.deepEqual(home.sidebar.map(group => group.text), theme.sidebar.map(group => group.text));
-    const training = home.sidebar.find(group => group.items.some(item => item.link === guide + 'core-growth'));
+  test(locale + ' omits Growth Route from navigation and keeps the other training links in order', () => {
+    const links = [...nav, ...sidebar.flatMap(group => group.items)].map(item => item.link);
+    assert.ok(!links.some(link => link.endsWith('/guide/growth-route')));
+    const training = sidebar.find(group => group.items.some(item => item.link === guide + 'core-growth'));
     assert.deepEqual(training.items.map(item => item.link),
       ['core-growth', 'tower-priority', 'shiny-trade'].map(slug => guide + slug));
-    assert.deepEqual(links(theme), original);
   });
 
-  test(locale + ' direct and contextual pages retain the full sidebar after a home visit', () => {
-    themeForPage(theme, prefix + 'index.md');
-    for (const page of ['guide/growth-route.md', 'guide/core-growth.md', 'guide/index.md']) {
-      assert.equal(themeForPage(theme, prefix + page), theme);
-      assert.ok(links(theme).includes(route));
+  test(locale + ' preserves Growth Route bookmarks without surfacing the page in search or related guides', () => {
+    const readGuide = slug => readFileSync(new URL(prefix + 'guide/' + slug + '.md', docs), 'utf8');
+    const direct = readGuide('growth-route');
+    assert.match(direct, /^search: false$/m);
+    assert.match(direct, /<GrowthRouteView\s*\/>/);
+    const pools = readGuide('core-pokemon-pools');
+    assert.doesNotMatch(pools, /growth-route/);
+    assert.match(pools, /legendary-route\.md/);
+  });
+
+  if (dist) test(locale + ' built pages omit the entry on home, guide, and tool pages', () => {
+    for (const page of ['index', 'guide/legendary-route', 'guide/core-growth', 'guide/core-pokemon-pools', 'tools/box']) {
+      const html = readFileSync(resolve(dist, prefix + page + '.html'), 'utf8');
+      assert.match(html, /id="VPSidebarNav"/);
+      assert.doesNotMatch(html, /<a\b[^>]*href="[^"]*\/guide\/growth-route\b/, page);
     }
-    assert.match(readFileSync(new URL(prefix + 'guide/growth-route.md', docs), 'utf8'), /<GrowthRouteView\s*\/>/);
+    const chunks = resolve(dist, 'assets/chunks');
+    const index = readdirSync(chunks).find(name => name.startsWith('@localSearchIndex' + locale + '.'));
+    assert.ok(index);
+    assert.doesNotMatch(readFileSync(resolve(chunks, index), 'utf8'), /guide\/growth-route/);
   });
-}
-
-if (process.env.HOME_SIDEBAR_DIST) {
-  for (const prefix of ['', 'en/', 'ja/']) {
-    test((prefix || 'root') + ' rendered sidebar filters only the homepage', () => {
-      const sidebarLinks = page => {
-        const html = readFileSync(resolve(process.env.HOME_SIDEBAR_DIST, prefix + page + '.html'), 'utf8');
-        const nav = html.match(/<nav\b[^>]*id="VPSidebarNav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
-        assert.ok(nav, page);
-        return [...nav.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(match => match[1]);
-      };
-      const home = sidebarLinks('index');
-      const direct = sidebarLinks('guide/growth-route');
-      assert.deepEqual(sidebarLinks('guide/core-growth'), direct);
-      assert.equal(direct.filter(link => link.endsWith('/guide/growth-route')).length, 1);
-      assert.deepEqual(home, direct.filter(link => !link.endsWith('/guide/growth-route')));
-    });
-  }
 }

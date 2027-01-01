@@ -546,10 +546,11 @@ function resetProgress() {
 <template>
   <div class="snowball-wrap">
     <section class="sn-route-head">
-      <div class="sn-opening">
-        <strong>{{ t('先备齐', 'Prepare', '最初にそろえる') }}</strong>
+      <div class="sn-opening" role="group" aria-labelledby="sn-opening-label">
+        <strong id="sn-opening-label">{{ t('先备齐', 'Prepare', '最初にそろえる') }}</strong>
         <button v-for="id in currentPlan.starters.ids" :key="id" type="button" @click="openQuickDex(id)">
-          <img :src="pokemonSpriteUrl(id)" width="32" height="32" alt="" />{{ pokeName(id) }}
+          <img :src="pokemonSpriteUrl(id)" width="72" height="72" alt="" />
+          <span>{{ pokeName(id) }}</span>
         </button>
       </div>
       <details class="sn-starters sn-rules">
@@ -1120,10 +1121,64 @@ function resetProgress() {
 .snowball-wrap .pc-seg-btn { white-space: normal; height: auto; min-width: 0; }
 .plan-switcher .pc-seg-btn { display: grid; gap: 2px; padding: 6px 16px; line-height: 1.4; }
 .plan-switcher .pc-seg-btn span { font-size: var(--pc-fs-xs); font-weight: 500; }
-.sn-opening, .sn-opening button, .sn-missing { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
-.sn-opening button { gap: 4px; min-height: 36px; font-weight: 650; }
-.sn-opening img { image-rendering: pixelated; }
-.sn-opening button:hover, .sn-missing button { text-decoration: underline; color: var(--accent); }
+.sn-opening {
+  container: starters / inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--tint);
+  border: 1px solid var(--keyline);
+  border-radius: 6px;
+  line-height: 1.25;
+}
+.sn-opening strong {
+  display: grid;
+  place-items: center;
+  padding: 6px 26px 6px 18px;
+  background: var(--ink);
+  color: white;
+  font-size: 17px;
+  font-weight: 800;
+  border-radius: 5px 0 0 5px;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, calc(100% - 10px) 25%, calc(100% - 5px) 25%,
+    calc(100% - 5px) 40%, 100% 40%, 100% 60%, calc(100% - 5px) 60%,
+    calc(100% - 5px) 75%, calc(100% - 10px) 75%, calc(100% - 10px) 100%, 0 100%);
+}
+.sn-opening button {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 2px 6px;
+  font-size: clamp(17px, 2cqi, 20px);
+  font-weight: 750;
+  color: var(--vp-c-text-1);
+}
+.sn-opening button + button {
+  border-left: 1px solid;
+  border-image: linear-gradient(transparent 18%, var(--keyline) 18% 82%, transparent 82%) 1;
+}
+.sn-opening img { flex: none; image-rendering: pixelated; }
+.sn-opening button:is(:hover, :focus-visible) { color: var(--accent); background: var(--tint); }
+.sn-opening button:is(:hover, :focus-visible) span { text-decoration: underline; text-underline-offset: 3px; }
+@container starters (max-width: 730px) {
+  .sn-opening button { flex-direction: column; gap: 0; padding: 2px 2px 9px; font-size: clamp(14px, 4.5cqi, 17px); }
+  .sn-opening img { width: 64px; height: 64px; }
+  .sn-opening span { max-width: 100%; overflow-wrap: anywhere; }
+}
+@container starters (max-width: 450px) {
+  .sn-opening strong {
+    flex-basis: 100%;
+    padding: 5px 8px 0;
+    color: var(--accent);
+    background: none;
+    clip-path: none;
+    font-size: 15px;
+  }
+}
+.sn-missing { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+.sn-missing button { text-decoration: underline; color: var(--accent); }
 .sn-missing button { min-height: 36px; font-weight: 650; }
 .sn-rules { font-size: var(--pc-fs-xs); color: var(--vp-c-text-2); }
 .snowball-wrap :is(button, summary, a, .sn-focus):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -1335,10 +1390,6 @@ function resetProgress() {
   .sn-task-actions { grid-column: 1 / -1; }
   .sn-task-actions .sn-mark { flex: 1; }
   .plan-switcher .pc-seg { width: 100%; }
-  .sn-opening { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 6px; }
-  .sn-opening strong { grid-column: 1 / -1; }
-  .sn-opening button { flex-wrap: nowrap; text-align: start; }
-  .sn-opening img { flex: none; }
   .plan-switcher .pc-seg-btn { flex: 1 1 0; padding-inline: 4px; }
   .sn-main .stage3-body { padding: 6px 0; }
   .sn-main .step-row { padding: 10px; }
