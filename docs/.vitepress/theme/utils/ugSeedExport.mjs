@@ -1,3 +1,4 @@
+import {checkLayout} from './ugSeedExportProgress.mjs';
 // The bookmark serializes these functions. Keep their dependencies explicit.
 export function expandBoxSave(s){
   if(s?.fmt===undefined&&!s?.mz)return s;
@@ -79,15 +80,17 @@ export function dayMaterial(tr,n){
   return {n,plan:state('plan'),fight:state('fight'),loot53:btoa(binary)};
 }
 
-export function seedForBox(s,box,day,readVisible,rules,material){
+export function seedForBox(s,box,day,readVisible,rules,material,allowFinished=false,slotDay){
   const need=(ok,code)=>{if(!ok)throw new RangeError(code);};
   const u=s.under,adv=s.adv,access=box.eliteProgress?.access;
-  need(!u?.slots?.length,'BUSY');
+  const slots=u?.slots??[];
+  if(slots.length)need(slotDay&&Array.isArray(slots)&&slots.length<=4&&
+    slots.every(slot=>slot?.mons?.length===3&&slot.team?.length===3),'BUSY');
   need(u?.extra===3&&access?.underground,'LOCKED');
   need(s.v===2&&Array.isArray(u.slots),'UNAVAILABLE');
   need(u.day===day,'DATE');
   const {sent,n}=u;
-  need(sent!==10,'DONE');
+  need(sent!==10||allowFinished,'DONE');
   need(Number.isInteger(sent)&&sent>=0&&sent<=10&&Number.isSafeInteger(n)&&n>=sent&&
     n<=Number.MAX_SAFE_INTEGER-10&&u.used&&typeof u.used==='object'&&!Array.isArray(u.used)&&
     Object.keys(u.used).length===3*sent&&Object.values(u.used).every(Boolean),'COUNTER');
@@ -99,25 +102,50 @@ export function seedForBox(s,box,day,readVisible,rules,material){
   need(typeof s.trainer?.id==='string'&&s.trainer.id&&Number.isSafeInteger(s.trainer.since)&&s.trainer.since>=0,'COUNTER');
   // Never infer visible themes from a save alone. Without four rendered
   // idle bays, skip the saved slots altogether and keep the ordinal inputs.
-  const screen=readVisible();
+  // A completed day only anchors tomorrow’s ordinal. Its caves never carry over.
+  const screen=slots.length||sent===10?[]:readVisible();
   const shown=screen?.length===4&&screen.every(key=>rules.themes.includes(key))?screen:[];
   if(shown.length)need(new Set(shown).size===4&&shown.every((v,i)=>u.next?.[i]===v),'UNAVAILABLE');
-  const used=[],ids=new Set();
-  for(const m of [...s.mons,...(s.pension?.mons??[]).map(item=>item.mon)]){
-    if(m.lent)continue;
+  // Mirror pickBox exactly. Never use the previous inventory's offsets.
+  const used=[],ids=new Set(),out=[];
+  function own(m){
+    if(m.lent)return null;
     need(typeof m.uid==='string'&&m.uid&&!ids.has(m.uid),'COUNTER');
     if(Object.hasOwn(u.used,m.uid))used.push(ids.size);
     ids.add(m.uid);
+    return ids.size-1;
   }
+  s.mons.forEach(own);
+  // The game marks borrowed copy keys with f:. Retain only a count,
+  // including loans already collected this game day.
+  const guests=slotDay?Object.keys(u.used).filter(id=>id.startsWith('f:')).length:0;
+  need(guests<=sent,'COUNTER');
+  const active=new Set();
+  for(const slot of slots){
+    const bay=slot.bay;
+    need(slots.length<=sent&&Number.isInteger(bay)&&bay>=0&&bay<4&&!out.some(r=>r[0]===bay)&&
+      Number.isSafeInteger(slot.start)&&slotDay(slot.start)===day&&Array.isArray(slot.team)&&
+      Array.isArray(slot.mons)&&slot.mons.filter(m=>m.lent).length<=1,'BUSY');
+    const team=slot.mons.map((m,i)=>{
+      need(slot.team[i]===m.uid&&typeof m.uid==='string'&&m.uid&&!active.has(m.uid)&&
+        !!m.lent===m.uid.startsWith('f:')&&
+        Object.hasOwn(u.used,m.uid),'BUSY');
+      active.add(m.uid);
+      return own(m);
+    });
+    // Null marks an occupied guest seat. No friend or result data is needed.
+    out.push([bay,...team]);
+  }
+  for(const item of s.pension?.mons??[])own(item.mon);
   const plates=rules.plates.filter((key,i)=>u.plates?.[key]||box.mons.some(m=>!m.shiny&&m.id===49301+i));
-  return {version:1,game:rules.game,build:rules.build,script:rules.script,day,n,sent,shown,used,plates,
+  return {version:1,game:rules.game,build:rules.build,script:rules.script,day,n,sent,shown,used,plates,...out.length&&{out},...guests&&{guests},
     rows:Array.from({length:10-sent},(_,i)=>material(s.trainer,n+i))};
 }
 
 const requireSeed=ok=>{if(!ok)throw new RangeError('INVALID_UNDERGROUND_SEED');};
 const fields=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&
   Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));
-export function validatedHeader(seed,box){
+export function validatedHeader(seed,box,allowFinished=false,layout){
   const need=requireSeed;
   const list=(a,max,valid)=>Array.isArray(a)&&a.length<=max&&new Set(a).size===a.length&&a.every(valid);
   need(fields(seed,['version','game','build','script','day','n','sent','shown','used','plates']));
@@ -125,10 +153,11 @@ export function validatedHeader(seed,box){
   need(matchesSeedVersion(seed)&&typeof day==='string'&&
     /^\d{4}-\d\d-\d\d$/.test(day)&&Number.isFinite(Date.parse(day))&&new Date(day).toISOString().slice(0,10)===day);
   const access=box.eliteProgress?.access;
-  need(box.ownedOnly&&box.underground?.extra===3&&box.linkTo===null&&access?.underground&&access.regions.length===6&&
-    !box.mons.some(m=>m.source==='under'));
-  need(Number.isInteger(sent)&&sent>=0&&sent<10&&Number.isSafeInteger(n)&&n>=sent&&n<=Number.MAX_SAFE_INTEGER-10);
-  need(list(shown,4,v=>seedRules.themes.includes(v))&&(shown.length===4||shown.length===0)&&
+  const {slots,limit}=layout?checkLayout(layout,box):{slots:4,limit:10};
+  need(box.ownedOnly&&!box.mons.some(m=>m.source==='under'));
+  if(!layout)need(box.underground?.extra===3&&box.linkTo===null&&access?.underground&&access.regions.length===6);
+  need(Number.isInteger(sent)&&sent>=0&&(sent<limit||allowFinished&&sent===limit)&&Number.isSafeInteger(n)&&n>=sent&&n<=Number.MAX_SAFE_INTEGER-limit);
+  need(list(shown,slots,v=>seedRules.themes.includes(v))&&(shown.length===slots||shown.length===0)&&
     list(plates,17,v=>seedRules.plates.includes(v))&&list(used,3*sent,i=>Number.isInteger(i)&&i>=0&&i<box.mons.length));
 }
 
@@ -159,7 +188,7 @@ export function restoreSeed(input,box){
     if(issue===undefined){
       Object.defineProperty(box,'undergroundSeedIssue',{value:'LEGACY',enumerable:false});
     }else{
-      const reasons=['DEVICE','PAIR','BUSY','LOCKED','POOL','DATE','DONE','COUNTER','VERSION','UNAVAILABLE','EXPIRED','CAPACITY','LEGACY'];
+      const reasons=['DEVICE','PAIR','STALE','BUSY','LOCKED','POOL','DATE','DONE','COUNTER','VERSION','UNAVAILABLE','EXPIRED','CAPACITY','LEGACY'];
       box.undergroundSeedIssue=reasons.includes(issue)?issue:'INVALID';
     }
     return;

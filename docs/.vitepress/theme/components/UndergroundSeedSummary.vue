@@ -5,24 +5,24 @@ import { combine, dailyTotals, sampleCount, summarize } from '../utils/ugSeedRan
 import UndergroundResourceIcon from './UndergroundResourceIcon.vue';
 
 const props=defineProps({
-  rows:Array, history:Array, sent:Number, range:Object, pricing:Boolean, loading:Boolean, duration:Function
+  rows:Array, history:Array, sent:Number, limit:{type:Number,default:10}, range:Object, pricing:Boolean, loading:Boolean, duration:Function
 });
 const {t,tf}=useLocale();
 const wave=computed(()=>summarize(props.rows));
 const previous=computed(()=>combine(props.history));
 const current=computed(()=>combine([...props.history,wave.value]));
-const final=computed(()=>props.sent+current.value.count===10);
+const final=computed(()=>props.sent+current.value.count===props.limit);
 const totals=computed(()=>props.pricing?[]:dailyTotals(current.value,final.value,props.range));
 const detail=ref('wave');
 watch([()=>props.rows,()=>props.history],()=>{detail.value='wave';});
 
 const status=computed(()=>{
   if(props.pricing)return t('正在重算本波','Updating this wave', '今回の編成を再計算中');
-  if(final.value)return tf('共 {n} 队','{n} teams',{n:current.value.count}, '全{n}チーム');
+  if(final.value)return tf('共 {n} 队',current.value.count===1?'1 team':'{n} teams',{n:current.value.count}, '全{n}チーム');
   const range=props.range;
   if(range?.failed || range?.finished&&!totals.value.length)return t('暂无完整路线','No full route available', '完了したルートがありません');
-  if(range?.finished)return tf('{n} 条刷新样本范围','Range · {n} refresh samples',{n:totals.value.length}, '洞窟更新{n}例の範囲');
-  if(range)return tf('估算中 {n}/{m}','Sampling {n}/{m}',{n:range.done,m:sampleCount}, '見積もり中 {n}/{m}');
+  if(range?.finished)return tf('{n} 条刷新样本范围',totals.value.length===1?'Range · 1 refresh sample':'Range · {n} refresh samples',{n:totals.value.length}, '洞窟更新{n}例の範囲');
+  if(range)return tf('估算中 {n}/{m}','Sampling {n}/{m}',{n:range.done,m:range.total??sampleCount}, '見積もり中 {n}/{m}');
   return props.loading?t('正在准备备选','Preparing guests', '交代候補を準備中'):t('等待本波结果','Awaiting teams', '今回の結果を待っています');
 });
 const cards=computed(()=>{

@@ -46,7 +46,7 @@ export function useBox(){
       secret=await deviceImport(next,id,locked);
     }catch(e){
       if(e.message==='REIMPORT')throw e;
-      issue=['EXPIRED','VERSION','PAIR'].includes(e.message)?e.message:
+      issue=['EXPIRED','VERSION','PAIR','STALE'].includes(e.message)?e.message:
         e instanceof RangeError?'INVALID':'CAPACITY';
     }
     if(storedId()!==expected)throw new RangeError('STALE');

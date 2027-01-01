@@ -8,6 +8,7 @@ import {battlePlan,validMember} from './winModes.mjs';
 import {climbGroups,fight,unit} from './ugBoxCombat.mjs';
 import {floorPlan,undergroundClock} from './winFloors.mjs';
 import {decodeLoot,freePlates,seedDraw,seedRewards} from './ugSeedEngineLoot.mjs';
+import {seedProgress} from './ugSeedProgress.mjs';
 
 const cave=targets.underground;
 const stats=['atk','def','spa','spd','spe'];
@@ -37,11 +38,11 @@ export function orderedAttack(a,b,{move,physical,stab,climate,eff},gap){
 
 // Project the resolved Box view only. Do not let simulator-only overrides
 // (manual HP, foe scaling, taste edits or a lender's sb) change the result.
-function member(m){
+function member(m,profile){
   const {id,level,rank,shiny,shinyBonus,up,h,ban,source}=m;
   const out={id,level,rank,shiny,shinyBonus,up,h,ban,source,taste:''};
   if(!validMember(out)||!Number.isInteger(shinyBonus)||(!shiny&&shinyBonus!==0)||
-     !['box','loan',undefined].includes(source)||m.away||
+     !['box','loan',undefined].includes(source)||(!profile&&m.away)||
      !(h===''||stats.includes(h))||!up||typeof up!=='object'||Array.isArray(up)||
      Object.keys(up).length>box.taste.raised||!Object.entries(up).every(([k,n])=>
        stats.includes(k)&&h!==k&&Number.isFinite(n)&&n>0&&n<=box.taste.max)||
@@ -69,13 +70,25 @@ export function seedUnits(team,forms){
   return {allies:team.map(ally),faces:forms?.faces.map(ally)};
 }
 
-function resolve(team,theme,fromFloor,night,row,execute,forms){
+// On arrival in Sinnoh during a link the initial road is empty. The first
+// encounter copies the shuffled team. Replay just that shuffle for road
+// without consuming a second set of draws. Later shuffles are independent.
+function encounterDraw(words,size,copyRoad){
+  const draw=seedDraw(words);
+  if(!copyRoad)return draw;
+  const first=Array.from({length:size-1},()=>draw());
+  let i=0;
+  return ()=>i<2*first.length?first[i++%first.length]:draw();
+}
+
+function resolve(team,theme,fromFloor,night,row,execute,forms,profile){
   const q={mode:'underground',target:theme.key,fromFloor,team,night,autoSwitch:true,underTiming:true,runs:1};
+  if(profile)q.casino=profile.trainerRoll;
   const model=battlePlan(q);
   model.orderedAttack=orderedAttack;
   Object.assign(model,seedUnits(team,forms));
   model.floors=()=>floorPlan(q,theme,0,seedDraw(row.plan));
-  const trial=execute(model,seedDraw(row.fight));
+  const trial=execute(model,encounterDraw(row.fight,team.length,profile?.copyRoad));
   const cleared=fromFloor-1+trial.stage;
   const {ms}=undergroundClock(fromFloor,{...trial,stage:cleared},team.length);
   return {floor:Math.min(cave.cap,cleared+1),cleared,ms};
@@ -84,19 +97,49 @@ function resolve(team,theme,fromFloor,night,row,execute,forms){
 // Keep the same row object while permuting the wave. Cache only the
 // prefix-independent travel result. Changing any stream clears that row.
 // The caller owns unlocks, UID/day locks and the current visible prefix.
-export function createSeedPredictor(execute=run){
+export function createSeedRowCache(){
   const rows=new WeakMap();
+  return (row,cachedOnly)=>{
+    const stamp=JSON.stringify([row.n,row.plan,row.fight]);
+    let cache=rows.get(row);
+    if(!cache||cache.stamp!==stamp||cache.encoded!==row.loot53){
+      if(cachedOnly)throw new RangeError('MISSING_SEED_TRIP');
+      cache={stamp,encoded:row.loot53,draw:decodeLoot(row.loot53),trips:new Map()};
+      rows.set(row,cache);
+    }
+    return cache;
+  };
+}
+
+// Existing callers stay on the original four-pit contract. Do not detect
+// progress from an extra field on a ticket or on a trip request.
+export function createSeedPredictor(execute=run){
+  return predictor(execute);
+}
+
+// Internal opt-in only. Construct a new instance for each verified
+// snapshot. No travel, quote or occupied plate crosses this boundary.
+export function createProgressSeedPredictor(snapshot){
+  const profile=seedProgress(snapshot);
+  if(typeof snapshot.trainerRoll!=='boolean')throw new RangeError('INVALID_PROGRESS');
+  return predictor(run,{...profile,trainerRoll:snapshot.trainerRoll,copyRoad:snapshot.progress.side==='to'});
+}
+
+function predictor(execute,profile){
+  const rowCache=createSeedRowCache();
+  const available=plates=>freePlates(plates,profile?.reserved);
+  const project=m=>member(m,profile);
   function prepare({row,theme,fromFloor,team,night,friendship,forms},cachedOnly=false){
     if(!sameBuild)
       throw new RangeError('UNSUPPORTED_SEED_RULES');
-    const target=cave.themes.find(x=>x.key===theme);
+    const target=profile?profile.target(theme,fromFloor):cave.themes.find(x=>x.key===theme);
     if(!target||!cave.starts.includes(fromFloor)||typeof night!=='boolean'||![0,1,15,40,80].includes(friendship))
       throw new RangeError('INVALID_SEED_TRIP');
     if(!Number.isSafeInteger(row?.n)||row.n<0||!state(row.plan)||!state(row.fight))
       throw new RangeError('INVALID_SEED_ROW');
     if(!Array.isArray(team)||team.length!==cave.size||![...team].every(Boolean))
       throw new RangeError('INVALID_SEED_TEAM');
-    const party=team.map(member);
+    const party=team.map(project);
     const issue=partyIssue('underground',team);
     if(issue)throw new RangeError(issue);
 
@@ -106,36 +149,31 @@ export function createSeedPredictor(execute=run){
       const starter=party.find(arceus);
       if(!Array.isArray(forms.faces)||!forms.faces.every(m=>arceus(m)&&m.shiny===starter.shiny&&m.source==='box')||
          !(forms.bonus>=0 && forms.bonus<=0.2))throw new RangeError('INVALID_SEED_FORMS');
-      roster={bonus:forms.bonus,faces:forms.faces.map(member)};
+      roster={bonus:forms.bonus,faces:forms.faces.map(project)};
     }
-    const stamp=JSON.stringify([row.n,row.plan,row.fight]);
-    let cache=rows.get(row);
-    if(!cache||cache.stamp!==stamp||cache.encoded!==row.loot53){
-      if(cachedOnly)throw new RangeError('MISSING_SEED_TRIP');
-      cache={stamp,encoded:row.loot53,draw:decodeLoot(row.loot53),trips:new Map()};
-      rows.set(row,cache);
-    }
+    profile?.checkParty(team,friendship,roster?forms.faces:[]);
+    const cache=rowCache(row,cachedOnly);
     const key=JSON.stringify([theme,fromFloor,night,party,roster]);
     if(!cache.trips.has(key)){
       if(cachedOnly)throw new RangeError('MISSING_SEED_TRIP');
-      cache.trips.set(key,resolve(party,target,fromFloor,night,row,execute,roster));
+      cache.trips.set(key,resolve(party,target,fromFloor,night,row,execute,roster,profile));
     }
     const travel=cache.trips.get(key);
     // No friendship multiplier here. Collection handles eligible items
     // separately; it cannot scale a direct geode or change combat.
-    return available=>({...travel,...seedRewards(cache.draw,target,fromFloor,travel.cleared,available)});
+    return pool=>({...travel,...seedRewards(cache.draw,target,fromFloor,travel.cleared,pool,profile?.loot)});
   }
   function predict(input){
-    const available=freePlates(input.plates);
-    return prepare(input)(available);
+    const pool=available(input.plates);
+    return prepare(input)(pool);
   }
   predict.split=input=>{
     const quote=prepare(input);
-    return plates=>quote(freePlates(plates));
+    return plates=>quote(available(plates));
   };
   // The wave search passes its first result as an extra argument. Only
   // trust our own travel cache; a miss must never trigger an unmetered run.
-  predict.reprice=input=>prepare(input,true)(freePlates(input.plates));
+  predict.reprice=input=>prepare(input,true)(available(input.plates));
   return predict;
 }
 

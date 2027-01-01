@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
 import {pickBox,parseBox,storeBox,readBox,bookmarkVersion,bookmark} from '../docs/.vitepress/theme/utils/box.mjs';
-import {parisDay,dayMaterial,seedRules,seedSources,deviceSource} from '../docs/.vitepress/theme/utils/ugSeedExport.mjs';
+import {parisDay,dayMaterial,seedRules,seedSources,deviceSource,validatedSeed} from '../docs/.vitepress/theme/utils/ugSeedExport.mjs';
 import {createBookmark} from '../docs/.vitepress/theme/utils/ugSeedExportPanel.mjs';
 import {generatePair,installCode,prepareDevice,deviceSeed,deviceVersion} from '../docs/.vitepress/theme/utils/ugSeedDevice.mjs';
 import {countForm,initialRecord,recordEvent,advance,withBoxWrite,installDevice} from '../docs/.vitepress/theme/utils/ugSeedDays.mjs';
@@ -133,10 +133,69 @@ test('review is mandatory, actual counts include recalls, gap excludes confirmed
   assert.throws(()=>countForm({...record,at:Date.now()+60000},day(0)),/DATE/);
 });
 
-test('wrong build, active expedition and completed day remain ordinary exports',async()=>{
+test('a paired completed day anchors tomorrow without creating an eleventh trip',async t=>{
+  const pair=await generatePair(),s=synthetic(10);
+  // The completed day does not need a cave snapshot, even if the board is stale.
+  delete s.under.next;
+  const file=await download(pair,s);
+  const box=reload(file,t),secret=await receive(pair,file),record=start(secret);
+  assert.equal(box.mons.length,32);
+  assert.equal(box.bookmarkVersion,deviceVersion);
+  assert.deepEqual([record.sent,record.confirmed,record.n,record.shown,record.plates],[10,10,110,[],['dark']]);
+  assert.deepEqual(secret.header.used,Array.from({length:30},(_,i)=>i));
+  assert.throws(()=>validatedSeed({...secret.header,rows:[]},box),/INVALID_UNDERGROUND_SEED/);
+  assert.throws(()=>countForm(record,day(0)),/PAIRED_DONE/);
+  assert.throws(()=>advance(record,day(0),0,shown,true),/PAIRED_DONE/);
+  await assert.rejects(deviceSeed(pair,secret,box,record),/INVALID_UNDERGROUND_SEED/);
+  await assert.rejects(deviceSeed(pair,secret,box,{...record,sent:0}),/STALE/);
+  assert.throws(()=>recordEvent(record,{sent:11,plates:[],pending:[{}]},'send'),/STALE/);
+  await assert.rejects(receive(await generatePair(),file),/PAIR/);
+  await assert.rejects(receive(pair,file,-1,now+86400000),/EXPIRED/);
+  await assert.rejects(receive(pair,file,now),/REIMPORT/);
+  const form=countForm(record,day(1));
+  assert.deepEqual([form.min,form.value,form.max,form.next],[10,10,10,110]);
+  assert.throws(()=>advance(record,day(1),9,shown,true),/COUNTER/);
+  assert.throws(()=>advance(record,day(1),10,[],true),/SCREEN/);
+  assert.throws(()=>advance(record,day(1),10,shown,false),/VERIFY/);
+  assert.equal(countForm(record,day(2)).value,'');
+  assert.equal(advance(record,day(2),0,shown,true).n,110);
+  assert.equal(advance(record,day(2),8,shown,true).n,118);
+  assert.throws(()=>advance(record,day(2),11,shown,true),/COUNTER/);
+  const resumed=await deviceSeed(pair,secret,box,advance(record,day(1),10,shown,true));
+  assert.deepEqual([resumed.sent,resumed.used,resumed.rows.length],[0,[],10]);
+  const at=now+86400000, fresh=structuredClone(s);
+  Object.assign(fresh.under,{day:day(1),sent:0,used:{},next:shown});
+  const other=await receive(pair,await download(pair,fresh,true,deviceSource,at),-1,at);
+  const direct=await deviceSeed(pair,other,box,start(other));
+  const finite=parseBox(await download(null,fresh,true,deviceSource,at));
+  assert.equal(finite.undergroundReserve.length,20);
+  const {rows,...header}=resumed,{rows:directRows,...directHeader}=direct;
+  const {rows:finiteRows,...finiteHeader}=finite.undergroundSeed;
+  assert.deepEqual(header,directHeader);
+  assert.deepEqual(header,finiteHeader);
+  for(const [i,row] of rows.entries()){
+    assert.equal(row.n,110+i);
+    assert(JSON.stringify(row)===JSON.stringify(directRows[i]),'paired trip '+i);
+    assert(JSON.stringify(row)===JSON.stringify(finiteRows[i]),'finite trip '+i);
+  }
+});
+
+test('completion does not bypass occupancy, lock count or source checks',async()=>{
+  const pair=await generatePair(),s=synthetic(10);
+  s.under.slots=[{team:[]}];
+  assert.equal(parseBox(await download(pair,s)).undergroundSeedIssue,'BUSY');
+  s.under.slots=[];
+  assert.equal(parseBox(await download(pair,s,true,seedSources[1])).undergroundSeedIssue,'VERSION');
+  delete s.under.used['fixture-20'];
+  assert.equal(parseBox(await download(pair,s)).undergroundSeedIssue,'COUNTER');
+  s.under.sent=11;
+  assert.equal(parseBox(await download(pair,s)).undergroundSeedIssue,'COUNTER');
+});
+
+test('wrong build, active expedition and finite completed day remain ordinary exports',async()=>{
   const pair=await generatePair(),busy=synthetic();busy.under.slots=[{team:[]}];
   for(const [s,profile,reason] of [[synthetic(),seedSources[1],'VERSION'],[busy,undefined,'BUSY'],[synthetic(10),undefined,'DONE']]){
-    const b=parseBox(await download(pair,s,true,profile));
+    const b=parseBox(await download(reason==='DONE'?null:pair,s,true,profile));
     assert.equal(b.undergroundSeedIssue,reason);
     assert.equal(b.mons.length,32);
   }

@@ -4,10 +4,10 @@ import {computed,nextTick,onBeforeUnmount,onMounted,ref,shallowRef,watch} from '
 import {withBase} from 'vitepress';
 import {useLocale} from '../utils/i18n';
 import {sideForSimulation} from '../utils/boxTeam/simulation.mjs';
-import {bookmark as legacyBookmark,bookmarkVersion as legacyVersion,boxKey,pickBox,parseBox,boxMembers,undergroundDepth,undergroundStarts} from '../utils/box.mjs';
-import {createBookmark} from '../utils/ugSeedExportPanel.mjs';
+import {bookmark as legacyBookmark,bookmarkVersion as legacyVersion,boxKey,pickBox,parseProgressBox,boxMembers,undergroundDepth,undergroundStarts} from '../utils/box.mjs';
+import {createProgressBookmark} from '../utils/ugSeedExportPanel.mjs';
 import {installDevice} from '../utils/ugSeedDays.mjs';
-import {deviceVersion} from '../utils/ugSeedDevice.mjs';
+import {progressVersion} from '../utils/ugSeedExportProgress.mjs';
 import {useBox} from '../utils/useBox';
 import {boxMessage,simMembers} from '../utils/ja-sim.mjs';
 import {towerRoster} from '../utils/winStats.mjs';
@@ -21,7 +21,7 @@ const raw=ref(''),preview=shallowRef(null),notice=ref(''),file=ref(null),summary
 const query=ref(''),filter=ref('all'),limit=ref(48);
 const mobile=ref(false),copyState=ref(''),manualCopy=ref(null),address=ref(null);
 const bookmark=ref(''),paired=ref(false);
-const bookmarkVersion=computed(()=>paired.value?deviceVersion:legacyVersion);
+const bookmarkVersion=computed(()=>paired.value?progressVersion:legacyVersion);
 let previewRevision=0,installation=0;
 function forgetBookmark(){
   installation++;
@@ -37,7 +37,7 @@ async function prepareBookmark(){
   catch{ /* Private browsing or restricted storage: keep the finite bookmark. */ }
   if(attempt!==installation)return;
   paired.value=!!code;
-  bookmark.value=code?createBookmark(pickBox,deviceVersion,code):legacyBookmark;
+  bookmark.value=code?createProgressBookmark(pickBox,code):legacyBookmark;
 }
 function onReset(event){
   if(event.key===null||event.key===boxKey&&event.newValue===null)prepareBookmark();
@@ -97,7 +97,7 @@ async function inspect(input){
   previewRevision=box.value?revision.value:0;
   notice.value='';preview.value=null;raw.value='';
   try{
-    preview.value=parseBox(typeof input==='string'?input:await input.text());
+    preview.value=parseProgressBox(typeof input==='string'?input:await input.text());
   }catch{
     notice.value=t('未识别到完整 Box，请检查 JSON 和游戏版本。原有数据未改动。','Invalid or incompatible Box JSON. Your current Box is unchanged.','ボックスを正しく読み取れませんでした。JSONとゲームのバージョンを確認してください。保存済みのデータに変更はありません。');
   }
@@ -206,8 +206,8 @@ function backup(){
     <details :open="!box&&!preview" class="instructions">
       <summary>{{ t('从游戏导出 Box 或更新书签','Export from the game or update your bookmark','ゲームからの書き出しとブックマークの更新') }}<span v-if="!snapshot"> · v{{ bookmarkVersion }}</span></summary>
       <p class="seed-export"><strong>{{ t('种子模式请在游戏「地下通道 → 探险」页使用书签','For Seed mode, use the bookmark on the Underground exploration screen','シードモードではゲームの「地下通路 → 探検」画面でブックマークを実行') }}</strong>
-        {{ t('收回全部队伍，等四个空闲洞窟显示后再导出。普通 Box 可在其他游戏页面导出。','Collect all teams and wait until all four idle caves appear. Regular Box exports work on other game screens too.','全チームを回収し、空き枠の洞窟が4つ表示されてから書き出してください。通常のボックスは他のゲーム画面でも書き出せます。') }}</p>
-      <p v-if="paired">{{ t('本书签仅与当前浏览器配对。导出当天导入一次，以后点「生成推荐」核对昨日成功出发数和今日四坑。换档、队伍或石板变化请重导。清除 Box 或换浏览器后请重新安装。','This bookmark is paired with this browser. Import on the export day. Later, check yesterday’s successful departures and today’s four bays when generating teams. Import again after a save, team or plate change. Reinstall after clearing My Box or changing browsers.','このブラウザ専用です。書き出した日に取り込み、次回から編成時に昨日の派遣成功回数と今日の4枠を確認します。セーブ・手持ち・プレートの変更時は再取込、ボックス削除やブラウザ変更時は再設定してください。') }}</p>
+        {{ paired?t('支持 1–4 个坑位。有队伍在外也能导出，领回后再核对洞窟。','Supports 1–4 bays. You can export while teams are out and confirm the caves after collection.','探索枠は1～4枠に対応。派遣中も書き出せます。全員回収後に洞窟を確認してください。'):t('此浏览器无法配对。限次书签需要四坑、完整进度和全部队伍空闲。','Pairing unavailable. The limited bookmark requires four idle bays and full progress.','ペアリングできません。回数制限付きのブックマークは4枠解放・全地域クリア済みで、全員回収後に使えます。') }}</p>
+      <p v-if="paired">{{ t('请在本浏览器当天导入。次日核对派出数和当前洞窟。换档、队伍、坑位、章节、徽章、连接、化石或石板进度变化后，请重新导出。清除 Box 或换浏览器后请重新安装书签。','Import in this browser on the export day. Next day, confirm trips and caves. Export again after changing saves, teams, bays, chapters, badges, region links, fossils or plates. Reinstall the bookmark after clearing My Box or changing browsers.','当日中にこのブラウザで取り込んでください。翌日は派遣回数と洞窟を確認します。セーブ・手持ち・探索枠・章・バッジ・地方の連携・化石・プレートに変化があれば再度書き出してください。ボックス削除やブラウザ変更後はブックマークの再設定が必要です。') }}</p>
       <div class="device" role="group" :aria-label="t('选择导出设备','Choose export device','書き出す端末を選択')">
         <button type="button" :aria-pressed="!mobile" @click="mobile=false">{{ t('电脑','Desktop','パソコン') }}</button>
         <button type="button" :aria-pressed="mobile" @click="mobile=true">{{ t('安卓手机','Android','Androidスマホ') }}</button>

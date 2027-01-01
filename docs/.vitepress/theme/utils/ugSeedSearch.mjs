@@ -1,11 +1,11 @@
-import { matchesSeed, restingColours, claimColour } from './ugSeedRules.mjs';
+import { restingColours, claimColour } from './ugSeedRules.mjs';
 import { formRoster } from './ugSeedArceus.mjs';
 import { undergroundStarts } from './box.mjs';
 import { partyIssue } from './boxTeam/party.mjs';
 import { availability } from './boxTeam/request.mjs';
 import { loanIssue } from './boxTeam/loans.mjs';
 import { dispatchMembers, overQuota } from './undergroundBoxLoans.mjs';
-import { themeKeys } from './undergroundBranches.mjs';
+import { seedSlots, stateRows, checkLoanRegion } from './ugSeedSlots.mjs';
 import { normalizeGoal } from './undergroundBoxGoals.mjs';
 import { friendBonus, geodeValue } from './undergroundBoxLoot.mjs';
 import { evaluate } from './undergroundGoals.mjs';
@@ -19,24 +19,9 @@ const requireState = (ok, reason) => { if (!ok) throw new RangeError(reason); };
 // dispatch snapshots as the main search, without running its permutations.
 export {stateRows,initialTeams,credited,aggregate,select,materialize};
 
-// A seed input represents the next *successful* launch. Never consume rows, infer a
-// subsequent screen, or treat a collected copy as available again.
-function stateRows(seed, shown, used, plates, sent, count) {
-  requireState(matchesSeed(seed), 'SEED_VERSION');
-  requireState(shown.length === 4 && distinct(shown) && shown.every(t => themeKeys.includes(t)), 'INVALID_SCREEN');
-  const offset = sent - seed.sent;
-  requireState(Number.isSafeInteger(sent) && offset >= 0 && sent + count <= 10 &&
-    seed.used.every(i => used.includes(i)) && distinct(used) && distinct(plates) &&
-    seed.plates.every(k => plates.includes(k)), 'INVALID_PREFIX');
-  if (!offset) requireState(shown.every((t,i) => seed.shown[i] === t), 'INVALID_SCREEN');
-  const rows = seed.rows.slice(offset, offset + count);
-  requireState(rows.length === count && rows.every((r,i) => r.n === seed.n + offset + i), 'SEED_ROW_MISSING');
-  return rows;
-}
-
 // Resolve the original party once, including the actual dex, loan snapshot and final bans.
 // Exchanges only move the complete member objects, never an isolated species or attack list.
-function initialTeams(box, revision, trips, shown, used, friendship, priorLoans) {
+function initialTeams(box, revision, trips, shown, used, friendship, priorLoans, progress) {
   const colours = restingColours(box.mons, used);
   const context = {snapshot:'now', inCandy:box.factoryIndices?.map(i => revision + ':' + i)};
   const locked = new Set(used.map(i => revision + ':' + i));
@@ -46,9 +31,11 @@ function initialTeams(box, revision, trips, shown, used, friendship, priorLoans)
   requireState(!overQuota({}, [...reserved, ...trips]), 'LOAN_QUOTA');
   requireState(distinct(trips.map(t => t.slot)), 'INVALID_SCREEN');
   return trips.map((t,index) => {
-    requireState(!t.protected && t.order.length === 3 && shown[t.slot] === t.theme && levels.includes(t.fromFloor),
+    requireState(!t.protected && t.order.length === 3 && Number.isInteger(t.slot) && t.slot>=0 &&
+      t.slot<shown.length && shown[t.slot] === t.theme && levels.includes(t.fromFloor),
       'INVALID_TRIP');
     if (t.loan) {
+      if(progress)checkLoanRegion(box,t.loan);
       const matches = t.borrowTier === undefined ? friendBonus(t.loan.points) === friendBonus(friendship)
         : tiers[t.borrowTier] === friendship;
       requireState(matches, 'INVALID_FRIENDSHIP');
@@ -180,20 +167,21 @@ export async function searchSeedWave({
   box, seed=box.undergroundSeed, revision, shown=seed.shown, used=seed.used, plates=seed.plates,
   sent=seed.sent, trips, goal={stones:[3,4],candy:true}, focus='stones', night=false, friendship=0,
   predict, onProgress, cancelled, priorLoans=[], elapsedMs, swap=true, keepSlots=false, guestOptions,
-  dispatchSearch='joint',compareStarts=false
+  dispatchSearch='joint',compareStarts=false,progress
 }) {
   function check() {
     if (cancelled?.()) throw new DOMException('Aborted','AbortError');
   }
   check();
-  requireState(trips?.length>0 && trips.length<=4,'INVALID_TRIP');
+  const layout=seedSlots({box,seed,progress});
+  requireState(trips?.length>0 && trips.length<=layout.slots,'INVALID_TRIP');
   requireState(tiers.includes(friendship),'INVALID_FRIENDSHIP');
   requireState(['stones','balanced','candy'].includes(focus),'INVALID_GOAL');
   goal=normalizeGoal(goal);
-  const n=trips.length, rows=stateRows(seed,shown,used,plates,sent,n);
+  const n=trips.length, rows=stateRows(seed,shown,used,plates,sent,n,layout);
   const startMs=elapsedMs ?? Math.round((trips[0].start??0)*60000);
   requireState(Number.isSafeInteger(startMs) && startMs>=0 && startMs<dayMs,'DAY_LIMIT');
-  const original=initialTeams(box,revision,trips,shown,used,friendship,priorLoans);
+  const original=initialTeams(box,revision,trips,shown,used,friendship,priorLoans,progress);
   const byOrder=original.slice().sort((a,b)=>(a.trip.dispatchOrder??a.index)-(b.trip.dispatchOrder??b.index));
   const slots=byOrder.map(g=>g.trip.slot);
   const teams=orders(byOrder.map(g=>g.index),n);
@@ -217,6 +205,7 @@ export async function searchSeedWave({
       return cell.prices.get(prefix);
     }
     const input={row,theme,fromFloor:trip.fromFloor,team,...roster(team),plates:[...held],night,friendship:trip.loan?friendship:0};
+    if(progress)input.progress=progress;
     check();
     let raw;
     if (cell.first && predict.reprice) {
@@ -307,6 +296,7 @@ export async function searchSeedWave({
       const others=reserved.concat(selected.legs.filter((_,j)=>i!==j).map(l=>l.group.trip));
       for(const choice of guestOptions(group)){
         const {loan}=choice.trip;
+        if(progress)checkLoanRegion(box,loan);
         if(others.some(t=>t.loan?.owner===loan.owner&&t.loan.key===loan.key)||
            overQuota({},[...others,choice.trip]))continue;
         await compareFixed(selected,[[i,choice]],candidates);

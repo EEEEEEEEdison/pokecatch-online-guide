@@ -5,6 +5,7 @@ import {normalizeGoal} from './undergroundBoxGoals.mjs';
 import {guestTemplates,withGuest} from './ugSeedPlanner.mjs';
 import {stateRows,initialTeams,credited,aggregate,select,materialize} from './ugSeedSearch.mjs';
 import {readWave} from './ugSeedUi.mjs';
+import {seedSlots} from './ugSeedSlots.mjs';
 
 const dayMs=86400000;
 // Fixed independently of the display count. One bounded pass per borrowed
@@ -59,17 +60,18 @@ export async function seedLoanCycle(input,{predict,onProgress,cancelled}){
     if(cancelled?.())throw new DOMException('Aborted','AbortError');
   };
   check();
-  requireChoice(Array.isArray(base)&&base.length>0&&base.length<=4);
+  const layout=seedSlots(input);
+  requireChoice(Array.isArray(base)&&base.length>0&&base.length<=layout.slots);
   const menus=base.map(()=>[]);
   if(selected===undefined){
     requireChoice([0,1,3,5,10].includes(count));
     if(!count||borrowTier==null||!base.some(eligible))return {menus,stats};
   }else requireChoice(borrowTier!=null&&base.some(eligible));
-  const rows=stateRows(seed,shown,used,plates,sent,base.length);
+  const rows=stateRows(seed,shown,used,plates,sent,base.length,layout);
   requireChoice(Number.isSafeInteger(elapsedMs)&&elapsedMs>=0&&base.every((t,i)=>
     (t.dispatchOrder??i)===i&&t.seedResult?.n===rows[i].n&&(!t.loan||t.borrowTier===borrowTier)));
   const state={sent,shown,used,plates,guests:priorLoans,elapsed:elapsedMs,pending:[]};
-  const teams=trips=>initialTeams(box,revision,trips,shown,used,friendship,priorLoans);
+  const teams=trips=>initialTeams(box,revision,trips,shown,used,friendship,priorLoans,input.progress);
   const groups=teams(base);
   const roster=formRoster(box);
   readWave(input,state,{trips:base});
@@ -79,7 +81,8 @@ export async function seedLoanCycle(input,{predict,onProgress,cancelled}){
     const {index,team,trip:{slot,theme,fromFloor,loan}}=group;
     const row=rows[index],points=loan?friendship:0;
     stats.predictCalls++;
-    const raw=await predict({row,theme,fromFloor,team,...roster(team),plates:[...held],night,friendship:points});
+    const raw=await predict({row,theme,fromFloor,team,...roster(team),plates:[...held],night,friendship:points,
+      ...input.progress&&{progress:input.progress}});
     check();
     return {group,slot,theme,result:credited(raw,row.n,points,held)};
   }

@@ -22,14 +22,14 @@ const progress = computed(() => calculation.value?.progress);
 const { menus, indices, phase, switching, advance, cancelChange, prepare } = cycle;
 const pricing = computed(() => switching.value >= 0);
 const panel = ref(null);
-const done = computed(() => state.value?.sent === 10 && !state.value.pending.length);
+const done = computed(() => state.value && state.value.sent === state.value.limit && !state.value.pending.length);
 const bay = row=>tf('坑 {n}','Bay {n}',{n:row.slot+1}, '枠{n}');
 const launchOrder = count=>rows.value.slice(0,count).map(bay).join(' → ');
 const returning = computed(() => editing.value ? state.value.last : state.value);
 const changed = i => returning.value.pending.some(row => row.slot === i);
 const issue = computed(() => {
   switch (blocked.value || error.value) {
-    case 'IMPORT': return t('无法核对今日四坑数据。请在游戏中收齐队伍，用新版书签重新导出并导入 Box。', 'Could not verify today’s bays. Collect all teams, export with the latest bookmark and import the new Box.', '今日の4枠を確認できません。ゲームで全チームを回収し、最新のブックマークでボックスを再度エクスポートして読み込んでください。');
+    case 'IMPORT': return t('无法核对今日坑位数据。请在游戏中收齐队伍，用新版书签重新导出并导入 Box。', 'Could not verify today’s bays. Collect all teams, export with the latest bookmark and import the new Box.', '今日の探索枠を確認できません。ゲームで全チームを回収し、最新のブックマークでボックスを再度エクスポートして読み込んでください。');
     case 'EXPIRED': return t('游戏已跨日。请重新导出并导入今天的 Box。', 'The game day changed. Export and import today’s Box again.', 'ゲーム内の日付が変わりました。今日のボックスを再度エクスポートして読み込んでください。');
     case 'STALE': return t('派遣进度已变。请在游戏中收齐队伍，重新导出并导入 Box。', 'Dispatch progress changed. Collect your teams, then export and import a fresh Box.', '派遣の進捗が変わりました。ゲームで全チームを回収し、ボックスを再度エクスポートして読み込んでください。');
     case 'STORAGE': return t('无法核对本机派遣记录。请允许浏览器存储并重新导入。', 'Dispatch history is unavailable. Allow site storage and import a fresh Box.', 'この端末の派遣記録を確認できません。ブラウザでデータの保存を許可し、読み込み直してください。');
@@ -64,7 +64,8 @@ async function proceed() {
       <span>
         <template v-if="calculation.stage==='wave'">{{ t('正在计算本波', 'Calculating this wave', '今回の編成を計算中') }}</template>
         <template v-else-if="calculation.stage==='guests'">{{ t('正在准备备选借员','Finding guest options', 'レンタル候補を準備中') }}</template>
-        <template v-else>{{ t('正在估算全天资源', 'Estimating daily rewards', '1日の報酬を計算中') }}</template>
+        <template v-else>{{ seed.sent ? t('正在估算导入后资源','Estimating rewards since import','読み込み後の報酬を計算中') :
+          t('正在估算全天资源', 'Estimating daily rewards', '1日の報酬を計算中') }}</template>
         <b v-if="progress">{{ progress.done }} / {{ progress.total }}</b>
       </span>
       <progress :value="progress?.done" :max="progress?.total" :aria-label="t('已完成','Completed', '完了')" />
@@ -72,14 +73,14 @@ async function proceed() {
     </div>
     <template v-else-if="state && !blocked">
       <UndergroundSeedSummary v-if="rows.length || history.length" :rows="rows" :history="history"
-        :sent="seed.sent" :range="range" :pricing="pricing" :loading="phase==='loading'" :duration="duration" />
+        :sent="seed.sent" :limit="state.limit" :range="range" :pricing="pricing" :loading="phase==='loading'" :duration="duration" />
       <p v-if="done" class="finish" data-ug="seed-done">{{ t('今日派遣已完成。','All teams collected today.', '今日の派遣は完了しました。') }}</p>
       <template v-else>
         <header v-if="!rows.length && !editing" class="heading">
           <strong>{{ t('当前洞窟', 'Current caves', '現在の洞窟') }}</strong>
-          <span role="status">{{ tf('今日已派 {n}/10', 'Sent today · {n}/10', {n:state.sent}, '今日の派遣 {n}/10回') }}</span>
+          <span role="status">{{ tf('今日已派 {n}/{m}', 'Sent today · {n}/{m}', {n:state.sent,m:state.limit}, '今日の派遣 {n}/{m}回') }}</span>
         </header>
-        <div v-if="!editing && !rows.length" class="bays" :aria-label="t('当前洞窟','Current caves', '現在の洞窟')">
+        <div v-if="!editing && !rows.length" class="bays" :style="{'--bays':state.shown.length}" :aria-label="t('当前洞窟','Current caves', '現在の洞窟')">
           <div v-for="(key,i) in state.shown" :key="i">
             <b>{{ tf('坑 {n}', 'Bay {n}', {n:i+1}, '枠{n}') }} · {{ trUgTheme(caveNames[key]) }}</b>
             <span><UndergroundTypes :types="caveTypes[key]" /></span>
@@ -95,8 +96,8 @@ async function proceed() {
 
         <template v-if="rows.length">
           <h3 class="wave">
-            <strong>{{ seed.sent?tf('本波 · {n} 队','This wave · {n} teams',{n:rows.length}, '今回は{n}チーム'):
-              tf('第 {n} 波 · {m} 队','Wave {n} · {m} teams',{n:history.length+1,m:rows.length}, '第{n}陣 · {m}チーム') }}</strong>
+            <strong>{{ seed.sent?tf('本波 · {n} 队',rows.length===1?'This wave · 1 team':'This wave · {n} teams',{n:rows.length}, '今回は{n}チーム'):
+              tf('第 {n} 波 · {m} 队',rows.length===1?'Wave {n} · 1 team':'Wave {n} · {m} teams',{n:history.length+1,m:rows.length}, '第{n}陣 · {m}チーム') }}</strong>
             <small>{{ t('整波预计','Wave estimate', '今回の見込み') }} {{ duration(waveTime(rows)) }}</small>
           </h3>
           <div v-if="!filling && rows.length>1" class="launch" data-ug="seed-order" role="note">
@@ -157,16 +158,16 @@ async function proceed() {
           </div>
         </template>
         <div v-if="filling || editing" class="return" data-ug="seed-return">
-          <template v-if="state.sent < 10">
+          <template v-if="state.sent < state.limit">
             <strong>{{ editing ? t('更正上波补洞','Correct last wave’s caves', '前回の洞窟入力を訂正') : t('整波收齐后，按坑号填新洞','After collection, enter new caves by bay', '全チームを回収したら、枠番号に合わせて新しい洞窟を入力') }}</strong>
-            <div class="draws">
+            <div class="draws" :style="{'--bays':draws.length}">
               <UndergroundCaveSelect v-for="(key,i) in draws" :key="i" :bay="i" :opening="draws" :model-value="key"
                 :label="tf('坑 {n}', 'Bay {n}', {n:i+1}, '枠{n}')" :disabled="!changed(i)" :choices="refreshOptions(returning)"
                 @update:model-value="draws[i]=$event" />
             </div>
           </template>
-          <button type="button" data-ug="seed-collect" class="primary" :disabled="state.sent < 10 && draws.includes('')" @click="proceed">
-            {{ state.sent === 10 ? t('末波已收齐，完成今日派遣', 'Last wave collected · Finish day', '最終陣を回収済み · 今日の派遣を完了') :
+          <button type="button" data-ug="seed-collect" class="primary" :disabled="state.sent < state.limit && draws.includes('')" @click="proceed">
+            {{ state.sent === state.limit ? t('末波已收齐，完成今日派遣', 'Last wave collected · Finish day', '最終陣を回収済み · 今日の派遣を完了') :
               editing ? t('按更正后的洞窟重算','Recalculate with corrected caves', '訂正した洞窟で再計算') : t('本波已收齐，计算下一波','Wave collected · Calculate next wave', '全チーム回収済み · 次の陣を計算') }}
           </button>
         </div>
