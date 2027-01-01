@@ -403,6 +403,7 @@ export const releases={
     entry('1.0.0','2026-12-14','按方块首领查看 R0 和 R5 核心阵容。','Compare R0 and R5 core teams for each Pokéblock boss.')
   ],
   'guide/core-growth':[
+    entry('1.4.2','2027-01-01','核心养成的规则说明中已移除养成路线入口。','Removed the Growth Route link from the Core Training rules.'),
     entry('1.4.1','2027-01-01','异色目标的队伍和对照成绩标明原实测版本。','Shiny target teams and comparison results now show the game version used for testing.'),
     entry('1.4.0','2026-12-30','核心成员的养成建议支持日语。','Training advice for core team members is available in Japanese.'),
     entry('1.3.2','2026-12-30','阵容里的进阶、异色图鉴加成和借入身份改用统一标记。','Team cards now use consistent badges for ranks, Shiny Dex bonuses and loans.'),
@@ -425,6 +426,7 @@ export const releases={
     entry('1.0.0','2026-12-19','按稀有度和地区图鉴增量选择交换目标。','Choose trades by rarity and regional Pokédex gains.')
   ],
   'guide/core-pokemon-pools':[
+    entry('1.2.1','2027-01-01','页末保留核心养成和从零神兽入口，移除养成路线入口。','The footer now links only to Core Training and Zero-to-All Legendaries.'),
     entry('1.2.0','2026-12-30','核心阵容与入选条件支持日语。','Core lineups and selection criteria are available in Japanese.'),
     entry('1.1.1','2026-12-27','新增 8＋4 核心养成入口，原分池表保留查询。','Open the new 8 + 4 training plan or refer to the previous pool tables.'),
     entry('1.1.0','2026-12-22','新增英文核心池名单。按用途直接定位出战形态、前置练度和仅需持有的成员。','The roster is now available in English. Jump to battle forms, prerequisite builds or ownership requirements.'),
@@ -438,6 +440,7 @@ export const releases={
     ...baseline('按资源需求查找挂机地点。','Compare locations for idle farming.')
   ],
   'guide/growth-route':[
+    entry('1.2.2','2027-01-01','全站导航和相关攻略已隐藏养成路线入口。原有书签仍可打开。','Growth Route is hidden from site navigation and related guides. Existing bookmarks still work.'),
     entry('1.2.1','2026-12-31','首页菜单已隐藏养成路线，原链接仍可打开。','The homepage menu no longer lists Growth Route. Existing links still work.'),
     entry('1.2.0','2026-12-30','养成路线和各阶段建议支持日语。','Training routes and recommendations for each stage are available in Japanese.'),
     entry('1.1.3','2026-12-30','养成路线统一标出进阶和口味投入，方便比较各步变化。','Compare rank and taste upgrades at each step with consistent training badges.'),
@@ -447,6 +450,7 @@ export const releases={
     ...baseline('查看养成阶段和路线建议。','Review progression stages and route recommendations.')
   ],
   'guide/legendary-route':[
+    entry('1.2.1','2027-01-01','三只起步宝可梦改用练度卡片，逐只标明 Lv.100、R0、无异色、无口味。捕获进度保留。','Each starter card now shows Lv. 100, R0, non-Shiny status and no flavor training. Your catch progress is preserved.'),
     entry('1.2.0','2027-01-01','常规 58 关改为一条路线。从普通色 R0 的班基拉斯、劈斩司令和骑士蜗牛起步，途中无需补练。保留捕获进度，9 项特殊收官沿用旧版数据。','The 58 regular encounters now follow one route. Start with regular R0 Tyranitar, Bisharp and Escavalier. No extra training is needed. Your catch progress is kept. The nine finale encounters still use the earlier data.'),
     entry('1.1.0','2026-12-30','传说宝可梦的获取路线支持日语。','Legendary Pokémon routes are available in Japanese.'),
     entry('1.0.1','2026-12-22','区分首通、捕获与本地进度，突出低胜率挑战的重试需求。','Track first clears, catches and local progress separately, with clearer retry guidance for low win rates.'),

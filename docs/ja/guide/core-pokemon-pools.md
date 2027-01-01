@@ -76,4 +76,4 @@ const forms = rows('endgame').flatMap(member => member.forms.map(form => ({ form
   </tbody>
 </table>
 
-[主力ポケモンの育成](./core-growth.md) · [伝説ゼロからの攻略](./legendary-route.md) · [育成ルート](./growth-route.md)
+[主力ポケモンの育成](./core-growth.md) · [伝説ゼロからの攻略](./legendary-route.md)

@@ -228,7 +228,6 @@ export default defineConfig({
           {
             text: '优先养成',
             items: [
-              { text: '养成路线', link: '/guide/growth-route' },
               { text: '核心养成', link: '/guide/core-growth' },
               { text: '爬塔养成', link: '/guide/tower-priority' },
               { text: '交换异色', link: '/guide/shiny-trade' }
@@ -311,7 +310,6 @@ export default defineConfig({
           {
             text: 'Priority & Tiers',
             items: [
-              { text: 'Growth Route', link: '/en/guide/growth-route' },
               { text: 'Core Training', link: '/en/guide/core-growth' },
               { text: 'Tower Training', link: '/en/guide/tower-priority' },
               { text: 'Shiny Trades', link: '/en/guide/shiny-trade' }
@@ -385,7 +383,6 @@ export default defineConfig({
           {
             text: '育成の優先度',
             items: [
-              { text: '育成ルート', link: '/ja/guide/growth-route' },
               { text: '主力ポケモンの育成', link: '/ja/guide/core-growth' },
               { text: 'バトルタワーの育成', link: '/ja/guide/tower-priority' },
               { text: '色違い交換', link: '/ja/guide/shiny-trade' }
