@@ -30,7 +30,7 @@ const src = readFileSync(join(cacheDir, 'app.js'), 'utf8');
 const reference = verifyReferenceBuild(src);
 const { version, build, sha256 } = reference;
 const { shinySystemOffers, shinyPlayerOffers, tradeMarket, separateNormalCapture } = referenceFeatures(reference);
-const scalarPop = ['4683d5b759', 'ab134b0fa7', 'facbf5cb7b'].includes(build);
+const scalarPop = ['4683d5b759', 'ab134b0fa7', 'facbf5cb7b', '8d943327fc'].includes(build);
 const hasMystery = scalarPop || ['2211e63b0a', '89eb0ac82c'].includes(build);
 const decaying = hasMystery || ['3590dc75ba', 'e2057e16bb'].includes(build);
 const series33 = decaying || build === '85caf67db8';
@@ -117,7 +117,7 @@ test('市场快照按构建隔离，省略构建也不能接受其他版本的�
   for (const [version, build, offers] of [
     ['0.6.32', 'd26d21e3d6', undefined], ['0.6.33', '85caf67db8', 1],
     ['0.6.331', '3590dc75ba', 3], ['0.6.332', 'e2057e16bb', 3], ['0.6.341', '2211e63b0a', 3], ['0.6.342', '89eb0ac82c', 3],
-    ['0.6.35', '4683d5b759', 3], ['0.6.351', 'ab134b0fa7', 3], ['0.6.401', 'facbf5cb7b', 3]
+    ['0.6.35', '4683d5b759', 3], ['0.6.351', 'ab134b0fa7', 3], ['0.6.401', 'facbf5cb7b', 3], ['0.6.41', '8d943327fc', 3]
   ]) {
     const snap = special.marketSnapshot(build);
     assert.deepEqual([snap.version, snap.build, snap.rules.SHINY_OFFERS], [version, build, offers]);
@@ -148,7 +148,7 @@ test('神秘异色需求显示在 0.6.35 改为单阈值，旧版保留双阈值
     assert.deepEqual(pools.map(ids => g.WorldTrade.mystDemand(mon, ids)), scalarPop ? [2, 2, 3, 3] : [1, 2, 3, 3]);
   }
   const prior = special.marketSnapshot('89eb0ac82c');
-  const newer = ['4683d5b759', 'ab134b0fa7', 'facbf5cb7b'].map(key => special.marketSnapshot(key));
+  const newer = ['4683d5b759', 'ab134b0fa7', 'facbf5cb7b', '8d943327fc'].map(key => special.marketSnapshot(key));
   assert.deepEqual(prior.rules.SHINY_MYST.POP, [1 / 3, 2 / 3]);
   for (const snapshot of newer) {
     assert.equal(snapshot.rules.SHINY_MYST.POP, 2 / 3);
@@ -672,7 +672,7 @@ test('解密摘要与 9 个天气首领、6 颗定点石、8 场传说团体战�
   const capture = separateCapture
     ? { stage: 7, battleTier: 1, ballsPerWin: 1, rate: 0.01, unlocksTier: 1 }
     : { tier: 1, ballsPerWin: 1, rate: 0.01, retryTier: 1 };
-  if (build === 'facbf5cb7b') capture.pity = { firstBoostThrow: 251, increment: 0.001, separateColors: true };
+  if (['facbf5cb7b', '8d943327fc'].includes(build)) capture.pity = { firstBoostThrow: 251, increment: 0.001, separateColors: true };
   assert.deepEqual(megaGuide.mechanics.normalCapture, capture);
   assert.deepEqual(extractNormalCapture(src, g.CONFIG), capture);
 });
@@ -838,7 +838,7 @@ test('解密页的刺刺耳皮丘与培育屋栏位价格对应原版', async ()
     assert.equal(prices.includes('id="day-care-prices"'), correctedHelp);
     const oldPrices = en ? '50,000, 500,000 and 2,500,000' : '5 万、50 万、250 万';
     const pension = g.CONFIG.PENSION;
-    if (build === 'facbf5cb7b') {
+    if (['facbf5cb7b', '8d943327fc'].includes(build)) {
       assert.equal(pension.SLOT_SHOP, undefined);
       assert.deepEqual(Array.from(pension.SPIKY_PICHU.parents), [25, 26]);
       assert.equal(pension.SPIKY_PICHU.rate, 0.01);
@@ -850,8 +850,12 @@ test('解密页的刺刺耳皮丘与培育屋栏位价格对应原版', async ()
       });
       for (const html of [nursery, prices]) {
         assert.ok(!html.includes(oldPrices));
-        for (const word of en ? ['Ditto in a support slot', '60, 6,000 and 25,000', '250 per egg', 'purchased slots stay open']
-          : ['百变怪放在辅助位', '60、6,000、25,000', '每颗 250 点', '旧档已购买的栏位保留']) assert.ok(html.includes(word), word);
+        if (build === '8d943327fc') {
+          assert.match(html, en ? /Ditto.*(?:own|dedicated|separate|special)(?: laying)? slot/is : /百变怪.*专属/s);
+          assert.match(html, en ? /Shiny Ditto/i : /异色百变怪/);
+        } else assert.ok(html.includes(en ? 'Ditto in a support slot' : '百变怪放在辅助位'));
+        for (const word of en ? ['60, 6,000 and 25,000', '250 per egg', 'purchased slots stay open']
+          : ['60、6,000、25,000', '每颗 250 点', '旧档已购买的栏位保留']) assert.ok(html.includes(word), word);
       }
     } else {
       assert.deepEqual(Array.from(pension.SLOT_SHOP, slot => slot.price), [50000, 500000, 2500000]);
@@ -877,7 +881,7 @@ test('中英文区分章节胜场、定点判定、野生击败、传说胜利�
       : [...(modern ? ['24.87 胜', '第 223 胜', '15.46 胜', '第 106 胜', '40.06 次有效判定', '第 232 次']
         : ['23.91 胜', '第 127 胜', '13.15 胜', '第 102 胜', '37.60 次有效判定', '第 228 次']),
         '15 场战斗', '0.5 个百分点', '出现时立即清零', '符合条件的击败', '游戏内活动页', '独立的异色捕获战'];
-    if (build === 'facbf5cb7b') {
+    if (['facbf5cb7b', '8d943327fc'].includes(build)) {
       markers.push(...(en ? ['1 throw at a base rate of 1%', 'throw 251', '0.1 percentage points', 'separately across weeks']
         : ['每胜投 1 球', '基础捕获率 1%', '第 251 球', '0.1 个百分点', '分开累计，跨周保留']));
       assert.doesNotMatch(steps, /重打捕获战，没有保底|There is no guaranteed catch/);
@@ -892,7 +896,7 @@ test('中英文区分章节胜场、定点判定、野生击败、传说胜利�
       assert.doesNotMatch(steps, /28\.73|68\.81|8\.06|12 只官方推荐|12 official suggestions/);
     }
     if (separateNormalCapture) {
-      const current = build === 'facbf5cb7b';
+      const current = ['facbf5cb7b', '8d943327fc'].includes(build);
       markers.push(...(en
         ? [current ? 'separate normal-form capture battle (Elite I battle stats)' : 'separate capture battle using Elite I battle stats',
           'Retry the capture battle', 'unlocks Elite I.', 'Elite I, II and IV']

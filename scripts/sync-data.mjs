@@ -10,7 +10,7 @@ import { buildFriendSafari } from './build-friend-safari.mjs';
 import { enrichPokedex, plateName } from './pokedex-acquisition.mjs';
 import { buildCasinoMilestones } from './casino-milestones.mjs';
 import { checkTradeSource, tradeInfoFor, validateTradeEngine, marketSnapshot } from './reference-special.mjs';
-import { buildDexRules, dexLearnset, dexPowerNotes, validateBasculin } from './pokedex-rules.mjs';
+import { buildDexRules, dexDayCare, dexLearnset, dexPowerNotes, validateBasculin } from './pokedex-rules.mjs';
 import { referenceFeatures, verifyReferenceBuild } from './reference-build.mjs';
 import { buildTradeMarket } from './build-trade-market.mjs';
 
@@ -74,6 +74,7 @@ const referenceApp = fs.readFileSync(path.join(SITE_ROOT, '..', 'cache', 'app.js
 const manifest = getCacheManifest();
 if (!manifest?.build || !manifest.appUrl) throw new Error('Incomplete reference manifest');
 const dexReference = verifyReferenceBuild(referenceApp, manifest);
+const modernForms = ['facbf5cb7b', '8d943327fc'].includes(dexReference.build);
 const eng = await createEngine({ autoUpdate: false });
 const g = eng.g;
 g.Game.load();
@@ -251,7 +252,12 @@ for (const p of pokedexRaw) {
     fullName = `${baseNameZh.replace(/（A）$/, '')}（${formZh}）`;
     fullNameEn = `Unown (${formEn})`;
   }
-  if (dexReference.build === 'facbf5cb7b') {
+  if (modernForms) {
+    // These localized form names otherwise describe a status and a colour.
+    if (p.id === 49307 || p.id === 49312) {
+      formZh = typeMap[p.types[0]].zh;
+      fullName = `${baseNameZh}（${formZh}）`;
+    }
     // Keep distinct entries for #25 and #90025. Some localized form names
     // already contain the species name (Kyurem and Hoopa).
     if (p.id === 90025) fullName = '皮卡丘（特别个体）';
@@ -1647,6 +1653,7 @@ for (const [srcRel, dstName, transform] of referenceOnly ? [] : refTransforms) {
 
   // 招式字典
   const MOVE_EN_FALLBACK = {
+    'become-god': 'Become God',
     'judgment': 'Judgment',
     'techno-blast': 'Techno Blast',
     '制裁光砾': 'Judgment',
@@ -1663,8 +1670,10 @@ for (const [srcRel, dstName, transform] of referenceOnly ? [] : refTransforms) {
   }
   const slimTerms = {};
   for (const [zh, en] of Object.entries(zhToEnDict)) {
+    if (zh === en && (zh === 'RATE' || zh === 'VALUE')) continue;
     if (zh.length <= 32 && !/[。！？\n]/.test(zh)) slimTerms[zh] = en;
   }
+  if (modernForms) Object.assign(slimTerms, { '代币': 'Coins', '碎片': 'Shard' });
   writeJson('en-dict.json', {
     moves: moveZhToEn,
     terms: slimTerms
@@ -2190,7 +2199,7 @@ for (const [srcRel, dstName, transform] of referenceOnly ? [] : refTransforms) {
 
     const nameEn = pokemonIndex[p.id]?.nameEn || p.nameEn || nameZh;
     if (g.FORMS.isMega(p.id) || p.id === 17201 || unownLabels.has(p.id) ||
-        (p.id === 72001 && dexReference.build === 'facbf5cb7b')) nameZh = pokeNameById(p.id);
+        (p.id === 72001 && modernForms)) nameZh = pokeNameById(p.id);
     const megaInfo = megaInfoById.get(p.id);
     const formSources = formNotes.get(p.id);
     const enMonEntry = i18nEnData.pokemon?.[p.num];
@@ -2590,7 +2599,8 @@ for (const [srcRel, dstName, transform] of referenceOnly ? [] : refTransforms) {
   }
   writeJson('pokedex-full.json', {
     total: fullList.length, list: fullList, habitatQuests,
-    ...(dexReference.build === 'facbf5cb7b' && { powerNotes: dexPowerNotes(g, moveMap) }),
+    ...(dexReference.build === '8d943327fc' && { dayCare: dexDayCare(g) }),
+    ...(modernForms && { powerNotes: dexPowerNotes(g, moveMap) }),
     ...(dexRules.rules && { dexRules: dexRules.rules })
   });
 

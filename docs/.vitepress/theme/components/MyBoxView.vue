@@ -119,9 +119,9 @@ function backup(){
     <BoxBookmarkVersion v-if="snapshot" :box="snapshot" />
     <p v-if="heldNames" class="support-note">
       <strong>{{ t('培育屋辅助位暂不配队','Day Care helpers excluded from teams','育て屋のサポート枠は編成対象外') }}</strong> · {{ heldNames }}
-      <br>{{ t('导出时仍锁定或无法确认。通常需满 6 小时，许愿后需 24 小时。请在游戏中取回后重新导入。',
-        'Locked or unconfirmed at export. The usual wait is 6 hours, or 24 hours after a wish. Collect them in the game and import again.',
-        '書き出し時に引き取り不可、または未確認です。通常は6時間、願いごとの後は24時間待ちます。ゲームで引き取ってから再度読み込んでください。') }}
+      <br>{{ t('导出时仍锁定或无法确认。游戏 0.6.41 的蛋类辅助、比克提尼和蒂安希需满 4 小时。旧档请用最新书签重新导出。',
+        'Locked or unverified at export. In 0.6.41, egg helpers, Victini and Diancie stay for 4 hours. For older files, export again with the latest bookmark.',
+        '書き出し時に引き取り不可、または未確認です。0.6.41 ではタマゴ関連のサポートとビクティニ、ディアンシーは4時間必要です。古いデータは最新のブックマークで書き出し直してください。') }}
     </p>
     <p v-if="snapshot && (notice||(!preview&&error))" role="status" class="feedback">{{ notice||error }}</p>
     <p class="privacy">{{ t('精简 Box 和配队方案只保存在此浏览器，不上传存档。每个玩法保留最近 3 组方案，条件相同时可在重开网页后恢复。重新导入或清空 Box 会移除旧方案。','Your reduced Box and team plans stay in this browser. Each mode keeps the last 3 plans for matching settings, even after reopening. Importing again or clearing My Box removes old plans.','簡易版のボックスと編成プランはこのブラウザにのみ保存し、セーブデータはアップロードしません。各モードで直近3件を保存し、ページを開き直しても条件が同じなら復元できます。再インポートやボックスの削除で以前のプランは消えます。') }}</p>
@@ -226,7 +226,8 @@ function backup(){
       <p v-if="!list.length">{{ t('没有匹配的宝可梦，试试其他名称或筛选条件。','No matches. Try a different name or filter.','該当するポケモンがいません。別の名前や条件をお試しください。') }}</p>
       <div class="collection" role="list" :aria-label="t('我的收藏','My collection','手持ちのポケモン')">
         <TrainingCard v-for="{m,i} in list.slice(0,limit)" :key="i" :member="m" :name="pokeName(m.id)" compact role="listitem">
-          <small v-if="m.support" class="location">{{ m.support==='ready'?t('辅助位 · 可取回','Helper · Collect first','サポート・引き取り可'):
+          <small v-if="m.lay" class="location">{{ t('产蛋位 · 可取回','Egg slot · Collect first','産卵枠・引き取り可') }}</small>
+          <small v-else-if="m.support" class="location">{{ m.support==='ready'?t('辅助位 · 可取回','Helper · Collect first','サポート・引き取り可'):
             m.support==='locked'?t('辅助位 · 锁定中','Helper · Locked','サポート・ロック中'):t('辅助位 · 待确认','Helper · Unverified','サポート・未確認') }}</small>
           <small v-else-if="m.source!=='box'" class="location">{{ m.source==='under'?t('地下通道','Underground','地下通路'):t('培育屋','Day Care','育て屋') }}</small>
         </TrainingCard>

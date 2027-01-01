@@ -10,10 +10,14 @@ const integer=n=>Number.isSafeInteger(n)&&n>=0;
 const distinct=(a,keys)=>Array.isArray(a)&&new Set(a).size===a.length&&a.every(v=>keys.includes(v));
 const daysBetween=(a,b)=>(Date.parse(b)-Date.parse(a))/86400000;
 
+// A shared layout does not allow splicing a daily header, reserve or
+// confirmation from a different bundle, even if both are supported.
+const sameSource=(a,b)=>matchesSeedVersion(a)&&a.version===b?.version&&
+  a.game===b.game&&a.build===b.build&&a.script===b.script;
+
 export function attachReserve(input,box){
   const data=input.undergroundReserve,seed=box.undergroundSeed;
-  if(!matchesSeedVersion(seed)||!matchesSeedVersion(data)||
-    seed.build!==data.build||seed.script!==data.script||seed.game!==data.game)return;
+  if(!sameSource(seed,data))return;
   const {first,rows}=data;
   if(Object.keys(data).length!==6||first!==seed.n+seed.rows.length||
     !Array.isArray(rows)||rows.length<1||rows.length>70-seed.rows.length||!integer(first+rows.length))return;
@@ -148,6 +152,7 @@ export async function beginDay(previous,value,shown,verified,box){
   const today=parisDay(Date.now());
   const {record,reads}=await transact((store,latest)=>{
     need(hasDays(previous.revision)&&latest&&latest.revision===previous.revision&&latest.seq===previous.seq,'STALE');
+    need(sameSource(previous,latest),'VERSION');
     const record=advance(latest,today,value,shown,verified);
     const reads=Array.from({length:10},(_,i)=>store.get(record.n+i));
     if(latest!==record)store.put(record,'record');
@@ -181,6 +186,7 @@ export async function confirmDay(seed,revision,state,kind){
   const next=await transact((store,latest)=>{
     need(hasDays(revision)&&latest&&latest.revision===revision&&latest.day===seed.day&&
       latest.day===parisDay(Date.now())&&latest.n===seed.n&&latest.seq===(prior?.seq??0),'STALE');
+    need(sameSource(seed,latest)&&(!prior||sameSource(seed,prior)),'VERSION');
     const saved=recordEvent(latest,state,kind);
     store.put(saved,'record');
     return saved;

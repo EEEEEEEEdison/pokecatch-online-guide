@@ -7,6 +7,10 @@ import {usesActiveRage} from './win-battle-rules.mjs';
 import {verifyReferenceBuild} from './reference-build.mjs';
 
 const languages = {
+ '0.6.41': {
+  zhUrl: ['lang-zh-Hans.js','1c9d54a1fae25cd367fac00836c3e330bff3efd973fc78040056f57d450b7b26'],
+  enUrl: ['lang-en.js','34346e2aaf577376d21a225cc0c7ad26d81689379e4477dc0e73d40f8d798966']
+ },
  '0.6.40': {
   zhUrl: ['lang-zh-Hans.js','96a2d3afcfb5af5a67ea128d6b31c345ee6e154f3a71e48833f116ab229328a2'],
   enUrl: ['lang-en.js','8b39ffd93a877db75b06087c51befa37e19ecfe26de68097fd15b8e49cc23b51']
@@ -44,6 +48,18 @@ export function battlePaths(env=process.env){
   };
 }
 
+// Opt-in mixed route sample. Bind the exact set of previously published
+// encounters, not just the game's digest (which does not identify the seeds).
+export function chapterArchive(identity,previous){
+  const {version,build,sha256,chapterRoutes}=previous;
+  const digest=createHash('sha256').update(JSON.stringify(chapterRoutes)).digest('hex');
+  if(identity.version!=='0.6.41'||version!=='0.6.401'||build!=='facbf5cb7b'||
+     sha256!=='95b6422fe049dd5f13948a18e9efe90ca6c09f76d7edf0008c0235b67ff78336'||
+     digest!=='b0dcc6527bdbb7db3b14682d2682423a93302fc67a8fec87a369067d60536911')
+    throw Error('Unexpected chapter archive');
+  return {routes:chapterRoutes,source:{version,build,sha256,digest,firstIndex:1,count:routesPerChapter-1}};
+}
+
 export function validatedConfig(g,identity,manifest,{extracted,dex,index,rawMeta,meta}){
   const c=g.CONFIG;
   if(c.VERSION!==identity.version)throw Error('Battle configuration version mismatch');
@@ -79,6 +95,8 @@ export function validateReferenceInputs(identity,targets,rules,box){
   // The earlier generator emitted the same upstream identity without this capability.
   if((rules.battle?.activeRage??false)!==usesActiveRage(identity))
     throw Error('Boss rage rule mismatch. Run build-win-rate first.');
+  if(identity.version==='0.6.41'&&(!rules.battle.jointSwitch||!rules.rageTeam))
+    throw Error('Missing active party rules. Run build-win-rate first.');
 }
 
 // A boss-only trace and a route both start the gym with the same single ally.

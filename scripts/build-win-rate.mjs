@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {combatRules,pinBattleClock,boxRules} from './win-battle-rules.mjs';
 import {createEngine} from '../../sim/core/engine.mjs';
-import {battlePaths,battleSource,validatedConfig} from './win-battle-source.mjs';
+import {battlePaths,battleSource,validatedConfig,chapterArchive} from './win-battle-source.mjs';
 import {storyTables,scheduledTables,routesPerChapter} from './win-battle-tables.mjs';
 
 const {cacheDir,dataDir,siteDir,outDir}=battlePaths();
@@ -11,6 +11,8 @@ const read=(dir,name)=>JSON.parse(readFileSync(join(dir,name+'.json'),'utf8'));
 const raw=name=>read(join(dataDir,'raw'),name);
 const write=(name,data)=>writeFileSync(join(outDir,name+'.json'),JSON.stringify(data)+'\n');
 const identity=battleSource(cacheDir);
+const archive=process.env.WIN_CHAPTER_ARCHIVE
+  ?chapterArchive(identity,JSON.parse(readFileSync(process.env.WIN_CHAPTER_ARCHIVE,'utf8'))):null;
 const engine=await createEngine({cacheDir,autoUpdate:false,indexStoryForSimulation:false});
 const {g}=engine;
 const dex=raw('pokedex');
@@ -33,7 +35,7 @@ for(const [i,ch] of story.CHAPTERS.entries()){
   const id=i+1,name=zh[ch.name]||ch.name, routes=[];
   const env={time,weather:'clear',daytime:'day',allowXp:false,maxSteps:1};
   await engine.runOnce({mode:'chapter',target:id,team:[{id:7,level:100}],env},2026+i,false);
-  for(let sample=0;sample<routesPerChapter;sample++){
+  for(let sample=0;sample<(archive?1:routesPerChapter);sample++){
     engine.setSeed(605000+i*100+sample);
     const adv=g.Adventure.state, route=[];
     adv.chapter=i;adv.battle=null;adv.pending=null;
@@ -61,6 +63,13 @@ for(const [i,ch] of story.CHAPTERS.entries()){
     if(!route.length)throw Error('No encounters in chapter '+id);
     routes.push(route);
   }
+  if(archive){
+    // Fresh control at the identical seed in every chapter. Refuse stale
+    // samples on drift, including weather, healing stops and enemy HP.
+    if(JSON.stringify(routes[0])!==JSON.stringify(archive.routes[id][0]))
+      throw Error('Chapter control differs from archive: '+id);
+    routes.push(...archive.routes[id].slice(archive.source.firstIndex));
+  }
   const gym=gyms.find(g=>g.id===id);
   if(gym){
     const last=routes[0].at(-1);
@@ -79,6 +88,6 @@ const {zones,...modes}=scheduledTables(g,c,combat.stats,tables,chapters,en);
 write('box-rules',boxRules(g,identity,regions));
 write('win-targets', { ...identity, zones, gyms, ...modes });
 write('win-rules', {
-  ...identity,...combat,chapterRoutes
+  ...identity,...combat,chapterRoutes,...(archive&&{chapterArchive:archive.source})
 });
 console.log({zones:zones.length, gyms:gyms.length, species:dex.length, version:c.VERSION, first:gyms[0],initializations:chapters.length,routes:chapters.length*routesPerChapter,nodeCalls});
