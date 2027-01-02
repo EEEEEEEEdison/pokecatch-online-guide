@@ -100,6 +100,10 @@ export function guestOptions(input,pool,group){
 }
 
 export function waveCandidates(input,pool=[]){
+  return waveOpenings(input,pool).trips;
+}
+
+export function waveOpenings(input,pool=[]){
   const {box,revision,shown,used,sent,trips=[]}=input;
   const {slots,limit:daily}=seedSlots(input);
   checkScreen(shown,slots);
@@ -116,14 +120,25 @@ export function waveCandidates(input,pool=[]){
   if(trips.length&&trips.length<=remaining&&new Set(trips.map(t=>t.slot)).size===trips.length&&
     trips.every(t=>!t.loan&&shown[t.slot]===t.theme&&starts.includes(t.fromFloor)&&
       t.order.length===3&&t.order.every(k=>keys.delete(k)&&claimColour(claimed,stock.byKey.get(k)))&&
-      !partyIssue('underground',t.order.map(k=>stock.byKey.get(k)))))return trips;
+      !partyIssue('underground',t.order.map(k=>stock.byKey.get(k)))))return {trips};
   const free=representatives(eligible,shown,colours);
   const limit=Math.min(remaining,Math.floor(free.length/(pool.length?2:3)));
   if(!limit)throw new RangeError('NO_SEED_TEAM');
-  const slate=ownedSlate(free,limit,pool);
-  if(!slate.teams.length)throw new RangeError('NO_SEED_TEAM');
-  return match(slate,shown,Math.max(...starts)).map((trip,i)=>{
-    const guest=pool.find(m=>trip.order.includes(m.key));
-    return guest?guestTrip(trip,guest,input,i):trip;
-  });
+  function opening(count){
+    const slate=ownedSlate(free,count,pool);
+    return match(slate,shown,Math.max(...starts)).map((trip,i)=>{
+      const guest=pool.find(m=>trip.order.includes(m.key));
+      return guest?guestTrip(trip,guest,input,i):trip;
+    });
+  }
+  const primary=opening(limit);
+  if(!primary.length)throw new RangeError('NO_SEED_TEAM');
+  // The all-day slate may fill all third positions with guests even if enough
+  // owners are available for this screen. Try owners first at the same width.
+  const loans=rows=>rows.filter(t=>t.loan).length;
+  if(limit>primary.length&&loans(primary)){
+    const owned=opening(primary.length);
+    if(owned.length===primary.length&&loans(owned)<loans(primary))return {trips:primary,owned};
+  }
+  return {trips:primary};
 }

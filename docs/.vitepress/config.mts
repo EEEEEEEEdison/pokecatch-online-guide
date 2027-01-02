@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { simulatorSnapshot } from '../../scripts/simulator-snapshot.mjs';
 import { defineConfig } from 'vitepress';
@@ -9,9 +10,14 @@ const base = (process.env.SITE_BASE || '/').replace(/\/*$/, '/');
 // VitePress adds the app's dynamic imports to every page's modulepreload list.
 // Retain static dependencies and let the router request deferred views on use.
 const deferredFiles = new Set<string>();
+const recovery = readFileSync(new URL('./asset-recovery.js', import.meta.url), 'utf8');
 
 export default defineConfig({
   router: { prefetchLinks: false },
+  transformHtml(html) {
+    // VitePress emits its module before the configured head tags.
+    return html.replace('<script type="module" src=', () => '<script>' + recovery + '</script>\n    <script type="module" src=');
+  },
   transformHead({ head }) {
     for (let i = head.length - 1; i >= 0; i--) {
       const [tag, attrs] = head[i];
@@ -170,7 +176,9 @@ export default defineConfig({
         retry.textContent = document.documentElement.lang.startsWith('zh')
           ? '加载较慢，点击重新加载' : document.documentElement.lang.startsWith('ja')
           ? '読み込みに時間がかかっています。再読み込みする' : 'Taking longer than usual. Reload page';
-        retry.onclick = () => location.reload();
+        retry.onclick = () => {
+          if (window.dispatchEvent(new Event('guide:retry', { cancelable: true }))) location.reload();
+        };
         document.body.append(retry);
         // Only monitor the DOM on slow loads. A route change or a late
         // hydration can remove the last pending control after the timeout.

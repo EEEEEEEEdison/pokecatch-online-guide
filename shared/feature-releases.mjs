@@ -299,6 +299,7 @@ export const releases={
     ...baseline('配置队伍与对战条件，比较多次模拟的结果。各玩法的更新记录在对战场景标题旁。','Configure teams and conditions and compare simulation results. Each mode has its own history beside the arena title.')
   ],
   'guide/underground':[
+    entry('3.1.0','2027-01-02','种子模式先比较本波至尊晶洞总数，同数时优先选择神奇糖果期望更高的方案。开启借位后，会一起比较借员、队伍搭配、起始层和出发顺序。','Seed mode ranks plans for this wave by Supreme Geodes, then by expected Rare Candy. With guests enabled, it compares guest choices, team combinations, starting floors and departure order together.'),
     entry('3.0.1','2027-01-02','修复游戏 0.6.421 的地下通道进度无法用于种子推荐的问题。支持 1 至 4 个洞窟，队伍出发后更新 Box，领齐后可继续派遣。','Seed mode now accepts Underground progress from game 0.6.421 for one to four caves. You can update your Box while teams are away and resume planning after collecting all teams.'),
     entry('3.0.0','2027-01-02','种子模式只看本波直接掉落的至尊晶洞总数，联合比较队伍、洞窟、起始层和出发顺序。游戏里换洞后，可在这里校正空闲坑位。普通模式保留奖励偏好。','Seed mode now ranks teams, caves, starting floors and dispatch orders solely by Supreme Geodes dropped in the current wave. Update idle caves after a reroll in the game. Standard mode keeps reward preferences.'),
     entry('2.7.0','2027-01-01','种子推荐支持 1 至 4 个洞窟，按已解锁的坑位和徽章计算。领齐队伍后，核对已派次数和当前洞窟即可继续。资料不足时仍可用普通推荐。','Seed plans now support one to four caves and account for unlocked slots and badges. After collecting all teams, confirm your departures and current caves to continue. Standard plans remain available if information is missing.'),
@@ -342,6 +343,7 @@ export const releases={
     entry('1.0.0','2026-12-13','按波次查看全天派遣队伍。','View daily expeditions by wave.')
   ],
   'guide/candy-factory':[
+    entry('2.2.1','2027-01-02','我的 Box 会对比推荐队伍的原有禁招和调整方案。按所选目标计算，原配置收益更高或相同时保留原配置。','My Box compares move changes with your existing move bans on the recommended team. It keeps your settings when they match or beat the proposed rewards for your goal.'),
     entry('2.2.0','2026-12-31','可与原禁招配置对照收益，查看恢复招式的依据和攻略成绩版本。','Compare rewards with your original move bans and see why moves were restored. Older results show their source version.'),
     entry('2.1.0','2026-12-30','新增日语。糖果用图标和数量显示，最多保留两位小数。我的 Box 以招式全开为对比基准，并标出需要恢复的招式。','Added Japanese. Candy rewards show icons and amounts with up to two decimals. My Box compares against all moves enabled and marks moves to restore.'),
     entry('2.0.2','2026-12-30','队员卡在口味下方列出禁用和需恢复的招式，保留原有复制内容。','Member cards list disabled moves and moves to restore below flavors. Copied teams keep their original format.'),
@@ -367,6 +369,7 @@ export const releases={
     entry('1.0.0','2026-12-14','提供 R0 和 R5 两档核心队伍。','Added core teams for R0 and R5.')
   ],
   'guide/legendary-challenges':[
+    entry('1.13.4','2027-01-02','挑战分类按钮会随文字换行增高，修复窄屏上分类名称重叠的问题。','Challenge category buttons now expand to fit wrapped labels on narrow screens.'),
     entry('1.13.3','2027-01-02','我的 Box 按所选目标挑选复测队伍，取消按人数预留的名额。只要有队伍获胜，榜单就不再列出零胜队。','My Box now picks teams for further trials based on your goal, without reserving slots by party size. Teams with no wins are hidden if any team wins.'),
     entry('1.13.2','2027-01-02','我的 Box 配队适配游戏 0.6.42，预计捕获时间与模拟器使用相同的投球和保底规则。','My Box teams support game 0.6.42. Catch time estimates use the same throw and guarantee rules as the simulator.'),
     entry('1.13.1','2027-01-01','我的 Box 按 v0.6.41 的首领威力推荐队伍，区分当前战斗模型和历史实测成绩。','My Box uses v0.6.41 boss power when recommending teams. The current battle model and historical results are labeled separately.'),
@@ -425,6 +428,7 @@ export const releases={
     entry('1.0.0','2026-12-14','按方块首领查看 R0 和 R5 核心阵容。','Compare R0 and R5 core teams for each Pokéblock boss.')
   ],
   'guide/core-growth':[
+    entry('1.4.3','2027-01-02','修复三个异色团战目标的跳转，区分普通异色与异色团战的捕获率，并标明示例队的借员和图鉴登记条件。','Fixed three Shiny raid links, distinguished regular Shiny catch rates from raid rates, and clarified guest and Pokédex requirements for example teams.'),
     entry('1.4.2','2027-01-01','核心养成的规则说明中已移除养成路线入口。','Removed the Growth Route link from the Core Training rules.'),
     entry('1.4.1','2027-01-01','异色目标的队伍和对照成绩标明原实测版本。','Shiny target teams and comparison results now show the game version used for testing.'),
     entry('1.4.0','2026-12-30','核心成员的养成建议支持日语。','Training advice for core team members is available in Japanese.'),
@@ -564,6 +568,7 @@ export const releases={
     ...baseline('查询传说与幻之宝可梦的获取条件。','Look up requirements for legendary and mythical Pokémon.')
   ],
   'reference/mega':[
+    entry('1.3.2','2027-01-02','从链接直达晶洞或进化规则时，顶部选项卡会正确显示当前栏目。','Opening a direct link to Geodes or evolution rules now highlights the correct tab.'),
     entry('1.3.1','2027-01-02','游戏 0.6.421 的至尊晶洞可开出全部 18 种属性的宝石，每种概率为 1/18。另列升阶所需的 9 种属性。','Supreme Geodes in game 0.6.421 can yield any of 18 gem types, each with a 1/18 chance. The nine types used for rank upgrades are listed separately.'),
     entry('1.3.0','2026-12-31','更新周二团战的多首领、开放时段和跨周捕获保底。分列墙面与守卫掉落权重，修正第 250 层起的至尊晶洞概率。','Check Tuesday raid bosses, hours and catch bonuses across weeks. Compare wall and guard drop weights and updated geode odds from floor 250.'),
     entry('1.2.0','2026-12-30','超级进化条件与团体战日程支持日语。','Mega Evolution conditions and raid schedules are available in Japanese.'),

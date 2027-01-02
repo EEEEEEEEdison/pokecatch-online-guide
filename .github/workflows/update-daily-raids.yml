@@ -94,6 +94,7 @@ jobs:
     if: needs.update-data.outputs.changed == 'true'
     uses: ./.github/workflows/deploy.yml
     permissions:
+      actions: read
       contents: read
       pages: write
       id-token: write

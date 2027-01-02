@@ -15,7 +15,8 @@ const saved = props.selection;
 const theme = ref(saved?.selectedOn && saved.selectedOn !== date.value ? '' : saved?.theme ?? '');
 watch(date, () => { theme.value = ''; });
 const context = { simulation: true, snapshot: 'new-day', factoryRunning: false,
-  candyOriginal: candyMoveControl(props.box) };
+  // Included in the saved request key so earlier warning-only reports expire.
+  candyMovePolicy: 'keep-import-v1', candyOriginal: candyMoveControl(props.box) };
 const eligible = computed(() => props.box.mons.filter(m => !availability(m, 'candy', null, context)).length);
 watch([theme, date, night, eligible], () => {
   emit('selection', { theme: theme.value, selectedOn: date.value });

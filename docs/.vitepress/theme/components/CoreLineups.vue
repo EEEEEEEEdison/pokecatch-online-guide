@@ -17,6 +17,8 @@ const gems = data.gems.reduce((s,n)=>s+n,0);
 const full = ref(false);
 const partial = targets.filter(x=>x.low?.n===128).length;
 const team = row => full.value ? row.high : row.low;
+const teamVersions = computed(() => [...new Set(targets.map(row => team(row)?.version).filter(Boolean))]
+  .sort().map(version => 'v' + version).join(' / '));
 const teamsFor = id => targets.filter(row => team(row)?.ids.includes(id) && team(row).loan !== id);
 const img = id => id < 0 ? pokemonSpriteUrl(-id) : shinySpriteUrl(id);
 const name = id => (id < 0 ? t('普通色 · ', 'Regular · ', '通常色・') : '') + pokeName(Math.abs(id), ({
@@ -50,7 +52,8 @@ const target = computed(()=>targets.find(x=>x.id===selected.value));
 const squad = computed(()=>tier.value===6 ? target.value.low : target.value.high);
 const heading = computed(()=>mode.value==='day' ? t('地下派遣','Underground', '地下派遣') :
   mode.value==='cost' ? t('首通奖励与培养投入','First clears and training', '初クリア報酬と育成費用') : name(selected.value));
-const bossUrl = id => withBase(localePath('/guide/legendary-challenges'))+'?mode=boss&boss='+id+'&diff=chroma';
+const bossUrl = ({ id, raid }) => withBase(localePath('/guide/legendary-challenges'))
+  + `?mode=${raid ? 'mega-raid' : 'boss'}&boss=${id}&diff=chroma`;
 async function show(kind,id=0){
   selected.value=id;
   mode.value=kind;
@@ -97,7 +100,7 @@ async function show(kind,id=0){
       </section>
     </div>
     <section class="plate catches">
-      <div class="cap"><strong>{{t('22 个异色目标','22 Shiny targets', '捕獲する色違い22匹')}}</strong><span data-elite-history>{{t('历史击败率 · 非 0.6.41','Past win rates · before 0.6.41', '旧版の勝率・0.6.41 より前')}}</span></div>
+      <div class="cap"><strong>{{t('22 个异色目标','22 Shiny targets', '捕獲する色違い22匹')}}</strong><span data-elite-history>{{t('历史击败率','Past win rates', '過去の勝率')}} · {{teamVersions}}</span></div>
       <div class="cards boss-grid">
         <button v-for="row in targets" :key="row.id" class="tile boss" :class="{assisted:team(row)?.ids.some(k=>helpers.includes(k))}" @click="show('target',row.id)">
           <img :src="img(row.id)" alt="">{{name(row.id)}}
@@ -105,10 +108,12 @@ async function show(kind,id=0){
           <small v-else>{{t('看 +20%','See +20%', '+20%を参照')}}</small>
         </button>
       </div>
-      <p>{{t('蓝底表示有补员参战。每队借 1 只，击败后投 1 球，单球捕获率 1%。','Blue tiles use additions. Each team borrows one Pokémon. A win gives one throw at 1% catch odds.', '青い背景は追加メンバーが参加する捕獲戦です。各チームで1匹借り、勝つとボールを1回投げられます。捕獲率は1%です。')}}</p>
+      <p>{{t('蓝底表示有补员参战。每队借 1 只，每胜投 1 球。普通异色挑战的单球捕获率为 1%，异色团战从 1% 起，后期递增。',
+        'Blue tiles use additions. Each team borrows one Pokémon and gets one throw per win. Outside raids, Shiny catch odds are 1% per throw. Shiny raid odds start at 1% and rise later.',
+        '青い背景は追加メンバー入りの編成です。各チームで1匹借り、勝つと1球投げられます。通常の色違いの捕獲率は1球あたり1%。色違いレイドは1%から始まり、後半は段階的に上がります。')}}</p>
       <p v-if="!full">{{t('3 关只列 +20% 一借队。','Three loan teams are listed only at +20%. ', '3戦分のレンタル編成は+20%のみ掲載しています。')}}
         {{partial ? t(partial+' 关各测 128 场，其余各 1,000 场。',partial+' targets have 128 trials each, the rest 1,000.', partial+'件は各128戦、残りは各1,000戦です。') : t('各测 1,000 场。','1,000 battles each.', '各1,000戦です。')}}</p>
-      <p v-else>{{t('各测 1,000 场。切档会换队，增幅包含阵容变化。','1,000 battles each. Changing Dex tiers also changes the lineup.', '各1,000戦です。ボーナスに応じてチームも変わるので、勝率差には編成の影響も含まれます。')}}</p>
+      <p v-else>{{t('各测 1,000 场。两档阵容可能不同，+20% 档的击败率也可能更低。','1,000 battles each. Lineups may differ, and the +20% team can have a lower win rate.', '各1,000戦です。編成が異なる場合があり、+20%でも勝率が下がることがあります。')}}</p>
     </section>
   </div>
   <div class="join" aria-hidden="true"><i></i></div>
@@ -152,8 +157,8 @@ async function show(kind,id=0){
         </div>
         <p v-if="squad.n===128" class="notice">{{t('小样本，待补测至 1,000 场。','Small sample. A 1,000-trial check is pending.', '試行回数が少ないため、今後1,000戦まで追加予定です。')}}</p>
         <p v-if="!squad.stored">{{t('本批未捕获。路线的成功收据来自另一批。','No catches in this sample. The route catch came from a separate run.', '今回は捕獲できませんでした。ルートでの捕獲成功は別の試行で確認しています。')}}</p>
-        <p v-if="target.control" data-elite-control>{{t('+6% 仅有历史全自有对照，击败 ','At +6% the historical owned-only control won ', '+6%は過去の自前チームのみで、勝利数は')}}
-          {{num(target.control.wins)}} / {{num(target.control.n)}}{{t('，暂无一借推荐。','. No verified loan team at this tier.', 'でした。この段階のレンタル編成は未確認です。')}}</p>
+        <p v-if="target.control" data-elite-control>{{t('+6% 仅有历史全自有对照，击败 ','+6% historical control (no loan) · Wins ', '+6%は過去の自前編成の比較のみ。勝利数 ')}}
+          {{num(target.control.wins)}} / {{num(target.control.n)}} · {{target.control.version ? 'v'+target.control.version : t('实测版本未记录','Test version not recorded','検証バージョン不明')}}</p>
         <p>{{t('自有异色登记','Shiny Dex entries', '自分の色違い図鑑登録数')}} {{dex(tier)}} · {{squad.regions.map(regionCost).join(' / ')}}<br>
           {{t('好友卡','Loan card', 'フレンドカード')}} {{dex(tier)}} · {{t('按站位排列，Lv.100，进阶 5，口味喂满','In slot order, Lv.100, rank 5, max tastes', '配置順・Lv.100・ランク5・味は最大')}}</p>
         <ol class="six">
@@ -176,8 +181,8 @@ async function show(kind,id=0){
         </p>
         <p v-else>{{t('招式全开，自动替换。','Enable all moves and auto-switching.', '全ての技と自動交代をオンにします。')}}</p>
         <strong>{{t('出战前准备','Before the challenge', '挑戦前の準備')}}</strong>
-        <p v-if="squad.support.length">{{t('先捕获并培养异色助战','Catch and train a Shiny ally first', '先に捕まえて育てる色違い')}} · {{name(squad.support[0])}}</p>
-        <p>{{t('普通色持有链','Regular forms to keep', '所持が必要な通常色')}} · {{target.held.map(name).join(' / ')}}</p>
+        <p v-if="squad.support.length">{{t('本示例队已培养的异色助战','Shiny ally trained for this example team', 'この編成例で育てた色違いの仲間')}} · {{name(squad.support[0])}}</p>
+        <p>{{t('示例路线的普通色（按要求登记或持有）','Regular forms in this example (Dex entry or ownership)', 'この例の通常色（条件に応じて図鑑登録または所持）')}} · {{target.held.map(name).join(' / ')}}</p>
         <p v-if="target.firstTier.length">{{t('还需精英 I 阶','Also clear Elite I', 'エリートIのクリアも必要')}} · {{target.firstTier.map(name).join(' / ')}}</p>
         <p>{{target.raid?t('按独立形态取得普通色，打通对应团战 V 阶，再挑战异色。','Obtain the regular form separately and clear its tier V raid before the Shiny challenge.', 'このフォルムの通常色を別途入手し、対応するレイドのランクVをクリアしてから色違いに挑みます。'):t('先通关目标精英 V 阶。','Clear the target’s Elite tier V first.', '先にこのポケモンのエリートVをクリアします。')}}</p>
         <p v-if="target.id===644">{{t('示例第 1 步先取得普通色，第 6 步通过 V 阶。第 7 步捕获的异色从第 12 步才开始助战。','In this example, get regular Zekrom at step 1 and clear tier V at step 6. The Shiny caught at step 7 first fights at step 12.', '例では手順1で通常色を入手し、手順6でランクVをクリアします。手順7で捕まえた色違いが初めて味方として戦うのは手順12です。')}}</p>
@@ -192,10 +197,10 @@ async function show(kind,id=0){
           <summary>{{t('战绩明细','Battle details', '戦績の内訳')}}</summary>
           <p>{{t('未入场','No entry', '未参加')}} {{squad.notEntered}} · {{t('中退','Exits', '途中退出')}} {{squad.exits}} · {{t('胜场平均回合','Mean turns per win', '勝利時の平均ターン数')}} {{squad.turns}}</p>
           <p v-if="squad.own">{{t('同种子对照，','Matched seeds, ', '同じ乱数シードで各')}}{{squad.own.n}}{{t(' 场各自击败',' trials each', '戦したときの勝利数')}} · {{t('全自有','Owned', '全て自前')}} {{squad.own.wins}} / {{t('一借','One loan', '1匹借りる')}} {{squad.own.borrowed}}</p>
-          <p v-if="target.low">{{t('图鉴 +6% 与 +20% 的击败率','Win rate at +6% and +20%', '図鑑+6%と+20%の勝率')}} · {{pct(target.low)}} → {{pct(target.high)}}</p>
-          <p>{{t('击败后只有一次投球机会。两档可能换队，不能把战绩差全归给图鉴。','Each win allows one throw. Lineups may differ, so the Dex alone cannot explain the gap.', '勝利後にボールを投げられるのは1回のみです。編成も変わる場合があるため、勝率差には図鑑以外の影響もあります。')}}</p>
+          <p v-if="target.low">{{t('图鉴 +6% 与 +20% 的击败率','Win rates at +6% and +20%', '図鑑+6%と+20%の勝率')}} · {{pct(target.low)}} / {{pct(target.high)}}<br>
+            {{t('阵容、借员或实测版本可能不同，击败率差异不能只归于图鉴。','Teams, loans or test versions may differ. The Dex alone cannot explain the gap.', '編成やレンタル、検証バージョンが異なる場合があり、勝率差は図鑑だけでは説明できません。')}}</p>
         </details>
-        <a class="next" :href="bossUrl(target.id)" @click="dialog.close()">{{t('查精英挑战条件','See Elite requirements', 'エリートチャレンジの条件を見る')}} →</a>
+        <a class="next" :href="bossUrl(target)" @click="dialog.close()">{{t('查精英挑战条件','See Elite requirements', 'エリートチャレンジの条件を見る')}} →</a>
       </div>
 
       <div v-else-if="mode==='member'">

@@ -3,6 +3,8 @@ import {trainingComponents} from './training-components.mjs';
 import * as guideHelpers from '../docs/.vitepress/theme/utils/eliteBoxView.mjs';
 import * as challengeForms from '../docs/.vitepress/theme/utils/challengeForms.mjs';
 import preview from '../docs/.vitepress/data/elite-core.json' with {type:'json'};
+import coreRoute from '../docs/.vitepress/data/core-route.json' with {type:'json'};
+import { localizedPath } from '../docs/.vitepress/theme/utils/ja-shell.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -200,6 +202,79 @@ test('normal rules expose current form-specific multipliers and the missed-throw
       const page=await html();
       assert.ok(page.includes('HP ×'+hp+(en?', damage ×':'，伤害 ×')+power));
       assert.ok(page.includes(en?'throw 251':'第 251 球'));
+    }
+  }
+});
+
+function coreDetails() {
+  const filename = 'CoreLineups.vue';
+  const { descriptor } = parse(readFileSync(new URL(filename, file), 'utf8'), { filename });
+  const script = compileScript(descriptor, { id });
+  const setup = compile(script.content);
+  const render = compile(compileTemplate({ filename, id, ssr: true, ssrCssVars: descriptor.cssVars,
+    source: descriptor.template.content, compilerOptions: { bindingMetadata: script.bindings }
+  }).code);
+  return (lang, prefix) => {
+    const locale = { t: (...labels) => labels[lang], pokeName: String, regionName: String, typeName: String,
+      localePath: path => localizedPath(path, prefix, '/guide-site/') };
+    const modules = trainingComponents(locale, {
+      vitepress: { withBase: path => '/guide-site' + path }, '../../data/core-route.json': coreRoute,
+      '../utils/sprite': { pokemonSpriteUrl: String, shinySpriteUrl: String }
+    });
+    const component = { exports: {} }, template = { exports: {} };
+    setup(component, key => modules[key]);
+    render(template, key => modules[key]);
+    const state = component.exports.default.setup({}, { expose() {} });
+    state.mode.value = 'target';
+    return (target, tier = target.low ? 6 : 20) => {
+      state.selected.value = target.id;
+      state.tier.value = tier;
+      return renderer.renderToString(vue.createSSRApp({ setup: () => state, ssrRender: template.exports.ssrRender }));
+    };
+  };
+}
+
+const renderCore = coreDetails();
+const prefixes = ['', '/en', '/ja'];
+
+test('all Core Training links select the requested Shiny encounter over a prior boss', async ctx => {
+  const { vm, location } = view(ctx);
+  assert.equal(coreRoute.targets.length, 22);
+  for (const [lang, prefix] of prefixes.entries()) {
+    const render = renderCore(lang, prefix);
+    for (const target of coreRoute.targets) {
+      const html = await render(target);
+      const href = html.match(/<a class="next" href="([^"]+)"/)[1].replaceAll('&amp;', '&');
+      const url = new URL(href, location);
+      assert.equal(url.pathname, '/guide-site' + prefix + '/guide/legendary-challenges');
+      for (const previous of [145, 382]) {
+        location.search = '?mode=boss&boss=' + previous + '&diff=1';
+        vm.selectChallengeFromUrl();
+        await vue.nextTick();
+        assert.deepEqual(vm.eliteTarget, { id: previous, tier: 1 });
+        location.search = url.search;
+        vm.selectChallengeFromUrl();
+        await vue.nextTick();
+        assert.deepEqual(vm.eliteTarget, { id: target.id, tier: 0, encounter: 'chroma' }, href);
+        assert.equal(vm.mode, target.raid ? 'mega-raid' : 'boss');
+      }
+    }
+  }
+});
+
+test('Core Training scopes allies to the example and distinguishes registration from ownership', async () => {
+  for (const [lang, prefix] of prefixes.entries()) {
+    const render = renderCore(lang, prefix);
+    const ally = ['本示例队已培养的异色助战', 'Shiny ally trained for this example team', 'この編成例で育てた色違いの仲間'][lang];
+    const rule = ['按要求登记或持有', 'Dex entry or ownership', '図鑑登録または所持'][lang];
+    for (const target of coreRoute.targets.filter(t => [250, 382, 383, 485, 639].includes(t.id))) {
+      for (const tier of [6, 20]) {
+        const html = await render(target, tier);
+        const support = (tier === 6 ? target.low : target.high).support;
+        assert.ok(html.includes(rule) && html.includes(' · ' + target.held.join(' / ') + '</p>'));
+        assert.equal(html.includes(ally), support.length > 0);
+        if (support.length) assert.ok(html.includes(ally + ' · ' + support[0] + '</p>'));
+      }
     }
   }
 });

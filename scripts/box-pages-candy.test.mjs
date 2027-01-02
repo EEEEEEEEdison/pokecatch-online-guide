@@ -53,6 +53,7 @@ test('only the theme needs input, including for a new run after an active one',a
     const html=await render(Settings,{box,onChange});
     assert.equal(change.target,null);
     assert.equal(change.context.simulation,true);
+    assert.equal(change.context.candyMovePolicy,'keep-import-v1');
     assert.deepEqual(change.context.candyOriginal,{3:['leaf-storm']});
     assert.match(html,/通关卡洛斯联盟后的对手池/);
     assert.match(html,/data-candy="type"/);
@@ -198,7 +199,7 @@ test('factory move comparison separates restores from the all-moves baseline in 
     const {mons}=openRequest(request).box;
     const team=[3,1].map(i=>({...mons[i],key:request.revision+':'+i}));
     if(disable||keep)team[1].ban=['leaf-storm'];
-    const baseline={rare:10,xl:25.5625,big:4};
+    const baseline={first:23001,n:4,rare:10,xl:25.5625,big:4};
     const selected={...baseline,n:4,mean:23,highest:24,claims:[]};
     if(disable||keep)Object.assign(selected,{rare:11.1875,xl:24.4375});
     const plan={team,order:team.map(m=>m.key),baseline,selected,delta:{}};
@@ -229,11 +230,11 @@ test('imported comparison shows a loss, the all-open arm and unavailable control
   await (await server.ssrLoadModule('/docs/.vitepress/theme/utils/i18n.ts')).loadJapanese();
   const request=example();
   const team=[{...openRequest(request).box.mons[3],key:'11:3'}];
-  const selected={n:100,rare:10,xl:27.125,big:0,mean:21,highest:24,claims:[]};
+  const selected={first:23001,n:100,rare:10,xl:27.125,big:0,mean:21,highest:24,claims:[]};
   for(const [lang,label,warning,invalid] of [['zh-CN','较导入时','神奇糖果更多','无法对比'],
     ['en-US','Change','earned more Rare Candy','could not be compared'],['ja-JP','読込時との差','多く獲得','比較できません']]){
     const plan={team,order:['11:3'],baseline:selected,selected,delta:{},gain:0,
-      original:{n:100,rare:11.5,xl:29,big:0}};
+      original:{first:23001,n:100,rare:11.5,xl:29,big:0}};
     const report=recommendationReport(request,{target:request.target,autoSwitch:true,finalists:[plan],recommendation:plan});
     const html=await render(Report,{report},lang);
     assert(html.includes(label)&&html.includes(warning));
@@ -245,6 +246,39 @@ test('imported comparison shows a loss, the all-open arm and unavailable control
     plan.invalidOriginal=true;
     const missing=await render(Report,{report},lang);
     assert(missing.includes(invalid)&&!missing.includes(warning));
+    assert.doesNotMatch(missing,/class="pc-table comparison"/);
+  }
+});
+
+test('retained factory settings and incompatible samples stay distinct in all three languages',async()=>{
+  await (await server.ssrLoadModule('/docs/.vitepress/theme/utils/i18n.ts')).loadJapanese();
+  const request=example();
+  const team=[{...request.box.mons[3],key:'11:3'}];
+  const baseline={first:23001,n:100,rare:15,xl:51,big:17,mean:49,highest:0,claims:[]};
+  const selected={...baseline,rare:20,big:22,mean:50};
+  for(const [lang,kept,incompatible] of [['zh-CN','沿用导入时的招式设置','样本不一致'],
+    ['en-US','Keep the imported moves','Samples do not match'],['ja-JP','読込時のわざ設定を維持','サンプルが一致しない']]){
+    const plan={team,order:['11:3'],baseline,selected,original:selected,keptOriginal:true,delta:{}};
+    const report=recommendationReport(request,{target:request.target,autoSwitch:true,finalists:[plan],recommendation:plan});
+    const html=await render(Report,{report},lang);
+    assert(html.includes(kept));
+    assert.match(html,/data-action="disable"/);
+    assert.doesNotMatch(html,/data-action="restore"/);
+    assert.match(html,/data-change="rare".*?<td>15<\/td><td>20<\/td><td>\+5<\/td>/);
+    for(const override of [{n:10},{first:13001}]){
+      plan.original={...selected,...override};
+      const bad=await render(Report,{report},lang);
+      assert(bad.includes(incompatible));
+      assert.doesNotMatch(bad,/class="pc-table comparison"/);
+      assert(!bad.includes(kept));
+    }
+    delete plan.original;
+    delete plan.keptOriginal;
+    plan.changes=[{key:'11:3',restore:['leaf-storm']}];
+    plan.baseline={...baseline,first:13001};
+    const mixed=await render(Report,{report},lang);
+    assert(mixed.includes(incompatible));
+    assert.doesNotMatch(mixed,/class="pc-table comparison"/);
   }
 });
 

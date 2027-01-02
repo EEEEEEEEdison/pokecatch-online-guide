@@ -18,7 +18,9 @@ watch(() => page.value.relativePath, closeQuickDex);
 onMounted(() => {
   // The host serves one root 404.html. Restore the requested locale after hydration.
   watch(page, data => {
+    document.querySelector('[data-pc-update]')?.remove();
     if (!data.isNotFound) return;
+    window.dispatchEvent(new Event('guide:missing-page'));
     const locale = location.pathname.slice(site.value.base.length).match(/^(ja|en)\//)?.[0] ?? '';
     const relativePath = locale + '404.md';
     if (data.relativePath !== relativePath) router.route.data = { ...data, relativePath };

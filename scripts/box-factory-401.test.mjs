@@ -6,6 +6,7 @@ import {moveOptions} from '../docs/.vitepress/theme/utils/boxTeam/party.mjs';
 import {openRequest,recommendationReport} from '../docs/.vitepress/theme/utils/boxTeam/openMoves.mjs';
 import {orderedTeam,requestContext,version} from '../docs/.vitepress/theme/utils/boxTeam/request.mjs';
 import {createScheduler} from '../docs/.vitepress/theme/utils/boxTeam/scheduler.mjs';
+import {boxSimulation} from '../docs/.vitepress/theme/utils/boxTeam/simulationLink.mjs';
 import {candyMoveControl,compareImportedMoves} from '../docs/.vitepress/theme/utils/candyBoxControl.mjs';
 import db from '../docs/.vitepress/data/win-rules.json' with {type:'json'};
 
@@ -58,7 +59,12 @@ test('fixed control keeps a worse original result, same seeds and exact order, r
   assert.equal((await control()).computed,110);
   assert.deepEqual(calls.at(-1).team.map(m=>m.ban),[['leaf-storm'],[]]);
   req.target={...req.target,date:'2027-02-18'};
-  assert.equal((await control()).computed,220);
+  await assert.rejects(control(),/Mismatched/);
+  const nextScope=requestContext(req);
+  const nextDay=orderedTeam(nextScope,{order:plan.order});
+  nextDay.selected=plan.selected;
+  assert.equal((await compareImportedMoves(scheduler,req,nextScope,nextDay,bans)).computed,0);
+  assert.equal(calls.filter(x=>x.date==='2027-02-18').length,4);
   plan.original=first.original;
   recommendationReport(request,{finalists:[plan]});
   assert.deepEqual(plan.changes.map(c=>[c.key,c.restore]),[['4:1',['leaf-storm']],['4:0',['leaf-storm']]]);
@@ -82,7 +88,41 @@ test('control cancellation and sample mismatch cannot become a zero delta',async
   await assert.rejects(check({status:'complete',plans:[{adjusted:{first:23002,n:100}}]}),/Mismatched/);
 });
 
-test('factory controller keeps the opened search, then compares only its winner to the import',async t=>{
+test('incompatible controls cannot use a different team, day, or all-open fallback',async()=>{
+  const {req,scope,plan}=fixture();
+  const compare=entry=>compareImportedMoves({start:()=>({result:{status:'complete',plans:[entry]}})},
+    req,scope,plan,{0:['leaf-storm']});
+  const control={order:plan.order,condition:plan.condition,adjusted:plan.selected,baseline:plan.baseline,
+    proposed:[{key:'4:0',disable:['leaf-storm'],restore:[]}]};
+  for(const entry of [{...control,order:plan.order.toReversed()},
+    {...control,proposed:[{...control.proposed[0],key:'4:1'}]},
+    {...control,condition:{...plan.condition,date:'2027-02-18'}},
+    {...control,condition:{...plan.condition,autoSwitch:true}},
+    {...control,adjusted:undefined},{...control,adjusted:{...control.adjusted,n:99}}]){
+    await assert.rejects(compare(entry),/Mismatched/);
+  }
+});
+
+test('same-order original wins equal rewards, extra large candy or the requested priority only',async()=>{
+  const {req,scope,plan}=fixture();
+  plan.selected={first:23001,n:100,rare:15,xl:51,big:17,mean:49};
+  for(const [metric,rare,xl,big,keep] of [['rare',15,51,17,true],['rare',15,51,22,true],
+    ['rare',15,51,12,false],['rare',14,52,22,false],['xl',14,52,22,true]]){
+    plan.metric=metric;
+    const adjusted={...plan.selected,mean:46,counts:{46:100},highest:46,rare,xl,big};
+    const row={adjusted,order:plan.order,condition:plan.condition,
+      proposed:[{key:'4:0',disable:['leaf-storm'],restore:[]}]};
+    const scheduler={start:()=>({result:{status:'complete',plans:[row]}})};
+    const check=await compareImportedMoves(scheduler,req,scope,plan,{0:['leaf-storm']});
+    assert.equal(!!check.keep,keep);
+    if(keep){
+      assert.deepEqual(check.keep.team.map(m=>m.ban),[[],['leaf-storm']]);
+      assert.deepEqual(check.keep.changes,[{key:'4:0',disable:['leaf-storm'],restore:[]}]);
+    }
+  }
+});
+
+test('factory controller keeps the better imported moves on the winning team through transfer',async t=>{
   // Substitute just the pilot, opponent ratings and opener. The real wrapper,
   // proposal, scheduling, comparison and report translation still run.
   const hook=registerHooks({resolve(id,context,next){
@@ -91,10 +131,10 @@ test('factory controller keeps the opened search, then compares only its winner 
     if(context.parentURL?.endsWith('/candyBox.mjs?factory-fixture')){
       const fixture=source=>({url:'data:text/javascript,'+encodeURIComponent(source),shortCircuit:true});
       if(id==='./winRate.mjs')return fixture(
-        'export const simulateBatch=({seed,runs:n})=>({seed,n,counts:{49:n},wins:0,turns:1,damage:0,exits:0});');
+        'export const simulateBatch=({seed,runs:n,team,night})=>({seed,n,counts:{[!night&&team.some(m=>m.ban.length)?50:49]:n},wins:0,turns:1,damage:0,exits:0});');
       if(id==='./candyBoxSearch.mjs')return fixture(
         'export {proposals,variants} from '+JSON.stringify(new URL(id,context.parentURL).href)+';'+
-        'export const profileRows=members=>members.map(m=>({m,values:[1],mean:1})), openingSlots=()=>({});');
+        'export const profileRows=members=>members.map(m=>({m,values:[1],mean:1})), openingSlots=team=>team.map(m=>m.ban);');
     }
     return next(id,context);
   }});
@@ -103,10 +143,11 @@ test('factory controller keeps the opened search, then compares only its winner 
   const orders=[];
   const solver=createRecommendationSolver('candy',{events:null,workerFactory:()=>({terminate(){},postMessage(msg){
     const {input,jobId,block,revision}=msg;
-    const original=input.team.some(m=>m.ban.length);
+    const original=input.team.filter(m=>m.ban.length).length===2;
     const {runs:n,seed}=input;
     orders.push([input.team.map(m=>m.key),original,seed]);
-    const result={seed,n,counts:{[original?50:49]:n},wins:0,turns:1,damage:0,exits:0};
+    const floor=original?(input.night?50:60):input.team.some(m=>m.ban.length)?50:49;
+    const result={seed,n,counts:{[floor]:n},wins:0,turns:1,damage:0,exits:0};
     queueMicrotask(()=>this.onmessage({data:{jobId,block,revision,result}}));
   }})});
   t.after(()=>solver.dispose());
@@ -118,9 +159,29 @@ test('factory controller keeps the opened search, then compares only its winner 
   assert.equal(report.status,'complete');
   const p=report.recommendation;
   assert.deepEqual(p.order,['4:0','4:1']);
-  assert.deepEqual([p.original.rare,p.selected.rare,p.baseline.rare,p.delta.rare],[20,15,15,0]);
+  assert.deepEqual([p.original.rare,p.selected.rare,p.baseline.rare,p.delta.rare],[20,20,15,5]);
+  assert.deepEqual(p.selected.outcomes,[{last:50,count:100,rare:20,xl:51,big:22}]);
+  assert.equal(p.selected.reach[50].count,100);
+  assert.equal(p.keptOriginal,true);
+  assert.equal(p.gain,5);
   assert.equal(report.work.controlComputed,110);
   assert.deepEqual(orders.filter(x=>x[1]),[[p.order,true,13001],[p.order,true,23001]]);
-  assert.deepEqual(p.changes.map(x=>x.restore),[['leaf-storm'],['leaf-storm']]);
+  assert.deepEqual(p.changes,[]);
+  assert.deepEqual(p.bans,[['leaf-storm'],['leaf-storm']]);
+  assert.deepEqual(p.opening,p.bans);
+  const transfer=boxSimulation(request,p);
+  assert.deepEqual(transfer.team.map(m=>m.ban),p.bans);
+  assert.deepEqual([transfer.date,transfer.autoSwitch,transfer.seed,transfer.runs],['2027-02-17',false,23001,100]);
+  const repeat=await solver.start(request).result;
+  assert.equal(repeat.work.controlComputed,0);
+  assert.deepEqual(repeat.recommendation,p);
+  // Day fixture accepts a single edit over open moves. The import still beats it.
+  const day={...request,night:false};
+  const winner=(await solver.start(day).result).recommendation;
+  assert.equal(winner.proposed.length,1);
+  assert.deepEqual([winner.baseline.mean,winner.adjusted.mean,winner.selected.mean],[49,50,60]);
+  assert.equal(winner.keptOriginal,true);
+  assert.deepEqual(winner.changes,[]);
+  assert.deepEqual(boxSimulation(day,winner).team.map(m=>m.ban),p.bans);
   assert.deepEqual(request,snapshot);
 });

@@ -6,7 +6,7 @@ export function summarize(rows) {
   return {
     count:rows.length, ms:waveTime(rows), floors:sum(r=>r.floor),
     geodes:Array.from({length:5},(_,i)=>sum(r=>r.geodes[i])),
-    candy:sum(r=>r.candy*(1+r.bonus/100)),
+    candy:sum(r=>r.candy*(100+r.bonus))/100,
     shards:sum(r=>r.shards*(1+r.bonus/100)),
     estimated:rows.some(r=>r.bonus>0)
   };
@@ -17,7 +17,7 @@ export function combine(waves) {
   return {
     count:sum(w=>w.count), ms:sum(w=>w.ms), floors:sum(w=>w.floors),
     geodes:Array.from({length:5},(_,i)=>sum(w=>w.geodes[i])),
-    candy:sum(w=>w.candy), shards:sum(w=>w.shards), estimated:waves.some(w=>w.estimated)
+    candy:sum(w=>Math.round(w.candy*100))/100, shards:sum(w=>w.shards), estimated:waves.some(w=>w.estimated)
   };
 }
 

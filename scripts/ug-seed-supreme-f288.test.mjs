@@ -18,12 +18,12 @@ function input(slots=[0],loanAt=[],sent=0){
   return {...args,...stale,trips,borrowTier:loanAt.length?4:null,swap:false,compareStarts:true};
 }
 
-test('a single direct Supreme beats any conversions, but a tie including zero retains the first legal layout',async()=>{
+test('direct Supreme beats conversions, then candy breaks ties including zero',async()=>{
   const q=input();
   for(const n of [0,1]){
     const r=await searchSeedWave({...q,predict:({theme,fromFloor})=>
       theme===q.shown[0]&&fromFloor===150?raw(n):rich(n)});
-    assert.deepEqual([r.trips[0].slot,r.trips[0].fromFloor,r.scores,r.ms],[0,150,[n],2000]);
+    assert.deepEqual([r.trips[0].slot,r.trips[0].fromFloor,r.scores,r.candy],[0,1,[n],99999]);
   }
   const r=await searchSeedWave({...q,predict:({theme,fromFloor})=>
     theme===q.shown[2]&&fromFloor===75?raw(1):rich(0)});
@@ -31,7 +31,7 @@ test('a single direct Supreme beats any conversions, but a tie including zero re
   assert.ok(evaluate(rich(0),[3,4]).scores[1]>0); // ordinary conversion remains available
 });
 
-test('the message handler applies the same objective to all eight futures and never prefers borrowing on ties',async t=>{
+test('the message handler applies the same objective to all eight futures and prefers candy on Supreme ties',async t=>{
   const saved=globalThis.self;
   globalThis.self={postMessage:()=>assert.fail('unexpected worker post')};
   t.after(()=>{if(saved===undefined)delete globalThis.self;else globalThis.self=saved;});
@@ -50,7 +50,7 @@ test('the message handler applies the same objective to all eight futures and ne
   const result=await send(q);
   const [trip]=result.trips;
   assert.equal(trip.fromFloor,75);
-  assert.equal(trip.loan,undefined);
+  assert.ok(trip.loan);
   assert.deepEqual(result.scores,[1]);
   const state=startSeedDay(q);
   const [row]=readWave(q,state,result);
@@ -87,7 +87,7 @@ test('a legal lower start survives even when every full-height candidate misses 
   await assert.rejects(searchSeedWave({...q,predict,elapsedMs:86400000-2000}),/DAY_LIMIT/);
 });
 
-test('guest menus keep nomination order on ties and ignore stale candy priority',async()=>{
+test('guest menus keep nomination order when both rewards tie and ignore stale priorities',async()=>{
   const q=input([0],[0]),ids=[];
   const {menus}=await seedLoanCycle({...q,loanCycle:{base:q.trips,count:10}},{predict:({team})=>{
     ids.push(team.find(m=>m.source==='loan').id);

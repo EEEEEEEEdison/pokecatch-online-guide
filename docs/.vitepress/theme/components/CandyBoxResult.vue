@@ -24,7 +24,11 @@ const party = computed(() => plan.value.team.map(mon => ({
   restore: plan.value.changes.find(change => change.key === mon.key)?.restore
 })));
 const needsRestore = computed(() => party.value.some(({ restore }) => restore?.length));
-const fewerRare = computed(() => plan.value.original?.rare > receipt.value.rare);
+const mismatched = computed(() => {
+  const { original, baseline, selected } = plan.value;
+  return [baseline, original].some(row => row && (row.first !== selected.first || row.n !== selected.n));
+});
+const fewerRare = computed(() => !mismatched.value && plan.value.original?.rare > receipt.value.rare);
 const floors = computed(() => {
   const { claims, highest, n } = receipt.value;
   const milestones = claims.filter(row => row.rare || row.floor === 5);
@@ -74,12 +78,20 @@ const floors = computed(() => {
         'Imported settings could not be compared. Check that each Pokémon has a damaging move enabled.',
         '読み込み時の設定と比較できません。各ポケモンに使える攻撃わざがあるか確認してください。') }}
     </p>
-    <p v-if="fewerRare" class="restore-note warning">
+    <p v-if="mismatched" class="restore-note warning">
+      {{ t('样本不一致，请重新生成后再比较收益。', 'Samples do not match. Generate again to compare rewards.',
+        'サンプルが一致しないため、再作成して報酬を比較してください。') }}
+    </p>
+    <p v-else-if="plan.keptOriginal" class="restore-note">
+      {{ t('沿用导入时的招式设置，无需改招。', 'Keep the imported moves. No changes needed.',
+        '読込時のわざ設定を維持します。変更は不要です。') }}
+    </p>
+    <p v-else-if="fewerRare" class="restore-note warning">
       {{ t('本次模拟中，同队沿用导入设置获得的神奇糖果更多。若优先神奇糖果，可保留原设置。',
         'In these runs, this team earned more Rare Candy with the imported moves. Keep those settings if Rare Candy is your priority.',
         '今回は同じチームで読込時の設定のほうがふしぎなアメを多く獲得しました。ふしぎなアメを優先するなら、元の設定のままにしてください。') }}
     </p>
-    <details v-if="plan.original" :open="fewerRare">
+    <details v-if="plan.original && !plan.keptOriginal && !mismatched" :open="fewerRare">
       <summary>{{ t('同队每趟收益 · 对比导入设置', 'Same team per run vs. imported moves', '同じチームでの1回分の報酬比較') }}</summary>
       <table class="pc-table comparison">
         <thead><tr>
@@ -98,13 +110,13 @@ const floors = computed(() => {
         </tbody>
       </table>
     </details>
-    <details v-else-if="plan.changes.length">
+    <details v-else-if="!mismatched && !plan.invalidOriginal && (plan.keptOriginal || plan.changes.length)">
       <summary>{{ t('每趟收益对比', 'Rewards per run by move setting', 'わざの設定別の報酬比較（1回あたり）') }}</summary>
       <table class="pc-table comparison">
         <thead><tr>
           <th scope="col">{{ t('每趟（颗）', 'Candy', '1回（個）') }}</th>
           <th scope="col">{{ t('招式全开', 'All moves enabled', '全わざ有効時') }}</th>
-          <th scope="col">{{ t('本方案', 'This setup', 'この編成') }}</th>
+          <th scope="col">{{ plan.keptOriginal ? t('导入时', 'Imported', '読込時') : t('本方案', 'This setup', 'この編成') }}</th>
           <th scope="col">{{ t('增量', '+/−', '増減') }}</th>
         </tr></thead>
         <tbody><tr v-for="key in candyKinds" :key="key" :data-change="key">
