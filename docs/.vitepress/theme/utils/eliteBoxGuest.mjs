@@ -11,7 +11,7 @@ export const guestIds=[6,9,65,94,130,143,149,212,214,230,248,260,282,286,289,306
   409,445,448,461,462,464,468,473,530,534,55501,571,589,609,635,637,658,681,700,706,
   70061,70062,70091,70651,70941,71301,72121,72141,72481,72821,73061,73731,74451,74481,74601];
 // A matching roster or stage is insufficient to reuse a pre-upgrade report.
-export const guestVersion=['elite-goals-42-1',eliteSource.release.sha256,db.version,db.build,db.sha256].join('/');
+export const guestVersion=['elite-goals-42-2',eliteSource.release.sha256,db.version,db.build,db.sha256].join('/');
 export const cardBonuses=Array.from({length:targets.dexSteps+1},(_,i)=>i*targets.dexMax/targets.dexSteps);
 
 // Preview the selected battle independently of the imported account's unlocks.

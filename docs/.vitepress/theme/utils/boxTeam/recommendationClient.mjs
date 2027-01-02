@@ -1,6 +1,7 @@
 import {boxKey} from '../box.mjs';
 
-// The bulk earnings page also sends mode=elite, using its own historical results.
+// Elite Box and earnings both supply the pinned model. Keep unversioned
+// callers on their original worker instead of upgrading historical requests.
 const spawn=eliteModel=>eliteModel
   ?new Worker(new URL('./eliteRecommend.worker.mjs',import.meta.url),{type:'module'})
   :new Worker(new URL('./recommend.worker.mjs',import.meta.url),{type:'module'});

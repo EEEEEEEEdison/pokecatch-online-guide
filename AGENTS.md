@@ -19,6 +19,8 @@
 
 ## 验证和交付
 
+- 改动战斗表、模拟器、配队或缓存时，检查页面和 Worker 实际加载的规则版本、Build 与完整来源摘要。精英战联验「劳动所得」「精英挑战 → 我的 Box」和「胜率模拟」，覆盖单路及多路计算、带队跳转和旧缓存恢复。固定目标、阶段、最终队序、练度、招式、环境、自动换人、种子及场数，比较胜场、平均伤害与回合数。切换模型或算法后隔离失效成绩，保留玩家库存和历史实测署名。跨入口用例应随 Guide PR checks 自动执行。
+
 - 只暂存本任务文件，提交前检查 `git diff --cached --stat` 和 `git diff --cached --check`。提交及 PR 标题采用 `type(scope): summary`，例如 `fix(underground): preserve the selected reserve order`。
 - 公开仓库不纳入原版游戏、个人配置、完整实验原始数据、临时预览和依赖。`npm run sync` 依赖父级数据且会改写文件，普通页面修改和发布构建都用 `npm run build`。先确认 `node_modules` 不是其他会话的目录联接再安装依赖。
 - 变更对应的测试在本地执行，内容同步核对中英文。可独立运行 `node --test scripts/reference-published.test.mjs scripts/daily-raid-calendar.test.mjs scripts/home-market.test.mjs`。需要引擎的验证使用开发仓库的隔离输入，禁止把缓存带入站点提交。

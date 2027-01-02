@@ -34,7 +34,10 @@ jobs:
           node --test scripts/raid-archive.test.mjs
       - run: npm ci
       - name: Test public snapshots without the private engine
-        run: node --test scripts/reference-published.test.mjs scripts/daily-raid-calendar.test.mjs scripts/home-market.test.mjs scripts/win-rate*.test.mjs
+        run: >-
+          node --test scripts/reference-published.test.mjs scripts/daily-raid-calendar.test.mjs
+          scripts/home-market.test.mjs scripts/win-rate*.test.mjs
+          scripts/win-chroma-06341.test.mjs scripts/elite-box-goals.test.mjs scripts/elite-box-shortlist.test.mjs
       - name: Build only, without deploying
         env:
           SITE_BASE: /${{ github.event.repository.name }}/

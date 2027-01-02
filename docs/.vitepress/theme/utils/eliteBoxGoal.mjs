@@ -41,7 +41,8 @@ export function objectiveOrder(goal,condition,a,b){
   if(goal!=='rate'){
     const x=objectiveSeconds(goal,condition,a),y=objectiveSeconds(goal,condition,b);
     if(x!==y)return (x??Infinity)-(y??Infinity);
-    if(x==null&&(a.wins||b.wins))return 0;
+    // With two unknown clocks, keep a win ahead of a loss without pricing it.
+    if(x==null&&(a.wins||b.wins))return Number(b.wins>0)-Number(a.wins>0);
   }
   const rate=b.wins*a.n-a.wins*b.n;
   if(rate)return rate;
@@ -54,13 +55,4 @@ export function objectiveOrder(goal,condition,a,b){
 export function faster(goal,condition,a,b){
   const x=objectiveSeconds(goal,condition,a),y=objectiveSeconds(goal,condition,b);
   return x!=null&&(b.wins===0||y!=null&&x<y);
-}
-
-// Reserve one place for every feasible size, then fill by objective.
-// No party is created, padded or shortened during selection.
-export function retainSizes(rows,limit,compare){
-  const best=new Map(),sorted=rows.toSorted(compare);
-  for(const row of sorted)if(!best.has(row.order.length))best.set(row.order.length,row);
-  const picked=new Set(best.values());
-  return [...picked,...sorted.filter(r=>!picked.has(r))].slice(0,limit);
 }

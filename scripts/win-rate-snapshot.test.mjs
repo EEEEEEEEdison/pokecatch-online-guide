@@ -53,7 +53,18 @@ test('simulator runs its own verified snapshot and rejects pre-update messages',
   assert.equal(result.wins,wins);
 });
 
-test('Elite and bulk earnings use separate workers even when the Box revision is unchanged',async t=>{
+test('Vite entries use the same snapshot for native Windows paths and normalized IDs',()=>{
+  for(const [file,source] of [['eliteRecommend.worker.mjs','../eliteBox.mjs'],
+    ['eliteCompute.worker.mjs','./computeBlock.mjs'],['winRate.worker.mjs','./winRate.mjs'],
+    ['eliteSimulation.mjs','./boxTeam/simulationLink.mjs'],['EliteBoxSettings.vue','../utils/eliteBoxGuest.mjs']]){
+    for(const dir of ['D:\\guide\\theme\\','/guide/theme/']){
+      assert.equal(simulatorImport(source,dir+file),source+'?simulator');
+    }
+  }
+  assert.equal(simulatorImport('./computeBlock.mjs','D:\\guide\\compute.worker.mjs'),undefined);
+});
+
+test('changing the requested battle model replaces a warm worker even at the same Box revision',async t=>{
   const {createRecommendationClient}=await import('../docs/.vitepress/theme/utils/boxTeam/recommendationClient.mjs');
   const models=[];
   const client=createRecommendationClient({workerFactory(model){
@@ -61,9 +72,9 @@ test('Elite and bulk earnings use separate workers even when the Box revision is
     return {terminate(){},postMessage({id}){this.onmessage({data:{id,result:{status:'complete'}}});}};
   }});
   t.after(()=>client.dispose());
-  for(const eliteModel of [undefined,'verified','verified',undefined]){
+  for(const eliteModel of [undefined,'verified','verified','upgraded',undefined]){
     const request={mode:'elite',revision:1,context:{eliteModel}};
     assert.equal((await client.start(request).result).status,'complete');
   }
-  assert.deepEqual(models,[undefined,'verified',undefined]);
+  assert.deepEqual(models,[undefined,'verified','upgraded',undefined]);
 });

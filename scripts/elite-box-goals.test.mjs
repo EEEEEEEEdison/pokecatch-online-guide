@@ -33,6 +33,9 @@ test('all attempts, failed balls, direct defeats and pity are distinct',()=>{
   }
   eq(objectiveSeconds('capture',condition,{...a,steps:100,wins:100,directDefeats:0,catchRate:1}),1.12);
   eq(objectiveSeconds('time',condition,{...a,wins:0}),null);
+  for(const goal of ['time','capture']){
+    assert(objectiveOrder(goal,condition,{...a,steps:undefined},{...b,wins:0,steps:undefined})<0);
+  }
 });
 test('capture gates and transfer retain the actual ownership and guest restrictions',()=>{
   const q=example();
@@ -106,6 +109,14 @@ function harness(t){
 }
 const query=(goal,borrow=false,count=1)=>({...example(),mode:'elite',target:{id:716,encounter:'chroma',tier:0},
   context:context(goal,borrow,count)});
+test('an older interactive shortlist cannot reuse a report on the same battle tables',async t=>{
+  const {solver,calls}=harness(t);
+  const q=query('rate');
+  const stale=guestVersion.replace(/^[^/]+/,'elite-goals-42-1');
+  const out=await solver.start({...q,context:{...q.context,eliteModel:stale}}).result;
+  eq(out.reason,'RULE_MISMATCH');
+  eq(calls.length,0);
+});
 test('ordinary boss-only, Elite and shiny goals on one ID do not share reports',async t=>{
   const {solver,calls}=harness(t);
   const zone={id:145,encounter:'zone',tier:0},elite={id:145,tier:1},shiny={...zone,encounter:'chroma'};
@@ -128,7 +139,7 @@ test('ordinary boss-only, Elite and shiny goals on one ID do not share reports',
     eq(restored.verification.cached,true);eq(restored.model,report.model);
   }
 });
-for(const guest of [false,true])test('independent size finalists and goal-specific ordering, guest='+guest,async t=>{
+for(const guest of [false,true])test('explore every size, then verify the strongest objective-specific teams, guest='+guest,async t=>{
   const {solver,calls,change}=harness(t);
   for(const [goal,size] of [['time',1],['rate',6],['capture',6]]){
     calls.length=0;
@@ -136,7 +147,11 @@ for(const guest of [false,true])test('independent size finalists and goal-specif
     const result=await solver.start(q).result;
     eq(result.status,'complete');
     eq(result.goal,goal);
-    eq(result.coverage.verifiedSizes,[1,2,3,4,5,6]);
+    eq(result.coverage.sizes,[1,2,3,4,5,6]);
+    const sizesAt=seed=>[...new Set(calls.filter(v=>v.seed===seed).map(v=>v.size))].sort();
+    eq(sizesAt(3001),result.coverage.sizes);
+    eq(sizesAt(23001),result.coverage.verifiedSizes);
+    assert(result.coverage.finalists<=7);
     eq(result.plans.length,1);
     const [plan]=result.plans;
     eq(plan.order.length,size);
@@ -145,8 +160,7 @@ for(const guest of [false,true])test('independent size finalists and goal-specif
     eq(plan.counts.throws,null);
     eq(plan.counts.caught,null);
     assert(calls.every(v=>v.loans===Number(guest)));
-    for(const seed of [3001,13001,23001])
-      eq([...new Set(calls.filter(v=>v.seed===seed).map(v=>v.size))].sort(),[1,2,3,4,5,6]);
+    for(const seed of [13001,23001])assert(sizesAt(seed).includes(size));
     const solo=calls.filter(v=>v.seed===3001&&v.size===1);
     assert(new Set(solo.map(v=>v.ids[0])).size>1);
     if(goal==='time'){
@@ -170,6 +184,129 @@ for(const guest of [false,true])test('independent size finalists and goal-specif
   change();
   eq((await solver.start(query('time',guest)).result).plans[0].order.length,6);
 });
+for(const guest of [false,true])test('winning compositions outrank zero-win sizes before verification, guest='+guest,async t=>{
+  const {solver,calls}=harness(t);
+  const batch=globalThis.eliteBatch;
+  globalThis.eliteBatch=q=>{
+    const row=batch(q);
+    return q.team.length===6?row:{...row,wins:0,winTurns:0};
+  };
+  for(const count of [1,5,10]){
+    calls.length=0;
+    const q=query('rate',guest,count);
+    const out=await solver.start(q).result;
+    eq(out.plans.length,count);
+    eq(out.coverage.sizes,[1,2,3,4,5,6]);
+    eq(out.coverage.verifiedSizes,[6]);
+    assert(out.coverage.finalists<=Math.max(6,count));
+    assert(calls.filter(c=>c.seed===13001).every(c=>c.size===6));
+    const keys=out.plans.map(plan=>{
+      const sim=boxSimulation(q,plan);
+      eq(sim.team.filter(m=>m.eliteGuest).length,Number(guest));
+      eq(plan.selected.wins,90);
+      eq([sim.seed,sim.runs],[23001,100]);
+      return sim.team.map(m=>m.id).sort().join(',');
+    });
+    eq(new Set(keys).size,count);
+  }
+});
+
+test('changing held-out outcomes never replaces a finalist or fills spare ranks with losses',async t=>{
+  const {solver,calls}=harness(t);
+  const batch=globalThis.eliteBatch;
+  for(const goal of ['rate','time','capture']){
+    let frozen;
+    for(const winsAllowed of [2,0]){
+      solver.clear();
+      calls.length=0;
+      const checked=new Set();
+      globalThis.eliteBatch=q=>{
+        const row=batch(q);
+        if(q.seed!==23001)return row;
+        checked.add(q.team.map(m=>m.id).sort().join(','));
+        return checked.size<=winsAllowed?row:{...row,wins:0,winTurns:0};
+      };
+      const out=await solver.start(query(goal,false,10)).result;
+      const orders=calls.filter(v=>v.seed===23001).map(v=>v.ids);
+      if(frozen)eq(orders,frozen);
+      else frozen=orders;
+      assert(checked.size>2&&orders.length<=11);
+      eq(out.plans.length,winsAllowed||1);
+      eq(out.outcome,winsAllowed?'observed-wins':'zero-wins');
+      assert(out.plans.every(p=>!!p.selected.wins===!!winsAllowed));
+      if(!winsAllowed){
+        eq(out.plans[0].counts.losses,100);
+        eq(out.plans[0].seconds,null);
+      }
+    }
+  }
+});
+
+test('a short team that loses the second screen has no reserved verification slot',async t=>{
+  const {solver,calls}=harness(t);
+  const batch=globalThis.eliteBatch;
+  const fastStarters=new Set();
+  globalThis.eliteBatch=q=>{
+    const row=batch(q);
+    const key=q.team.map(m=>m.id).sort().join(',');
+    if(q.seed===3001&&q.team.length===5&&fastStarters.size<4)fastStarters.add(key);
+    if(q.team.length===6)return row;
+    const wins=q.seed===3001&&fastStarters.has(key)?row.n:0;
+    return {...row,wins,winTurns:3*wins};
+  };
+  const result=await solver.start(query('rate',false,5)).result;
+  // The scheduler also screens finalists on 13001. Count compositions once.
+  const screened=size=>new Set(calls.filter(c=>c.seed===13001&&c.size===size)
+    .map(c=>c.ids.toSorted().join(',')));
+  eq(screened(5),fastStarters);
+  eq(screened(6).size,6);
+  eq(calls.filter(c=>c.seed===23001).map(c=>c.size),[6,6,6,6,6,6]);
+  eq(result.plans.length,5);
+});
+
+test('a small roster cannot use an unavailable regional member to fill ten ranks',async t=>{
+  const {solver,calls}=harness(t);
+  const q=query('rate',false,10);
+  q.box.mons=q.box.mons.slice(0,3);
+  q.box.linkTo=q.context.linkTo='johto';
+  q.box.mons[2].away=true;
+  const result=await solver.start(q).result;
+  eq(result.status,'complete');
+  eq(result.coverage.eligible,2);
+  eq(result.coverage.sizes,[1,2]);
+  eq(result.plans.length,3);
+  assert(calls.every(row=>!row.loans&&!row.ids.includes(589)));
+  eq(result.plans.map(p=>p.order.length),[2,1,1]);
+});
+
+test('bulk earnings keeps the single-result Quick search budget',async t=>{
+  const {solver}=harness(t);
+  const q=query('rate');
+  q.context={simulation:true,linkTo:null};
+  const result=await solver.start(q).result;
+  eq(result.status,'complete');
+  eq(result.goal,undefined);
+  eq(result.coverage.orderLimit,24);
+  eq(result.coverage.finalists,2);
+  eq(result.coverage.verifiedSizes,undefined);
+});
+
+test('a high-performing short roster keeps its position and one legal six-member comparison',async t=>{
+  const {solver,calls}=harness(t);
+  const batch=globalThis.eliteBatch;
+  globalThis.eliteBatch=q=>{
+    const row=batch(q);
+    return q.team.length===3?{...row,wins:row.n,winTurns:3*row.n}:row;
+  };
+  const out=await solver.start(query('rate',false,10)).result;
+  eq(out.plans.length,10);
+  assert(out.plans.every(p=>p.order.length===3&&p.selected.wins===100));
+  const final=calls.filter(c=>c.seed===23001);
+  const core=final.find(c=>c.size===3);
+  eq(final.length,11);
+  assert(final.some(c=>c.size===6&&core.ids.every((id,i)=>id===c.ids[i])));
+});
+
 test('edits must help the chosen objective on screen and verification, not just increase wins',()=>{
   const plan={baseline:a,adjusted:b,screen:{baseline:a,adjusted:b},condition,changes:[],
     proposed:[{key:'1:0',disable:['megahorn']}],order:['1:0']};

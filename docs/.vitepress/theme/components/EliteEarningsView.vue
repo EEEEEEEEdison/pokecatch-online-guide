@@ -8,7 +8,7 @@ import {useEliteEarnings} from '../utils/useEliteEarnings';
 import {qualities,meetsQuality} from '../utils/eliteEarningsRun.mjs';
 import {budgets} from '../utils/boxTeam/statistics.mjs';
 import {captures,groupCaptures,captureProgress,captureSummary,ladders,ladderProgress,reward,stageRequest,summarize} from '../utils/eliteEarnings.mjs';
-import {boxSimulation} from '../utils/boxTeam/simulationLink.mjs';
+import {boxSimulation} from '../utils/eliteSimulation.mjs';
 import PokedexSprite from './PokedexSprite.vue';
 import TeamSimulationLink from './TeamSimulationLink.vue';
 import BoxDayCareNotice from './BoxDayCareNotice.vue';
