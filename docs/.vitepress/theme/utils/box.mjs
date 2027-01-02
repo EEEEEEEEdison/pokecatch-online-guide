@@ -11,7 +11,7 @@ import db from '../../data/win-rules.json' with {type:'json'};
 
 export const boxKey='pokecatch-guide:box:v1';
 // Independent of the game build, site release and pc-box-1 storage format.
-export const bookmarkVersion='1.2.3';
+export const bookmarkVersion='1.2.4';
 
 // Also runs inside the user's game tab as a bookmark. Keep it self-contained.
 // A game save never leaves that tab when using the bookmark.
@@ -37,7 +37,8 @@ export function pickBox(s){
   // identify the running game or shorten a legacy helper's hold.
   const origin='https://pokecatch-online.app';
   const build=globalThis.window?.BUILD;
-  const app=build==='8d943327fc'?'b24eef4629':build==='25df107092'?'5af94fde34':null;
+  const app=build==='8d943327fc'?'b24eef4629':
+    build==='25df107092'?'5af94fde34':build==='7f173c6f82'?'f69a4c4cb9':null;
   const scripts=app&&globalThis.location?.origin===origin
     ?Array.from(document.scripts).filter(s=>s.src.startsWith(origin+'/bundle/app.')):[];
   const updated=scripts.length===1&&scripts[0].src===origin+'/bundle/app.'+app+'.js';

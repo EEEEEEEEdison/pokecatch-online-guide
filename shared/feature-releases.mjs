@@ -242,6 +242,7 @@ export const releases={
   ],
 
   'tools/box':[
+    entry('1.14.2','2027-01-02','配对书签 v1.4.2 支持游戏 0.6.421。若旧书签只导出了库存，请换用新书签，在游戏的地下通道探险页重新导出并导入。','Paired bookmark v1.4.2 supports game 0.6.421. If your previous export included only your Box, replace the bookmark, export again from the Underground expedition screen and import the new file.'),
     entry('1.14.1','2027-01-02','配对书签 v1.4.1 支持游戏 0.6.42。在地下通道的探险页导出，可同时更新 Box 和出发进度。','Paired bookmark v1.4.1 supports game 0.6.42. Export on the Underground expedition screen to update both your Box and dispatch progress.'),
     entry('1.14.0','2027-01-01','用 v1.4.0 配对书签在游戏的地下通道探险页导出。队伍出发后也能更新 Box，领齐后可核对进度并继续派遣。','Export from the Underground expedition screen with paired bookmark v1.4.0. You can update your Box while teams are away, then confirm progress after collecting all teams.'),
     entry('1.13.0','2027-01-01','新版书签可与当前浏览器配对。在游戏的地下通道探险页收齐队伍，导出并在当天导入一次，以后可跨日续用。换存档或队员状态变化时请重新导出。','Pair the new bookmark with this browser. Collect all teams on the Underground expedition screen, then export and import on the same game day. Export again if your save or team changes.'),
@@ -298,6 +299,7 @@ export const releases={
     ...baseline('配置队伍与对战条件，比较多次模拟的结果。各玩法的更新记录在对战场景标题旁。','Configure teams and conditions and compare simulation results. Each mode has its own history beside the arena title.')
   ],
   'guide/underground':[
+    entry('3.0.1','2027-01-02','修复游戏 0.6.421 的地下通道进度无法用于种子推荐的问题。支持 1 至 4 个洞窟，队伍出发后更新 Box，领齐后可继续派遣。','Seed mode now accepts Underground progress from game 0.6.421 for one to four caves. You can update your Box while teams are away and resume planning after collecting all teams.'),
     entry('3.0.0','2027-01-02','种子模式只看本波直接掉落的至尊晶洞总数，联合比较队伍、洞窟、起始层和出发顺序。游戏里换洞后，可在这里校正空闲坑位。普通模式保留奖励偏好。','Seed mode now ranks teams, caves, starting floors and dispatch orders solely by Supreme Geodes dropped in the current wave. Update idle caves after a reroll in the game. Standard mode keeps reward preferences.'),
     entry('2.7.0','2027-01-01','种子推荐支持 1 至 4 个洞窟，按已解锁的坑位和徽章计算。领齐队伍后，核对已派次数和当前洞窟即可继续。资料不足时仍可用普通推荐。','Seed plans now support one to four caves and account for unlocked slots and badges. After collecting all teams, confirm your departures and current caves to continue. Standard plans remain available if information is missing.'),
     entry('2.6.0','2027-01-01','使用配对书签导入后，次日生成种子推荐时，核对昨天成功派出的队数和今天的四个洞窟。召回也算，未出发的推荐不算。仍支持旧书签的有限续用。','After importing with a paired bookmark, confirm yesterday’s successful departures and today’s four caves when generating a seed plan. Count recalled teams but exclude unused suggestions. Older bookmarks still work while reserves last.'),
@@ -562,6 +564,7 @@ export const releases={
     ...baseline('查询传说与幻之宝可梦的获取条件。','Look up requirements for legendary and mythical Pokémon.')
   ],
   'reference/mega':[
+    entry('1.3.1','2027-01-02','游戏 0.6.421 的至尊晶洞可开出全部 18 种属性的宝石，每种概率为 1/18。另列升阶所需的 9 种属性。','Supreme Geodes in game 0.6.421 can yield any of 18 gem types, each with a 1/18 chance. The nine types used for rank upgrades are listed separately.'),
     entry('1.3.0','2026-12-31','更新周二团战的多首领、开放时段和跨周捕获保底。分列墙面与守卫掉落权重，修正第 250 层起的至尊晶洞概率。','Check Tuesday raid bosses, hours and catch bonuses across weeks. Compare wall and guard drop weights and updated geode odds from floor 250.'),
     entry('1.2.0','2026-12-30','超级进化条件与团体战日程支持日语。','Mega Evolution conditions and raid schedules are available in Japanese.'),
     entry('1.1.3','2026-12-28','修正 8 位传说超级团体战首领的异色体力。原始盖欧卡的异色体力由 30,054 修正为 24,043。','Corrected Shiny HP for all eight Legendary Mega Raid bosses. Primal Kyogre’s Shiny HP is 24,043, down from the previously listed 30,054.'),

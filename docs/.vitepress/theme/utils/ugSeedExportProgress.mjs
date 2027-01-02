@@ -1,13 +1,15 @@
 // Paired bookmark. The complete progress snapshot is bound to its header.
-export const progressVersion='1.4.1';
+export const progressVersion='1.4.2';
 export const progressDigest='b24eef46296f786b553799317c35bab96ca95d9cb3f69efde312d363ecf2bde9';
 
-// Keep the installed 1.4.0 tuple intact, including its original digest.
+// Keep each supported bundle tied to its own script and complete digest.
 // The bookmark must observe both the build and its unique app URL.
 export const progressSources=[
   {game:'0.6.41',build:'8d943327fc',script:'/bundle/app.b24eef4629.js',sha256:progressDigest},
   {game:'0.6.42',build:'25df107092',script:'/bundle/app.5af94fde34.js',
-    sha256:'5af94fde344872f0a30bde49125fdb702b36acd4be675f5190cf3ba27773d36e'}
+    sha256:'5af94fde344872f0a30bde49125fdb702b36acd4be675f5190cf3ba27773d36e'},
+  {game:'0.6.421',build:'7f173c6f82',script:'/bundle/app.f69a4c4cb9.js',
+    sha256:'f69a4c4cb9f1f9c219c236d05f53e88977d3eb1d6f316399520e4f836f592e47'}
 ];
 export function progressSourceFor(value){
   return progressSources.find(s=>value?.game===s.game&&value.build===s.build&&value.script===s.script);

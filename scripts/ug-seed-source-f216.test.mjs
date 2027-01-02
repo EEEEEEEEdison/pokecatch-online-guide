@@ -12,7 +12,8 @@ const model={version:1,game:'0.6.40',build:'4e68b45bee',script:'/bundle/app.279c
 const previous={version:1,game:'0.6.401',build:'facbf5cb7b',script:'/bundle/app.95b6422fe0.js'};
 const current={version:1,game:'0.6.41',build:'8d943327fc',script:'/bundle/app.b24eef4629.js'};
 const nextGame={version:1,game:'0.6.42',build:'25df107092',script:'/bundle/app.5af94fde34.js'};
-const sources=[model,previous,current,nextGame];
+const patch={version:1,game:'0.6.421',build:'7f173c6f82',script:'/bundle/app.f69a4c4cb9.js'};
+const sources=[model,previous,current,nextGame,patch];
 const today='2026-12-30',tomorrow='2026-12-31',now=Date.parse(today+'T12:00Z');
 const shown=['industrial','crystal','flooded','volcanic'];
 const parse=o=>parseBox(JSON.stringify(o));
@@ -47,7 +48,7 @@ async function download(s,{screen=true,build=current.build,app=current.script,re
   return JSON.parse(text);
 }
 
-for(const current of [sources[2],nextGame])test(current.game+' compressed save keeps the remaining launch, twenty reserve rows and exact source through two new days',async()=>{
+for(const current of sources.slice(2))test(current.game+' compressed save keeps the remaining launch, twenty reserve rows and exact source through two new days',async()=>{
   const s=save(),file=await download(pack(s),{build:current.build,app:current.script}),box=parse(file);
   assert.equal(box.undergroundSeedIssue,undefined);
   const seed=box.undergroundSeed;
@@ -91,7 +92,7 @@ test('exact triples only, including independently valid bundles and modified pat
     assert.equal(matchesSeed(tuple),expected);
     if(expected)accepted++;
   }
-  assert.equal(accepted,4);
+  assert.equal(accepted,5);
   for(const fields of [{version:2},{script:current.script+'?v=2'},{build:undefined},{game:'0.6.410'}])
     assert(!matchesSeedVersion({...current,...fields}));
   for(const options of [{build:previous.build},{app:model.script},{app:current.script+'?v=2'},{repeat:true},{build:'invalid'}]){
