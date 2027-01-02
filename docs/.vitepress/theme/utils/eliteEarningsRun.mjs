@@ -1,5 +1,6 @@
 import {poolLimit} from './boxTeam/blockPool.mjs';
 import {version} from './boxTeam/request.mjs';
+import {guestVersion} from './eliteSimulation.mjs';
 import {computed,ref,shallowRef} from 'vue';
 import {bestPlan,captures,ladders,stageKey,stageQueue,stageRequest,tiers} from './eliteEarnings.mjs';
 
@@ -13,7 +14,8 @@ export function scanQueue(rows,encounters,results,quality){
   for(const {id} of encounters)if(!completed[stageKey(id,0)])queue.push({id,tier:0});
   return queue;
 }
-const scope=(input,quality)=>JSON.stringify(['earnings-3',input.revision,input.linkTo,input.night,input.forme,quality,version]);
+// The imported Box and the Elite simulator may upgrade independently.
+const scope=(input,quality)=>JSON.stringify(['earnings-4',input.revision,input.linkTo,input.night,input.forme,quality,version,guestVersion]);
 // Keep separate bounded stores so a late quick scan (even in a different
 // tab) cannot replace a completed review. The common store scopes by build.
 const store=quality=>quality==='quick'?mode:mode+'-'+quality;

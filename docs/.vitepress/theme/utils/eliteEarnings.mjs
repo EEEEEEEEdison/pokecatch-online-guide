@@ -1,7 +1,6 @@
 import dex from '../../data/pokemon-index.json' with {type:'json'};
 import {isDeoxys,isGenesectDrive} from './challengeForms.mjs';
-import {available} from './winModes.mjs';
-import {eliteNight,raidBase} from './eliteBoxGate.mjs';
+import {available,eliteNight,guestVersion,raidBase} from './eliteSimulation.mjs';
 
 export const tiers=[1,2,3,4,5];
 export const ladders=[...available.elite,...available.league].map(({id,region,mega})=>({
@@ -12,8 +11,11 @@ export function deoxysForm(now){
   const monday=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()-(now.getUTCDay()+6)%7);
   return forms[Math.floor(monday/604800000)%4];
 }
+// Drives gained their own shiny targets in the simulator. Keep the original
+// order and take each drive once from its zone, also on pre-drive snapshots.
+const chroma=available.chroma.filter(z=>!isGenesectDrive(z.id));
 // Chroma keys name the actual encounter. Only the I–V ladder uses this week's forme.
-export const captures=[...available.chroma,...available.zone.filter(z=>isGenesectDrive(z.id))]
+export const captures=[...chroma,...available.zone.filter(z=>isGenesectDrive(z.id))]
   .flatMap(({id,region,mega,roam})=>(id===386?forms:[id]).map(foe=>({
     id:foe,zone:id,region,kind:mega?'mega':isGenesectDrive(id)?'drive':roam?'roam':'boss'
   })));
@@ -30,7 +32,7 @@ export function groupCaptures(encounters){
 export function stageRequest({box,revision,linkTo,night,forme},foe,tier,quality='quick'){
   const id=isDeoxys(foe)?386:foe;
   return {mode:'elite',quality,revision,box,eliteMoveTrial:false,
-    night:id===488||id===491||eliteNight(id,night),context:{simulation:true,linkTo},
+    night:id===488||id===491||eliteNight(id,night),context:{simulation:true,linkTo,eliteModel:guestVersion},
     target:{id,tier,...typeof id==='string'&&{encounter:'league'},...tier===0&&{encounter:'chroma'},...id===386&&{forme:tier===0?foe:forme}}};
 }
 const items={487:['griseous-orb'],720:['prison-bottle'],649:['burn-drive','douse-drive','shock-drive','chill-drive']};

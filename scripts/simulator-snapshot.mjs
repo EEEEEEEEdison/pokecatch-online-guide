@@ -1,4 +1,4 @@
-// The simulator and Elite Box use pinned tables so independent guide updates cannot change their results.
+// The simulator, Elite Box and earnings use pinned battle tables.
 const views = new Set([
   'WinRateView.vue','EliteBoxSettings.vue','EliteBoxResult.vue','EliteBattleReport.vue',
   'SimSearch.vue','SimMoves.vue','BlocReport.vue','ClimbReport.vue','RouteReport.vue'
@@ -13,7 +13,8 @@ const shared = new Set([
 ]);
 function isSimulator(id) {
   if (id.endsWith('?simulator')) return true;
-  const name = id.split('?')[0].split('/').pop();
+  // A direct Rollup worker entry can retain native Windows separators.
+  const name = id.split('?')[0].split(/[\\/]/).pop();
   return views.has(name) || entries.has(name);
 }
 const table = /\/data\/(win-rules|win-targets|win-reference|box-rules|pokemon-index|meta|elite-wild)\.json$/;
