@@ -5,7 +5,9 @@ import {runInNewContext} from 'node:vm';
 import {parseProgressBox,pickBox} from '../docs/.vitepress/theme/utils/box.mjs';
 import {createProgressBookmark} from '../docs/.vitepress/theme/utils/ugSeedExportPanel.mjs';
 import {progressSources,progressVersion} from '../docs/.vitepress/theme/utils/ugSeedExportProgress.mjs';
-import {generatePair,installCode,prepareDevice,deviceSeed,progressSource} from '../docs/.vitepress/theme/utils/ugSeedDevice.mjs';
+import {generatePair,installCode,prepareDevice,deviceSeed,progressSource,waveRoster} from '../docs/.vitepress/theme/utils/ugSeedDevice.mjs';
+import {seedSlots} from '../docs/.vitepress/theme/utils/ugSeedSlots.mjs';
+import {createProgressSeedPredictor} from '../docs/.vitepress/theme/utils/ugSeedEngine.mjs';
 import {advance,countForm,initialRecord} from '../docs/.vitepress/theme/utils/ugSeedDays.mjs';
 
 const day='2026-12-30',at=Date.parse(day+'T12:00Z');
@@ -54,6 +56,36 @@ async function download(pair,s,{build=current.build,scripts=[current.script],scr
 }
 const open=(pair,box)=>prepareDevice(box,5,{pair,watermark:-1},at);
 const record=secret=>({...initialRecord(secret.header,5,null),grant:secret.grant,at,shown:secret.header.shown});
+
+test('reviewed exports can open encounter tables after collection and again the next day',async()=>{
+  const pair=await generatePair();
+  for(const source of [current,patch])for(let slots=1;slots<=4;slots++)for(let busy=0;busy<=slots;busy++){
+    const s=sample(slots,busy),shown=caves.slice(0,slots);
+    for(let bay=0;bay<busy;bay++){
+      const mons=s.mons.splice(0,3);
+      s.under.slots.push({bay,mons,team:mons.map(m=>m.uid),start:at-1000,end:at+1000,theme:shown[bay]});
+    }
+    const {box,reads}=await download(pair,s,{build:source.build,scripts:[source.script]});
+    const secret=await open(pair,box),r=record(secret);
+    if(busy){
+      assert.deepEqual(reads,[]);
+      await assert.rejects(deviceSeed(pair,secret,box,r),/BUSY/);
+      assert.throws(()=>advance(r,'2026-12-31',busy,shown,true),/OVERNIGHT/);
+    }
+    const ready=advance(r,day,busy,shown,true);
+    const next=advance(ready,'2026-12-31',busy,shown,true);
+    for(const cursor of [ready,next]){
+      const seed=await deviceSeed(pair,secret,box,cursor);
+      const args={seed,box:waveRoster(box,seed),progress:seed.progress,source:progressSource(box,seed),
+        plates:seed.plates,trainerRoll:cursor.layout.trainerRoll,borrowTier:null};
+      assert.equal(seedSlots(args).slots,slots);
+      assert.equal(seed.n,r.n);
+      assert.equal(seed.used.length,cursor===ready?3*busy:0);
+      assert.equal(args.source.sha256,source.sha256);
+      assert.equal(typeof createProgressSeedPredictor(args),'function');
+    }
+  }
+});
 
 test('reroll captures only visible idle themes after the animation, without advancing the counter',async()=>{
   const pair=await generatePair(),s=sample(4,8);
