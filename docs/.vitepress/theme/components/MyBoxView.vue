@@ -157,9 +157,9 @@ function backup(){
     <BoxBookmarkVersion :latest="bookmarkVersion" v-if="snapshot" :box="snapshot" />
     <p v-if="heldNames" class="support-note">
       <strong>{{ t('培育屋辅助位暂不配队','Day Care helpers excluded from teams','育て屋のサポート枠は編成対象外') }}</strong> · {{ heldNames }}
-      <br>{{ t('导出时仍锁定或无法确认。游戏 0.6.41 和 0.6.42 的蛋类辅助、比克提尼和蒂安希需满 4 小时。旧档请用最新书签重新导出。',
-        'Locked or unverified at export. In 0.6.41 and 0.6.42, egg helpers, Victini and Diancie stay for 4 hours. For older files, export again with the latest bookmark.',
-        '書き出し時に引き取り不可、または未確認です。0.6.41 と 0.6.42 ではタマゴ関連のサポートとビクティニ、ディアンシーは4時間必要です。古いデータは最新のブックマークで書き出し直してください。') }}
+      <br>{{ t('导出时仍锁定或无法确认。游戏 0.6.41、0.6.42 和 0.6.421 的蛋类辅助、比克提尼和蒂安希需满 4 小时。旧档请用最新书签重新导出。',
+        'Locked or unverified at export. In 0.6.41, 0.6.42 and 0.6.421, egg helpers, Victini and Diancie stay for 4 hours. For older files, export again with the latest bookmark.',
+        '書き出し時に引き取り不可、または未確認です。0.6.41・0.6.42・0.6.421 ではタマゴ関連のサポートとビクティニ、ディアンシーは4時間必要です。古いデータは最新のブックマークで書き出し直してください。') }}
     </p>
     <p v-if="snapshot && (notice||(!preview&&error))" role="status" class="feedback">{{ notice||error }}</p>
     <p class="privacy">{{ t('精简 Box 和配队方案只保存在此浏览器，不上传存档。每个玩法保留最近 3 组方案，条件相同时可在重开网页后恢复。重新导入或清空 Box 会移除旧方案。','Your reduced Box and team plans stay in this browser. Each mode keeps the last 3 plans for matching settings, even after reopening. Importing again or clearing My Box removes old plans.','簡易版のボックスと編成プランはこのブラウザにのみ保存し、セーブデータはアップロードしません。各モードで直近3件を保存し、ページを開き直しても条件が同じなら復元できます。再インポートやボックスの削除で以前のプランは消えます。') }}</p>

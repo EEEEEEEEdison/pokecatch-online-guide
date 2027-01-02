@@ -39,7 +39,7 @@ export const seedSources=[
   deviceSource,
   {game:'0.6.401',build:'facbf5cb7b',script:'/bundle/app.95b6422fe0.js'},
   modelSource,
-  tuple(progressSources[1])
+  ...progressSources.slice(1).map(tuple)
 ];
 export const seedRules={
   ...modelSource,

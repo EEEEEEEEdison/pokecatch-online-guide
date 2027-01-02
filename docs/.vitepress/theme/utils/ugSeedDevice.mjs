@@ -35,7 +35,7 @@ export async function sealDevice(tr,box,header,publicCode,created){
 
 // Keep the on-disk envelope outside the ordinary projection, even in preview.
 const incoming=new WeakMap();
-const isProgressVersion=v=>v==='1.4.0'||v===progressVersion;
+const isProgressVersion=v=>v==='1.4.0'||v==='1.4.1'||v===progressVersion;
 export function attachDevice(input,box,remap,allowProgress=false){
   const {undergroundDevice:cap,...raw}=input;
   const supported=['1.3.0','1.3.1',deviceVersion].includes(raw.bookmarkVersion)||
@@ -59,7 +59,7 @@ function localLabel(box,revision,grant,header){
 export function checkDeviceSource(base){
   const source=progressSourceFor(base);
   need(base?.version===1&&source,'VERSION');
-  // A 0.6.42 device checkpoint must carry its own reviewed layout.
+  // Only the original four-bay 0.6.41 credentials can lack a layout.
   need(base.layout?base.layout.sha256===source.sha256:source.game===deviceSource.game,'VERSION');
 }
 // Only the approved Underground session sees returned members. Keep the
@@ -80,7 +80,9 @@ function returnedRoster(box){
 function checkHeader(header,box,version){
   const {out,guests=0,layout,...base}=header;
   const candidate=isProgressVersion(version);
-  if(version!==progressVersion)need(base.game===deviceSource.game,'VERSION');
+  // A valid sealed bundle must also have been supported by its producer.
+  if(version==='1.4.1')need(base.game==='0.6.41'||base.game==='0.6.42','VERSION');
+  else if(version!==progressVersion)need(base.game===deviceSource.game,'VERSION');
   need(candidate===Object.hasOwn(header,'layout'),'VERSION');
   const {slots}=candidate?checkLayout(layout,box,base):{slots:4};
   const busyCapable=candidate||version===deviceVersion;
