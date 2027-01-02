@@ -10,7 +10,7 @@ import {reviewTies} from './boxTeam/tieImpact.mjs';
 import {eliteScope} from './eliteBoxGate.mjs';
 import {createEliteMoveTrial} from './eliteMoveTrial.mjs';
 import {limits,candidates,guestOrders,variations,battleDetails,completeCore} from './eliteBoxCandidates.mjs';
-import {bossOnlyZone,eliteGoals,captureAccess,objectiveOrder,objectiveSeconds,faster,retainSizes} from './eliteBoxGoal.mjs';
+import {bossOnlyZone,eliteGoals,captureAccess,objectiveOrder,objectiveSeconds,faster} from './eliteBoxGoal.mjs';
 
 const defaultSeeds={screen:13001,verify:23001};
 const pause=()=>new Promise(resolve=>setTimeout(resolve,0));
@@ -72,15 +72,29 @@ function diverse(rows,n,autoSwitch){
 
 // The interactive leaderboard counts changes in form, not a different copy,
 // move setting or permutation of the same party. Keep its strongest pilot.
-function lineups(rows,n,compare=pilotRank,balanced=false){
+function lineups(rows,n,compare){
   const chosen=new Map();
   for(const row of rows.toSorted(compare)){
     const key=row.profiles.map(p=>p.m.id).sort((a,b)=>a-b).join(',');
     if(!chosen.has(key))chosen.set(key,row);
-    if(!balanced&&chosen.size===n)break;
+    if(chosen.size===n)break;
   }
-  const unique=[...chosen.values()];
-  return balanced?retainSizes(unique,n,compare):unique;
+  return [...chosen.values()];
+}
+
+// A refill can duplicate a composition in a different order. Keep the better
+// verified result and never spend more trials to fill vacant ranks.
+function winningLineups(ranked,scope,limit){
+  const chosen=new Map();
+  for(const plan of ranked){
+    if(!plan.selected.wins)continue;
+    const key=plan.order.map(k=>(scope.stock.byKey.get(k)??scope.loanByKey.get(k)).id)
+      .sort((a,b)=>a-b).join(',');
+    if(!chosen.has(key))chosen.set(key,plan);
+    if(chosen.size===limit)break;
+  }
+  // A complete loss still has a measured diagnostic, not a top ten.
+  return chosen.size?[...chosen.values()]:ranked.slice(0,1);
 }
 
 export function createEliteSolver({workerFactory,events=globalThis.window}={}){
@@ -203,7 +217,8 @@ export function createEliteSolver({workerFactory,events=globalThis.window}={}){
     }
     if(!rows.length&&!guests.length)return {status:'not-found',reason:'BUDGET_EXHAUSTED',gate,pilot};
     const tested=roster==='guest'?guests:rows;
-    const shortlist=n=>roster?lineups(tested,n,compare,!!requested):[rows,guests].flatMap(group=>diverse(group,n,scope.stock.autoSwitch));
+    const shortlist=n=>roster?lineups(tested,n,compare):[rows,guests].flatMap(group=>diverse(group,n,scope.stock.autoSwitch));
+    const sizes=[...new Set(tested.map(r=>r.order.length))].sort();
     for(const row of experiment?[]:shortlist(spec.editTeams)){
       const original=row.sample;
       for(const change of variations(scope,row,spec.edits,goal)){
@@ -226,15 +241,15 @@ export function createEliteSolver({workerFactory,events=globalThis.window}={}){
         screenedRows.push({...row,sample:use?sample:original,changes:requested&&!use?[]:row.changes});
         if(!await checkpoint())return cancelled;
       }
-      // Return count and independent verification count are different.
-      nominees=requested?retainSizes(screenedRows,Math.max(teamCount,new Set(screenedRows.map(r=>r.order.length)).size),compare):
-        screenedRows.sort(pilotRank).slice(0,teamCount);
+      // Size diversity belongs in exploration. Keep the verification budget,
+      // but let every slot compete on the selected objective before the holdout.
+      const limit=requested?Math.max(teamCount,sizes.length):teamCount;
+      nominees=screenedRows.sort(requested?compare:pilotRank).slice(0,limit);
     }
-    // Freeze the best short core on the screen, never on verification.
-    // Keep the independently optimized six. At most one extra verification
-    // is needed, and identical orders with the same changes are reused.
-    if(requested&&nominees.some(r=>r.order.length===6)){
-      const short=nominees.filter(r=>r.order.length<6).sort(compare)[0];
+    // A strong short core can now fill the shortlist with no six-member team.
+    // Compare one legal refill without displacing a ranked nominee.
+    if(requested&&sizes.includes(6)){
+      const short=nominees.find(r=>r.order.length<6);
       const control=short&&completeCore(scope,short,profiles,goal);
       if(control&&!nominees.some(r=>r.order.join(',')===control.order.join(',')&&
         JSON.stringify(r.changes)===JSON.stringify(control.changes)))nominees.push(control);
@@ -243,7 +258,7 @@ export function createEliteSolver({workerFactory,events=globalThis.window}={}){
     const screened=performance.now();
     const coverage={inventory:scope.stock.members.length,eligible:pool.length,
       compositions:new Set(tested.map(r=>r.order.toSorted().join(','))).size,
-      sizes:[...new Set(tested.map(r=>r.order.length))].sort(),finalists:finalists.length,
+      sizes,finalists:finalists.length,
       testedMembers:new Set(tested.flatMap(r=>r.order)).size,orderLimit,
       orderLimitReached:tested.length===orderLimit,...scope.loans&&{guestOrders:guests.length,
         guestCards:new Set(guests.flatMap(r=>r.order.filter(k=>scope.loanByKey.has(k)))).size}};
@@ -272,16 +287,8 @@ export function createEliteSolver({workerFactory,events=globalThis.window}={}){
     const priced=misses===undefined?report.plans:report.plans.map(p=>({...p,condition:{...p.condition,misses}}));
     const ranked=rankElite(priced,goal);
     if(requested)coverage.verifiedSizes=[...new Set(ranked.map(p=>p.order.length))].sort();
-    // If a refill repeats the independently selected composition in a
-    // different order, show only the better verified plan for those members.
-    const unique=new Set();
-    const plans=(requested?ranked.filter(p=>{
-      const key=p.order.map(k=>(scope.stock.byKey.get(k)??scope.loanByKey.get(k)).id)
-        .sort((a,b)=>a-b).join(',');
-      if(unique.has(key))return false;
-      unique.add(key);
-      return true;
-    }).slice(0,teamCount):ranked).map(p=>{
+    const visible=requested?winningLineups(ranked,scope,teamCount):ranked;
+    const plans=visible.map(p=>{
       const details=battleDetails(scope,p);
       // The simulator stops at victory. A conditional rate is known, but
       // no ball trials or catches were observed in these encounters.
