@@ -862,8 +862,15 @@ function jumpToBaseBoss(baseId: number) {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   margin-bottom: 8px;
 }
-.lc-mode .pc-seg-btn { white-space: normal; min-width: 0; }
-.lc-mode:lang(ja) .pc-seg-btn { height: auto; min-height: 32px; padding: 5px 4px; line-height: 1.4; }
+.lc-mode .pc-seg-btn {
+  min-width: 0;
+  height: auto;
+  min-height: 32px;
+  padding: 5px 4px;
+  line-height: 1.4;
+  white-space: normal;
+}
+.lc-mode:lang(en) .pc-seg-btn { text-wrap: balance; }
 
 .lc-repeat { margin: 12px 0; padding-left: 12px; border-left: 3px solid var(--vp-c-brand-1); }
 .lc-repeat p { margin: 4px 0; font-size: 13px; line-height: 1.65; color: var(--vp-c-text-2); font-variant-numeric: tabular-nums; }
@@ -1254,6 +1261,7 @@ function jumpToBaseBoss(baseId: number) {
 
 @media (max-width: 1079px) {
   .lc-wrap .lc-mode { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lc-mode .pc-seg-btn { min-height: 36px; }
   .lc-mode .pc-seg-btn:last-child { grid-column: 1 / -1; }
   .lc-layout { gap: 10px; }
   .lc-side { padding: 6px; }

@@ -155,7 +155,7 @@ test('five tiers only credit the borrowed trip, raw quantities and geodes remain
     });
     assert.equal(r.scores[0],2);
     assert.equal(r.shards,7+7*(1+fb));
-    assert.equal(r.candy,3+3*(1+fb));
+    assert.equal(r.candy,[6,6.09,6.18,6.30,6.45][tier]);
     const t=r.trips.find(t=>t.loan);
     assert.equal(t.seedResult.fb,fb);
     assert.equal(t.seedResult.shards,7);

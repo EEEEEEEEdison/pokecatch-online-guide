@@ -236,7 +236,15 @@ export function createCandyBoxSolver({workerFactory,events=globalThis.window}={}
       if(check?.status==='invalid-original')results[0].invalidOriginal=true;
       else if(check){
         if(check.status!=='complete')return check;
-        results[0].original=check.original;
+        const winner=results[0];
+        winner.original=check.original;
+        if(check.keep){
+          // Tie review still needs edits relative to the open copy. The outer
+          // recommendation wrapper translates them to player actions afterwards.
+          Object.assign(winner,check.keep,{keptOriginal:true,
+            gain:check.original[metric]-winner.baseline[metric],
+            opening:openingSlots(check.keep.team,condition)});
+        }
         work.controlComputed=check.computed;
       }
     }

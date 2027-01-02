@@ -7,6 +7,7 @@ on:
   workflow_call:
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -50,10 +51,36 @@ jobs:
       - name: Verify published raid file
         run: cmp docs/public/data/daily-raids.json docs/.vitepress/dist/data/daily-raids.json
 
+      - name: Keep the preceding Pages assets for cached documents
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Only accept a successful Pages run from this repository's main branch.
+          # Scheduled raid updates call this workflow under the caller's run ID.
+          repo="repos/$GITHUB_REPOSITORY/actions"
+          runs=$(gh api "$repo/artifacts?name=github-pages&per_page=30" --jq '
+            .artifacts | sort_by(.created_at) | reverse[] | select(.expired == false)
+            | .workflow_run | select(.head_branch == "main" and .repository_id == .head_repository_id) | .id')
+          prior=()
+          for id in $runs; do
+            accepted=$(gh api "$repo/runs/$id" --jq '
+              .conclusion == "success" and (.event == "push" or .event == "schedule" or .event == "workflow_dispatch")
+              and (.path == ".github/workflows/deploy.yml" or .path == ".github/workflows/update-daily-raids.yml")')
+            if [ "$accepted" = true ]; then
+              echo "Restoring Pages assets from run $id"
+              gh run download "$id" -R "$GITHUB_REPOSITORY" -n github-pages -D "$RUNNER_TEMP/prior"
+              tar -xf "$RUNNER_TEMP/prior/artifact.tar" -C "$RUNNER_TEMP/prior" ./assets
+              prior=("$RUNNER_TEMP/prior/assets")
+              break
+            fi
+          done
+          node scripts/retain-page-assets.mjs docs/.vitepress/dist/assets "${prior[@]}"
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: docs/.vitepress/dist
+          retention-days: 7
 
   deploy:
     environment:

@@ -177,7 +177,7 @@ test('Connections and guest leagues, including the off switch and all five tiers
     const paid=credited(raw,0,points,[]);
     assert.deepEqual(paid.geodes,raw.geodes);
     assert(Math.abs(paid.adjustedShards-[100,103,106,110,115][borrowTier])<1e-8);
-    assert.equal(paid.adjustedCandy,paid.adjustedShards);
+    assert.equal(paid.adjustedCandy,[100,103,106,110,115][borrowTier]);
   }
 });
 

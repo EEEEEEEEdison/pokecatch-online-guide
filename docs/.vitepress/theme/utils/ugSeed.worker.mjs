@@ -1,14 +1,15 @@
-import {waveCandidates,guestPool,guestOptions} from './ugSeedPlanner.mjs';
+import {waveOpenings,guestPool,guestOptions} from './ugSeedPlanner.mjs';
 import {searchSeedWave} from './ugSeedSearch.mjs';
 import {predictSeedTrip,createProgressSeedPredictor as progressFactory} from './ugSeedEngine.mjs';
+import {reuseSeedPlates} from './ugSeedPlateReuse.mjs';
 import {seedLoanCycle} from './ugSeedLoanCycle.mjs';
 import {matchesSeed} from './ugSeedRules.mjs';
 import {forecast} from './ugSeedRange.mjs';
 
 function solve(data,onProgress,predict){
   const pool=guestPool(data);
-  const trips=waveCandidates(data,pool);
-  return searchSeedWave({...data,trips,predict,compareStarts:true,
+  const {trips,owned}=waveOpenings(data,pool);
+  return searchSeedWave({...data,trips,owned,predict,compareStarts:true,
     guestOptions:pool.length?group=>guestOptions(data,pool,group):undefined,
     onProgress,cancelled:()=>false});
 }
@@ -31,7 +32,12 @@ export function seedHandler(post,predict,createProgressSeedPredictor){
       // differ even within a single segment. Keep reprice on the same
       // predictor as the first quote, but never share it across solves.
       function predictor({box,borrowTier,plates}){
-        return source?createProgressSeedPredictor({source,box,progress:projection,trainerRoll,borrowTier,plates}):predict;
+        if(!source)return predict;
+        const view={source,box,progress:projection,trainerRoll,borrowTier,plates};
+        const price=createProgressSeedPredictor(view);
+        // Injected predictors can have different price semantics.
+        return createProgressSeedPredictor===progressFactory && !data.loanCycle
+          ?reuseSeedPlates(view,price):price;
       }
       const plan=(input,report)=>solve(input,report,predictor(input));
       let result;

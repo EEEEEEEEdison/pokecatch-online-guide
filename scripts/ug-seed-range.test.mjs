@@ -72,7 +72,7 @@ test('daily totals wait for the final sample, keep all geode tiers at zero Supre
   assert.deepEqual(dailyTotals(now,false,{finished:true,paths:[]}),[]);
   const [total]=dailyTotals(now,false,{...range,finished:true});
   assert.deepEqual(total.geodes,[4,10,12,22,0]);
-  assert.equal(total.candy,now.candy+tail.candy);
+  assert.deepEqual([now.candy,tail.candy,total.candy],[81.15,44.15,125.30]);
   assert.equal(total.shards,now.shards+tail.shards);
   assert.deepEqual(dailyTotals(now,true,range),[now]);
 });

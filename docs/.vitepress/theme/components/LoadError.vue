@@ -4,7 +4,7 @@ import { useLocale } from '../utils/i18n';
 defineProps<{ slow?: boolean }>();
 const { t } = useLocale();
 function reload() {
-  window.location.reload();
+  if (window.dispatchEvent(new Event('guide:retry', { cancelable: true }))) window.location.reload();
 }
 </script>
 

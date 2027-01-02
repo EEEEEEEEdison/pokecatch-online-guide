@@ -30,11 +30,15 @@ export function receipts(summary){
   return {...summary,reach,claims,outcomes};
 }
 
-export function compareIncome(a,b,metric){
+export function compareCandy(a,b,metric){
   for(const k of [metric,...resources.filter(k=>k!==metric)]){
     if(a[k]!==b[k])return b[k]-a[k];
   }
-  return b.mean-a.mean;
+  return 0;
+}
+
+export function compareIncome(a,b,metric){
+  return compareCandy(a,b,metric)||b.mean-a.mean;
 }
 
 function uncertainty(result,k){

@@ -100,7 +100,7 @@ function enter(shown,reuse=false){
   </div>
   <template v-if="active&&complete">
     <div class="seed-focus">
-      <strong data-ug="seed-objective">{{ t('本波只看至尊晶洞数量','This wave: Supreme Geodes only','今回は至高のジオードの数のみ') }}</strong>
+      <strong data-ug="seed-objective">{{ t('本波优先至尊晶洞，同数时选神奇糖果期望更高的队伍','This wave prioritizes Supreme Geodes, then expected Rare Candy.','今回は至高のジオードを優先し、同数ならふしぎなアメの期待値で選びます。') }}</strong>
       <label>{{ t('借位','Guests', 'レンタル') }}
         <select v-model="tier" data-ug="seed-tier" :disabled="!canBorrow">
           <option :value="null">{{ t('全自有','Owned only', '自分のポケモンのみ') }}</option>

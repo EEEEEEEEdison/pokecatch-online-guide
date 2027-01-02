@@ -81,6 +81,11 @@ const pageKind = computed(() => {
 // 吸顶位置：桌面端紧贴顶栏，移动端紧贴“目录”栏（存在时）
 const stickyTop = ref('var(--vp-nav-height, 64px)');
 
+// MegaGuideView can resolve a deep link before this async sibling hydrates.
+// Match the server's lookup tab first, then reflect the shared selection.
+const mounted = ref(false);
+const visibleMegaTab = computed(() => mounted.value ? megaTab.value : 'lookup');
+
 function updateStickyTop() {
   const desktop = window.matchMedia('(min-width: 960px)').matches;
   const nav = document.querySelector<HTMLElement>('.VPNavBar');
@@ -91,6 +96,7 @@ function updateStickyTop() {
 }
 
 onMounted(() => {
+  mounted.value = true;
   updateStickyTop();
   window.addEventListener('resize', updateStickyTop, { passive: true });
 });
@@ -355,12 +361,12 @@ onBeforeUnmount(() => {
           :key="tab.key"
           type="button"
           role="tab"
-          :aria-selected="megaTab === tab.key"
+          :aria-selected="visibleMegaTab === tab.key"
           class="ctx-btn"
-          :class="{ active: megaTab === tab.key }"
+          :class="{ active: visibleMegaTab === tab.key }"
           @click="megaDetail = ''; megaTab = tab.key"
         >
-          <span v-if="megaDetail && megaTab === tab.key">← {{ tab.key === 'lookup' ? t('返回查询', 'Back to search', '検索に戻る') : t('返回进化规则', 'Back to rules', '進化の仕組みに戻る') }}</span>
+          <span v-if="mounted && megaDetail && visibleMegaTab === tab.key">← {{ tab.key === 'lookup' ? t('返回查询', 'Back to search', '検索に戻る') : t('返回进化规则', 'Back to rules', '進化の仕組みに戻る') }}</span>
           <span v-else>{{ t(tab.zh, tab.en, tab.ja) }}</span>
         </button>
       </div>

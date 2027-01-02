@@ -167,7 +167,7 @@ test('each tier adjusts only the borrowed trip’s shards and candy, never direc
       const fb=i?0:bonus;
       assert.equal(t.fb,fb);
       assert.equal(t.shards,100*(1+fb));
-      assert.equal(t.candy,20*(1+fb));
+      assert.equal(t.candy,i?20:[20,20.6,21.2,22,23][borrowTier]);
       assert.equal(rows[i].shards,100);
       assert.equal(rows[i].candy,20);
       assert.equal(rows[i].bonus,Math.round(fb*100));
