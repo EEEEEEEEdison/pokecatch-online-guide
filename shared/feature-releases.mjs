@@ -6,6 +6,7 @@ const baseline=(zh,en)=>[{
 }];
 export const releases={
   'tools/elite-earnings':[
+    entry('1.3.3','2027-01-02','劳动所得与胜率模拟器使用同一套战斗规则。下次检测时会重新计算旧版推荐。','Elite Rewards now uses the same battle rules as the simulator. The next scan recalculates recommendations made under the old rules.'),
     entry('1.3.2','2027-01-01','按 v0.6.41 更新首领伤害，修正盖诺赛克特不同卡带的异色战倍率。','Updated boss damage for v0.6.41 and corrected Shiny Genesect battle multipliers for each Drive.'),
     entry('1.3.1','2026-12-31','同步新版战斗规则和首领倍率。','Update combat rules and boss multipliers.'),
     entry('1.3.0','2026-12-30','精英收益与战报支持日语。','Elite rewards and battle reports are available in Japanese.'),
@@ -364,6 +365,7 @@ export const releases={
     entry('1.0.0','2026-12-14','提供 R0 和 R5 两档核心队伍。','Added core teams for R0 and R5.')
   ],
   'guide/legendary-challenges':[
+    entry('1.13.3','2027-01-02','我的 Box 按所选目标挑选复测队伍，取消按人数预留的名额。只要有队伍获胜，榜单就不再列出零胜队。','My Box now picks teams for further trials based on your goal, without reserving slots by party size. Teams with no wins are hidden if any team wins.'),
     entry('1.13.2','2027-01-02','我的 Box 配队适配游戏 0.6.42，预计捕获时间与模拟器使用相同的投球和保底规则。','My Box teams support game 0.6.42. Catch time estimates use the same throw and guarantee rules as the simulator.'),
     entry('1.13.1','2027-01-01','我的 Box 按 v0.6.41 的首领威力推荐队伍，区分当前战斗模型和历史实测成绩。','My Box uses v0.6.41 boss power when recommending teams. The current battle model and historical results are labeled separately.'),
     entry('1.13.0','2026-12-31','我的 Box 可在配队前选择胜率最高、最快打赢一次或最快捕获一次。计时目标也会比较少人队，捕获目标按关卡条件开放。','Choose win rate, time to a win or time to a catch before building your Box team. Timed goals include smaller parties. Catch timing requires an eligible encounter.'),
