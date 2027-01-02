@@ -1638,7 +1638,7 @@ function fmtDiff(v: number): string {
             <p>{{ t('精英神兽、精英联盟及周二团战中，超出当前挑战阶位的 Rank 按 1/10 折算。', 'In Elite Legendary, Elite League and Tuesday raids, ranks above the current tier count at one tenth of their usual value.', '伝説エリート・エリートリーグ・火曜レイドでは、挑戦段階を超えたランク分の効果が1/10になります。') }}</p>
             <p>{{ separateCapture ? t('周二首通精英 I、II、IV 各得一枚主属性至尊宝石，V 得一枚副属性宝石。', 'Tuesday first clears give a primary-type Supreme Gem at Elite I, II and IV and a secondary-type gem at V.', '火曜日のエリート初クリアでI・II・IVは第1タイプ、Vは第2タイプの至高のジュエルを各1個獲得。') : t('周二首通精英 II、IV 各得一枚主属性至尊宝石，V 得一枚副属性宝石。', 'Tuesday first clears give a primary-type Supreme Gem at Elite II and IV and a secondary-type gem at V.', '火曜日のエリート初クリアでII・IVは第1タイプ、Vは第2タイプの至高のジュエルを各1個獲得。') }}</p>
             <div class="mega-supreme-types">
-              <span class="pc-meta">{{ t('9 种至尊属性：', '9 Supreme Types: ', '至高の9タイプ：') }}</span>
+              <span class="pc-meta">{{ t('至尊晶洞可开出全部 18 种属性，其中 9 种用于传说 Mega 和原始形态升阶。', 'Supreme Geodes yield all 18 types. Legendary Mega and Primal forms use these 9 for rank-ups.', '至高のジオードからは全18タイプが出ます。伝説のメガシンカとゲンシカイキの昇格に使うのは次の9タイプです。') }}</span>
               <span
                 v-for="tp in megaGuide.mechanics.supremeGemTypes"
                 :key="tp"

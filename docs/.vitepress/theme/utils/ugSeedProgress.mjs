@@ -25,10 +25,10 @@ function subPools({open,fossils,plate}){
 // legacy ticket, or a completed collection. This is not an import validator.
 // The caller verifies provenance, day, rows, physical locks and prior loans.
 export function seedProgress({source,box,progress,borrowTier,plates}){
-  // F285 verified these encounters against 0.6.42. A newly supported
-  // bookmark alone must never authorize another game's encounter tables.
+  // 0.6.421 changes opening a geode, not the expedition's encounter or drop
+  // pools. Bookmark support alone must not authorize future game versions.
   const verified=progressSourceFor(source),table=progressSourceFor(data.source);
-  const compatible=verified?.game==='0.6.42'&&table?.game==='0.6.41';
+  const compatible=['0.6.42','0.6.421'].includes(verified?.game)&&table?.game==='0.6.41';
   requirePool(verified&&verified.sha256===source.sha256&&table&&table.sha256===data.source.sha256&&
     (verified===table||compatible)&&data.model===targets.sha256,'WRONG_SOURCE');
   requirePool(progress?.v===1&&Object.keys(progress).sort().join()==='done,fossils,open,plate,side,v','PROGRESS');
